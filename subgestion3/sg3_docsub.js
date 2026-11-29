@@ -579,11 +579,24 @@ async function sgDsPdf(R, rep, o){
     },
     pad: 4,                             /* retrait du texte aux bords d'un tableau (facture p. 2 : 128.9 / filet 124.89) */
     gout: 2.5,                          /* demi-gouttière entre deux colonnes */
-    dest: { dx: 141.64, haut: 692.3, base1: 684.8, pas: 14, taille: 7.5, largeur: 196, trait: 8, traitDy: 4.4, lignesMin: 4 },
+    dest: { dx: 142.08, haut: 692.3, base1: 684.8, pas: 14, taille: 7.5, largeur: 196, trait: 8, traitDy: 4.4, lignesMin: 4 },
     lignesVides: 3,                     /* lignes vides (filets) d'un tableau sans données */
     ecartMax: 10,                       /* écart maximal entre deux paragraphes = une ligne blanche des contrats */
-    signature: 28.35                    /* place réservée à une image de signature (10 mm) */
+    signature: 28.35,                   /* place réservée à une image de signature (10 mm) */
+    /* grille des documents de l'app (29.11.2026, Paulo : « corrige et adapte l'ensemble des documents comme les autres documents pour devis, et autres ») :
+       numéros (N°, CFC, chapitres) dans la marge à x 85.04, textes, grilles et tableaux dès la 2e colonne du pied (x 125.72, « +41… / info@ »), valeurs des
+       grilles libellé / valeur à la 3e (x 222.98), bord droit sur la barre du numéro de page (largeur − 84.6) — comme le devis général, le contrôle des coûts,
+       les heures et les bons de paiement */
+    grille: { xn: 85.04, xt: 125.72, xv: 222.98, dxd: 84.6 },
+    /* tableaux « Bleu nuit » (29.11.2026, mêmes mesures que le livret du devis général et les listes : sg3_devis.js / sg3_coco_docs.js) : titres des colonnes
+       Regular 8 blancs sur une bande bleu nuit de 16 pt (ligne de base à 5,3 pt du bas, lignes suivantes de 9,5 pt), rangées de 15 pt en 8 pt (ligne de base à
+       4 pt du bas, interligne 10), filet gris 0,5 pt sous chaque rangée, total sur une bande bleu nuit en Bold blanc ; portrait et paysage */
+    nuit: { taille: 8, tete: 8, lhT: 9.5, bande: 16, baseT: 5.3, pas: 15, base: 4, lh: 10 }
   };
+  const NUIT = rgb(0, 0.2, 0.2745), FILN = rgb(0.847, 0.847, 0.831), REP_CLAIR = rgb(0.74, 0.8, 0.84);   /* bleu nuit #003346, filet #d8d8d4 de la charte ; repère sur la bande */
+  const aplat = (pg, x, y, w, h, c) => pg.drawRectangle({ x, y, width: w, height: h, color: c });   /* filets épais et bandes (ligne() plafonne à 0,25 pt) */
+  /* libellés d'une grille libellé / valeur (styles en Regular du modèle) */
+  const ETIQ = new Set(['textBold', 'smallBold']);
   /* hiérarchie : textFont des documents types → police / corps / interligne Substances */
   const ST = {
     title:        { f: F.bold,    sz: 8,   lh: 10,   maj: true, niv: 'chapitre' },
@@ -603,7 +616,9 @@ async function sgDsPdf(R, rep, o){
   const tab = (x) => Array.isArray(x) ? x : [];
   const mmPt = (v) => Math.max(0, +v || 0) * MM;
   /* retrait d'une bande : < 20 mm tel quel, 20 à 80 mm → colonne du texte des contrats */
-  const retraitDe = (ml) => { ml = +ml || 0; return ml <= 0 ? 0 : (ml < 20 ? ml * MM : SYS.retrait); };
+  /* retrait d'une bande, compté depuis la bande la moins décalée de sa section (G.mlMin) : < 20 mm tel quel, 20 à 80 mm → 3e colonne du pied (x 222.98) —
+     avant le 29.11.2026 : depuis la marge, 20 à 80 mm → colonne du texte des contrats (130.39) */
+  const retraitDe = (ml, G) => { ml = (+ml || 0) - ((G && G.mlMin) || 0); return ml <= 0.01 ? 0 : (ml < 20 ? ml * MM : SYS.grille.xv - SYS.grille.xt); };
   /* bordure d'origine visible seulement si des côtés ET une couleur sont donnés (RectangleStyle.isBorderVisible) */
   const bordure = (rs) => { const b = rs && rs.b && rs.bc != null ? String(rs.b) : ''; return { t: b.indexOf('t') >= 0, b: b.indexOf('b') >= 0, l: b.indexOf('l') >= 0, r: b.indexOf('r') >= 0 }; };
   /* d = distance du haut d'une ligne de pas « pas » à sa première ligne de base (module 14.17, interligne 10 → 9.87) */
@@ -681,9 +696,9 @@ async function sgDsPdf(R, rep, o){
         /* repère : un jeton par mot, chevrons collés au premier et au dernier mot (retour à la ligne entre les mots seulement) */
         const f = F.lightItalic, mots = m.t.replace(/^‹ /, '').replace(/ ›$/, '').split(' '), z = mots.length - 1;
         mots.forEach((x, i) => {
-          if(i) out.push({ t: ' ', f, sz: st.sz, c: C.repere, w: largeur(' ', f, st.sz), esp: true, rep: true });
+          if(i) out.push({ t: ' ', f, sz: st.sz, c: st.cRep || C.repere, w: largeur(' ', f, st.sz), esp: true, rep: true });
           const t = (i === 0 ? '‹ ' : '') + x + (i === z ? ' ›' : '');
-          out.push({ t, f, sz: st.sz, c: C.repere, w: largeur(t, f, st.sz), rep: true, court: z === 0 ? m.court : null });
+          out.push({ t, f, sz: st.sz, c: st.cRep || C.repere, w: largeur(t, f, st.sz), rep: true, court: z === 0 ? m.court : null });
         });
         return;
       }
@@ -692,9 +707,8 @@ async function sgDsPdf(R, rep, o){
       P.forEach((p, i) => {
         if(!p) return;
         if(p === '\n'){ out.push({ nl: true }); return; }
-        /* montant d'un champ rempli (B7) : rouge des contrats, Akkurat Regular (prestations exécutées du récapitulatif) ; un nombre
-           suivi de « h » (heures) n'est pas un montant */
-        if(m.val && montant(p) && !/^(h|heures?)$/i.test(P.slice(i + 1).find(x => x && !/^ +$/.test(x)) || '')){ out.push({ t: p, f: F.regular, sz: st.sz, c: C.R, w: largeur(p, F.regular, st.sz) }); return; }
+        /* montants (B7) : noirs, dans le style du texte, comme les autres documents de l'app (29.11.2026, Paulo : « Noir, comme les autres » ;
+           en rouge des contrats, Regular, du 30.10.2026 au 29.11.2026) */
         out.push({ t: p, f: st.f, sz: st.sz, c: st.c || C.N, w: largeur(p, st.f, st.sz), esp: /^ +$/.test(p) });
       });
     });
@@ -787,9 +801,13 @@ async function sgDsPdf(R, rep, o){
   const filet = (pg, x0, y, x1) => ligne(pg, x0, y, x1, y);
 
   /* ── B5. Bandes → blocs { h, avant, garder (avec le suivant), dessiner(page, yHaut, info), tete, saut, yFixe } ── */
-  const largeurs = (cols, W) => {
-    /* svWidths du moteur : pw fixes (mm), colonnes isAE élargies au prorata ; trop large → réduction proportionnelle */
-    const pw = c => Math.max(0, +c.pw || 0) * MM;
+  const largeurs = (cols, W, k) => {
+    /* svWidths du moteur : pw fixes (mm), colonnes isAE élargies au prorata ; trop large → réduction proportionnelle. k (≤ 1) : rapport de la zone utile à la
+       largeur utile de la page du modèle — les colonnes fixes sont réduites dans la même proportion, les colonnes isAE gardent leur part (29.11.2026 : zone de
+       x 125.72 à la barre du numéro de page, plus étroite que la page des modèles de l'ancien logiciel) */
+    k = k > 0 && k < 1 ? k : 1;
+    /* colonnes étroites (15 mm et moins : monnaie, unité, n°) gardées à leur largeur — leur contenu ne passerait plus */
+    const pw = c => { const v = Math.max(0, +c.pw || 0); return v * MM * (v > 15 ? k : 1); };
     const fix = cols.filter(c => !c.isAE).reduce((a, c) => a + pw(c), 0);
     const ae = cols.filter(c => c.isAE), aeS = ae.reduce((a, c) => a + pw(c), 0), rest = W - fix;
     if(ae.length && rest > 0) return cols.map(c => c.isAE ? (aeS ? rest * pw(c) / aeS : rest / ae.length) : pw(c));
@@ -814,8 +832,8 @@ async function sgDsPdf(R, rep, o){
       const reste = G.Wmod - (+b.ml || 0) - cols.reduce((a, c) => a + (+c.pw || 0), 0);
       if(reste > 0.01) cols = cols.concat(Array.from({ length: nSur }, () => ({ pw: reste / nSur })));
     }
-    const ml = retraitDe(b.ml), x0 = G.Z.x0 + ml, W = G.Z.x1 - x0;
-    const ws = largeurs(cols, W), xs = cumul(x0, ws), Wt = ws.reduce((a, x) => a + x, 0);
+    const ml = retraitDe(b.ml, G), x0 = G.Z.x0 + ml, W = G.Z.x1 - x0;
+    let ws = largeurs(cols, W, G.k);
     const sts = cols.map(c => styleDe(c.textFont));
     const niv = sts[0].niv || '';
     const titre = niv === 'chapitre' || niv === 'sous';
@@ -824,6 +842,14 @@ async function sgDsPdf(R, rep, o){
     const rsp = mmPt(b.rowSpace);
     const liste = cols.length >= 2 && (+cols[0].pw || 0) <= 5 && !cols[0].isAE;
     const n = cols.length, HZ = G.Z.haut - G.Z.bas;
+    /* grille libellé / valeur (29.11.2026) : libellés à x 125.72, valeurs à la 3e colonne du pied (x 222.98), comme les rubriques des pages de garde et des bons ;
+       numéro de chapitre dans la marge (x 85.04, trait vertical à 121.89), titre à x 125.72 */
+    const enMarge = ml === 0 && G.Z.x0 === SYS.grille.xt;
+    if(enMarge && !titre && n >= 2 && ETIQ.has(String(cols[0].textFont || '')) && !cols[0].isAE){
+      const wl = SYS.grille.xv - x0, reste = ws.slice(1).reduce((a, x) => a + x, 0), dispo = W - wl;
+      ws = [wl].concat(ws.slice(1).map(x => reste > dispo && reste > 0 ? x * dispo / reste : x));
+    }
+    const xs = cumul(x0, ws), Wt = ws.reduce((a, x) => a + x, 0), xN = enMarge ? SYS.grille.xn : x0;
     rows.forEach((r, ri) => {
       let numero = null;
       const cells = cols.map((c, j) => {
@@ -837,7 +863,7 @@ async function sgDsPdf(R, rep, o){
         }
         const gL = j > 0 ? SYS.gout : 0, gR = j < n - 1 ? SYS.gout : 0;
         let cx0 = xs[j] + gL + pL, cx1 = xs[j] + ws[j] - gR - pR;
-        if(j === 0 && numero != null) cx0 = xs[0] + SYS.chap.texte;
+        if(j === 0 && numero != null && !enMarge) cx0 = xs[0] + SYS.chap.texte;
         const vide = estVide(ms);
         const cp = vide ? { lignes: [], st } : composerAjuste(ms, st, cx1 - cx0, 6.5);
         /* liste à puces (1re colonne ≤ 5 mm) : la puce s'aligne sur la première ligne */
@@ -857,7 +883,7 @@ async function sgDsPdf(R, rep, o){
       };
       const filetsBas = (pg, bas) => {
         cells.forEach((c, j) => { if(c.bd.b) filet(pg, xs[j], bas, xs[j] + ws[j]); });
-        if((bd.b && dernier) || numero != null) filet(pg, x0, bas, x0 + Wt);
+        if((bd.b && dernier) || numero != null) filet(pg, numero != null ? xN : x0, bas, x0 + Wt);
       };
       if(h <= HZ){
         /* espaceur : ligne vide qui ne dessine rien (ni texte ni filet) */
@@ -870,8 +896,8 @@ async function sgDsPdf(R, rep, o){
               const c0 = cells[0], d0 = SYS.module - SYS.chap.base;
               let b0 = y - pT - d0;
               if(c0.va === 'bottom') b0 = bas + pB + SYS.chap.base + (c0.lignes.length - 1) * c0.st.lh;
-              poser(pg, composer([{ t: numero }], c0.st, SYS.chap.trait)[0], xs[0], xs[0] + SYS.chap.trait, b0, 'left', info);
-              ligne(pg, xs[0] + SYS.chap.trait, bas + 0.25, xs[0] + SYS.chap.trait, y);
+              poser(pg, composer([{ t: numero }], c0.st, SYS.chap.trait)[0], xN, xN + SYS.chap.trait, b0, 'left', info);
+              ligne(pg, xN + SYS.chap.trait, bas + 0.25, xN + SYS.chap.trait, y);
             }
             cells.forEach(c => {
               if(!c.vide){
@@ -898,8 +924,8 @@ async function sgDsPdf(R, rep, o){
           dessiner: (pg, y, info) => {
             const b0 = y - (i === 0 ? pT + marge : 0) - 0.7785 * lh, bas = y - hi;
             if(numero != null){
-              if(i === 0) poser(pg, composer([{ t: numero }], cells[0].st, SYS.chap.trait)[0], xs[0], xs[0] + SYS.chap.trait, b0, 'left', info);
-              ligne(pg, xs[0] + SYS.chap.trait, bas + (i === nl - 1 ? 0.25 : 0), xs[0] + SYS.chap.trait, y);
+              if(i === 0) poser(pg, composer([{ t: numero }], cells[0].st, SYS.chap.trait)[0], xN, xN + SYS.chap.trait, b0, 'left', info);
+              ligne(pg, xN + SYS.chap.trait, bas + (i === nl - 1 ? 0.25 : 0), xN + SYS.chap.trait, y);
             }
             cells.forEach(c => { const ln = c.lignes[i]; if(ln) poser(pg, ln, c.cx0, c.cx1, b0, c.ha, info); });
             if(i === nl - 1) filetsBas(pg, bas);
@@ -909,127 +935,135 @@ async function sgDsPdf(R, rep, o){
     });
   };
 
-  /* TableBand : colonnes visibles triées, titres (customH si isHC et non vide, sinon le nom de la colonne, comme svDpTable du
-     moteur : « Monnaie », « Type », « % »), lignes vides à filets, lignes de total des propriétés */
+  /* TableBand — tableau « Bleu nuit » (29.11.2026, comme les autres documents de l'app : devis général, listes du contrôle des coûts, heures) : titres des
+     colonnes en blanc sur une bande bleu nuit (customH si isHC et non vide, sinon le nom de la colonne, comme svDpTable du moteur : « Monnaie », « Type », « % » ;
+     passés à la ligne au besoin, corps réduit jusqu'à 6 pt pour un mot trop long), rangées de 15 pt en Light 8, filet gris 0,5 pt sous chaque rangée, total sur une
+     bande bleu nuit (Bold blanc). Textes à l'aplomb de la 2e colonne du pied (x 125.72) ; bandes et filets 2 pt plus à gauche ; nombres à 2 pt du bord droit (barre
+     du numéro de page) ; 1re colonne « N° », « CFC »… dans la marge (x 85.04), comme le devis général. Document type sans données : 3 lignes vides et les rangées
+     « Total… » des propriétés du tableau (tableProperties) */
+  const NUM_COL = /^(?:n°|no\.?|nr\.?|num(?:éro)?|cfc|n° cfc|pos\.?|position)$/i;
   const bandeTableau = (b, G) => {
     /* exemplaire avec données (B7) : colonnes et lignes préparées par l'app (svDpCols du moteur : colonnes variables comprises) */
     const J = G.env.job, D = J && J.T ? J.T[b._sgk] : null;
     const set = tab(b.tableSettings)[0]; if(!set) return;
     const cols = D ? tab(D.cols) : tab(set.columns).filter(c => c && !c.isH).slice().sort(so); if(!cols.length) return;
-    const T = SYS.tab[G.ori];
-    const ml = retraitDe(b.ml), x0 = G.Z.x0 + ml, W = G.Z.x1 - x0;
-    let ws = largeurs(cols, W);
-    /* exemplaire avec données (B7) : chaque colonne reçoit au moins la largeur de son plus long mot (titre compris), prise sur les colonnes
-       qui ont de la place — aucune donnée ne déborde sur sa voisine ; sans manque, les largeurs du modèle restent telles quelles */
+    const T = SYS.nuit, GR = SYS.grille, n = cols.length;
+    const titreDe = c => D ? String(c.titre == null ? '' : c.titre) : String(c.isHC && c.customH != null && c.customH !== '' ? c.customH : (c.name || ''));
+    const ml = retraitDe(b.ml, G);
+    const marge = ml === 0 && n >= 3 && G.Z.x0 === GR.xt && NUM_COL.test(prep(titreDe(cols[0])).trim());
+    const x0 = marge ? GR.xn : G.Z.x0 + ml, xR = G.Z.x1;
+    const fixe = j => marge && j === 0;
+    let ws = marge ? [GR.xt - GR.xn].concat(largeurs(cols.slice(1), xR - GR.xt, G.k)) : largeurs(cols, xR - x0, G.k);
+    /* exemplaire avec données (B7) : chaque colonne reçoit au moins la largeur de son plus long mot (titre compris), prise sur les colonnes qui ont de la place —
+       aucune donnée ne déborde sur sa voisine ; sans manque, les largeurs du modèle restent telles quelles */
     if(D){
-      const nC = cols.length, bords = j => (j > 0 ? SYS.gout : SYS.pad) + (j < nC - 1 ? SYS.gout : SYS.pad);
       const mot = (t, f, sz) => String(t == null ? '' : t).split(/\s+/).reduce((m, x) => x ? Math.max(m, largeur(prep(x), f, sz)) : m, 0);
-      const min = cols.map((c, j) => Math.max(mot(c.titre, F.light, T.tete),
-        tab(D.rows).reduce((m, r) => r && !r.fuse ? Math.max(m, mot(tab(r.c)[j], F.regular, T.taille)) : m, 0)) + bords(j));
-      const manque = ws.reduce((a, w, j) => a + Math.max(0, min[j] - w), 0);
-      const marge = ws.reduce((a, w, j) => a + Math.max(0, w - min[j]), 0);
-      if(manque > 0.01 && marge > 0.01){ const k = Math.min(1, manque / marge), q = Math.min(1, marge / manque);
-        ws = ws.map((w, j) => w < min[j] ? w + (min[j] - w) * q : w - (w - min[j]) * k); }
+      const min = cols.map((c, j) => Math.max(mot(titreDe(c), F.regular, T.tete),
+        tab(D.rows).reduce((m, r) => r && !r.fuse ? Math.max(m, mot(tab(r.c)[j], r.st === 'tt' || r.gras ? F.bold : F.light, T.taille)) : m, 0)) + (j > 0 ? 4 : 2));
+      const manque = ws.reduce((a, w, j) => a + (fixe(j) ? 0 : Math.max(0, min[j] - w)), 0);
+      const reste = ws.reduce((a, w, j) => a + (fixe(j) ? 0 : Math.max(0, w - min[j])), 0);
+      if(manque > 0.01 && reste > 0.01){ const k = Math.min(1, manque / reste), q = Math.min(1, reste / manque);
+        ws = ws.map((w, j) => fixe(j) ? w : (w < min[j] ? w + (min[j] - w) * q : w - (w - min[j]) * k)); }
     }
-    const xs = cumul(x0, ws), Wt = ws.reduce((a, x) => a + x, 0), n = cols.length;
-    const stT = { f: F.light, sz: T.tete, lh: T.tete * 1.25 };
-    const bornes = (j) => [xs[j] + (j > 0 ? SYS.gout : SYS.pad), xs[j] + ws[j] - (j < n - 1 ? SYS.gout : SYS.pad)];
+    const xs = cumul(x0, ws), Wt = ws.reduce((a, x) => a + x, 0), XB = x0 - 2, WB = Wt + 2;
+    /* texte d'une cellule : à gauche à l'aplomb de la colonne (2 pt plus loin après la 1re), à droite 2 pt avant le bord de la colonne */
+    const bornes = (j) => [xs[j] + (j > 0 ? 2 : 0), xs[j] + ws[j] - 2];
     let tete = null;
     if(D ? D.tete : set.isHV !== false){
+      const stT = { f: F.regular, sz: T.tete, lh: T.lhT, c: C.B, cRep: REP_CLAIR };
       const cells = cols.map((c, j) => {
         let ms;
-        if(D) ms = morceauxTexte({ ts: [{ class: 'TextString', text: c.titre }] });
-        else if(c.type === 'flexColumn'){ const nm = String(c.name || ''); ms = [{ t: '‹ ' + (SG_DS_CHAMPS.colonnes[nm] || nm || 'Colonnes variables') + ' ›', rep: true }]; }
-        else ms = morceauxTexte({ ts: [{ class: 'TextString', text: c.isHC && c.customH != null && c.customH !== '' ? c.customH : c.name }] });
+        if(!D && c.type === 'flexColumn'){ const nm = String(c.name || ''); ms = [{ t: '‹ ' + (SG_DS_CHAMPS.colonnes[nm] || nm || 'Colonnes variables') + ' ›', rep: true }]; }
+        else ms = morceauxTexte({ ts: [{ class: 'TextString', text: titreDe(c) }] });
         const [a, z] = bornes(j), ha = c.ha || 'left';
         if(estVide(ms)) return { lignes: [], a, z, ha };
-        /* 3 pt de marge en plus : un titre qui remplirait toute sa colonne passe à la ligne (« 1er trimestre ») ; mot trop long :
-           corps réduit jusqu'à 6,5 pt, sinon titre sur une ligne, au corps normal, placé « en escalier » (ci-dessous) */
-        const dispo = z - a - 3;
-        let cp = composerAjuste(ms, stT, dispo, 6.5, { coupe: false, silence: true });
-        let deb = cp.lignes.some(l => l.w > dispo + 0.5);
+        /* passé à la ligne, puis corps réduit jusqu'à 6 pt ; un mot plus large que sa colonne même à 6 pt : titre sur une ligne, au corps normal, placé
+           « en escalier » (ci-dessous) — jamais coupé ; plus large que tout le tableau : coupé à la lettre (dernier recours, signalé) */
+        let cp = composerAjuste(ms, stT, z - a, 6, { coupe: false, silence: true });
+        let deb = cp.lignes.some(l => l.w > z - a + 0.5);
         if(deb) cp = { lignes: composer(ms, stT, 1e6), st: stT };
-        /* titre plus large que tout le tableau (mot démesuré) : l'escalier ne suffit plus — mot coupé à la lettre dans sa colonne
-           (dernier recours, signalé) */
-        if(deb && cp.lignes[0].w > Wt - 2 * SYS.pad){ cp = composerAjuste(ms, stT, dispo, 6.5); deb = false; }
-        /* composition silencieuse gardée telle quelle : ses repères tronqués sont signalés ici (agent 4) */
+        if(deb && cp.lignes[0].w > Wt - 4){ cp = composerAjuste(ms, stT, z - a, 6); deb = false; }
         else if(!deb) cp.lignes.forEach(l => l.j.forEach(k => { if(k.tronque) alerte('Mise en page : repère « ' + k.tronque + ' » tronqué en « ' + k.t + ' »'); }));
         return { lignes: cp.lignes, a, z, ha, deb };
       });
-      /* niveaux des lignes (0 = ligne du bas) : titres normaux alignés en bas ; titre plus large que sa colonne posé sur le
-         premier niveau où il ne touche aucun autre titre (3 pt d'écart) — rien ne se superpose, aucun mot n'est coupé */
+      /* niveaux des lignes de la bande (0 = ligne du bas) : titres alignés en bas ; titre plus large que sa colonne posé sur le premier niveau où il ne touche
+         aucun autre titre (3 pt d'écart), dans la largeur de la bande — rien ne se superpose, aucun mot n'est coupé */
       const occ = [], etendue = (c, ln) => c.ha === 'right' ? [c.z - ln.w, c.z] : (c.ha === 'center' ? [(c.a + c.z - ln.w) / 2, (c.a + c.z + ln.w) / 2] : [c.a, c.a + ln.w]);
-      const libre = (n, e) => !(occ[n] || []).some(q => e[0] < q[1] + 3 && e[1] > q[0] - 3);
-      const prendre = (n, e) => { (occ[n] = occ[n] || []).push(e); };
+      const libre = (k, e) => !(occ[k] || []).some(q => e[0] < q[1] + 3 && e[1] > q[0] - 3);
+      const prendre = (k, e) => { (occ[k] = occ[k] || []).push(e); };
       cells.forEach(c => { if(c.deb) return; const k = c.lignes.length; c.niv = c.lignes.map((ln, i) => { prendre(k - 1 - i, etendue(c, ln)); return k - 1 - i; }); });
-      /* un titre en escalier reste dans la largeur du tableau : aligné à droite dans une colonne étroite du bord gauche (« Numéro »
-         dans 5 mm), il est décalé vers la droite au lieu de déborder à gauche du tableau (et inversement au bord droit) */
-      const tg = x0 + SYS.pad, tdr = x0 + Wt - SYS.pad;
+      const tg = x0, tdr = x0 + Wt - 2;
       cells.forEach(c => { if(!c.deb) return;
-        const e0 = etendue(c, c.lignes[0]), dx = e0[0] < tg ? tg - e0[0] : (e0[1] > tdr ? tdr - e0[1] : 0);
-        c.a += dx; c.z += dx;
-        const e = etendue(c, c.lignes[0]); let n = 0; while(!libre(n, e)) n++; prendre(n, e); c.niv = [n]; });
-      const nmax = cells.reduce((m, c) => Math.max(m, (c.niv || []).reduce((a, x) => Math.max(a, x), 0)), 0);
-      const h = T.pas + nmax * stT.lh;
+        const e0 = etendue(c, c.lignes[0]), dx = e0[0] < tg ? tg - e0[0] : (e0[1] > tdr ? tdr - e0[1] : 0); c.a += dx; c.z += dx;
+        const e = etendue(c, c.lignes[0]); let k = 0; while(!libre(k, e)) k++; prendre(k, e); c.niv = [k]; });
+      const nmax = cells.reduce((m, c) => Math.max(m, (c.niv || []).reduce((a, x) => Math.max(a, x), 0)), 0), h = T.bande + nmax * T.lhT;
       tete = { h, avant: mmPt(b.mt), garder: true, entete: true,
         dessiner: (pg, y, info) => {
-          const bas = y - h;
-          cells.forEach(c => c.lignes.forEach((ln, i) => poser(pg, ln, c.a, c.z, bas + T.base + c.niv[i] * stT.lh, c.ha, info)));
-          filet(pg, x0, bas, x0 + Wt);
+          const bas = y - h; aplat(pg, XB, bas, WB, h, NUIT);
+          cells.forEach(c => c.lignes.forEach((ln, i) => poser(pg, ln, c.a, c.z, bas + T.baseT + c.niv[i] * T.lhT, c.ha, info)));
         } };
       G.out.push(tete);
     }
-    /* exemplaire avec données (B7) : une ligne par rangée du moteur, au pas du tableau (5 mm portrait, 4 mm paysage), filet 0,25 sous
-       chaque ligne ; emphase (Regular) selon le style de rangée du modèle (rowstyleset) ; total (« tt ») dans un cadre 0,25 comme les
-       totaux des contrats ; montants non nuls des colonnes de nombres en rouge Regular ; « space » = demi-ligne vide ; « fuse » = une
-       cellule sur toute la largeur. Ni lignes vides ni rangées « Total… » des propriétés : le moteur donne ses propres totaux */
+    /* exemplaire avec données (B7) : une rangée par ligne du moteur ; emphase (Bold) selon le style de rangée du modèle (rowstyleset) ; total (« tt ») sur la bande
+       bleu nuit ; « space » = demi-rangée vide ; « fuse » = une cellule sur toute la largeur ; un texte trop long déborde sur les cellules vides qui le suivent, sinon
+       passe à la ligne. Ni lignes vides ni rangées « Total… » des propriétés : le moteur donne ses propres totaux */
     if(J){
       const L = D ? tab(D.rows).filter(Boolean) : [];
-      const stL = { f: F.light, sz: T.taille, lh: T.taille * 1.25 }, stR = Object.assign({}, stL, { f: F.regular });
+      const stL = { f: F.light, sz: T.taille, lh: T.lh }, stB = Object.assign({}, stL, { f: F.bold }), stT = Object.assign({}, stB, { c: C.B });
       L.forEach((r, ri) => {
         const avant = (!tete && ri === 0) ? mmPt(b.mt) : 0;
         if(r.st === 'space'){ G.out.push({ h: T.pas / 2, avant, tete, espace: true, dessiner: () => {} }); return; }
-        const st = r.gras ? stR : stL, total = r.st === 'tt', V = tab(r.c);
-        /* un mot n'est jamais coupé à la lettre (« 38 », « FF10'584.24 » dans une colonne étroite) : corps réduit jusqu'à 6,5 pt dans sa
-           colonne, puis les gouttières de la colonne, et en dernier recours il dépasse de sa colonne du côté de son alignement */
-        const cellule = (t, a, z, A, Z, num) => {
-          const ms = [{ t, val: num }], tient = (L, w) => L.every(l => l.w <= w + 0.01), op = { coupe: false, silence: true };
+        const total = r.st === 'tt', st = total ? stT : (r.gras ? stB : stL), V = tab(r.c);
+        /* un mot n'est jamais coupé à la lettre (« 38 », « FF10'584.24 » dans une colonne étroite) : corps réduit jusqu'à 6,5 pt dans sa colonne, puis les
+           marges de la colonne, et en dernier recours il dépasse de sa colonne du côté de son alignement */
+        const cellule = (t, a, z, A, Z) => {
+          const ms = [{ t }], tient = (Lg, w) => Lg.every(l => l.w <= w + 0.01), op = { coupe: false, silence: true };
           let lg = composer(ms, st, z - a, op);
-          if(tient(lg, z - a)) return { lignes: lg, a, z };
-          lg = composerAjuste(ms, st, z - a, 6.5, op).lignes;
-          if(tient(lg, z - a)) return { lignes: lg, a, z };
+          if(tient(lg, z - a)) return { lignes: lg, st, a, z };
+          let cp = composerAjuste(ms, st, z - a, 6.5, op);
+          if(tient(cp.lignes, z - a)) return { lignes: cp.lignes, st: cp.st, a, z };
           lg = composer(ms, st, Z - A, op);
-          if(tient(lg, Z - A)) return { lignes: lg, a: A, z: Z };
-          return { lignes: composerAjuste(ms, st, Z - A, 6.5, op).lignes, a: A, z: Z };
+          if(tient(lg, Z - A)) return { lignes: lg, st, a: A, z: Z };
+          cp = composerAjuste(ms, st, Z - A, 6.5, op);
+          return { lignes: cp.lignes, st: cp.st, a: A, z: Z };
         };
-        const cs = (r.fuse ? [{ t: V[0], a: x0 + SYS.pad, z: x0 + Wt - SYS.pad, A: x0 + SYS.pad, Z: x0 + Wt - SYS.pad, ha: 'left', num: false }]
-          : cols.map((c, j) => { const [a, z] = bornes(j); return { t: V[j], a, z, A: xs[j] + (j > 0 ? 0.75 : SYS.pad), Z: xs[j] + ws[j] - (j < n - 1 ? 0.75 : SYS.pad), ha: c.ha || 'left', num: !!c.num }; }))
-          .map(c => { const t = prep(c.t == null ? '' : c.t); if(/\S/.test(t)) Object.assign(c, cellule(t, c.a, c.z, c.A, c.Z, c.num)); else c.lignes = []; return c; });
-        const nl = cs.reduce((m, c) => Math.max(m, c.lignes.length), 1), h = T.pas + (nl - 1) * st.lh;
+        const cs = r.fuse ? [{ t: prep(V[0] == null ? '' : V[0]), j: 0, ha: 'left', fuse: true }] : cols.map((c, j) => ({ t: prep(V[j] == null ? '' : V[j]), j, ha: c.ha || 'left' }));
+        cs.forEach(c => { c.vide = !/\S/.test(c.t); });
+        cs.forEach((c, i) => {
+          if(c.vide){ c.lignes = []; return; }
+          if(c.fuse){ Object.assign(c, cellule(c.t, xs[0], x0 + Wt - 2, xs[0], x0 + Wt - 2)); return; }
+          const j = c.j, [a, z0] = bornes(j);
+          let z = z0, k = j + 1;
+          if(c.ha === 'left' && largeur(c.t, st.f, st.sz) > z0 - a + 0.01){ while(k < n && cs[k] && cs[k].vide) k++; if(k > j + 1) z = xs[k - 1] + ws[k - 1] - 2; }
+          Object.assign(c, cellule(c.t, a, z, xs[j] + (j > 0 ? 0.75 : 0), z > z0 ? z : xs[j] + ws[j] - 0.75));
+        });
+        const nl = cs.reduce((m, c) => Math.max(m, c.lignes.length), 1), lhR = cs.reduce((m, c) => Math.max(m, c.st ? c.st.lh : 0), st.lh), h = T.pas + (nl - 1) * lhR;
         const suiv = L[ri + 1], garder = /^(th|ch|l[1-4])$/.test(r.st || '') || !!(suiv && suiv.st === 'tt');
+        const filetSous = !total && !!suiv && suiv.st !== 'tt' && suiv.st !== 'space';
         G.out.push({ h, avant, tete, garder,
           dessiner: (pg, y, info) => {
             const bas = y - h, b0 = y - (T.pas - T.base);
-            cs.forEach(c => c.lignes.forEach((ln, i) => poser(pg, ln, c.a, c.z, b0 - i * st.lh, c.ha, info)));
-            if(total) rect(pg, x0, bas, Wt, h, { bord: C.N }); else filet(pg, x0, bas, x0 + Wt);
+            if(total) aplat(pg, XB, bas, WB, h, NUIT);
+            cs.forEach(c => c.lignes.forEach((ln, i) => poser(pg, ln, c.a, c.z, b0 - i * (c.st ? c.st.lh : st.lh), c.ha, info)));
+            if(filetSous) aplat(pg, XB, bas - 0.25, WB, 0.5, FILN);
           } });
       });
       return;
     }
     for(let i = 0; i < SYS.lignesVides; i++){
       G.out.push({ h: T.pas, avant: (!tete && i === 0) ? mmPt(b.mt) : 0, tete,
-        dessiner: (pg, y) => filet(pg, x0, y - T.pas, x0 + Wt) });
+        dessiner: (pg, y) => aplat(pg, XB, y - T.pas - 0.25, WB, 0.5, FILN) });
     }
-    /* lignes de total : libellés « Total… » des propriétés du tableau (tableProperties), cadre 0,25 comme les totaux des contrats */
+    /* rangées de total : libellés « Total… » des propriétés du tableau (tableProperties), sur la bande bleu nuit */
     const tot = tab(b.tableProperties).filter(Boolean).slice().sort((p, q) => (+p.k || 0) - (+q.k || 0))
       .map(p => prep(p.v)).filter(v => /^tota(l|ux)\b/i.test(v));
-    const stTot = { f: F.regular, sz: T.taille, lh: T.taille * 1.25 };
+    const stTot = { f: F.bold, sz: T.taille, lh: T.lh, c: C.B };
     tot.forEach((lib, i) => {
-      const ln = composer([{ t: lib }], stTot, Wt - 2 * SYS.pad)[0];
-      G.out.push({ h: T.pas, avant: i === 0 ? T.pas / 2 : 0, tete,
+      const ln = composer([{ t: lib }], stTot, Wt - 4)[0];
+      G.out.push({ h: T.pas, avant: i === 0 ? T.pas / 2 : 2, tete,
         dessiner: (pg, y, info) => {
-          rect(pg, x0, y - T.pas, Wt, T.pas, { bord: C.N });
-          poser(pg, ln, x0 + SYS.pad, x0 + Wt - SYS.pad, y - T.pas + T.base, 'left', info);
+          aplat(pg, XB, y - T.pas, WB, T.pas, NUIT);
+          poser(pg, ln, xs[0], x0 + Wt - 2, y - T.pas + T.base, 'left', info);
         } });
     });
   };
@@ -1037,9 +1071,12 @@ async function sgDsPdf(R, rep, o){
   /* WrappingTextBand / TextBand : paragraphes (sauts de ligne conservés), filet de la bordure d'origine, titres de section */
   const bandeTexte = (b, G, t, ecart) => {
     const col = b.col || {}, st = styleDe(col.textFont), ha = col.ha || 'left';
-    const ml = retraitDe(b.ml), x0 = G.Z.x0 + ml, x1 = G.Z.x1, W = x1 - x0;
+    const ml = retraitDe(b.ml, G), x0 = G.Z.x0 + ml, x1 = G.Z.x1, W = x1 - x0;
     const bd = bordure(b.rs);
-    const pd = b.p || {}, pL = mmPt(pd.l), pR = mmPt(pd.r), pT = mmPt(pd.t), pB = mmPt(pd.b);
+    /* marges intérieures du modèle réduites dans la proportion de la page (G.k) ; la marge de droite ne laisse jamais moins que la largeur voulue par le modèle
+       (29.11.2026 : arrêté de compte, texte de 65 mm décalé de 25 mm) */
+    const pd = b.p || {}, kp = G.k || 1, pL = mmPt(pd.l) * kp, pT = mmPt(pd.t), pB = mmPt(pd.b);
+    const wVoulue = Math.max(0, ((G.Wmod || 0) - (+b.ml || 0) - (+pd.l || 0) - (+pd.r || 0)) * MM * kp), pR = wVoulue > 0 ? Math.max(0, Math.min(mmPt(pd.r) * kp, W - pL - wVoulue)) : mmPt(pd.r) * kp;
     const ms = morceauxTexte(t, G.env);
     const avant0 = mmPt(b.mt);
     if(estVide(ms)){
@@ -1114,7 +1151,7 @@ async function sgDsPdf(R, rep, o){
   const bandeImage = (b, G) => {
     const c = b.c || {}, f = String(c.f || ''), n = f.slice(f.lastIndexOf('|') + 1) || 'appUserSignature';
     const col = b.col || {}, st = styleDe(col.textFont);
-    const ml = retraitDe(b.ml), x0 = G.Z.x0 + ml, x1 = G.Z.x1;
+    const ml = retraitDe(b.ml, G), x0 = G.Z.x0 + ml, x1 = G.Z.x1;
     /* exemplaire avec données (B7) : signature enregistrée dessinée dans sa place de 10 mm, sinon place laissée libre (signature à
        la main) ; images fixes des anciens modèles (logos, fonds : c.n) jamais imprimées */
     if(G.env.job){
@@ -1148,9 +1185,14 @@ async function sgDsPdf(R, rep, o){
     const pg = (t && t.page) || { w: 210, l: 25, r: 15 };
     return (+pg.w || 210) - (+pg.l || 0) - (+pg.r || 0);
   };
-  const blocsSection = (s, ori, J) => {
-    const G = { Z: zoneDe(ori), ori, env: J ? { section: s, job: J } : { section: s }, out: [], Wmod: largeurModele(s) };
-    tab(s.bands).filter(b => b && !b.isH).slice().sort(so).forEach(b => {
+  const blocsSection = (s, ori, J, sauf) => {
+    /* zone des bandes : de la 2e colonne du pied (x 125.72) à la barre du numéro de page (largeur − 84.6), portrait et paysage (29.11.2026) */
+    const Z = Object.assign({}, zoneDe(ori), { x0: SYS.grille.xt, x1: PAP.format[ori].w - SYS.grille.dxd }); Z.l = Z.x1 - Z.x0;
+    const BS = tab(s.bands).filter(b => b && !b.isH && !(sauf && sauf.has(b))).slice().sort(so);
+    const mls = BS.filter(b => !(b.class === 'TextBand' && estAdresse(b)) && b.class !== 'PageBreakBand').map(b => +b.ml || 0).filter(v => v < 80);
+    const Wmod = largeurModele(s), G = { Z, ori, env: J ? { section: s, job: J } : { section: s }, out: [], Wmod, mlMin: mls.length ? Math.min.apply(null, mls) : 0,
+      k: Math.min(1, Z.l / Math.max(1, Wmod * MM)) };
+    BS.forEach(b => {
       try{
         if(b.class === 'GridBand') bandeGrille(b, G);
         else if(b.class === 'TableBand') bandeTableau(b, G);
@@ -1161,7 +1203,7 @@ async function sgDsPdf(R, rep, o){
           else bandeTexte(b, G, b.c, 0);
         }
         else if(b.class === 'LineBand'){
-          const x0 = G.Z.x0 + retraitDe(b.ml), x1 = G.Z.x1;
+          const x0 = G.Z.x0 + retraitDe(b.ml, G), x1 = G.Z.x1;
           G.out.push({ h: 1, avant: mmPt(b.mt), filet: true, dessiner: (pg, y) => filet(pg, x0, y - 0.5, x1) });
         }
         else if(b.class === 'PageBreakBand') G.out.push({ saut: true });
@@ -1303,7 +1345,7 @@ async function sgDsPdf(R, rep, o){
       C2.forEach((c, i) => { const v = cells[i]; if(!v) return; if(v.fond) cx.rect(c.x, y - h, c.w, h, { fond:v.fond }); if(v.t === '' || v.t == null) return;
         const f = v.f || F.light, x = c.a === 'd' ? c.x + c.w - 2 : c.x + 2; (Array.isArray(v.t) ? v.t : [v.t]).forEach((l, k) => cx.texte(P(l), x, y - 8.2 - k * PAS, { police:f, taille:T, couleur:v.coul || C.N, align:c.a === 'd' ? 'd' : 'g' })); });
       y -= h; cx.ligne(X0, y, X1, y); };
-    const rouge = (t, f) => ({ t, f:f || F.regular, coul:C.R });
+    const rouge = (t, f) => ({ t, f:f || F.regular, coul:C.N });   /* montants : noirs depuis le 29.11.2026 (« Noir, comme les autres ») */
     const nomE = (e, w) => lignesDe((e.rang ? e.rang + '. ' : '') + (e.prop ? '(+) ' : '') + e.nom, F.regular, w - 4, 2);
     if(D.nature) cx.texte(P(D.nature), X0, y, { police:F.regular, taille:T, couleur:C.G }); y -= 12;
     if(D.sous) cx.texte(P(D.sous), X0, y, { police:F.light, taille:T, couleur:C.G }); y -= 18;
@@ -1329,7 +1371,7 @@ async function sgDsPdf(R, rep, o){
         ligneT(cD, [{ t:'N°', f:F.regular }, { t:'Article', f:F.regular }, { t:'Quantité', f:F.regular }, { t:'Un.', f:F.regular }, ...E2.flatMap(() => [{ t:'Prix unit.', f:F.regular }, { t:'Montant', f:F.regular }])]); };
       const celTitre = (l) => [{ t:l.n, f:l.k === 'ch' ? F.bold : F.regular, coul:l.g ? C.G : C.N }, { t:lignesDe(l.x || '', l.k === 'ch' ? F.bold : F.regular, cL[1].w - 4, 2), f:l.k === 'ch' ? F.bold : F.regular, coul:l.g ? C.G : C.N }];
       const celArt = (l) => { const gr = !!l.g, ton = gr ? C.G : C.N; return [{ t:l.n, coul:ton }, { t:lignesDe(l.x || '', F.light, wD - 4, 2), coul:ton }, { t:l.q, coul:ton }, { t:l.u, coul:ton },
-        ...E2.flatMap((e, j) => { const v = l.c[i0 + j] || {}, fd = v.b ? JAUNE : null; return [{ t:v.p, coul:ton, fond:fd }, { t:v.m, f:gr || v.i ? F.light : F.regular, coul:gr ? C.G : v.i ? C.N : C.R, fond:fd }]; })]; };
+        ...E2.flatMap((e, j) => { const v = l.c[i0 + j] || {}, fd = v.b ? JAUNE : null; return [{ t:v.p, coul:ton, fond:fd }, { t:v.m, f:gr || v.i ? F.light : F.regular, coul:gr ? C.G : C.N, fond:fd }]; })]; };
       titre('Détail des articles' + suite); teteD();
       LG.forEach((l, n) => {
         if(l.k === 'ch' || l.k === 'ti'){
@@ -1551,19 +1593,28 @@ async function sgDsPdf(R, rep, o){
     if(G.filtre) cx.couper(P(G.filtre), F.light, 8, X1 - X0).forEach(l => { yb = k++ ? yb + 12 : y1; cx.texte(l, X0, T(yb), { police:F.light, taille:8, couleur:GRISc }); });
     const yN = k ? yb + 15 : yb + ECART; bar(yN, 0.75, C.N);   /* rien sous le titre (désignation retirée) : filet à ECART sous sa ligne de base */   /* numéro, titre, ligne d'information et ce filet en noir (Paulo, 10.11.2026 : « texte en noir, ligne aussi » ; avant : bleu nuit) */
     /* rubriques : dans une rubrique, 1re ligne de base au filet + 16, interligne 12, filet suivant à la dernière ligne + 10 */
-    const RUB = Array.from(G.rub || []).filter(r => r && (String(r.nom || '').trim() || String(r.adr || '').trim()));
+    const RUB = Array.from(G.rub || []).filter(r => r && (String(r.nom || '').trim() || String(r.adr || '').trim() || (r.ms && !estVide(r.ms))));
     /* rubriques remontées sous le filet du titre, au même espace (Paulo, 10.11.2026 : « déplacer le bloc en laissant un espace x comme avant » ; avant : y 350 au plus tôt,
        paysage 300) : du bas du filet (0,75 pt) au premier filet des rubriques = ECART, l'espace entre le filet de tête et le numéro */
     /* sans filet au-dessus de la première rubrique (« supprimer ») : du bas du filet du titre au HAUT du texte de la première rubrique = ECART (Paulo, 10.11.2026 :
        « espace x ») ; sa 1re ligne (nom ou adresse, corps 9) a sa ligne de base à yR0 + 16 */
     const yR0 = yN + 0.75 + ECART + HC * 9 - 16; let yr = yR0;
     /* filets gris ENTRE les rubriques seulement : plus de filet au-dessus de la première ni sous la dernière (Paulo, 10.11.2026 : « supprimer ») ; places inchangées */
-    RUB.forEach((r, ir) => { const b = yr + 16, LL = cx.couper(cx.maj(P(r.lib || '')), F.regular, 7.5, XV - X0 - 8);
-      const LV = [].concat(String(r.nom || '').trim() ? equi(P(r.nom), F.regular, 9, WV).map(l => ({ l, f:F.regular })) : [],
-        String(r.adr || '').trim() ? cx.couper(P(r.adr), F.light, 9, WV).map(l => ({ l, f:F.light })) : []);
-      LL.forEach((l, i) => cx.texte(l, X0, T(b + i * 12), { police:F.regular, taille:7.5 }));
-      LV.forEach((x, i) => cx.texte(x.l, XV, T(b + i * 12), { police:x.f, taille:9 }));
-      yr = b + (Math.max(1, LL.length, LV.length) - 1) * 12 + 10; if(ir < RUB.length - 1) bar(yr, 0.5, FILc, X0, XR1); });
+    /* r.ms (listes et rapports des Documents Substances, 29.11.2026) : morceaux du champ — repères en italique gris, 1er paragraphe en Regular, suite en Light.
+       Rubriques trop nombreuses pour la page (sans signatures) : version serrée, puis très serrée (corps et écarts réduits), plutôt que de descendre sur le pied */
+    const DENS = [{ a: 16, l: 12, g: 10, zl: 7.5, zv: 9 }, { a: 13, l: 10, g: 7, zl: 7, zv: 8 }, { a: 11, l: 8.5, g: 5, zl: 6.5, zv: 7 }];
+    const mise = (d) => RUB.map(r => { const LL = cx.couper(cx.maj(P(r.lib || '')), F.regular, d.zl, XV - X0 - 8);
+      const LV = r.ms ? paragraphes(r.ms).reduce((a, p, k) => estVide(p) ? a : a.concat(composer(p, { f: k ? F.light : F.regular, sz: d.zv, lh: d.l }, WV).map(ln => ({ ln }))), [])
+        : [].concat(String(r.nom || '').trim() ? equi(P(r.nom), F.regular, d.zv, WV).map(l => ({ l, f:F.regular })) : [],
+          String(r.adr || '').trim() ? cx.couper(P(r.adr), F.light, d.zv, WV).map(l => ({ l, f:F.light })) : []);
+      return { LL, LV, n: Math.max(1, LL.length, LV.length) }; });
+    const hRub = (M, d) => M.reduce((a, x) => a + d.a + (x.n - 1) * d.l + d.g, 0);
+    let dR = DENS[0], MR = mise(dR);
+    if(!Array.from(G.sig || []).length) for(let i = 1; i < DENS.length && yR0 + hRub(MR, dR) > BAS; i++){ dR = DENS[i]; MR = mise(dR); }
+    RUB.forEach((r, ir) => { const x = MR[ir], b = yr + dR.a;
+      x.LL.forEach((l, i) => cx.texte(l, X0, T(b + i * dR.l), { police:F.regular, taille:dR.zl }));
+      x.LV.forEach((v, i) => v.ln ? poser(cx.page, v.ln, XV, XV + WV, T(b + i * dR.l), 'left', { n: 1, tot: 1 }) : cx.texte(v.l, XV, T(b + i * dR.l), { police:v.f, taille:dR.zv }));
+      yr = b + (x.n - 1) * dR.l + dR.g; if(ir < RUB.length - 1) bar(yr, 0.5, FILc, X0, XR1); });
     if(yr > BAS) alerte('Page de garde : rubriques trop longues, elles descendent sur le pied de page');
     /* signatures : filet noir 0,75 pt, libellé, « Lieu, date » et « Signature » sous des filets de 0,5 pt. Portrait : A de x 124.4 à 296, B de x 312 à 485.5 (colonnes de
        l'ancienne page de garde du devis général), à y 610 (plus bas si les rubriques l'exigent).
@@ -2234,6 +2285,55 @@ async function sgDsPdf(R, rep, o){
       SG.forEach((t, i) => { const x = X0 + i * (w + g); cx.texte(t + ' :', x, T(y), { police:F.light, taille:8 }); points(y + 40, x, x + w); }); y += 46; }
   };
 
+  /* ── Page de garde des listes et rapports (29.11.2026, Paulo : « Oui, comme les autres » — comme le devis général, les listes du contrôle des coûts et le rapport
+     d'heures) : page de garde éditoriale (gardeEdito) avec le titre du document en grand et, en rubriques, les champs des grilles libellé / valeur qui précèdent le
+     premier tableau de la première section (Affaire, Date, Filtre, Maître d'ouvrage…) ; ces grilles et la grille de titre (titre du document et date, déjà dans
+     l'en-tête) ne sont plus répétées au-dessus du tableau. Types de documents « listes et rapports » (LISTE_GARDE) ; jamais pour une lettre (adresse), une pièce
+     signée (image de signature), un contrat, un bon, un procès-verbal. Exemplaire avec données (B7) : numéro et désignation de l'affaire (sous-titre de l'en-tête). ── */
+  const LISTE_GARDE = /^(?:bankList|contactList|contactOwnerSheet|expensesReport|management[A-Za-z]+|projectList|staffList|time[A-Za-z]+|costControl(?:AwardList|Desc|EntrepreneurSummary|Estimate|GuaranteeList|Honorar|MutationsList|Overview|PaymentList)|costEstimate(?:Desc|Estimate|Honorar)|costPlanningDocument|devisPriceComparisonDesc|devisTendererList|project(?:MeetingItems|MemberList|PlanList|PlanRecipientList|PlanVersionList|PlanningAnalyzeProfitReport|ProjectCost|ProjectCostSummary|TaskList|TendererList|TimeLog|TimeLogStaff|TimeLogSummary))$/;
+  const gardeListe = (secs, J) => {
+    if(!LISTE_GARDE.test(String(o.type || '')) || !secs.length) return null;
+    const bandes = s => tab(s && s.bands).filter(b => b && !b.isH).slice().sort(so);
+    const toutes = secs.reduce((a, s) => a.concat(bandes(s)), []);
+    if(!toutes.some(b => b.class === 'TableBand')) return null;
+    if(toutes.some(b => b.class === 'TextBand' && b.c && (b.c.class === 'Image' || estAdresse(b)))) return null;
+    const s0 = secs[0], env = J ? { section: s0, job: J } : { section: s0 }, sauf = new Set(), rub = [];
+    let titreMs = null; const extra = [];
+    /* cellule qui ne contient que la date du document (déjà dans l'en-tête du papier) */
+    const seuleDate = x => { const ts = tab(x && x.ts).filter(Boolean), f = ts.filter(t => t.class === 'TextField'), n = f.length === 1 ? String(f[0].f || '') : '';
+      return f.length === 1 && /^(date|reportDate)$/.test(n.slice(n.lastIndexOf('|') + 1)) && ts.every(t => t.class === 'TextField' || !/\S/.test(t.text || '')); };
+    for(const b of bandes(s0)){
+      /* valeur posée sous son libellé dans un bloc de texte à part (liste des notes de frais : « Total remboursable ») : reprise dans la rubrique */
+      if(b.class === 'TextBand' && rub.length && !rub[rub.length - 1].ms.length && b.c && b.c.class !== 'Image' && !estAdresse(b)){
+        const ms = morceauxTexte(b.c, env); if(!estVide(ms)){ ms.forEach(m => rub[rub.length - 1].ms.push(m)); sauf.add(b); continue; } }
+      if(b.class !== 'GridBand') break;
+      const cols = tab(b.cols).filter(Boolean), rows = tab(b.rows).filter(Boolean).slice().sort(so); if(!cols.length) break;
+      const niv = styleDe(cols[0].textFont).niv || '';
+      if(niv === 'chapitre' || niv === 'grand'){ if(titreMs || rows.length !== 1) break; const dd = tab(rows[0].data); titreMs = morceauxTexte(dd[0], env);
+        /* autres cellules de la grille de titre (période, année, mois de référence, n°…) : sous le titre ; la date seule ne l'est pas */
+        dd.slice(1).forEach(x => { if(seuleDate(x)) return; const ms = morceauxTexte(x, env); if(!estVide(ms)) extra.push(ms.map(m => m.t).join('').replace(/\s+/g, ' ').trim()); });
+        sauf.add(b); continue; }
+      if(!ETIQ.has(String(cols[0].textFont || ''))) break;
+      /* libellé vide : la valeur continue la rubrique de la même colonne de libellés (« Responsable » puis son courriel sur la ligne suivante) */
+      const suite = {};
+      rows.forEach(r => { const d = tab(r.data); let cur = null;
+        cols.forEach((c, j) => { const ms = morceauxTexte(d[j], env);
+          if(ETIQ.has(String(c.textFont || ''))){ const lib = ms.map(m => m.t).join('').trim(); if(lib){ cur = { lib, ms: [] }; rub.push(cur); suite[j] = cur; } else cur = suite[j] || null; return; }
+          if(cur && !estVide(ms)){ if(cur.ms.length) cur.ms.push({ t: '\n' }); ms.forEach(m => cur.ms.push(m)); } }); });
+      sauf.add(b);
+    }
+    /* page de garde du modèle lui-même (section « Page de garde » sans tableau) qui ne se laisse pas réduire à des rubriques (blocs de texte, signatures :
+       devis général) : elle reste la première page, à la nouvelle mise en page — pas de seconde page de garde */
+    if(!bandes(s0).some(b => b.class === 'TableBand') && bandes(s0).some(b => !sauf.has(b))) return null;
+    /* titre : celui du document ; ce qui le suit dans la grille de titre (« Liste des banques ‹ Entité › ») passe sous le titre */
+    const tt = titreBrut, plein = titreMs ? titreMs.map(m => m.t).join('').replace(/\s+/g, ' ').trim() : '';
+    const reste = plein && plein.toLowerCase().indexOf(tt.toLowerCase()) === 0 ? plein.slice(tt.length).trim() : (plein && plein !== tt ? plein : '');
+    const sous = [reste].concat(extra).filter(Boolean).join(' · ');
+    /* exemplaire d'une affaire : son numéro en grand (comme le devis et les listes du contrôle des coûts ; la désignation reste dans la rubrique « Affaire ») */
+    let num = '';
+    if(J && J.sousTitre){ const st0 = String(J.sousTitre), i = st0.indexOf(' - '); num = i > 0 ? st0.slice(0, i) : st0; }
+    return { sauf, ori: orienter(s0), G: { edito: true, statut: '', num, titre: maj(tt), sous, info: '', filtre: '', marge: '', rub: rub.filter(r => r.ms.length), sig: [] } };
+  };
   const contenu = (cx) => {
     if(o.pvmo){ contenuPvMo(cx); return; }   /* PV MO (piste PV, 15.11.2026) */
     if(o.preadj){ contenuPreadj(cx); return; }   /* procès-verbal de préadjudication (15.11.2026) */
@@ -2267,12 +2367,15 @@ async function sgDsPdf(R, rep, o){
         ligneDate = maj(o.lieu || PAP.lieu) + ' - ' + dateFR(J.date || o.date);
         cx.job = ji; cx.debutJob = cx.pages.length;
       }
-      const sections = secs.map(s => { const ori = orienter(s); return { ori, blocs: blocsSection(s, ori, J) }; });
+      const GL = gardeListe(secs, J);
+      const sections = secs.map((s, si) => { const ori = orienter(s); return { ori, blocs: blocsSection(s, ori, J, si === 0 && GL ? GL.sauf : null) }; });
       if(!sections.length) sections.push({ ori: 'portrait', blocs: [] });
       const pages = paginer(sections);
+      /* page de garde (listes et rapports) : comptée, sans numéro, logo noir ; le tableau suit sur les pages suivantes */
+      if(GL){ cx.nouvellePage(GL.ori); cx.pages[cx.pages.length - 1].nonum = true; gardeEdito(cx, GL.G, GL.ori); }
       pages.forEach((p, i) => {
         cx.nouvellePage(p.ori);
-        const info = { n: i + 1, tot: pages.length };
+        const info = { n: i + 1 + (GL ? 1 : 0), tot: pages.length + (GL ? 1 : 0) };
         p.items.forEach(it => { try{ it.b.dessiner(cx.page, it.y, info); }catch(e){ alerte('Dessin : ' + (e && e.message || e)); } });
       });
     });

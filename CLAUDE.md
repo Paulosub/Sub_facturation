@@ -1298,6 +1298,26 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   `OFFRE_TMPL` ou `FA_TMPL` changent dans Facturation.html, revérifier le papier (logo et pied repris des gabarits). Non traités (question posée
   à Paulo) : les ~350 formulaires d'impression des autres rubriques de Bibliothèque (collection `modele`). Copie d'avant :
   `subgestion3/_backup_20261025_1745_avant_documents_substances/`, `SUBGestion3_backup_20261025_1745_avant_documents_substances.html`.
+  **Au graphisme des autres documents de l'app (29.11.2026, Paulo, sur « Affaires - Phases » : « corrige et adapte l'ensemble des documents comme les autres
+  documents pour devis, et autres » ; à ses questions : « Oui, comme les autres » pour une page de garde, « Noir, comme les autres » pour les montants)** —
+  `sgDsPdf` partie B (`sg3_docsub.js`), donc les 163 documents types ET les impressions avec données du bloc 31 (lettres et documents du contrôle des coûts encore
+  dessinés par lui, appels d'offres, document des estimations, formulaires de la Bibliothèque, documents de la coquille). Grille du pied (`SYS.grille`) : numéros
+  (N°, CFC, chapitres « n | TITRE ») dans la marge à x 85.04, textes, grilles et tableaux dès x 125.72, valeurs des grilles libellé / valeur (libellé `textBold` /
+  `smallBold`) à x 222.98, bord droit sur la barre du numéro de page (largeur − 84.6), portrait et paysage ; colonnes fixes des modèles réduites dans la proportion
+  de la page (`G.k`, colonnes de 15 mm et moins gardées) ; retrait d'une bande compté depuis la bande la moins décalée de sa section (`G.mlMin`), 20 mm et plus →
+  x 222.98 ; marge droite d'un texte réduite sans descendre sous la largeur voulue par le modèle ; adresse toujours à x 368.6. Tableaux « Bleu nuit » (`SYS.nuit`,
+  mesures du livret du devis général) : titres Regular 8 blancs sur une bande bleu nuit (passés à la ligne, corps réduit jusqu'à 6 pt, sinon « en escalier »),
+  rangées de 15 pt en Light 8 (emphase en Bold), filet gris 0,5 pt, total sur une bande bleu nuit (Bold blanc), 1re colonne « N° / CFC / Position » dans la marge
+  (`NUM_COL`), texte trop long qui déborde sur les cellules vides suivantes ; 3 lignes vides et « Total… » des propriétés pour un document type. Montants en noir
+  (plus de rouge `C.R`, aussi dans le tableau comparatif du bloc 42). Page de garde des listes et rapports (`gardeListe`, types `LISTE_GARDE` ; jamais pour une
+  lettre, une pièce signée, un contrat, un bon, un PV) = `gardeEdito` : titre du document en grand ; dessous, ce qui le suit dans la grille de titre et les autres
+  cellules de celle-ci (période, année, mois de référence… ; la date seule, déjà dans l'en-tête, non) ; rubriques = grilles libellé / valeur qui précèdent le
+  premier tableau de la première section (libellé vide = suite de la rubrique au-dessus ; valeur posée dans un bloc de texte à part reprise ; repères en italique
+  gris, `r.ms`) ; numéro de l'affaire en grand pour un exemplaire avec données ; page comptée sans numéro, logo noir ; trop de rubriques → version serrée
+  (`DENS`) ; modèle qui a sa propre page de garde non réductible à des rubriques (devis général) : pas de seconde page de garde. Vérifié au banc : 163 documents,
+  0 erreur, 377 pages (282 avant), 8 alertes (18 avant), texte identique (seule la date en double de la grille de titre disparaît) ; essayé avec les données de
+  99TST (document d'une estimation : page de garde et 12 pages de tableaux) ; balayage des écrans, `nas/nettoyer.py`, `sonde_chrome.sh`. Copie d'avant :
+  `subgestion3/_backup_20261129_2055_avant_documents_substances_graphisme/`, `SUBGestion3_backup_20261129_2055_avant_documents_substances_graphisme.html`.
 - **Impressions au papier des contrats (30.10.2026, bloc 31, `subgestion3/sg3_impressions.js`, concaténé après `sg3_docsub.js`)** — demande de
   Paulo : « lors de l'impression du document conserver les couleurs des contrats, etc., de l'ensemble des écritures » ; choix « Papier des contrats
   partout » : tout document imprimé depuis l'app sort avec les données réelles, au graphisme des contrats (en-tête, pied, logo noir puis gris, noir des
@@ -1307,7 +1327,7 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   met en forme dans l'app toutes les valeurs (svFmtVal, cellules comme svDpCell, colonnes svDpCols, styles de rangée du modèle) et `sgDsPdf`
   (bloc 30, option `o.jobs`) dessine le PDF : champs remplis (vides = rien), tableaux de données au pas 5 mm / 4 mm (filet sous chaque ligne,
   « tt » encadré, Regular selon le style de rangée, nombres sans alignement donné à droite, un mot jamais coupé à la lettre : corps réduit à 6,5 pt
-  puis gouttières), montants non nuls (deux décimales, colonnes de nombres ou alignées à droite, valeurs des champs) en rouge #E2001A Regular ;
+  puis gouttières), montants non nuls (deux décimales, colonnes de nombres ou alignées à droite, valeurs des champs) en rouge #E2001A Regular (en noir depuis le 29.11.2026, voir Documents Substances) ;
   en-tête TITRE / « <n°> - <affaire> » / « CULLY - date » ; un exemplaire par job (lettres) : logo noir sur sa 1re page, numérotation propre ;
   signature enregistrée dessinée, images fixes des modèles jamais. `ch03bView` montre ce PDF (cadre sans `sandbox`, zoom masqué ; Imprimer,
   PDF, Partager, « Modifier les textes… » inchangés) ; `ch03aApi('/api/pdf')` rend ce PDF pour tout HTML repéré (Sauvegarder et ouvrir,

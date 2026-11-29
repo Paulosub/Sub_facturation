@@ -289,6 +289,10 @@ if(typeof SG_DOM!=='undefined'&&typeof svDpHTML==='function'&&typeof sgDsPdf==='
      _bold + _line → total encadré ; numéro de page, titre et date du formulaire laissés au papier ; traits, rectangles, images et fonds
      jamais. Orientation : celle de la 1re page du formulaire. Garde l'ancien rendu : page QR jointe (o.extra), formulaire introuvable. */
   const SGIMP_TPL_NON=/^(pageNumber|documentTitle|date|printDate)$/;
+  /* cases d'une ligne : largeurs du formulaire ; la dernière prend le reste, sauf si les autres occupent déjà plus de 120 mm — toutes gardent alors leur
+         largeur et sont réduites ensemble (29.11.2026 : une dernière case écrasée écrivait son texte lettre par lettre) */
+  const sgImpTplCols=tx=>{ const ws=tx.map(z=>Math.min(80,Math.max(12,z.l*25.4/72||45))), autres=ws.slice(0,-1).reduce((a,b)=>a+b,0);
+    return tx.map((z,j)=>j<tx.length-1||autres>120?{pw:ws[j],isAE:false,ha:'left'}:{pw:1,isAE:true,ha:'left'}); };
   const sgImpTplBlocs=(pg,o,ctx,B,avecTables)=>{ const L=[], P=(pg&&pg.elements)||[];
     const princ=P.filter(e=>e.t==='tableau'&&!/TableHeader$/.test(e.champ||'')).sort((a,b)=>b.h-a.h)[0];
     /* texte visible d'une case : les lignes qui tiennent dans sa hauteur (interligne 1,2 ; la case du formulaire coupe le reste) ; ordre de
@@ -306,12 +310,60 @@ if(typeof SG_DOM!=='undefined'&&typeof svDpHTML==='function'&&typeof sgDsPdf==='
       const tx=ln.filter(z=>z.t);
       if(tx.length===1) B.push({k:'texte',t:tx[0].t,gras:tx[0].gras,ha:'left'});
       /* ligne de plusieurs cases : largeurs des cases du formulaire (la dernière prend le reste) */
-      else if(tx.length>1) B.push({k:'grille',fusion:true,rangees:!tx[0].lab,cols:tx.map((z,j)=>j<tx.length-1?{pw:Math.min(80,Math.max(20,z.l*25.4/72||45)),isAE:false,ha:'left'}:{pw:1,isAE:true,ha:'left'}),rows:[tx.map(z=>z.t)]});
+      else if(tx.length>1) B.push({k:'grille',fusion:true,rangees:!tx[0].lab,cols:sgImpTplCols(tx),rows:[tx.map(z=>z.t)]});
       ln.filter(z=>z.flow).forEach(()=>String(o.flow.text||'').split('\n').forEach(l=>{ const g=l[0]==='£', t=(g?l.slice(1):l).trim(); if(t) B.push({k:'texte',t,gras:g,ha:'left'}); }));
       ln.filter(z=>z.tab).forEach(z=>{ const T=z.princ?{cols:o.cols||[],rows:o.rows||[]}:(o.tables||{})[z.tab.champ]; if(!T||!(T.cols||[]).length) return;
         const cols=T.cols.map((c,j)=>{ const t=sgImpTxt(c.t); return {id:j,titre:t,ha:c.r?'right':c.c?'center':'left',pw:+c.w||1,isAE:true,num:!!c.r&&!SGIMP_HEURES.test(t)}; });
         B.push({k:'tableau',tete:!(z.princ&&o.noHeader),cols,rows:(T.rows||[]).map(r=>{ const st=cols.every((c,j)=>!sgImpTxt(r[j]).trim())?'space':r._bold&&r._line?'tt':r._bold?'l1':'tr';   /* ligne vide : espace sans filet */
           return {st,gras:!!r._bold,fuse:false,c:cols.map((c,j)=>sgImpTxt(r[j]))}; })}); }); } };
+  /* ── Aperçu d'un formulaire de la Bibliothèque au graphisme des documents (29.11.2026, Paulo : « modifier les documents avec même graphisme que les
+     autres ») : le formulaire est lu comme à l'impression (étape 3 : textes fixes et champs dans l'ordre de lecture, ceux d'une même ligne en grille,
+     tableaux à leur place, page de garde en tête, traits / images / fonds jamais) mais sans données — chaque champ devient un repère « ‹ libellé › »
+     (libellé du champ dans le formulaire), chaque tableau une bande bleu nuit à son nom et 3 lignes vides ; PDF par sgDsPdf (papier, grille du pied,
+     tableaux bleu nuit). SGIMP.tplApercu(md) → octets (cache par modèle et par version). ── */
+  const SGIMP_TAB_LIB=[[/address/i,'Adresses'],[/member|intervenant/i,'Intervenants'],[/condition/i,'Conditions'],[/payment|paiement/i,'Paiements'],[/time|heure/i,'Heures'],
+    [/expense|cost|frais/i,'Frais'],[/plan/i,'Plans'],[/position|item|article/i,'Positions'],[/staff|collab/i,'Collaborateurs'],[/invoice|factur/i,'Factures'],[/contract|contrat/i,'Contrats']];
+  const sgImpTabLib=(e,F)=>{ const t=String((e.texte||'').split('\n')[0]||'').trim(); if(t&&/\s|[À-ÿ]/.test(t)) return t;
+    const l=F&&F[e.champ]&&F[e.champ].label; if(l&&/\s|[À-ÿ]/.test(l)) return l; const r=SGIMP_TAB_LIB.find(x=>x[0].test(e.champ||'')); return r?r[1]:'Tableau'; };
+  const sgImpTplApercuBlocs=(pg,B)=>{ const L=[], P=(pg&&pg.elements)||[], F=typeof tplFields==='function'?tplFields():{};
+    const vis=(t,e)=>{ t=String(t==null?'':t); if(!(+e.h>0)) return t.trim(); const n=Math.max(1,Math.floor((+e.h+0.5)/((+e.taille||9)*1.2))); return t.split('\n').slice(0,n).join('\n').trim(); };
+    P.forEach(e=>{ const y=+e.y||0, x=e.alignement==='droite'?(+e.x||0)+(+e.l||0):e.alignement==='centre'?(+e.x||0)+(+e.l||0)/2:(+e.x||0);
+      if(e.t==='texte'){ const t=vis(e.texte,e); if(t) L.push({y,x,l:+e.l||0,t,gras:!!e.gras,lab:true}); }
+      else if(e.t==='champ'){ const f=e.champ||''; if(SGIMP_TPL_NON.test(f)) return;
+        const lib=String((e.texte||'').split('\n')[0]||'').trim()||(F[f]&&F[f].label)||f; if(lib) L.push({y,x,l:+e.l||0,rep:lib,gras:!!e.gras}); }
+      else if(e.t==='tableau'&&!/TableHeader$/.test(e.champ||'')) L.push({y,x,tab:sgImpTabLib(e,F)}); });
+    L.sort((a,b)=>a.y-b.y||a.x-b.x);
+    for(let i=0;i<L.length;){ const y0=L[i].y, ln=[]; while(i<L.length&&L[i].y-y0<=4) ln.push(L[i++]);
+      const tx=ln.filter(z=>z.t!=null||z.rep!=null);
+      if(tx.length===1) B.push({k:'texte',c:tx[0],gras:tx[0].gras});
+      else if(tx.length>1) B.push({k:'grille',lab:!!tx[0].lab,cols:sgImpTplCols(tx),rows:[tx]});
+      ln.filter(z=>z.tab).forEach(z=>B.push({k:'tableau',lib:z.tab})); } };
+  const SGIMP_APERCUS=new Map();
+  const sgImpTplApercu=async md=>{ const Ls=md&&md.langues||{}, Lg=Ls.fr||Object.values(Ls)[0]||{}, P=Lg.pages||{}, p1=P.page1||P.pageN||Object.values(P)[0];
+    if(!p1) throw new Error('Ce modèle n’a pas de page.');
+    const cle=(typeof tplKey==='function'?tplKey(md):md.nom)+'|'+String(md.modifie||md.MODIFIE||'')+'|'+JSON.stringify(Ls).length+'|'+today();
+    if(SGIMP_APERCUS.has(cle)) return SGIMP_APERCUS.get(cle);
+    const titre=String((typeof tplLabel==='function'?tplLabel(md):'')||md.nom||'Document'), B=[];
+    if(P.cover){ sgImpTplApercuBlocs(P.cover,B); if(B.length) B.push({k:'saut'}); }
+    B.push({k:'titre',t:titre}); sgImpTplApercuBlocs(p1,B);
+    /* bandes du modèle synthétique : textes fixes en TextString, champs en repères (TextField au libellé donné), lignes de même forme réunies en une grille */
+    const NOIR=-16777216, ts=c=>c.rep!=null?[{class:'TextField',f:'sgapercu|'+c.rep,s:'standard',lib:c.rep}]:[{class:'TextString',text:String(c.t)}], bands=[]; let so=0;
+    const G=[]; B.forEach(b=>{ const p=G[G.length-1]; if(b.k==='grille'&&p&&p.k==='grille'&&p.cols.length===b.cols.length&&p.lab===b.lab){ p.rows.push(b.rows[0]); return; } G.push(b.k==='grille'?Object.assign({},b,{rows:b.rows.slice()}):b); });
+    G.forEach((b,i)=>{ const z={sortOrder:so++,name:'a'+i};
+      if(b.k==='titre') bands.push(Object.assign(z,{class:'TextBand',c:{class:'Text',ts:[{class:'TextString',text:b.t}]},col:{textFont:'title'},rs:{b:'b',bc:NOIR},mt:i?5:0}));
+      else if(b.k==='texte') bands.push(Object.assign(z,{class:'WrappingTextBand',text:{ts:ts(b.c)},col:{textFont:b.gras?'textBold':'text',ha:'left'},mt:2,rowSpace:1}));
+      else if(b.k==='saut') bands.push(Object.assign(z,{class:'PageBreakBand'}));
+      else if(b.k==='grille') bands.push(Object.assign(z,{class:'GridBand',mt:3,cols:b.cols.map((c,j)=>Object.assign({},c,{textFont:j===0&&b.lab&&b.cols.length>1?'textBold':'text'})),
+        rows:b.rows.map((r,k)=>({sortOrder:k,data:r.map(c=>({class:'Text',ts:ts(c)}))}))}));
+      else if(b.k==='tableau') bands.push(Object.assign(z,{class:'TableBand',mt:3,tableProperties:[],tableSettings:[{isHV:true,columns:[{name:b.lib,type:'flexColumn',pw:1,isAE:true,sortOrder:0}]}]})); });
+    const page=p1.orientation==='paysage'?{w:297,h:210,t:20,r:15,b:20,l:15}:{w:210,h:297,t:25,r:15,b:20,l:25};
+    const rep={reportTitle:titre,pageTemplates:[{id:'SG',page}],sections:[{isVisible:true,pageTemplateId:'SG',bands}]};
+    const {w,R,fn}=await SGDS.ressources(), j=new w.Array(), auj=new Date();
+    const o=w.JSON.parse(JSON.stringify({titre,type:'',jeu:'',description:titre})); o.date=new w.Date(auj.getFullYear(),auj.getMonth(),auj.getDate()); o.journal=j;
+    const b=new Uint8Array(await fn(R,w.JSON.parse(JSON.stringify(rep)),o)); if(j.length) console.info('Aperçu « '+titre+' » :',Array.from(j));
+    if(SGIMP_APERCUS.size>=60) SGIMP_APERCUS.delete(SGIMP_APERCUS.keys().next().value);
+    SGIMP_APERCUS.set(cle,b); return b; };
+  SGIMP.tplApercu=sgImpTplApercu;
   if(typeof tplPrint==='function'){ const tplPrint0=tplPrint;
     tplPrint=function(o){ o=o||{}; if(o.extra) return tplPrint0(o);
       const md=o.md||tplFind(o.cat||'projectTemplates',o.type,o.project); if(!md) return tplPrint0(o);

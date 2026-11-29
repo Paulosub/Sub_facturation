@@ -3011,6 +3011,21 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   garde les quatre colonnes. Vérifié hors de l'aperçu : les sept écrans, recherche, groupes, pages, nouveau groupe par copie, libellé modifié, suppression (base du
   banc remise en état), profil en lecture seule, cinq visuels, balayage des 120 écrans, `nas/nettoyer.py`, `sonde_chrome.sh`. Copie d'avant :
   `subgestion3/_backup_20261115_1828_avant_bibliotheque_modeles/`.
+  **Documents des modèles au graphisme des autres documents (29.11.2026, Paulo, Documents types · Projets types · Profils d'équipe · Horaires types · Notes de
+  frais types entourés : « modifier les documents avec même graphisme que les autres »)** — Bibliothèque ▸ modèles d'impression (`sgbm`, `sg3_ecrans.js`) : un choix
+  **« Document »** (d'office, en tête de la ligne des pages) montre le formulaire tel que l'app l'imprime — `SGIMP.tplApercu(md)` (`sg3_impressions.js`) : formulaire
+  lu comme à l'impression (étape 3 du bloc 31 : textes fixes et champs dans l'ordre de lecture, une ligne de plusieurs cases en grille, tableaux à leur place,
+  page de garde du formulaire en tête, traits / images / fonds jamais) mais sans données — chaque champ en repère « ‹ libellé › » gris (TextField au libellé
+  donné, `x.lib` lu par `sgDsPdf`), chaque tableau en bande bleu nuit à son nom (`SGIMP_TAB_LIB`) et 3 lignes vides — puis PDF par `sgDsPdf` (papier, grille du
+  pied, tableaux bleu nuit) dessiné par `SGDS.pages` (rendu des pages commun avec Documents Substances, cache par modèle et version) ; « Page de garde · 1ère page ·
+  Page suivante » gardent la page brute pour l'éditeur (choix gardé pendant la séance, `VD`) ; double-clic = éditer la 1re page. **Étiquettes** : page brute seule
+  (planches : la géométrie du formulaire compte). Une ligne de plusieurs cases (aperçu ET impression, `sgImpTplCols`) : la dernière case prend le reste sauf si les
+  autres occupent déjà plus de 120 mm — toutes gardent alors leur largeur, réduites ensemble (une dernière case écrasée écrivait son texte lettre par lettre).
+  **Documents types** (`tpl-documents`, liste du moteur inchangée) : à droite, sous les informations, Ouvrir / Télécharger / Imprimer et le document choisi en
+  PDF — le même que Documents Substances (`sgdsProduire`) — au lieu de la page brute du modèle de l'ancien logiciel (cadres, noms de champs, logo d'un autre
+  bureau). Vérifié dans un Chrome sans fenêtre : Projets types (arrêté de compte, bulletin de livraison), Formats d'adresse, Horaires types, Étiquettes (inchangé),
+  Documents types, Documents Substances (163 documents, texte identique), impression réelle de la liste des intervenants de 99TST ; balayage des écrans,
+  `nas/nettoyer.py`, `sonde_chrome.sh`. Copie d'avant : `subgestion3/_backup_20261129_2126_avant_bibliotheque_graphisme/`.
   **Lot 4 — écrans de Facturation : bandeau et chiffres seulement (15.11.2026, Paulo, à la question posée : « Oui, bandeau seul » ; `sg3_ecrans.js`, `TETES`, `COMPACT`,
   `chFx*`)** : ses écrans restent tels quels dans leur cadre ; le bandeau et les chiffres de l'app sont posés au-dessus (`#sg-mv`, classe `fx` : aligné à 16 px sur le
   contenu du cadre ; pas de présentation épurée `data-vep` pour le cadre). Écrans : Contrats d'honoraires, Calcul d'honoraires, Factures, Saisie de facture, Cockpit,

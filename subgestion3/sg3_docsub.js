@@ -657,6 +657,8 @@ async function sgDsPdf(R, rep, o){
       if(!x) return;
       if(x.class === 'TextString'){ const s = prep(x.text); if(s) out.push({ t: s }); return; }
       if(x.class !== 'TextField') return;
+      /* repère au libellé donné (aperçu d'un formulaire de la Bibliothèque, 29.11.2026 : sg3_impressions.js, SGIMP.tplApercu) */
+      if(x.lib != null && !(env && env.job)){ out.push({ t: '‹ ' + prep(x.lib) + ' ›', rep: true }); return; }
       const f = String(x.f || ''), n = f.slice(f.lastIndexOf('|') + 1), s = x.s || 'standard';
       const J = env && env.job;
       if(n === 'reportTitle'){ out.push({ t: J && J.titreChamp != null ? prep(J.titreChamp) : titreBrut }); return; }
@@ -2534,15 +2536,15 @@ if(typeof SG_DOM!=='undefined'&&typeof VIEWS==='object'&&VIEWS){
       +kpi('Champs à remplir',inf?inf.champs:'—','Repères ‹ … › : les valeurs (projet, adresse, montants…) que le document reçoit à l’impression')
       +kpi('Tableaux',sgdsTableaux(d),'Tableaux du document type')+kpi('Taille du PDF',x?Math.max(1,Math.round(x.b.length/1024)):'—','Poids du fichier PDF','',x?'Ko':'')+'</div>'; };
   /* aperçu : pages rendues par pdf.js du cadre Facturation sur des canevas, l'une sous l'autre */
-  const sgdsApercu=async(w,d,tok)=>{ const ap=w.querySelector('.sgds-ap'); let pdf=null;
+  /* pages d'un PDF dessinées dans « ap » (canevas pdf.js, polices de CETTE page) ; actuel() faux = abandon (autre document choisi entre-temps) ;
+     → { pages, ori, champs } — partagé par Documents Substances, Documents types et les modèles de la Bibliothèque (SGDS.pages, 29.11.2026) */
+  const sgdsPages=async(ap,octets,actuel)=>{ let pdf=null; const W=SGDS.w||(await sgdsRessources()).w;
     try{
-      if(!SGDS.cache.has(sgdsCle(d))) ap.innerHTML=sgdsMsg(SGDS.w?'Mise en page du document…':'Préparation du papier Substances…',SGDS.w?'':'Polices Akkurat, gabarits des contrats et factures, logo.');
-      const x=await sgdsProduire(d); if(tok!==SGDS.tok) return;
-      const W=SGDS.w; if(typeof W.offreLoadPdfJs!=='function') throw new Error('pdf.js indisponible dans le cadre Facturation.');
-      await W.offreLoadPdfJs(); if(tok!==SGDS.tok) return;
-      pdf=await W.pdfjsLib.getDocument({ data:new W.Uint8Array(x.b), ownerDocument:document }).promise;   /* polices chargées dans CETTE page (celle des canevas), retirées par pdf.destroy() */
+      if(typeof W.offreLoadPdfJs!=='function') throw new Error('pdf.js indisponible dans le cadre Facturation.');
+      await W.offreLoadPdfJs(); if(!actuel()) return null;
+      pdf=await W.pdfjsLib.getDocument({ data:new W.Uint8Array(octets), ownerDocument:document }).promise;
       const pages=[]; for(let n=1;n<=pdf.numPages;n++) pages.push(await pdf.getPage(n));
-      if(tok!==SGDS.tok) return;
+      if(!actuel()) return null;
       const larg=Math.max(...pages.map(p=>p.getViewport({ scale:1 }).width)), dispo=Math.max(240,ap.clientWidth-48);
       const s=Math.max(.35,Math.min(1.3,dispo/larg)), dpr=Math.min(2,window.devicePixelRatio||1), ori=[]; let champs=0;
       ap.innerHTML='';
@@ -2551,13 +2553,19 @@ if(typeof SG_DOM!=='undefined'&&typeof VIEWS==='object'&&VIEWS){
         const cv=h('canvas',{ 'aria-label':'Page '+(i+1)+' sur '+pages.length }); cv.width=Math.round(vp.width); cv.height=Math.round(vp.height);
         cv.style.width=Math.round(v1.width*s)+'px';
         ap.append(h('figure',{ class:'sgds-pg' },cv,h('figcaption',{},'Page '+(i+1)+' sur '+pages.length+' · '+(pays?'paysage':'portrait'))));
-        await p.render({ canvasContext:cv.getContext('2d'), viewport:vp, intent:'print' }).promise;   /* « print » : sans requestAnimationFrame du cadre Facturation (masqué : Chrome n'y lance presque plus ces rappels) ; mêmes pixels */
+        await p.render({ canvasContext:cv.getContext('2d'), viewport:vp, intent:'print' }).promise;
         try{ const tc=await p.getTextContent(); tc.items.forEach(t=>{ champs+=(String(t.str||'').match(/‹/g)||[]).length; }); }catch(_){}
-        if(tok!==SGDS.tok) return; }
-      x.info={ pages:pages.length, ori, champs };
+        if(!actuel()) return null; }
+      return { pages:pages.length, ori, champs };
+    } finally { if(pdf){ try{ await pdf.destroy(); }catch(_){} } } };
+  const sgdsApercu=async(w,d,tok)=>{ const ap=w.querySelector('.sgds-ap');
+    try{
+      if(!SGDS.cache.has(sgdsCle(d))) ap.innerHTML=sgdsMsg(SGDS.w?'Mise en page du document…':'Préparation du papier Substances…',SGDS.w?'':'Polices Akkurat, gabarits des contrats et factures, logo.');
+      const x=await sgdsProduire(d); if(tok!==SGDS.tok) return;
+      const inf=await sgdsPages(ap,x.b,()=>tok===SGDS.tok); if(!inf) return;
+      x.info=inf;
       if(String(SGDS.sel)===String(d.id)) sgdsTete(w);
-    }catch(e){ console.error(e); if(tok===SGDS.tok) ap.innerHTML=sgdsMsg('Le document n’a pas pu être affiché.',String(e&&e.message||e),true); }
-    finally{ if(pdf){ try{ await pdf.destroy(); }catch(_){} } } };
+    }catch(e){ console.error(e); if(tok===SGDS.tok) ap.innerHTML=sgdsMsg('Le document n’a pas pu être affiché.',String(e&&e.message||e),true); } };
   const sgdsChoisir=(w,id,o)=>{ o=o||{}; const d=SGDS.par.get(String(id)); if(!d) return;
     SGDS.sel=String(d.id); sgdsLs('sel',SGDS.sel);
     w.querySelectorAll('.sgds-it').forEach(x=>x.classList.toggle('on',x.dataset.id===SGDS.sel));
@@ -2577,7 +2585,7 @@ if(typeof SG_DOM!=='undefined'&&typeof VIEWS==='object'&&VIEWS){
       if(quoi==='imprimer'&&fen&&fen.imprimer) fen.imprimer();   /* fenêtre des fichiers à lecteur de l'app (bloc 48, 08.11.2026) */
     }catch(e){ console.error(e); toast('Le document n’a pas pu être produit : '+(e&&e.message||e),true); } };
   SGDS.imprimer=fr=>{ try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(_){ toast('Impression : utilisez « Télécharger », puis imprimez le PDF.',true); } };
-  SGDS.produire=sgdsProduire; SGDS.action=sgdsAction; SGDS.fichier=sgdsFichier; SGDS.famille=sgdsFamille;
+  SGDS.produire=sgdsProduire; SGDS.action=sgdsAction; SGDS.fichier=sgdsFichier; SGDS.famille=sgdsFamille; SGDS.pages=sgdsPages; SGDS.msg=sgdsMsg;
   const sgdsRendre=(m,arg)=>{ const w=h('div',{ class:'sgds' }); m.append(w);
     if(!sgdsPermis()){ w.innerHTML=sgdsMsg('Cet écran n’est pas accessible avec votre profil.','Documents Substances suit les droits de Bibliothèque ▸ Documents types.'); return; }
     if(!(DS.loaded&&DS.loaded.has('modeledocument'))){ w.innerHTML=sgdsMsg('Chargement des documents types…');
@@ -2616,6 +2624,26 @@ if(typeof SG_DOM!=='undefined'&&typeof VIEWS==='object'&&VIEWS){
       B.items.forEach(x=>{ if(x.hero) x.hero=0; }); B.items.unshift(it); NX_VIEW['nx-docsub']={ d:B, t:it.t, it }; }
     if(typeof SG_VUE_DROIT==='object'&&SG_VUE_DROIT) SG_VUE_DROIT['nx-docsub']=sgdsPermis;
     if(typeof NX_KW==='object'&&NX_KW) NX_KW['nx-docsub']='documents types modèles pdf imprimer télécharger papier en-tête pied de page logo substances'; }
+
+  /* Bibliothèque ▸ Documents types (29.11.2026, Paulo : « modifier les documents avec même graphisme que les autres ») : à droite, le document choisi tel
+     que l'app l'imprime — même PDF que Documents Substances (papier, grille du pied, tableaux bleu nuit, page de garde des listes) — au lieu de la page
+     brute du modèle de l'ancien logiciel (cadres, noms de champs, logo d'un autre bureau) ; Ouvrir, Télécharger, Imprimer. La liste du moteur
+     (colonnes, Présentation, tri) ne change pas. */
+  if(VIEWS['tpl-documents']&&typeof TP!=='undefined'){ const R0=VIEWS['tpl-documents'].render; let tokDt=0;
+    const montrerDt=(pv,x)=>{ const t=++tokDt, r=x.report||{}, pt=(r.pageTemplates||[])[0]||{}, P=pt.page||{}, E=nxE;
+      pv.innerHTML='<div class="sgdt"><div class="kv sgdt-kv"><b>Titre</b><span>'+E(r.reportTitle||'')+'</span><b>Type</b><span>'+E(r.reportType||x.type||'')+'</span><b>Format</b><span>'+E((pt.nameFr||pt.id||'')+(P.w?' — '+P.w+' × '+P.h+' mm':''))+'</span>'
+        +'<b>Sections</b><span>'+E((r.sections||[]).length+' section(s)')+'</span><b>État</b><span>'+E((x.verrouille?'verrouillé':'modifiable')+(x.masque?' — masqué':''))+'</span></div>'
+        +'<div class="sgdt-acts"><button type="button" class="nx-btn sm pri" data-dt="ouvrir">'+(typeof nxSvg==='function'?nxSvg('pdf'):'')+'<span>Ouvrir</span></button>'
+        +'<button type="button" class="nx-btn sm" data-dt="telecharger">'+(typeof nxSvg==='function'?nxSvg('import'):'')+'<span>Télécharger</span></button>'
+        +'<button type="button" class="nx-btn sm" data-dt="imprimer">'+(typeof nxSvg==='function'?nxSvg('print'):'')+'<span>Imprimer</span></button></div>'
+        +'<div class="sgds-ap sgdt-ap" aria-live="polite">'+sgdsMsg(SGDS.w?'Mise en page du document…':'Préparation du papier Substances…')+'</div></div>';
+      pv.querySelectorAll('[data-dt]').forEach(b=>b.addEventListener('click',()=>sgdsAction(b.dataset.dt,x)));
+      const ap=pv.querySelector('.sgdt-ap');
+      sgdsProduire(x).then(z=>t===tokDt&&pv.isConnected?sgdsPages(ap,z.b,()=>t===tokDt&&pv.isConnected):null)
+        .catch(e=>{ console.error(e); if(t===tokDt&&pv.isConnected) ap.innerHTML=sgdsMsg('Le document n’a pas pu être affiché.',String(e&&e.message||e),true); }); };
+    VIEWS['tpl-documents'].render=function(m){ R0.call(this,m); const pv=m.querySelector('.col.fill > .pane'); if(!pv||!TP.dd) return;
+      TP.dd.onSel=x=>montrerDt(pv,x); const v=((DS.T&&DS.T.modeledocument)||{})[TP.dd.sel]; if(v) montrerDt(pv,Object.assign({},v,{id:TP.dd.sel})); };
+    const L0=VIEWS['tpl-documents'].leave; VIEWS['tpl-documents'].leave=function(){ tokDt++; if(typeof L0==='function') return L0.apply(this,arguments); }; }
 
   /* clavier (sur window, avant les raccourcis de la coquille) : / recherche, ↑ ↓ document précédent / suivant, Entrée ouvre, Échap vide la recherche */
   window.addEventListener('keydown',e=>{ if(typeof VIEW==='undefined'||!VIEW||VIEW.id!=='nx-docsub'||document.querySelector('.ov,.sg-visu,.menu')||(typeof PAL!=='undefined'&&PAL.on)) return;
@@ -2663,5 +2691,12 @@ if(typeof SG_DOM!=='undefined'&&typeof VIEWS==='object'&&VIEWS){
     '.sgds-msg{margin:auto;max-width:520px;padding:28px 12px;text-align:center;color:var(--s-gris);font-size:13px;font-weight:300;line-height:1.45}',
     '.sgds-msg b{display:block;color:var(--s-noir);font-size:14px;font-weight:700;margin-bottom:6px}',
     '.sgds-msg.err b{color:var(--s-rouge)}',
-    '@container (max-width:1050px){.sgds-col{flex-basis:240px;width:240px}}'].join('\n'); document.head.append(st); }
+    '@container (max-width:1050px){.sgds-col{flex-basis:240px;width:240px}}',
+    /* Documents types : informations, actions, puis le document (29.11.2026) */
+    '.sgdt{display:flex;flex-direction:column;gap:12px;min-height:100%}',
+    '.sgdt-acts{display:flex;gap:8px;flex-wrap:wrap;padding-bottom:12px;border-bottom:2px solid var(--s-noir)}',
+    '.sgdt-ap{flex:1 1 auto}',
+    /* modèles de la Bibliothèque : choix « Document » avant les pages brutes */
+    '.sgbm-pgs .sgbm-doc{font-weight:700}',
+    '.sgbm-pv.sgbm-pdf{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:20px;width:100%}'].join('\n'); document.head.append(st); }
 }

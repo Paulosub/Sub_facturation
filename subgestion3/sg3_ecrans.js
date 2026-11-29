@@ -228,7 +228,7 @@ if(window.SGSV&&SGSV.outils&&typeof VIEWS!=='undefined'&&VIEWS['collab-actuels']
    le modèle affiché. Modifier = profil « bibliothèque : écriture » (administrateur compris) ; sinon consultation seule. Groupe verrouillé : le moteur refuse et le
    dit, comme avant. Redessin sur place quand la base change (pas de go : défilement et recherche gardés). DeltaSub.html seul garde les quatre colonnes. ── */
 if(typeof TPL_CATS!=='undefined'&&typeof tplPageHTML==='function'&&typeof tplModelesOf==='function'&&typeof TP!=='undefined'&&typeof tplKey==='function'){
-  const E=nxE, QB={}, CADENAS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><rect x="5.5" y="11" width="13" height="9"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>';
+  const E=nxE, QB={}, VD={}, CADENAS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><rect x="5.5" y="11" width="13" height="9"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>';
   const ecrit=()=>{ try{ return sgAdmin()||sgDroit('bibliotheque','ecriture'); }catch(_){ return true; } };
   const groupesDe=cat=>DS.all('modelegroupe').filter(g=>g.categorie===cat).sort((a,b)=>cmp(a.ordre,b.ordre)||cmp(a.groupe,b.groupe));
   const gKey=g=>g.categorie+'/'+g.groupe, gLib=g=>String(g.libelle||g.groupe||'');
@@ -237,6 +237,9 @@ if(typeof TPL_CATS!=='undefined'&&typeof tplPageHTML==='function'&&typeof tplMod
   const sansAc=t=>String(t==null?'':t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
   const btn=(fn,ico,t,cls,tt,dis)=>'<button type="button" class="nx-btn sm'+(cls?' '+cls:'')+'" data-fn="'+fn+'" title="'+E(tt||t)+'"'+(dis?' disabled':'')+'>'+(ico?nxSvg(ico):'')+'<span>'+E(t)+'</span></button>';
   const kpi=(l,v,t,cls)=>'<div class="nx-kpi"'+(t?' title="'+E(t)+'"':'')+'><div class="l">'+E(l)+'</div><div class="v'+(cls?' '+cls:'')+'">'+E(v)+'</div></div>';
+  /* « Document » d'office, sauf pour les étiquettes (planches : la géométrie du formulaire compte) ; choix gardé pendant la séance, par écran */
+  const docOk=cat=>cat!=='labelTemplates', enDoc=cat=>docOk(cat)&&VD[cat]!==false;
+  const docB=cat=>docOk(cat)?'<button type="button" role="tab" class="sgbm-doc'+(enDoc(cat)?' on':'')+'" data-doc="1" aria-selected="'+enDoc(cat)+'" title="Le modèle tel que l’app l’imprime : papier Substances, grille du pied, tableaux bleu nuit ; champs en repères gris">Document</button>':'';
   const monter=(m,id,cat,V)=>{ const x=NX_VIEW[id]||{}, titre=(x.it&&x.it.t)||'Modèles', w=h('div',{class:'sgds sgbm'}); m.append(w);
     const etat=()=>{ const G=groupesDe(cat); if(!TP.g.sel||!G.some(g=>gKey(g)===TP.g.sel)){ const d=typeof tplDefaultGroup==='function'?tplDefaultGroup(cat):null; TP.g.sel=(G.find(g=>g.groupe===d)||G[0]||{categorie:cat,groupe:''}).groupe?gKey(G.find(g=>g.groupe===d)||G[0]):null; }
       const g=G.find(z=>gKey(z)===TP.g.sel)||null, M=g?tplModelesOf(cat).filter(z=>z.groupe===g.groupe).sort((a,b)=>cmp(tplLabel(a),tplLabel(b))||cmp(a.nom,b.nom)):[];
@@ -256,10 +259,16 @@ if(typeof TPL_CATS!=='undefined'&&typeof tplPageHTML==='function'&&typeof tplMod
         +'<div class="sgfh-per sgds-btns">'+acts+'</div></div>'
         +'<div class="nx-kpis sgfh-kp">'+kpi('Pages',String(S.P.length),'Pages du modèle')+kpi('Format',S.pg?formatP(S.pg):'—','Format de la page affichée','txt')+kpi('Éléments',S.pg?String((S.pg.elements||[]).length):'—','Textes, champs, tableaux, traits et images de la page affichée')
           +kpi('Groupes',String(S.G.length),'Groupes de modèles de cet écran')+kpi('Modèles du groupe',String(S.M.length),g?gLib(g):'')+'</div></div>'
-        +'<div class="sgbm-pgs">'+(S.P.length>8?'<label class="sgbm-pl">Page <select class="inp sgbm-psel" aria-label="Page du modèle">'+S.P.map(r=>'<option value="'+E(r.k)+'"'+(r.k===TP.p.sel?' selected':'')+'>'+E(TPL_PAGE_L[r.pn]||r.pn)+'</option>').join('')+'</select></label>'
-          :'<div class="sgds-jeux" role="tablist" aria-label="Page du modèle">'+S.P.map(r=>'<button type="button" role="tab" data-pg="'+E(r.k)+'" class="'+(r.k===TP.p.sel?'on':'')+'" aria-selected="'+(r.k===TP.p.sel)+'">'+E(TPL_PAGE_L[r.pn]||r.pn)+'</button>').join('')+'</div>')+'</div>'
-        +'<div class="sgds-ap"><div class="sgbm-pv" title="Double-clic : ouvrir la page dans l’éditeur"></div></div>'; };
-    const apercu=S=>{ const ap=w.querySelector('.sgds-ap'), pv=w.querySelector('.sgbm-pv'); if(!ap||!pv||!S.pg) return; const k=Math.max(0.3,Math.min(1.2,(ap.clientWidth-56)/(S.pg.largeur||595)));
+        +'<div class="sgbm-pgs">'+(S.P.length>8?(docB(cat)?'<div class="sgds-jeux" role="tablist" aria-label="Document">'+docB(cat)+'</div>':'')+'<label class="sgbm-pl">Page <select class="inp sgbm-psel" aria-label="Page du modèle">'+S.P.map(r=>'<option value="'+E(r.k)+'"'+(r.k===TP.p.sel?' selected':'')+'>'+E(TPL_PAGE_L[r.pn]||r.pn)+'</option>').join('')+'</select></label>'
+          :'<div class="sgds-jeux" role="tablist" aria-label="Page du modèle">'+docB(cat)+S.P.map(r=>'<button type="button" role="tab" data-pg="'+E(r.k)+'" class="'+(r.k===TP.p.sel&&!enDoc(cat)?'on':'')+'" aria-selected="'+(r.k===TP.p.sel&&!enDoc(cat))+'">'+E(TPL_PAGE_L[r.pn]||r.pn)+'</button>').join('')+'</div>')+'</div>'
+        +'<div class="sgds-ap"><div class="sgbm-pv" title="'+(enDoc(cat)?'Le document tel que l’app l’imprime — double-clic : ouvrir la 1re page dans l’éditeur':'Double-clic : ouvrir la page dans l’éditeur')+'"></div></div>'; };
+    let tokA=0;
+    const apercu=S=>{ const ap=w.querySelector('.sgds-ap'), pv=w.querySelector('.sgbm-pv'); if(!ap||!pv||!S.pg) return;
+      /* « Document » : le formulaire au graphisme des documents de l'app (SGIMP.tplApercu, PDF dessiné par SGDS.pages) */
+      if(enDoc(cat)&&S.md&&window.SGIMP&&SGIMP.tplApercu&&window.SGDS&&SGDS.pages){ const t=++tokA, md=S.md, act=()=>t===tokA&&pv.isConnected;
+        pv.innerHTML=SGDS.msg?SGDS.msg('Mise en page du document…'):''; pv.classList.add('sgbm-pdf');
+        SGIMP.tplApercu(md).then(b=>act()?SGDS.pages(pv,b,act):null).catch(e=>{ console.error(e); if(act()) pv.innerHTML='<div class="sgds-msg err"><b>Aperçu impossible</b><span>'+E(String(e&&e.message||e))+'</span></div>'; }); return; }
+      tokA++; pv.classList.remove('sgbm-pdf'); const k=Math.max(0.3,Math.min(1.2,(ap.clientWidth-56)/(S.pg.largeur||595)));
       try{ pv.innerHTML=tplPageHTML(S.pg,k,{}); }catch(e){ console.error(e); pv.innerHTML='<div class="sgds-msg err"><b>Aperçu impossible</b><span>'+E(String(e&&e.message||e))+'</span></div>'; } };
     const dessiner=()=>{ if(!w.isConnected) return; const S=etat(), l0=w.querySelector('.sgds-l'), y=l0?l0.scrollTop:0, a=document.activeElement, foc=a&&a.classList&&a.classList.contains('sgds-q')?[a.selectionStart,a.selectionEnd]:null, L=liste(S);
       w.innerHTML='<aside class="sgds-col"><div class="sgds-ct"><b>'+E(titre)+'</b><span>'+(L.F.length===S.M.length?S.M.length+(S.M.length>1?' modèles':' modèle'):L.F.length+' sur '+S.M.length)+'</span></div>'
@@ -279,12 +288,13 @@ if(typeof TPL_CATS!=='undefined'&&typeof tplPageHTML==='function'&&typeof tplMod
       else if(fn==='groupes'){ let F=[]; try{ const T=typeof ch10bTplTools==='function'?ch10bTplTools(cat).flat():[], gear=T.find(b=>b&&typeof b.menu==='function'); F=gear&&!gear.dis?gear.menu():[]; }catch(e){ console.error(e); }   /* « Fonctions » du moteur (police de tous les modèles du groupe) : dans le même menu */
         menu(el,[{t:'Nouveau groupe de modèles …',fn:()=>tplNewGroup(cat)},{t:'Utiliser ce groupe par défaut',chk:!!(g&&tplDefaultGroup(cat)===g.groupe),dis:!g,fn:()=>tplSetDefaultGroup(cat,g.groupe)},{t:'Renommer le groupe …',dis:!g,fn:()=>tplRenameGroup(cat)},...(F.length?['-',...F]:[]),'-',{t:'Supprimer le groupe',dis:!g,danger:true,fn:()=>tplDelGroup(cat)}]); } };
     w.addEventListener('click',e=>{ const gb=e.target.closest('.sgbm-grp button'); if(gb){ if(TP.g.sel!==gb.dataset.g){ TP.g.sel=gb.dataset.g; TP.m.sel=null; TP.p.sel=null; dessiner(); } return; }
-      const pb=e.target.closest('.sgbm-pgs button'); if(pb){ TP.p.sel=pb.dataset.pg; dessiner(); return; }
+      const db=e.target.closest('.sgbm-pgs [data-doc]'); if(db){ VD[cat]=true; dessiner(); return; }
+      const pb=e.target.closest('.sgbm-pgs button'); if(pb){ VD[cat]=false; TP.p.sel=pb.dataset.pg; dessiner(); return; }
       const it=e.target.closest('.sgds-it'); if(it){ if(TP.m.sel!==it.dataset.id){ TP.m.sel=it.dataset.id; TP.p.sel=null; dessiner(); const n=[...w.querySelectorAll('.sgds-it')].find(z=>z.dataset.id===TP.m.sel); if(n) n.focus({preventScroll:true}); } return; }
       const b=e.target.closest('[data-fn]'); if(b&&!b.disabled) agir(b.dataset.fn,b); });
     w.addEventListener('dblclick',e=>{ if(e.target.closest('.sgbm-pv')){ agir('editer'); return; } const it=e.target.closest('.sgds-it'); if(it&&ecrit()) agir('modifier'); });
     w.addEventListener('input',e=>{ if(e.target.classList&&e.target.classList.contains('sgds-q')){ QB[cat]=e.target.value; dessiner(); } });
-    w.addEventListener('change',e=>{ if(e.target.classList&&e.target.classList.contains('sgbm-psel')){ TP.p.sel=e.target.value; dessiner(); const z=w.querySelector('.sgbm-psel'); if(z) z.focus({preventScroll:true}); } });
+    w.addEventListener('change',e=>{ if(e.target.classList&&e.target.classList.contains('sgbm-psel')){ VD[cat]=false; TP.p.sel=e.target.value; dessiner(); const z=w.querySelector('.sgbm-psel'); if(z) z.focus({preventScroll:true}); } });
     w.addEventListener('keydown',e=>{ if(e.key!=='ArrowDown'&&e.key!=='ArrowUp') return; if(!e.target.closest('.sgds-col')) return; const L=[...w.querySelectorAll('.sgds-it')]; if(!L.length) return;
       const i=L.findIndex(z=>z.dataset.id===TP.m.sel), n=L[Math.max(0,Math.min(L.length-1,(i<0?0:i)+(e.key==='ArrowDown'?1:-1)))]; e.preventDefault(); if(n&&n.dataset.id!==TP.m.sel){ TP.m.sel=n.dataset.id; TP.p.sel=null; dessiner(); const z=[...w.querySelectorAll('.sgds-it')].find(q=>q.dataset.id===TP.m.sel); if(z){ z.scrollIntoView({block:'nearest'}); if(!e.target.classList.contains('sgds-q')) z.focus({preventScroll:true}); } } });
     w.addEventListener('contextmenu',e=>{ const it=e.target.closest('.sgds-it'); if(!it||e.altKey||typeof sgMenuAt!=='function') return; e.preventDefault(); if(TP.m.sel!==it.dataset.id){ TP.m.sel=it.dataset.id; TP.p.sel=null; dessiner(); }

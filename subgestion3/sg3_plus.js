@@ -1347,7 +1347,7 @@ SGKV.ready.catch(e=>{ console.error(e); toast('✗ Données Facturation du burea
    ⚠ SG_DROITS et SG_DEFAUTS identiques à serveur_deltasub.py. */
 const SG_DROITS={projets_voir:['siens','tous'],projets_modifier:['aucun','siens','tous'],heures:['siennes','projets','toutes'],frais:['siens','projets','tous'],
   chantier:['aucun','lecture','ecriture'],pv:['aucun','lecture','saisie','validation'],documents:['lecture','depot'],contacts:['lecture','ecriture'],equipe:['liste','taux'],
-  contrats:['aucun','lecture','validation','edition'],factures:['aucune','lecture','validation','edition'],finances:['aucune','projets','toutes'],bibliotheque:['lecture','ecriture'],reglages:['non','oui']};
+  contrats:['aucun','lecture','validation','edition'],factures:['aucune','lecture','validation','edition'],finances:['aucune','projets','toutes'],bibliotheque:['aucune','lecture','ecriture'],reglages:['non','oui']};
 const SG_DEFAUTS={
   cdp:{projets_voir:'siens',projets_modifier:'siens',heures:'projets',frais:'projets',chantier:'ecriture',pv:'validation',documents:'depot',contacts:'ecriture',equipe:'liste',contrats:'validation',factures:'validation',finances:'projets',bibliotheque:'lecture',reglages:'non'},
   collab:{projets_voir:'siens',projets_modifier:'aucun',heures:'siennes',frais:'siens',chantier:'lecture',pv:'saisie',documents:'depot',contacts:'lecture',equipe:'liste',contrats:'aucun',factures:'aucune',finances:'aucune',bibliotheque:'lecture',reglages:'non'}};
@@ -1364,7 +1364,7 @@ const SG_DROITS_LIB=[
   ['contrats','Contrats d’honoraires','Sur les projets visibles.',{aucun:'Aucun accès',lecture:'Lecture',validation:'Édition, à valider par l’administrateur',edition:'Édition libre (et validation)'}],
   ['factures','Factures','Sur les projets visibles.',{aucune:'Aucun accès',lecture:'Lecture',validation:'Édition, à valider par l’administrateur',edition:'Édition libre (et validation)'}],
   ['finances','Finances','Rentabilité, cockpits, controlling.',{aucune:'Aucun accès',projets:'Rentabilité de ses projets (sans les taux)',toutes:'Toutes les finances du bureau'}],
-  ['bibliotheque','Bibliothèque','Modèles, documents types.',{lecture:'Lecture',ecriture:'Lecture et modification'}],
+  ['bibliotheque','Bibliothèque','Modèles, documents types.',{aucune:'Aucun accès',lecture:'Lecture',ecriture:'Lecture et modification'}],
   ['reglages','Configuration','Chapitres Configuration et Réglages : comptes, sauvegardes, paramètres du bureau.',{non:'Aucun accès',oui:'Accès complet'}]];
 const SG_TOUT=Object.fromEntries(Object.entries(SG_DROITS).map(([k,v])=>[k,v[v.length-1]]));
 const SG_PROFILS={admin:'Administrateur',cdp:'Chef de projet',collab:'Collaborateur'};
@@ -1400,6 +1400,7 @@ function sgVueOk(v){ if(!v||sgAdmin()) return true;
   if(nxDomVue(v)==='proposition') return false;   /* chapitre Proposition (21.11.2026) : propositions en cours de travail, administrateur seulement */
   if(nxDomVue(v)==='administration') return false;   /* écrans propres au chapitre Administration (contrôle et analyse des heures, 24.10.2026) : administrateur seulement ;
      ses sous-menus Équipe, Ressources humaines, Facturation et Finances (25.10.2026) gardent les droits de leur chapitre d'origine (dom) */
+  if(nxDomVue(v)==='biblio'&&!sgDroit('bibliotheque','lecture')) return false;   /* Bibliothèque « Aucun accès » (03.12.2026) : tout le chapitre masqué ; les impressions gardent leurs modèles */
   if(SG_VUE_DROIT[v]) return !!SG_VUE_DROIT[v]();
   const dk=nxDomVue(v);
   if(dk==='reglages'||dk==='admin') return sgDroit('reglages','oui');   /* Admin (24.10.2026) : ses écrans viennent de Réglages et gardent son droit */

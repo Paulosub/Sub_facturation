@@ -1944,7 +1944,7 @@ SG_DROITS = {   # niveaux, du plus faible au plus fort
     "contrats": ("aucun", "lecture", "validation", "edition"),
     "factures": ("aucune", "lecture", "validation", "edition"),
     "finances": ("aucune", "projets", "toutes"),
-    "bibliotheque": ("lecture", "ecriture"),
+    "bibliotheque": ("aucune", "lecture", "ecriture"),   # « aucune » (03.12.2026) : chapitre masqué dans l'app, données gardées (impressions)
     "reglages": ("non", "oui"),
 }
 SG_DEFAUTS = {

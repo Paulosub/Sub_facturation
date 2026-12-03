@@ -249,6 +249,10 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   serveur). Côté app : menu (`sgVueOk`, qui remplace aussi les droits d'origine Deltaproject), accueil personnel, fiches,
   feuille d'heures (son nom seulement ; admin : tous les collaborateurs actuels), poste changé de main → données
   Facturation de l'utilisateur précédent effacées (`sg3_kv_user`). Fichier ouvert par double-clic : seul, administrateur.
+  **Bibliothèque « Aucun accès » (03.12.2026, Paulo : « ajouter l'option non accessible pour la bibliothèque pour chef de projet et collaborateur »)** :
+  niveaux du droit `bibliotheque` = aucune | lecture | ecriture (`SG_DROITS` de `sg3_plus.js` et de `serveur_deltasub.py`, identiques ; défaut inchangé :
+  lecture) ; « Aucun accès » → tout le chapitre Bibliothèque (domaine `biblio`, Documents Substances compris) masqué du menu, de ⌘K et refusé par `go`
+  (`sgVueOk`) ; les données restent (les impressions utilisent leurs modèles). Serveur du NAS : liste à jour après redémarrage du conteneur.
 - **Essai des profils « Tester l'app comme… » (03.12.2026, bloc 62, `subgestion3/sg3_essai.js`, concaténé en dernier ; Paulo : « afin de tester l'app je
   souhaite afficher 3 types de collaborateur afin de vérifier ce que chacun peut voir et définir pour chacun les accès »)** : Réglages ▸ Profils et accès, carte
   en tête — Administrateur, Chef de projet, Collaborateur, chacun avec un membre de l'équipe (d'office : l'utilisateur réel pour l'administrateur, sinon le

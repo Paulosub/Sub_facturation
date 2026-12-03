@@ -249,6 +249,18 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   serveur). Côté app : menu (`sgVueOk`, qui remplace aussi les droits d'origine Deltaproject), accueil personnel, fiches,
   feuille d'heures (son nom seulement ; admin : tous les collaborateurs actuels), poste changé de main → données
   Facturation de l'utilisateur précédent effacées (`sg3_kv_user`). Fichier ouvert par double-clic : seul, administrateur.
+- **Essai des profils « Tester l'app comme… » (03.12.2026, bloc 62, `subgestion3/sg3_essai.js`, concaténé en dernier ; Paulo : « afin de tester l'app je
+  souhaite afficher 3 types de collaborateur afin de vérifier ce que chacun peut voir et définir pour chacun les accès »)** : Réglages ▸ Profils et accès, carte
+  en tête — Administrateur, Chef de projet, Collaborateur, chacun avec un membre de l'équipe (d'office : l'utilisateur réel pour l'administrateur, sinon le
+  membre d'un compte qui a ce profil) et « Voir l'app comme … ». L'app s'affiche alors comme pour cette personne : `SG_ACC` = profil choisi et ses droits
+  (`sgDroitsRole`, `auth:true`, `essai:true`), `ME.staff` = le membre (« ses projets », feuille d'heures), `ME.u` = son propre compte s'il en a un (jamais celui de
+  l'utilisateur réel), sinon celui de l'utilisateur réel mais sans les droits d'administration de l'ancien logiciel (`userAdmin`, `admin`, `superadmin` : enveloppe
+  de `ch08aCan`) — Gestion des utilisateurs et Paramètres système ne sont donc pas montrés à un chef de projet ou un collaborateur. Bandeau orange en bas de
+  l'écran (`#sg-essai`) : profil et membre modifiables, « rien n'est enregistré », « Régler les accès » (quitte l'essai et ouvre Profils et accès), « Quitter
+  l'essai ». Pendant l'essai, `DS.commit` est refusé avec un message : c'est une visite. Essai gardé pendant la séance de l'onglet (`sessionStorage`
+  `sg3_essai`, repris après un rechargement si l'utilisateur réel est administrateur) ; réservé à l'administrateur. Limites : toutes les données restent chargées
+  sur ce poste (sur le NAS avec mot de passe, le serveur ne transmettrait que le périmètre du profil) ; le cadre Facturation garde ses propres enregistrements.
+  Vérifié dans l'aperçu (base de test) : chef de projet, collaborateur, administrateur, écriture refusée, retour au profil réel. Débogage : `window.SGESSAI`.
 - **Validation des contrats et factures** : modifiés par un profil au niveau « validation » → `_validation` {etat a_valider |
   valide | refuse, par, le, motif} posé par le SERVEUR (jamais par le poste) ; décision `/api/valider` (admin ou niveau
   « édition ») ; Facturation ▸ À valider (`nx-valider`) ; PDF définitif, « envoyé », « signé » bloqués tant que non validé.

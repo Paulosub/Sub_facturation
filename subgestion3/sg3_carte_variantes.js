@@ -754,8 +754,8 @@ Object.assign(MK,{PROPS,ajouter(v){ const i=PROPS.findIndex(x=>x.n===v.n); if(i>
   V.render=function(m){ fin(); r0.apply(this,arguments);
     const col=m.querySelector('.nx-page .sg-split>div:last-child'); if(!col) return;
     const f=MK.F[2]||'tous', wrap=h('div','nx-grid sgcv-ckg');
-    const dr=ckOuv?'<span class="dr">'+seg('flt',f,[['encours','En cours'],['tous','Tous']])+'<span class="a" data-ck="masquer">Masquer</span><span class="a" data-go="nx-carte-v2">Ouvrir en grand</span></span>'
-      :'<span class="dr"><span class="a" data-ck="afficher">Afficher la carte</span><span class="a" data-go="nx-carte-v2">Ouvrir en grand</span></span>';
+    const dr=ckOuv?'<span class="dr">'+seg('flt',f,[['encours','En cours'],['tous','Tous']])+'<span class="a" data-ck="masquer">Masquer</span>'+(sgVueOk('nx-carte-v2')?'<span class="a" data-go="nx-carte-v2">Ouvrir en grand</span>':'')+'</span>'
+      :'<span class="dr"><span class="a" data-ck="afficher">Afficher la carte</span>'+(sgVueOk('nx-carte-v2')?'<span class="a" data-go="nx-carte-v2">Ouvrir en grand</span>':'')+'</span>';
     wrap.innerHTML=nxCard('c12 sgcv-ck'+(ckOuv?'':' sgcv-ck-plie'),'Carte des projets',ckOuv?'<div class="sgcv-zone"></div>':'',dr);
     col.prepend(wrap);   /* tout en haut du Cockpit, avant « À traiter » (même jour, « déplacer la carte tout en haut du cockpit ») */
     wrap.querySelectorAll('[data-go="nx-carte-v2"]').forEach(a=>a.onclick=e=>{ e.stopPropagation(); go('nx-carte-v2'); });

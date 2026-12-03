@@ -3431,6 +3431,11 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   `subgestion3/_backup_20261121_0951_avant_fonds_graphiques/`, `subgestion3/_backup_20261121_1114_avant_choix_encre/`,
   `SUBGestion3_backup_20261121_1114_avant_choix_encre.html`, `subgestion3/_backup_20261121_1153_avant_sans_cartouche/`,
   `subgestion3/_backup_20261121_1211_avant_sans_liste/`.
+- **Proposition visible seulement dans les aperçus de Claude (03.12.2026, Paulo : « proposition uniquement visible par administrateur dans Claude, mais pas
+  dans l'app »)** : `SG_APERCU_CLAUDE` (`sg3_plus.js`, avant `sgVueOk`) = page servie en http par localhost / 127.0.0.1 sur un port d'aperçu de
+  `.claude/launch.json` (7796–7799, 7801–7803) ; ailleurs (double-clic `file://`, NAS, Tailscale) le chapitre Proposition et tous ses écrans sont refusés,
+  administrateur compris (menu, ⌘K, `go`). Cockpit : « Ouvrir en grand » de la carte des projets masqué hors aperçu (la carte elle-même reste). Nouveau port
+  d'aperçu : l'ajouter à la liste.
 - **Proposition ▸ Carte · variantes 1 à 10 (23.11.2026, bloc 60, `subgestion3/sg3_carte_variantes.js`, concaténé après `sg3_proposition.js`)** — Paulo, 18 images
   d'inspiration à l'appui (affiches de villes, plans noir et blanc, relevé bleu, diagrammes de flux, billets, affiche suisse, parcours à cercles rouges) : « 5
   propositions de carte et d'organisation de la fenêtre ; pouvoir sélectionner les projets et identifier les données, avec visuellement les chantiers en cours, les

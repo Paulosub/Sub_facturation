@@ -1395,7 +1395,12 @@ const SG_VUE_DROIT={'aff-toutes':()=>sgDroit('projets_voir','tous'),'aff-gestion
    heures (ou notes de frais) « de ses projets » au moins ; le périmètre des affaires est appliqué dans le bloc */
 ['nx-ah','nx-ah-ctlh','nx-ah-anah','nx-ahc'].forEach(v=>{ SG_VUE_DROIT[v]=()=>SG_ACC.profil!=='collab'&&sgDroit('heures','projets'); });
 ['nx-af','nx-ah-ctlf','nx-ah-anaf'].forEach(v=>{ SG_VUE_DROIT[v]=()=>SG_ACC.profil!=='collab'&&sgDroit('frais','projets'); });
-function sgVueOk(v){ if(!v||sgAdmin()) return true;
+/* chapitre Proposition (03.12.2026, Paulo : « uniquement visible par l'administrateur dans Claude, mais pas dans l'app ») : seulement dans les aperçus de
+   travail de Claude (http://localhost, ports des configurations de .claude/launch.json) ; ni en double-clic, ni sur le NAS, ni par Tailscale */
+const SG_APERCU_CLAUDE=(()=>{ try{ return /^https?:$/.test(location.protocol)&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+  &&['7796','7797','7798','7799','7801','7802','7803'].includes(location.port); }catch(_){ return false; } })();
+function sgVueOk(v){ if(!SG_APERCU_CLAUDE&&(v==='dom-proposition'||(v&&nxDomVue(v)==='proposition'))) return false;
+  if(!v||sgAdmin()) return true;
   if(/^dom-/.test(v)){ const d=SG_D[v.slice(4)]; return !!d&&d.items.some(it=>!it.hide&&sgVueOk(it.v)); }
   if(nxDomVue(v)==='proposition') return false;   /* chapitre Proposition (21.11.2026) : propositions en cours de travail, administrateur seulement */
   if(nxDomVue(v)==='administration') return false;   /* écrans propres au chapitre Administration (contrôle et analyse des heures, 24.10.2026) : administrateur seulement ;

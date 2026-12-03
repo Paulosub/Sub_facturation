@@ -3441,7 +3441,7 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   phase actuelle (`sgPhaseActuelle`) reconnue d'abord par le nom de la phase partielle (les numéros de la base ne suivent pas toujours la SIA 102 : « 414 Mise en
   service »), puis son numéro, puis la phase — Faisabilité, Avant-projet, Projet, Enquête, Étude du projet (sans phase partielle), Appel d'offres, Projet
   d'exécution, Exécution, Mise en service, Réalisation (sans phase partielle), Expertise, Terminé, Sans phase ; lignes présentes dans les projets seulement,
-  cliquable et zoom comme les autres relevés ; **carte au Cockpit** (même jour, « ajoute la carte au cockpit ») : la variante 2 entière (carte, relevés, filtres,
+  cliquable et zoom comme les autres relevés ; **carte au Cockpit** (même jour, « ajoute la carte au cockpit » ; **repliée au départ depuis le 03.12.2026**, Paulo : « réduire l'affichage, afficher la carte dès validation » — une ligne « Carte des projets » avec « Afficher la carte » / « Ouvrir en grand » ; un clic monte la carte et ses relevés, « Masquer » la replie ; ouverte, elle le reste pendant la séance, `ckOuv` en mémoire ; repliée, rien n'est chargé) : la variante 2 entière (carte, relevés, filtres,
   zoom) tout en haut de l'accueil, avant « À traiter » (« déplacer la carte tout en haut du cockpit ») (`nx-home`, carte « Carte des projets » pleine largeur de la colonne, enveloppe de `render` et `leave` à la fin de
   `sg3_carte_variantes.js`, `MK.cur.cockpit`) — palette choisie dans Proposition (sans la rangée de choix), carte de 520 px, « En cours / Tous » dans le
   titre (même choix que la variante 2, `sgcv_f2`, recadre), « Ouvrir en grand » = Proposition ▸ Carte · variantes ▸ 2 ; vue gardée quand le Cockpit se

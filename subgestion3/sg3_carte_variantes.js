@@ -746,18 +746,24 @@ Object.assign(MK,{PROPS,ajouter(v){ const i=PROPS.findIndex(x=>x.n===v.n); if(i>
    carte au cockpit ») — palette choisie dans Proposition (sgcv2_pal), sans la rangée de choix des couleurs ; « En cours / Tous » dans le titre de la carte
    (même choix que la variante 2, sgcv_f2) ; « Ouvrir en grand » = Proposition ▸ Carte · variantes ▸ 2 ; la vue de la carte est gardée quand le Cockpit se
    redessine (heures ou projets modifiés) ; rien n'est écrit dans la base ── */
-{ const V=VIEWS['nx-home'], r0=V.render, l0=V.leave; let vueCk=null;
+/* Repliée au départ (03.12.2026, Paulo : « réduire l'affichage, afficher la carte dès validation », choix « carte repliée au départ ») : le Cockpit
+   montre une ligne « Carte des projets » ; un clic (ou « Afficher la carte ») monte la carte et ses relevés, « Masquer » la replie. Ouverte, elle le reste
+   pendant la séance quand le Cockpit se redessine (ckOuv, en mémoire) ; à l'ouverture de l'app, elle est repliée. Repliée, rien n'est chargé. */
+{ const V=VIEWS['nx-home'], r0=V.render, l0=V.leave; let vueCk=null, ckOuv=false;
   const fin=()=>{ if(MK.cur&&MK.cur.cockpit){ try{ vueCk=MK.cur.vue(); }catch(_){} try{ MK.cur.detruire(); }catch(_){} MK.cur=null; } };
   V.render=function(m){ fin(); r0.apply(this,arguments);
     const col=m.querySelector('.nx-page .sg-split>div:last-child'); if(!col) return;
     const f=MK.F[2]||'tous', wrap=h('div','nx-grid sgcv-ckg');
-    wrap.innerHTML=nxCard('c12 sgcv-ck','Carte des projets','<div class="sgcv-zone"></div>',
-      '<span class="dr">'+seg('flt',f,[['encours','En cours'],['tous','Tous']])+'<span class="a" data-go="nx-carte-v2">Ouvrir en grand</span></span>');
+    const dr=ckOuv?'<span class="dr">'+seg('flt',f,[['encours','En cours'],['tous','Tous']])+'<span class="a" data-ck="masquer">Masquer</span><span class="a" data-go="nx-carte-v2">Ouvrir en grand</span></span>'
+      :'<span class="dr"><span class="a" data-ck="afficher">Afficher la carte</span><span class="a" data-go="nx-carte-v2">Ouvrir en grand</span></span>';
+    wrap.innerHTML=nxCard('c12 sgcv-ck'+(ckOuv?'':' sgcv-ck-plie'),'Carte des projets',ckOuv?'<div class="sgcv-zone"></div>':'',dr);
     col.prepend(wrap);   /* tout en haut du Cockpit, avant « À traiter » (même jour, « déplacer la carte tout en haut du cockpit ») */
+    wrap.querySelectorAll('[data-go="nx-carte-v2"]').forEach(a=>a.onclick=e=>{ e.stopPropagation(); go('nx-carte-v2'); });
+    wrap.querySelectorAll('[data-ck]').forEach(a=>a.onclick=e=>{ e.stopPropagation(); ckOuv=a.dataset.ck==='afficher'; if(!ckOuv){ fin(); vueCk=null; } go('nx-home'); });
+    if(!ckOuv){ const c=wrap.querySelector('.sgcv-ck'); if(c){ c.style.cursor='pointer'; c.title='Afficher la carte des projets'; c.onclick=()=>{ ckOuv=true; go('nx-home'); }; } return; }
     const zone=wrap.querySelector('.sgcv-zone');
     const monter=garder=>{ fin(); zone.innerHTML=''; MK.prop=2; MK.sel=null; MK.cur=P2(zone); MK.cur.cockpit=true; MK.toutVoir=false; preparer(); MK.cur.maj(); if(garder&&vueCk) MK.cur.poser(vueCk); };
     segs(wrap,(k,v)=>{ MK.F[2]=v; try{ sessionStorage.setItem('sgcv_f2',v); }catch(_){} wrap.querySelectorAll('.sgcv-seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); vueCk=null; MK.toutVoir=true; monter(false); });
-    wrap.querySelectorAll('[data-go="nx-carte-v2"]').forEach(a=>a.onclick=e=>{ e.stopPropagation(); go('nx-carte-v2'); });
     monter(true); };
   V.leave=function(){ fin(); if(l0) return l0.apply(this,arguments); }; }
 

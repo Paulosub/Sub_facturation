@@ -81,6 +81,12 @@ const SG_DOM=[
     /* « Controlling » (affd-controlling) déplacé dans Réglages ▸ Archives le 23.10.2026, à la demande de Paulo (gardé pour un usage ultérieur) */
     /* « Mes affaires » (affd-mes) retiré du chapitre le 23.10.2026, à la demande de Paulo (l'écran reste défini, hors menu) */
     /* « Toutes les affaires » (affd-toutes) retiré du menu le 23.10.2026, à la demande de Paulo (l'écran reste défini, hors menu) */]},
+  {k:'projets',t:'Projets',ico:'folder',d:'Les projets du bureau : intervenants, documents, séances, notes, tâches et contrats.',items:[
+    {v:'nx-mesprojets',t:'Mes projets',ico:'person',hero:1,d:'La liste de vos projets ; un clic ouvre la page du projet et ses domaines : intervenants, documents, séances, notes, tâches, contrats…'},
+    /* grp : sous-menu dépliable « Tâches » (18.10.2026) ; st = libellé court dans le sous-menu */
+    {v:'taches-urgent',t:'Tâches urgentes',st:'Urgent',grp:'Tâches',ico:'urgent',d:'Les tâches à traiter en priorité.'},
+    {v:'taches-encours',t:'Tâches en cours',st:'En cours',grp:'Tâches',ico:'task',d:'Les tâches en traitement.'},
+    {v:'taches-regle',t:'Tâches réglées',st:'Réglé',grp:'Tâches',ico:'check',d:'Les tâches terminées.'}]},
   {k:'temps',t:'Heures',ico:'clock',d:'Saisie et contrôle des heures de travail.',items:[   /* chapitre « Temps » renommé « Heures » le 24.10.2026 (demande de Paulo) ; clé temps inchangée */
     {v:'h-saisie',t:'Feuille d’heures',ico:'timer',hero:1,d:'Saisie des heures par projet, jour après jour.'},
     /* « Journal des heures » (h-journal) déplacé dans Archives ▸ Heures le 24.11.2026 (demande de Paulo) */
@@ -103,12 +109,6 @@ const SG_DOM=[
     {v:'nx-af',t:'Analyse des frais',dom:'temps',ico:'analyse',d:'Frais des affaires : chiffres de la période, affaires actives et accès aux deux modules.'},
     {v:'nx-ah-ctlf',hide:1,parent:'nx-af',dom:'temps',t:'Contrôle des frais',ico:'receipt',d:'Vérifier et approuver les notes de frais d’une affaire, par mois ou par année.'},
     {v:'nx-ah-anaf',hide:1,parent:'nx-af',dom:'temps',t:'Critères d’analyse des frais',ico:'coins',d:'Analyser les frais d’une affaire par genre de frais, phase et collaborateur ; statut Facturable / Facturé, documents et rapports.'}]},
-  {k:'projets',t:'Projets',ico:'folder',d:'Les projets du bureau : intervenants, documents, séances, notes, tâches et contrats.',items:[
-    {v:'nx-mesprojets',t:'Mes projets',ico:'person',hero:1,d:'La liste de vos projets ; un clic ouvre la page du projet et ses domaines : intervenants, documents, séances, notes, tâches, contrats…'},
-    /* grp : sous-menu dépliable « Tâches » (18.10.2026) ; st = libellé court dans le sous-menu */
-    {v:'taches-urgent',t:'Tâches urgentes',st:'Urgent',grp:'Tâches',ico:'urgent',d:'Les tâches à traiter en priorité.'},
-    {v:'taches-encours',t:'Tâches en cours',st:'En cours',grp:'Tâches',ico:'task',d:'Les tâches en traitement.'},
-    {v:'taches-regle',t:'Tâches réglées',st:'Réglé',grp:'Tâches',ico:'check',d:'Les tâches terminées.'}]},
   {k:'contacts',t:'Contacts',ico:'contacts',d:'Entreprises, mandataires, maîtres d’ouvrage et personnes : coordonnées, catégories et listes.',items:[
     {v:'adr-entites',t:'Annuaire',ico:'contacts',hero:1,d:'Sociétés, personnes, familles… et leurs adresses.'},
     {v:'adr-liste',t:'Liste des adresses',ico:'list',d:'Toutes les adresses, triables et filtrables.'},   /* « Toutes les adresses » renommé le 24.10.2026 (demande de Paulo) */

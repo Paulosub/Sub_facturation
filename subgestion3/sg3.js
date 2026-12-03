@@ -94,7 +94,6 @@ const SG_DOM=[
     /* Contrôle des heures collaborateurs (ex-« Analyse des heures des collaborateurs », renommée le 27.11.2026 à la demande de Paulo) */
     /* Analyse des heures des collaborateurs (26.11.2026, Paulo : « ajoute ici analyse des heures collaborateurs » ; même principe que l'Analyse des heures
        d'affaires, par collaborateur ; accès comme elle) */
-    {v:'nx-ahc',t:'Contrôle des heures collaborateurs',ico:'users',d:'Heures des collaborateurs : liste des collaborateurs et accès aux deux modules.'},
     /* Contrôle des frais et Critères d'analyse des frais : chapitre Notes de frais (25.11.2026) */]},
   /* chapitre « Notes de frais » (25.11.2026, Paulo : « avec le même principe, créer un menu note de frais » ; choix : saisie + Analyse des frais, les frais retirés de
      l'Analyse des heures) : même principe que Heures — la saisie, puis l'analyse (liste des affaires → page de l'affaire → tuiles, module affiché dessous ;
@@ -151,6 +150,8 @@ const SG_DOM=[
   {k:'administration',t:'Administration',ico:'gauge',nav:0,d:'Contrôle et analyse des heures, équipe, ressources humaines, facturation et finances du bureau.',items:[
     /* les quatre tuiles du Controlling recopiées ici le 24.10.2026 (adm-ctl-heures, adm-ana-heures, adm-ctl-frais, adm-ana-frais) sont devenues, le 15.11.2026, les
        modules du chapitre Heures (nx-ah-*, sg3_analyse_heures.js, qui y renvoie ces identifiants) ; Administration garde le Contrôle des heures et la Situation des heures */
+    /* Contrôle des heures collaborateurs déplacé du chapitre Heures (03.12.2026, Paulo : « déplacer contrôle dans administration ») ; dom:'temps' = mêmes droits et même visuel qu'avant */
+    {v:'nx-ahc',dom:'temps',t:'Contrôle des heures collaborateurs',ico:'users',d:'Heures des collaborateurs : liste des collaborateurs et accès aux deux modules.'},
     {v:'nx-situation',t:'Situation des heures',ico:'analyse',d:'Heures par projet, par collaborateur, par phase ou par mois ; export.'},
     /* Équipe, Ressources humaines, Facturation et Finances regroupés ici en sous-menus (25.10.2026, demandes de Paulo « glisser … dans admin ») :
        dom = chapitre d'origine (droits, code d'accès, visuel) ; les chapitres d'origine restent dans SG_DOM, hors menu (menu:0, items vides) */

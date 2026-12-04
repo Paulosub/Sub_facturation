@@ -89,6 +89,10 @@ const SG_DOM=[
     {v:'taches-regle',t:'Tâches réglées',st:'Réglé',grp:'Tâches',ico:'check',d:'Les tâches terminées.'}]},
   {k:'temps',t:'Heures',ico:'clock',d:'Saisie et contrôle des heures de travail.',items:[   /* chapitre « Temps » renommé « Heures » le 24.10.2026 (demande de Paulo) ; clé temps inchangée */
     {v:'h-saisie',t:'Feuille d’heures',ico:'timer',hero:1,d:'Saisie des heures par projet, jour après jour.'},
+    /* Rapport des heures (04.12.2026, Paulo : « ajouter rapport des heures pour tous les utilisateurs comme dans Deltaproject » ; ex-« Rapports de temps »
+       d'Archives ▸ Heures) : le rapport du moteur (h-rapport) — semaine, mois, année, vacances, journal mensuel — ouvert à tous les profils ; chacun voit le sien
+       (ch08bMyStaffs), l'administrateur tous les collaborateurs */
+    {v:'h-rapport',t:'Rapport des heures',ico:'analyse',d:'Heures saisies et prévues, soldes, vacances : par semaine, mois, année, journal mensuel.'},
     /* « Journal des heures » (h-journal) déplacé dans Archives ▸ Heures le 24.11.2026 (demande de Paulo) */
     /* Analyse des heures et ses quatre modules (15.11.2026, proposition 1 « Modules au menu » choisie par Paulo ; écrans : sg3_analyse_heures.js) : jamais pour le
        profil collaborateur (SG_VUE_DROIT, sg3_plus.js) ; les quatre anciennes entrées d'Administration (adm-ctl-*, adm-ana-*) y renvoient */
@@ -228,7 +232,7 @@ const SG_DOM=[
     /* sous-menu « Heures » (Configuration → Archives le 24.10.2026, demande de Paulo) : dom:'temps' garde leurs droits, leur code d'accès et leur
        visuel — les collaborateurs ont toujours accès à leurs notes de frais et rapports de temps */
     {v:'h-journal',t:'Journal des heures',grp:'Heures',dom:'temps',ico:'list',d:'Les saisies de la semaine, jour par jour, pour l’information du collaborateur (venu du chapitre Heures le 24.11.2026).'},
-    {v:'h-rapport',t:'Rapports de temps',grp:'Heures',dom:'temps',ico:'analyse',d:'Rapports hebdomadaires, mensuels, annuels et vacances.'},
+    /* « Rapports de temps » (h-rapport) remis dans le chapitre Heures le 04.12.2026 sous le nom « Rapport des heures » */
     {v:'h-dispo',t:'Disponibilités',grp:'Heures',dom:'temps',ico:'cal',d:'Disponibilité des membres de l’équipe.'},
     /* « Notes de frais » (frais) : chapitre Notes de frais depuis le 25.11.2026 */
     {v:'frais-rapport',t:'Rapport des notes de frais',grp:'Heures',dom:'temps',ico:'analyse',d:'Rapport des notes de frais.'},

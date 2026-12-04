@@ -856,6 +856,10 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   (`sgfhCouloirs`, quart d'heure minimal compris), jamais l'une sur l'autre ; ligne de l'heure actuelle ; répartition par projet à droite + rappel des
   gestes. **Journal** (semaine) : une carte par jour (anneau saisies / prévues, saisies lisibles, + = nouvelle saisie ce jour, clic = `hsEdit`), résumé à
   droite.
+  **Rapport des heures dans le chapitre Heures (04.12.2026, Paulo : « ajouter rapport des heures pour tous les utilisateurs comme dans Deltaproject »)** :
+  l'écran du moteur `h-rapport` (ex-« Rapports de temps » d'Archives ▸ Heures ; rapports semaine / mois / année / vacances, journal mensuel) remis sous la
+  Feuille d'heures, nommé « Rapport des heures », comme le module Heures de l'ancien logiciel (Saisie, Rapport, Disponibilité) ; tous les profils : chacun son
+  rapport (`ch08bMyStaffs`), l'administrateur tous les collaborateurs actuels. Vérifié en essai administrateur, chef de projet, collaborateur.
   **Imprimer les feuilles d'heures (04.12.2026, Paulo : « dans la feuille d'heures, ajouter une option pour imprimer les feuilles d'heures »)** : bouton
   « Imprimer ▾ » à la fin de la barre (enveloppe de `V.tools`, aussi dans le Journal) — « Feuille d'heures · <collaborateur> · <période> (PDF) » et, si la personne
   voit plusieurs collaborateurs (`ch08bMyStaffs`), « Feuilles d'heures de tous les collaborateurs · <période> (PDF) » (ceux qui ont des heures dans la période) ;

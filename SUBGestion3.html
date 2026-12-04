@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>SUBGestion — Substances Architectes</title>
-<!-- SUBGestion 3 — générée le 04.12.2026 10:55 par subgestion3/construire.py : moteur DeltaSub.html + app Facturation.html (cadre)
+<!-- SUBGestion 3 — générée le 04.12.2026 10:57 par subgestion3/construire.py : moteur DeltaSub.html + app Facturation.html (cadre)
      + subgestion3/sg3.css et sg3.js (charte Substances). NE PAS MODIFIER À LA MAIN : modifier les sources puis reconstruire. -->
 <script>try{var v=JSON.parse(localStorage.getItem('sg3_visuel'));if(/^(papier|brume|signaletique|nocturne|mac)$/.test(v))document.documentElement.setAttribute('data-visuel',v)}catch(e){}</script><style id="sg3-css">
 /* ══ SUBGestion 3 — charte graphique Substances Architectes ═══════════════════════════════════════
@@ -1911,6 +1911,8 @@ html[data-vep] #main .pp-fix tr.mgl1 td:first-child{background:var(--s-nuit3)!im
 .nx-tbl.sgtab-t tr.tot td{font-weight:700;background:var(--s-nuit3)}
 /* Heures ▸ « Analyse des heures des collaborateurs » (26.11.2026) : nom trop long pour une ligne du menu — sur deux lignes plutôt que coupé */
 .nx-it[data-go="nx-ahc"]{white-space:normal;height:auto;min-height:30px;padding-top:5px;padding-bottom:5px;line-height:1.3}
+/* Rapport des heures : les rapports en onglets sous la barre (04.12.2026) */
+.sghr-nav{margin:0 0 6px}.sghr-haut .sgfh-outils{margin:0}
 </style><style id="sg3-visuel">
 /* ══ SUBGestion 3 — jetons des visuels de l'app À L'ESSAI (21.10.2026) ═══════════════════════════════════════════════════════════════
    Injectés dans la coquille ET dans le cadre Facturation. Une seule liste de jetons --p-* par visuel, lue par les bases visuels.css et
@@ -33080,8 +33082,18 @@ function sgfhImprimer(D0,ids){ try{
     return '<div class="nx-kpis sgfh-kp">'+k('Heures prévues',P,'','Heures prévues de la période')+k('Heures effectives',E,'','Heures saisies dans la période')
       +k('Différence',D,sg(D),'Heures effectives − heures prévues de la période')+k('Solde cumulé',C,sg(C),'Depuis le 1er janvier jusqu’à la fin de la période')
       +k('Vacances restantes',Va,'','Solde de vacances à reporter (droit, report, vacances saisies)')+'</div>'; };
+  const SGHR_ONG=[['week','Hebdomadaire'],['month','Mensuel'],['quarter','Trimestriel'],['half','Semestriel'],['year','Annuel'],['journal','Journal mensuel'],['holiday','Vacances']];
+  /* barre : les menus Récapitulatif / Rapport / Aperçu des vacances (remplacés par les onglets) deviennent « Affichage ▾ » avec leurs options */
+  { const T0=V.tools; V.tools=function(){ const G=(T0.call(this)||[]).slice(), rec=['week','month','quarter','half','year'].includes(HR.kind), jr=HR.kind==='journal';
+      const opt=rec?[{t:'Toutes les colonnes',chk:HR.ext,fn:()=>{ HR.ext=!HR.ext; hrKeep(); go('h-rapport'); }}]:jr?[{t:'Détails du rapport',chk:HR.det,fn:()=>{ HR.det=!HR.det; hrKeep(); go('h-rapport'); }}]:[];
+      const i=G.findIndex(g=>Array.isArray(g)&&g.some(x=>x&&x.label==='Récapitulatif'));
+      if(i>=0){ if(opt.length) G[i]=[{label:'Affichage',menu:()=>opt}]; else G.splice(i,1); }
+      return G; }; }
   V.render=function(m){ R0.call(this,m); const cols=m.querySelector('.cols'); if(!cols) return; const L=cols.firstElementChild; if(L) L.style.display='none';
-    const haut=h('div',{class:'sgnf-haut sghr-haut'}), info=h('div'), ou=h('div',{class:'sgfh-outils'}); haut.append(info,ou); m.insertBefore(haut,cols);
+    const haut=h('div',{class:'sgnf-haut sghr-haut'}), info=h('div'), ou=h('div',{class:'sgfh-outils'}), nav=h('div',{class:'sg-nav sghr-nav'}); haut.append(info,ou,nav); m.insertBefore(haut,cols);
+    /* les rapports en onglets, sous la barre (même jour, Paulo : « ajouter ici les différents rapports ») */
+    nav.innerHTML='<div class="sg-onglets">'+SGHR_ONG.map(([k,t])=>'<button data-hrk="'+k+'"'+(HR.kind===k?' class="on"':'')+' title="'+nxE((typeof HR_TITLE==='object'&&HR_TITLE[k])||t)+'">'+nxE(t)+'</button>').join('')+'</div>';
+    nav.addEventListener('click',e=>{ const b=e.target.closest('[data-hrk]'); if(!b||b.dataset.hrk===HR.kind) return; HR.kind=b.dataset.hrk; try{ hrKeep(); }catch(_){} go('h-rapport'); });
     const tl=document.getElementById('tools'); if(tl){ ou.append(tl); document.documentElement.classList.add('sgfh-on'); }
     const Rc=L&&L.nextElementSibling, head=Rc&&Rc.firstElementChild, foot=Rc&&Rc.lastElementChild; if(head&&head.classList.contains('ph2')) head.style.display='none';   /* titre en double avec le bandeau */
     const maj=()=>{ let M=null; try{ M=hrModel(); }catch(e){ console.error(e); } info.innerHTML=M?tete(M)+chiffres(M):'';

@@ -433,8 +433,8 @@ function sgfhImprimer(D0,ids){ try{
       hsBox.style.display='none'; info.innerHTML=M?tete(M)+chiffres(M):'';
       /* libellés sur une ligne (même jour, Paulo : « sur une ligne ») : un texte trop long prend les cellules vides à sa droite ; à la ligne seulement s'il ne tient toujours pas */
       setTimeout(()=>{ try{ (Rc||cols).querySelectorAll('table.g tbody tr').forEach(tr=>{ for(let i=0;i<tr.cells.length;i++){ const td=tr.cells[i]; if(!td.textContent.trim()) continue;
-          td.classList.add('sghr-1l'); if(td.scrollWidth<=td.clientWidth+1){ td.classList.remove('sghr-1l'); continue; }
-          while(td.scrollWidth>td.clientWidth+1){ const n=td.nextElementSibling; if(!n||n.textContent.trim()) break; td.colSpan+=n.colSpan||1; n.remove(); }
+          td.classList.add('sghr-1l'); if(td.scrollWidth<=td.clientWidth-6){ td.classList.remove('sghr-1l'); continue; }   /* marge : un texte au ras du bord passait à la ligne */
+          while(td.scrollWidth>td.clientWidth-6){ const n=td.nextElementSibling; if(!n||n.textContent.trim()) break; td.colSpan+=n.colSpan||1; n.remove(); }
           if(td.scrollWidth>td.clientWidth+1) td.classList.remove('sghr-1l'); } }); }catch(e){ console.error(e); } },0);
       if(foot&&foot!==head&&HR.kind==='journal'&&!(M&&M.warn)) foot.style.display='none'; };   /* journal : ses tuiles du pied répètent les chiffres du haut */
     const d0=this.draw; this.draw=()=>{ d0(); maj(); }; maj();
@@ -451,7 +451,11 @@ function sgfhImprimer(D0,ids){ try{
     const gras=(M.rows||[]).filter(r=>r._bold), droit=gras.filter(r=>/^Droit/.test(String(r[1]||''))), reste=gras.filter(r=>!/^Droit/.test(String(r[1]||'')));
     const lg=r=>Object.assign(/^Vacances saisies/.test(String(r[1]||''))?[r[1],'',r[4],'','']:[r[1],'','',r[4],''],{_bold:1,_line:r._line});   /* total des vacances saisies sous la Durée */   /* ligne en gras du moteur : libellé en 2e colonne, solde en 5e */
     const out=[...droit.map(lg)];
-    [...G.keys()].sort().forEach(k=>{ const g=G.get(k); out.push([g.lib,String(g.j.size),hrs(g.h),g.sol,[...g.com].join(' · ')]); });
+    /* les douze mois de l'année (même jour, Paulo : « ajoute tous les mois ») : mois sans vacances en gris, 0 jour, solde reporté */
+    const y=(()=>{ try{ return hrRange()[1].getFullYear(); }catch(_){ return new Date().getFullYear(); } })(); let sol=droit.length?String(droit[0][4]||''):'';
+    for(let m=0;m<12;m++){ const k=y+'-'+String(m+1).padStart(2,'0'), g=G.get(k);
+      if(g){ sol=g.sol||sol; out.push([g.lib,String(g.j.size),hrs(g.h),g.sol,[...g.com].join(' · ')]); }
+      else out.push(Object.assign([MOISL[m]+' '+y,'0',hrs(0),sol,''],{_color:'#9a9a96'})); }
     reste.forEach(r=>out.push(lg(r)));
     return Object.assign({},M,{cols,rows:out}); };
   if(typeof hrModel==='function'){ const HM0=hrModel; hrModel=function(){ const M=HM0.apply(this,arguments); return M&&HR.kind==='holiday'&&!SGHR_DET?vacMois(M):M; }; }

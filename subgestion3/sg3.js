@@ -280,7 +280,8 @@ const NX={hist:[],pos:-1,nav:false,booted:false,fromHist:false};
 const nxLS={ get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(_){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(_){} } };
 const nxE=s=>esc(s);
 const nxNorm=s=>String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
-const nxH=v=>{ v=Math.round((+v||0)*10)/10; return num(v,v%1?1:0); };
+/* heures toujours à deux décimales dans toute l'app (04.12.2026, Paulo : « pour toutes les heures dans l'app afficher deux décimales ») */
+const nxH=v=>{ v=Math.round((+v||0)*100)/100; return num(v,2); };
 const nxCHF=v=>num(Math.round(+v||0),0);
 const nxIni=s=>{ const w=String(s||'').replace(/[^\p{L}\s-]/gu,' ').trim().split(/[\s-]+/).filter(Boolean); return ((w[0]||'?')[0]+(w.length>1?w[w.length-1][0]:(w[0]||'')[1]||'')).toUpperCase(); };
 const nxDay=d=>d.toLocaleDateString('fr-CH',{weekday:'long',day:'numeric',month:'long',year:'numeric'});

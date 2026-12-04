@@ -863,6 +863,10 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   **Colonnes retirées (même jour, Paulo : « supprimer l'info »)** : rapports hebdomadaire, mensuel et annuel sans Vacances saisies, Heures d'appoint prévues, Heures
   d'appoint, Heures d'appoint prévues cumulées (`sansCols`, enveloppe de `hrModel` dans `sg3_feuille.js`, aussi à l'impression) ; les vacances restent dans l'onglet Vacances. Rapport annuel sans les lignes des trimestres et des semestres (même jour, « supprimer trimestre
   et semestre » : `SGHR_SANS_L`) : les douze mois puis le total.
+  **Heures à deux décimales dans toute l'app (même jour, Paulo : « pour toutes les heures dans l'app afficher deux décimales »)** : `nxH` (sg3.js) = toujours deux
+  décimales (« 2'150.50 », « 66.50 », « 0.00 ») au lieu d'une décimale sans zéro inutile ; `sgHr` (sg3_plus.js : heures entières du tableau de bord du projet, décision du
+  20.10.2026) = `nxH` ; vacances des membres (`sg3_tableaux.js`) à deux décimales ; tableau du Rapport des heures : `num(n,2)` (apostrophe droite et « - » comme les
+  autres tableaux). Pas touché : les cartes de Proposition (`HR` de sg3_carte_variantes.js).
   **Heures supplémentaires sans les colonnes « dont vacances » et « Cumul <année> »** (même jour, Paulo, à la question posée : « Retirer la colonne », puis « supprimer la
   colonne » sur Cumul ; le cumul se lit dans « Heures sup. (report compris) ») : les vacances restent comptées dans les
   heures effectives (comme dans tous les rapports), écran et impression.

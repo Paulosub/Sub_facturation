@@ -243,8 +243,8 @@ if(typeof ACOL==='object'&&ACOL){ const C={}, m=(k,cat,o)=>{ if(ACOL[k]) C[k]=Ob
     debut:{t:'Engagement',l:'Date d’engagement',cat:'Engagement',nw:1,v:s=>dfr(s.JOININGDATE)},fin:{t:'Départ',l:'Date de départ',cat:'Engagement',nw:1,v:s=>dfr(s.QUITTINGDATE)},
     gel:{t:'Heures bloquées',l:'Saisie des heures bloquée jusqu’au',cat:'Heures',nw:1,v:s=>+s.ISTIMELOGFROZEN&&s.TIMELOGFREEZINGDATE?'jusqu’au '+dfr(s.TIMELOGFREEZINGDATE):''},
     compl:{t:'Heures complètes',l:'Heures complètes jusqu’au',cat:'Heures',nw:1,v:s=>s.TIMELOGCOMPLETEDDATE?'jusqu’au '+dfr(s.TIMELOGCOMPLETEDDATE):''},
-    vac:{t:'Vacances (h)',l:'Droit annuel aux vacances (heures)',cat:'Vacances',r:1,ok:rh,v:s=>s.HOLIDAYS==null||s.HOLIDAYS===''?'':num(+s.HOLIDAYS,1)},
-    solde:{t:'Solde de vacances',l:'Solde de vacances reporté (heures)',cat:'Vacances',r:1,ok:rh,v:s=>s.HOLIDAYBALANCE==null||s.HOLIDAYBALANCE===''?'':num(+s.HOLIDAYBALANCE,1)+(s.HOLIDAYBALANCEYEAR?' ('+s.HOLIDAYBALANCEYEAR+')':'')},
+    vac:{t:'Vacances (h)',l:'Droit annuel aux vacances (heures)',cat:'Vacances',r:1,ok:rh,v:s=>s.HOLIDAYS==null||s.HOLIDAYS===''?'':num(+s.HOLIDAYS,2)},
+    solde:{t:'Solde de vacances',l:'Solde de vacances reporté (heures)',cat:'Vacances',r:1,ok:rh,v:s=>s.HOLIDAYBALANCE==null||s.HOLIDAYBALANCE===''?'':num(+s.HOLIDAYBALANCE,2)+(s.HOLIDAYBALANCEYEAR?' ('+s.HOLIDAYBALANCEYEAR+')':'')},
     rem:{t:'Remarque',cat:'Divers',ok:rh,v:s=>s.REMARK||''}}}); }
 /* « taches » / « tachesreg » (Projets ▸ Tâches : en cours et urgentes / réglées) : lignes = tâches (projecttask). Colonnes de la liste des tâches de l'ancien logiciel
    (reproduites par le moteur : PTC) et colonnes de l'app (projet, tâche avec le début de sa description). */

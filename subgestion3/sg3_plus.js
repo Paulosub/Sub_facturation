@@ -300,7 +300,7 @@ const sgMargeVisible=()=>SG_ACC.profil!=='collab'&&!sgFinVerrou()&&(sgAdmin()||s
 const sgMargePct=x=>x&&x.factHT>0?Math.round(x.marge/x.factHT*100)+' % du facturé HT':'aucune facture';
 /* Vue d'ensemble du projet, graphisme revu (20.10.2026) : heures arrondies à l'heure (détail au dixième dans les infobulles), échelles
    graduées (sgEchelle : pas de 1, 2, 2,5 ou 5 × 10ⁿ), libellés de phase propres (sgPhNom : soulignés retirés, MAJUSCULES → minuscules) */
-const sgHr=v=>{ v=+v||0; return v>0&&v<1?nxH(v):num(Math.round(v),0); };   // moins d'une heure : au dixième
+const sgHr=v=>nxH(v);   // deux décimales partout (04.12.2026 ; avant : heures entières, moins d'une heure au dixième)
 const sgPhNom=f=>{ let n=String(nm(f)||'').replace(/_+/g,' ').replace(/\s+/g,' ').trim(); if(n&&n===n.toUpperCase()&&/[A-ZÀ-Ý]/.test(n)) n=n.charAt(0)+n.slice(1).toLowerCase(); return n||'Phase '+(f.NUMBER!=null?f.NUMBER:''); };
 const sgEchelle=max=>{ const st0=Math.max(max,1)/4, p10=Math.pow(10,Math.floor(Math.log10(st0))), step=[1,2,2.5,5,10].map(x=>x*p10).find(x=>x>=st0)||p10*10, top=step*Math.max(1,Math.ceil(max/step-1e-9)), t=[]; for(let v=0;v<=top+1e-9;v+=step) t.push(v); return {step,top,t}; };
 /* graphique des phases (tableau de bord ▸ Vue d'ensemble) : par phase, bande « prévu » (heures contrat, TIMEBUDGET), barre « effectué » (heures

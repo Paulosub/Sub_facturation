@@ -427,7 +427,7 @@ function sgfhImprimer(D0,ids){ try{
      lignes en gras (totaux, droit, solde) sur trame bleu nuit pâle, montants à l'apostrophe, différences et soldes négatifs en rouge ; double-clic sur une inscription
      du journal = la modifier (hsEdit), comme le moteur */
   const sghrNb=v=>{ const t=String(v==null?'':v).trim(); return /^-?[\d'’]+(\.\d+)?$/.test(t)?parseFloat(t.replace(/['’]/g,'')):null; };
-  const sghrFmt=n=>{ const neg=n<0, a=Math.abs(n).toFixed(2).split('.'); return (neg?'−':'')+a[0].replace(/\B(?=(\d{3})+(?!\d))/g,'’')+'.'+a[1]; };
+  const sghrFmt=n=>num(n,2);
   const sghrTableau=M=>{ if(!M||!(M.rows||[]).length) return '<div class="nx-empty">Aucune donnée pour cette période.</div>';
     const C=M.cols||[], sig=C.map(c=>/^(Différence|Solde)/.test(String(c.t||'')));
     const th=C.map(c=>'<th'+(c.r?' class="r"':'')+'>'+nxE(c.t||'')+'</th>').join('');

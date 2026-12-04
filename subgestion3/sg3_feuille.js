@@ -399,6 +399,11 @@ function sgfhImprimer(D0,ids){ try{
       +'<div class="sgfh-per"><span class="lbl">'+nxE(M.period||'')+'</span></div></div>'; };
   const chiffres=M=>{ const k=(l,v,c,ti)=>'<div class="nx-kpi"'+(ti?' title="'+nxE(ti)+'"':'')+'><div class="l">'+l+'</div><div class="v'+(c?' '+c:'')+'">'+(v==null?'—':(()=>{ const n=nb(v); return n==null?nxE(v):(c&&n>0?'+':'')+nxH(n); })()+'<small>h</small>')+'</div></div>';
     const sg=v=>{ const n=nb(v); return n==null?'':n<-.25?'sgfh-neg':n>.25?'sgfh-pos':''; };
+    if(HR.kind==='holiday'){ const H=M.H, jours=(M.rows||[]).filter(r=>!r._bold).reduce((t,r)=>t+(nb(r[1])||0),0);   /* onglet Vacances (même jour, « adapter les données au chapitre sélectionné ») */
+      const v=x=>x==null?null:String(Math.round(x*100)/100);
+      return '<div class="nx-kpis sgfh-kp">'+k('Droit annuel',H?v(H.annual):null,'','Droit aux vacances de l’année (CCT et contrat)')+k('Report',H?v(H.start-H.annual):null,'','Report de l’année précédente')
+        +k('Droit '+(H?H.y:''),H?v(H.start):null,'','Droit de l’année, report compris')+k('Vacances saisies',val(M,'timeHolidaySpent'),'',jours+' jour'+(jours>1?'s':'')+' de vacances saisis')
+        +k('Solde de vacances',val(M,'timeHolidaySaldo'),'','Droit de l’année − vacances saisies')+'</div>'; }
     const P=val(M,'timeTotalTarget','Heures prévues'), E=val(M,'timeTotalAttendance','Heures effectives'), D=val(M,'timeTotalBalance','Différence'), C=val(M,'timeTotalCumulativeBalance','Solde cumulé'), Va=val(M,'timeHolidaySaldo','Nouveau solde à reporter');
     return '<div class="nx-kpis sgfh-kp">'+k('Heures prévues',P,'','Heures prévues de la période')+k('Heures effectives',E,'','Heures saisies dans la période')
       +k('Différence',D,sg(D),'Heures effectives − heures prévues de la période')+k('Solde cumulé',C,sg(C),'Depuis le 1er janvier jusqu’à la fin de la période')
@@ -433,9 +438,13 @@ function sgfhImprimer(D0,ids){ try{
       hsBox.style.display='none'; info.innerHTML=M?tete(M)+chiffres(M):'';
       /* libellés sur une ligne (même jour, Paulo : « sur une ligne ») : un texte trop long prend les cellules vides à sa droite ; à la ligne seulement s'il ne tient toujours pas */
       setTimeout(()=>{ try{ (Rc||cols).querySelectorAll('table.g tbody tr').forEach(tr=>{ for(let i=0;i<tr.cells.length;i++){ const td=tr.cells[i]; if(!td.textContent.trim()) continue;
-          td.classList.add('sghr-1l'); if(td.scrollWidth<=td.clientWidth-6){ td.classList.remove('sghr-1l'); continue; }   /* marge : un texte au ras du bord passait à la ligne */
-          while(td.scrollWidth>td.clientWidth-6){ const n=td.nextElementSibling; if(!n||n.textContent.trim()) break; td.colSpan+=n.colSpan||1; n.remove(); }
-          if(td.scrollWidth>td.clientWidth+1) td.classList.remove('sghr-1l'); } }); }catch(e){ console.error(e); } },0);
+          td.classList.add('sghr-1l');
+          /* largeur réelle du texte (Range) comparée à la place utile de la cellule (scrollWidth vaut au moins clientWidth : inutilisable ici) */
+          const besoin=()=>{ const r=document.createRange(); r.selectNodeContents(td); return r.getBoundingClientRect().width; }, cs=getComputedStyle(td),
+            place=()=>td.clientWidth-(parseFloat(cs.paddingLeft)||0)-(parseFloat(cs.paddingRight)||0)-2;
+          if(besoin()<=place()){ td.classList.remove('sghr-1l'); continue; }
+          while(besoin()>place()){ const n=td.nextElementSibling; if(!n||n.textContent.trim()) break; td.colSpan+=n.colSpan||1; n.remove(); }
+          if(besoin()>place()) td.classList.remove('sghr-1l'); } }); }catch(e){ console.error(e); } },0);
       if(foot&&foot!==head&&HR.kind==='journal'&&!(M&&M.warn)) foot.style.display='none'; };   /* journal : ses tuiles du pied répètent les chiffres du haut */
     const d0=this.draw; this.draw=()=>{ d0(); maj(); }; maj();
     haut.addEventListener('click',e=>{ const t=e.target.closest('[data-hr="chg"]'); if(!t) return;

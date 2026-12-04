@@ -888,7 +888,10 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   Durée) / « Solde de vacances » — enveloppe de `hrModel` (`vacMois`, sauf `SGHR_DET`) ; Imprimer : même regroupement, case « Détail des jours » du volet Réglages
   (non cochée d'office, gardée sur le poste) = détail jour par jour du moteur. Bloc 56 (`sg3_docs_heures.js`) : options propres à un document `Dc.options`
   [{k, t, def}] dans le volet (groupe Affichage) et variante `Dc.selon(réglages)` → {cols, rows} appliquée par `octets`. Puis (« ajoute tous les mois ») : les douze mois de
-  l'année affichée, mois sans vacances en gris (0 jour, 0.00 h, solde reporté), à l'écran et à l'impression.
+  l'année affichée, mois sans vacances en gris (0 jour, 0.00 h, solde reporté), à l'écran et à l'impression. Chiffres du haut selon l'onglet (même jour, « adapter les données
+  au chapitre sélectionné, vacances par exemple ») : Vacances = Droit annuel, Report, Droit <année>, Vacances saisies (jours en infobulle), Solde de vacances
+  (`M.H` de `hrModel`) ; Heures supplémentaires : ses propres chiffres ; autres onglets : heures prévues, effectives, différence, solde cumulé, vacances
+  restantes. Règle « sur une ligne » : largeur réelle du texte mesurée par un Range (scrollWidth vaut au moins clientWidth et faisait réunir aussi les montants).
   **Imprimer les feuilles d'heures (04.12.2026, Paulo : « dans la feuille d'heures, ajouter une option pour imprimer les feuilles d'heures »)** : bouton
   « Imprimer ▾ » à la fin de la barre (enveloppe de `V.tools`, aussi dans le Journal) — « Feuille d'heures · <collaborateur> · <période> (PDF) » et, si la personne
   voit plusieurs collaborateurs (`ch08bMyStaffs`), « Feuilles d'heures de tous les collaborateurs · <période> (PDF) » (ceux qui ont des heures dans la période) ;

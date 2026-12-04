@@ -531,8 +531,7 @@ function sghsChiffres(S){ if(!S) return ''; const k=(l,v,c,ti,u)=>'<div class="n
   return '<div class="nx-kpis sgfh-kp">'+k('Report '+(S.y-1),sghsH(S.rep,1),cl(S.rep),'Heures supplémentaires reportées de l’année précédente (bouclement)')
     +k('Solde '+S.y+(S.der?' au '+dfr(diso(S.borne)).slice(0,5):''),sghsH(S.solde,1),cl(S.solde),'Heures effectives − heures prévues du 1er janvier à la dernière saisie ('+(S.der?dfr(diso(S.borne)):'aucune')+')')
     +k('Heures sup.'+(S.der?' au '+dfr(diso(S.borne)).slice(0,5):''),sghsH(S.hs,1),cl(S.hs),'Solde de l’année + report, jusqu’à la dernière saisie')
-    +k('Heures effectives',nxH(Math.round(S.T.E*100)/100),'','Heures saisies du 1er janvier au '+dfr(diso(S.borne)))
-    +k('Vacances restantes',S.vac==null?'—':nxH(Math.round(S.vac*100)/100),'','Solde de vacances à reporter')+'</div>'; }
+    +k('Heures effectives',nxH(Math.round(S.T.E*100)/100),'','Heures saisies du 1er janvier au '+dfr(diso(S.borne)))+'</div>'; }   /* « Vacances restantes » retiré (04.12.2026, Paulo : « supprimer ») : onglet Vacances */
 /* colonnes « dont vacances » et « Cumul » retirées (04.12.2026, Paulo ; le cumul se lit dans « Heures sup. », report compris) : les vacances restent comptées dans les heures effectives */
 function sghsTableau(S){ if(!S) return '<div class="nx-empty">Aucun collaborateur.</div>';
   const cl=v=>v<-.25?' class="r sgfh-neg"':v>.25?' class="r sgfh-pos"':' class="r"';

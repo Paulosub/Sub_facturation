@@ -476,7 +476,11 @@ function sgfhImprimer(D0,ids){ try{
   /* rapports hebdomadaire, mensuel et annuel sans les colonnes Vacances saisies, Heures d'appoint prévues, Heures d'appoint, Heures d'appoint prévues cumulées
      (04.12.2026, Paulo : « supprimer l'info ») — à l'écran et à l'impression ; les vacances restent dans l'onglet Vacances */
   const SGHR_SANS=/^(Vacances saisies|Heures d[’']appoint( prévues( cumulées)?)?)$/;
-  const sansCols=M=>{ if(!M||!['week','month','quarter','half','year'].includes(HR.kind)||!Array.isArray(M.cols)) return M; const garde=M.cols.map(c=>!SGHR_SANS.test(String(c&&c.t||'')));
+  /* rapport annuel sans les lignes des trimestres et des semestres (même jour, Paulo : « supprimer trimestre et semestre ») : les mois puis le total */
+  const SGHR_SANS_L=/^(1er|2ème|3ème|4ème) (trimestre|semestre)$/;
+  const sansCols=M=>{ if(!M||!['week','month','quarter','half','year'].includes(HR.kind)||!Array.isArray(M.cols)) return M;
+    if(HR.kind==='year'&&Array.isArray(M.rows)) M=Object.assign({},M,{rows:M.rows.filter(r=>!(Array.isArray(r)&&SGHR_SANS_L.test(String(r[0]||'').trim())))});
+    const garde=M.cols.map(c=>!SGHR_SANS.test(String(c&&c.t||'')));
     if(garde.every(Boolean)) return M; const f=r=>Object.assign(r.filter((_,j)=>garde[j]),Object.fromEntries(Object.keys(r).filter(k=>!/^\d+$/.test(k)).map(k=>[k,r[k]])));
     return Object.assign({},M,{cols:M.cols.filter((_,j)=>garde[j]),rows:(M.rows||[]).map(r=>Array.isArray(r)?f(r):r)}); };
   if(typeof hrModel==='function'){ const HM0=hrModel; hrModel=function(){ const M=HM0.apply(this,arguments); return M&&HR.kind==='holiday'&&!SGHR_DET?vacMois(M):sansCols(M); }; }

@@ -861,7 +861,8 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   Feuille d'heures, nommé « Rapport des heures », comme le module Heures de l'ancien logiciel (Saisie, Rapport, Disponibilité) ; tous les profils : chacun son
   rapport (`ch08bMyStaffs`), l'administrateur tous les collaborateurs actuels. Vérifié en essai administrateur, chef de projet, collaborateur.
   **Colonnes retirées (même jour, Paulo : « supprimer l'info »)** : rapports hebdomadaire, mensuel et annuel sans Vacances saisies, Heures d'appoint prévues, Heures
-  d'appoint, Heures d'appoint prévues cumulées (`sansCols`, enveloppe de `hrModel` dans `sg3_feuille.js`, aussi à l'impression) ; les vacances restent dans l'onglet Vacances.
+  d'appoint, Heures d'appoint prévues cumulées (`sansCols`, enveloppe de `hrModel` dans `sg3_feuille.js`, aussi à l'impression) ; les vacances restent dans l'onglet Vacances. Rapport annuel sans les lignes des trimestres et des semestres (même jour, « supprimer trimestre
+  et semestre » : `SGHR_SANS_L`) : les douze mois puis le total.
   **Collaborateur fixe dans Heures, choix dans Administration (même jour, Paulo : « modifier le collaborateur uniquement dans concepteur et admin, reste fixe pour les
   collaborateurs », puis « bloquer également ici pour le collaborateur ADMIN, la vision des heures des collaborateurs uniquement dans administration »)** : Heures ▸
   Rapport des heures = toujours le rapport de l'utilisateur (`ME.staff`), sans ▾, pour TOUS les profils (administrateur et concepteur compris ; `sghrChgOk`,

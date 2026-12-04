@@ -383,3 +383,41 @@ function sgfhImprimer(D0,ids){ try{
         cols:[{t:'Horaire'},{t:'Projet'},{t:'Activité'},{t:'Phase'},{t:'Phase partielle'},{t:'Heures',r:1}],rows})) toast('Impression impossible.',true);
   }catch(e){ console.error(e); toast('Impression impossible : '+e.message,true); } }
 
+/* ── Rapport des heures au graphisme de l'app (04.12.2026, Paulo : « adapter le graphisme en lien avec l'app ») : l'écran du moteur (h-rapport : rapports,
+   journal mensuel, vacances, gestes, droits) est gardé ; sa colonne des collaborateurs est masquée et remplacée par l'en-tête de la feuille d'heures —
+   bandeau jaune au nom du collaborateur (▾ = changer, parmi ch08bMyStaffs), puis les chiffres de la période (heures prévues, effectives, différence,
+   solde cumulé, vacances restantes), puis la barre du moteur (#tools, déplacée sous les chiffres comme dans la feuille d'heures, rendue en quittant
+   l'écran par sgfhOutilsRendre). « Imprimer » = document au papier de l'app (SGDH.ouvrir, bloc 56) ; repli : impression d'origine. ── */
+{ const V=VIEWS['h-rapport']; if(V&&typeof V.render==='function'&&typeof HR!=='undefined'&&typeof hrModel==='function'){ const R0=V.render;
+  const dt=x=>dfr(String(x).slice(0,10)), nb=v=>{ const n=parseFloat(String(v==null?'':v).replace(/['’\s]/g,'')); return isFinite(n)?n:null; };
+  const val=(M,cle,lib)=>{ let v=M.fields&&M.fields[cle]; if((v==null||v==='')&&lib){ const n=(M.notes||[]).find(x=>x[0]===lib); if(n) v=String(n[1]).replace(/\s*h$/,''); } return v==null||v===''?null:v; };
+  const tete=M=>{ const s=DS.get('staff',HR.staff), sl=ch08bMyStaffs();
+    const meta=[s&&s.JOININGDATE?'Au bureau depuis le '+dt(s.JOININGDATE):'',s&&s.QUITTINGDATE?'a quitté le bureau le '+dt(s.QUITTINGDATE):'',
+      s&&s.TIMELOGCOMPLETEDDATE?'heures complètes jusqu’au '+dt(s.TIMELOGCOMPLETEDDATE):''].filter(Boolean).join(' · ');
+    return '<div class="sgfh-tete"><div class="sgfh-id"><span class="sgfh-ini">'+nxE(s?sgtIni(s):'—')+'</span><div class="sgfh-nm"><div class="lb">Rapport des heures · '+nxE(M.title||'')+'</div><h2>'+nxE(s?staffName(s):'Aucun collaborateur')
+        +(sl.length>1?'<button class="sgfh-chg" data-hr="chg" title="Changer de collaborateur">'+nxSvg('fwd')+'</button>':'')+'</h2><div class="sgfh-meta">'+nxE(meta)+'</div></div></div>'
+      +'<div class="sgfh-per"><span class="lbl">'+nxE(M.period||'')+'</span></div></div>'; };
+  const chiffres=M=>{ const k=(l,v,c,ti)=>'<div class="nx-kpi"'+(ti?' title="'+nxE(ti)+'"':'')+'><div class="l">'+l+'</div><div class="v'+(c?' '+c:'')+'">'+(v==null?'—':(()=>{ const n=nb(v); return n==null?nxE(v):(c&&n>0?'+':'')+nxH(n); })()+'<small>h</small>')+'</div></div>';
+    const sg=v=>{ const n=nb(v); return n==null?'':n<-.25?'sgfh-neg':n>.25?'sgfh-pos':''; };
+    const P=val(M,'timeTotalTarget','Heures prévues'), E=val(M,'timeTotalAttendance','Heures effectives'), D=val(M,'timeTotalBalance','Différence'), C=val(M,'timeTotalCumulativeBalance','Solde cumulé'), Va=val(M,'timeHolidaySaldo','Nouveau solde à reporter');
+    return '<div class="nx-kpis sgfh-kp">'+k('Heures prévues',P,'','Heures prévues de la période')+k('Heures effectives',E,'','Heures saisies dans la période')
+      +k('Différence',D,sg(D),'Heures effectives − heures prévues de la période')+k('Solde cumulé',C,sg(C),'Depuis le 1er janvier jusqu’à la fin de la période')
+      +k('Vacances restantes',Va,'','Solde de vacances à reporter (droit, report, vacances saisies)')+'</div>'; };
+  V.render=function(m){ R0.call(this,m); const cols=m.querySelector('.cols'); if(!cols) return; const L=cols.firstElementChild; if(L) L.style.display='none';
+    const haut=h('div',{class:'sgnf-haut sghr-haut'}), info=h('div'), ou=h('div',{class:'sgfh-outils'}); haut.append(info,ou); m.insertBefore(haut,cols);
+    const tl=document.getElementById('tools'); if(tl){ ou.append(tl); document.documentElement.classList.add('sgfh-on'); }
+    const Rc=L&&L.nextElementSibling, head=Rc&&Rc.firstElementChild, foot=Rc&&Rc.lastElementChild; if(head&&head.classList.contains('ph2')) head.style.display='none';   /* titre en double avec le bandeau */
+    const maj=()=>{ let M=null; try{ M=hrModel(); }catch(e){ console.error(e); } info.innerHTML=M?tete(M)+chiffres(M):'';
+      if(foot&&foot!==head&&HR.kind==='journal'&&!(M&&M.warn)) foot.style.display='none'; };   /* journal : ses tuiles du pied répètent les chiffres du haut */
+    const d0=this.draw; this.draw=()=>{ d0(); maj(); }; maj();
+    haut.addEventListener('click',e=>{ const t=e.target.closest('[data-hr="chg"]'); if(!t) return;
+      popMenu(t,ch08bMyStaffs().map(s=>({t:staffName(s),chk:s.ID===HR.staff,fn:()=>{ HR.staff=s.ID; try{ hrKeep(); }catch(_){} this.draw(); }}))); }); };
+  /* Imprimer : le rapport affiché au papier des documents de l'app */
+  if(typeof hrPrint==='function'){ const P0=hrPrint; hrPrint=function(){ try{ if(!(window.SGDH&&SGDH.ouvrir)) return P0.apply(this,arguments);
+      const M=hrModel(), s=DS.get('staff',HR.staff); if(!M||!M.cols||!M.cols.length) return P0.apply(this,arguments);
+      const meta=[['Période',M.period],['Collaborateur',s?staffName(s):''],...(M.notes||[]).map(([a,b])=>[a,String(b)])];
+      const rows=(M.rows||[]).map(r=>({c:M.cols.map((_,j)=>r[j]==null?'':String(r[j])),g:r._bold?(r._line?'t':'s'):''}));
+      if(SGDH.ouvrir({cle:'Rapport des heures · '+(M.title||''),titre:M.title||'Rapport des heures',p:null,lb:'Heures · Documents',type:'Heures',sous:M.period,meta,
+          cols:M.cols.map(c=>({t:c.t,r:c.r?1:0})),rows})) return;
+    }catch(e){ console.error(e); } return P0.apply(this,arguments); }; }
+} }

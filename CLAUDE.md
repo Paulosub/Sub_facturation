@@ -860,6 +860,13 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   l'écran du moteur `h-rapport` (ex-« Rapports de temps » d'Archives ▸ Heures ; rapports semaine / mois / année / vacances, journal mensuel) remis sous la
   Feuille d'heures, nommé « Rapport des heures », comme le module Heures de l'ancien logiciel (Saisie, Rapport, Disponibilité) ; tous les profils : chacun son
   rapport (`ch08bMyStaffs`), l'administrateur tous les collaborateurs actuels. Vérifié en essai administrateur, chef de projet, collaborateur.
+  **Graphisme de l'app (même jour, Paulo : « adapter le graphisme en lien avec l'app »)** — fin de `sg3_feuille.js`, enveloppe de `VIEWS['h-rapport'].render` :
+  colonne des collaborateurs du moteur masquée ; au-dessus, bandeau jaune de la feuille d'heures (initiales, « Rapport des heures · <sorte de rapport> »,
+  nom, ▾ = changer de collaborateur parmi `ch08bMyStaffs`, au bureau depuis, heures complètes jusqu'au ; période à droite), chiffres de la période (heures
+  prévues, effectives, différence et solde cumulé en rouge / vert, vacances restantes — champs de `hrModel`), puis la barre du moteur (`#tools` déplacé
+  sous les chiffres, `html.sgfh-on`, rendu par `sgfhOutilsRendre`) ; titre du rapport au-dessus du tableau masqué (doublon du bandeau) ; journal mensuel : tuiles
+  du pied masquées (mêmes chiffres), autres rapports : détails des vacances gardés. « Imprimer » (`hrPrint` enveloppé) = le rapport affiché au papier des
+  documents de l'app (`SGDH.ouvrir` : page de garde avec période, collaborateur et les valeurs du rapport) ; repli : impression d'origine.
   **Imprimer les feuilles d'heures (04.12.2026, Paulo : « dans la feuille d'heures, ajouter une option pour imprimer les feuilles d'heures »)** : bouton
   « Imprimer ▾ » à la fin de la barre (enveloppe de `V.tools`, aussi dans le Journal) — « Feuille d'heures · <collaborateur> · <période> (PDF) » et, si la personne
   voit plusieurs collaborateurs (`ch08bMyStaffs`), « Feuilles d'heures de tous les collaborateurs · <période> (PDF) » (ceux qui ont des heures dans la période) ;

@@ -148,6 +148,13 @@ function sgfhOutilsRendre(){ const tl=document.getElementById('tools'), bar=docu
   const obj=x=>x&&typeof x==='object'&&!(x instanceof Node);
   V.tools=function(){ const G=FH0.tools.call(this)||[];
     return G.filter(g=>!(Array.isArray(g)&&g.some(x=>obj(x)&&(x.i==='plus'||x.label==='Approuver'||x.i==='gear')))); };
+  /* Imprimer (04.12.2026, Paulo : « dans la feuille d'heures, ajouter une option pour imprimer les feuilles d'heures ») : bouton à la fin de la barre ;
+     la feuille du collaborateur affiché, ou celles de tous les collaborateurs (si la personne en voit plusieurs), pour la période affichée (semaine ou mois),
+     au graphisme des documents des heures (bloc 56 : page de garde, tableau bleu nuit, fenêtre « Document PDF »). Un chapitre par collaborateur, une
+     rubrique par jour (jours ouvrés sans saisie et fériés signalés), horaire, projet, activité, phase, phase partielle, heures, commentaire dessous. */
+  { const T0=V.tools; V.tools=function(){ const G=T0.call(this)||[];
+      return window.SGDH&&SGDH.ouvrir?[...G,[{i:'print',label:'Imprimer',t:'Imprimer les feuilles d’heures (PDF)',menu:()=>sgfhImpMenu()}]]:G; }; }
+
   /* clic droit (même soir, Paulo : « supprimer les Fonctions et les ajouter au clic droit ») : les réglages du menu Fonctions du moteur, sans ceux qui
      ne s'appliquent plus (sgfhMenuSans) — en sous-menu « Fonctions » sur une saisie, tels quels ailleurs dans la feuille */
   const sgfhFonctions=()=>{ const g=(FH0.tools.call(V)||[]).flat().find(x=>obj(x)&&x.i==='gear'&&typeof x.menu==='function'); return g?sgfhMenuSans(g.menu()):[]; };
@@ -343,3 +350,36 @@ function sgfhOutilsRendre(){ const tl=document.getElementById('tools'), bar=docu
     /* le moteur redessine le tableau et ses totaux (mois, année, saisie, autre poste) : en-tête, chiffres et zone suivent */
     const foot=R&&R.lastElementChild; if(foot) new MutationObserver(maj).observe(foot,{childList:true,subtree:true}); };
 } }
+/* ── Imprimer les feuilles d'heures (04.12.2026) ── */
+function sgfhImpMenu(){ const D=sgfhDonnees(), sl=ch08bMyStaffs();
+  return [{t:'Feuille d’heures'+(D.s?' · '+staffName(D.s):'')+' · '+D.lib+' (PDF)',dis:!D.s,fn:()=>sgfhImprimer(D,[D.s.ID])},
+    ...(sl.length>1?[{t:'Feuilles d’heures de tous les collaborateurs · '+D.lib+' (PDF)',fn:()=>sgfhImprimer(D,sl.map(s=>s.ID))}]:[])]; }
+function sgfhImprimer(D0,ids){ try{
+    const Ds=ids.map(id=>id===D0.s.ID?D0:sgfhDonnees({staff:id,a:D0.a,b:D0.b})).filter(D=>D.s&&(ids.length===1||D.L.length));
+    if(!Ds.length){ toast('Aucune heure saisie dans la période.',true); return; }
+    const nm=o=>o?sgfhTxt(typeof sgPhNom==='function'?sgPhNom(o):nm0(o)):'', nm0=o=>sgfhTxt(o.NAMEFR||o.NAME||''), vide=()=>['','','','','',''];
+    const jour=d=>{ const t=JOURS_L[d.getDay()]; return t.charAt(0).toUpperCase()+t.slice(1)+' '+dfr(diso(d)); };
+    const rows=[];
+    Ds.forEach((D,i)=>{ const R=[];
+      D.J.forEach(j=>{ const manque=sgfhManque(D,j); if(!j.L.length&&!j.fer&&!manque) return;
+        if(!j.L.length){ R.push({c:[jour(j.d)+' · '+(j.fer?j.fer+' (férié)':'aucune saisie')],g:'g'}); return; }   /* une seule ligne */
+        R.push({c:[jour(j.d)+(j.fer?' · '+j.fer:'')],g:'g'});
+        j.L.forEach(r=>{ const hol=!!r.ISHOLIDAY;
+          R.push({c:[sgfhHeures(r),hol?'Vacances':[sgfhNum(r.PROJECT_ID),sgfhTit(r.PROJECT_ID)].filter(Boolean).join(' '),hol?'':sgfhAct(r),
+            hol?'':nm(DS.get('projectphase',r.PHASE_ID)),hol?'':nm(DS.get('projectsubphase',r.SUBPHASE_ID)),nxH(r.TIMEPERIOD)],g:''});
+          const rq=sgfhTxt(r.DESCRIPTION); if(rq) R.push({c:['> '+rq],g:'x'}); });
+        const c=vide(); c[0]='Total du jour'; c[5]=nxH(j.h); R.push({c,g:'s'}); });
+      if(!R.length) R.push({c:['','Aucune saisie','','','',''],g:''});
+      const c=vide(); c[0]='Total '+(Ds.length>1?staffName(D.s):D0.lib); c[5]=nxH(D.tot); R.push({c,g:Ds.length>1?'s':'t'});
+      R[0]=Object.assign({},R[0],{saut:{forme:'chap',dy:2,num:String(i+1),nom:staffName(D.s),sous:[D0.lib,nxH(D.tot)+' h'].join(' · ')}});
+      rows.push(...R); });
+    const tot=Ds.reduce((t,D)=>t+D.tot,0);
+    if(Ds.length>1){ const c=vide(); c[0]='Total de tous les collaborateurs'; c[5]=nxH(tot); rows.push({c,g:'t'}); }
+    const D=Ds[0], ec=D.hfin-D.du;
+    const meta=[['Période',D0.lib],Ds.length>1?['Collaborateurs',Ds.map(x=>staffName(x.s)).join(', ')]:['Collaborateur',staffName(D.s)],['Total heures saisies',nxH(tot)+' h']];
+    if(Ds.length===1){ meta.push(['Heures prévues',nxH(D.duP)+' h']); if(D.du) meta.push(['Écart à ce jour',(ec>0?'+':'')+nxH(ec)+' h']); if(D.vac) meta.push(['Vacances restantes',nxH(D.vac.saldo)+' h']); }
+    const titre=Ds.length>1?'Feuilles d’heures':'Feuille d’heures';
+    if(!SGDH.ouvrir({cle:'Feuille d’heures',titre,p:null,lb:'Heures · Documents',type:'Heures',sous:D0.lib,meta,
+        cols:[{t:'Horaire'},{t:'Projet'},{t:'Activité'},{t:'Phase'},{t:'Phase partielle'},{t:'Heures',r:1}],rows})) toast('Impression impossible.',true);
+  }catch(e){ console.error(e); toast('Impression impossible : '+e.message,true); } }
+

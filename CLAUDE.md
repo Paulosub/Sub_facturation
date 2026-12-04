@@ -856,6 +856,13 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   (`sgfhCouloirs`, quart d'heure minimal compris), jamais l'une sur l'autre ; ligne de l'heure actuelle ; répartition par projet à droite + rappel des
   gestes. **Journal** (semaine) : une carte par jour (anneau saisies / prévues, saisies lisibles, + = nouvelle saisie ce jour, clic = `hsEdit`), résumé à
   droite.
+  **Imprimer les feuilles d'heures (04.12.2026, Paulo : « dans la feuille d'heures, ajouter une option pour imprimer les feuilles d'heures »)** : bouton
+  « Imprimer ▾ » à la fin de la barre (enveloppe de `V.tools`, aussi dans le Journal) — « Feuille d'heures · <collaborateur> · <période> (PDF) » et, si la personne
+  voit plusieurs collaborateurs (`ch08bMyStaffs`), « Feuilles d'heures de tous les collaborateurs · <période> (PDF) » (ceux qui ont des heures dans la période) ;
+  période = semaine ou mois affiché. `sgfhImpMenu`, `sgfhImprimer` (fin de `sg3_feuille.js`) → `SGDH.ouvrir` (bloc 56 : page de garde — période,
+  collaborateur(s), total, heures prévues, écart, vacances restantes —, tableau bleu nuit, fenêtre « Document PDF », Paysage / Portrait, page de garde) :
+  un chapitre par collaborateur (« n | NOM », période · heures), une rubrique par jour (jour ouvré passé sans saisie et férié sur une ligne), colonnes
+  Horaire, Projet, Activité, Phase, Phase partielle, Heures, commentaire dessous (« > … »), total du jour, total du collaborateur, total général.
   **Journal dans le menu de gauche, icônes retirées (24.10.2026 au soir, Paulo : « déplace le journal dans le menu de gauche et supprime les logos de
   la feuille d'heures »)** : Heures = Feuille d'heures + **Journal** (`h-journal` = `Object.create(VIEWS['h-saisie'])`, `journal:true` : même rendu,
   rafraîchissement et clic droit ; en-tête « Journal » ; barre sans Semaine | Mois, `HS.mode` mis à « sem ») ; le choix Agenda | Journal de l'en-tête

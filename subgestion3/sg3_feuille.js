@@ -502,7 +502,9 @@ function sgfhImprimer(D0,ids){ try{
     const garde=M.cols.map(c=>!SGHR_SANS.test(String(c&&c.t||''))&&!((HR.kind==='month'||HR.kind==='week')&&/^Solde cumulé$/.test(String(c&&c.t||''))));
     if(garde.every(Boolean)) return M; const f=r=>Object.assign(r.filter((_,j)=>garde[j]),Object.fromEntries(Object.keys(r).filter(k=>!/^\d+$/.test(k)).map(k=>[k,r[k]])));
     return Object.assign({},M,{cols:M.cols.filter((_,j)=>garde[j]),rows:(M.rows||[]).map(r=>Array.isArray(r)?f(r):r)}); };
-  if(typeof hrModel==='function'){ const HM0=hrModel; hrModel=function(){ const M=HM0.apply(this,arguments); return M&&HR.kind==='holiday'&&!SGHR_DET?vacMois(M):sansCols(M); }; }
+  /* journal mensuel sans les lignes « Total du jour » (04.12.2026, Paulo : « supprimer les totaux journaliers ») : écran et impression */
+  const sansJour=M=>!M||HR.kind!=='journal'||!Array.isArray(M.rows)?M:Object.assign({},M,{rows:M.rows.filter(r=>!(Array.isArray(r)&&r.some(c=>String(c==null?'':c).trim()==='Total du jour')))});
+  if(typeof hrModel==='function'){ const HM0=hrModel; hrModel=function(){ const M=HM0.apply(this,arguments); return M&&HR.kind==='holiday'&&!SGHR_DET?vacMois(M):sansJour(sansCols(M)); }; }
   /* Imprimer : le rapport affiché au papier des documents de l'app */
   if(typeof hrPrint==='function'){ const P0=hrPrint; hrPrint=function(){ try{ if(!(window.SGDH&&SGDH.ouvrir)) return P0.apply(this,arguments);
       const M=hrModel(), s=DS.get('staff',HR.staff); if(!M||!M.cols||!M.cols.length) return P0.apply(this,arguments);

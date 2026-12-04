@@ -403,14 +403,15 @@ function sgfhImprimer(D0,ids){ try{
     return '<div class="nx-kpis sgfh-kp">'+k('Heures prévues',P,'','Heures prévues de la période')+k('Heures effectives',E,'','Heures saisies dans la période')
       +k('Différence',D,sg(D),'Heures effectives − heures prévues de la période')+k('Solde cumulé',C,sg(C),'Depuis le 1er janvier jusqu’à la fin de la période')
       +k('Vacances restantes',Va,'','Solde de vacances à reporter (droit, report, vacances saisies)')+'</div>'; };
-  const SGHR_ONG=[['week','Hebdomadaire'],['month','Mensuel'],['quarter','Trimestriel'],['half','Semestriel'],['year','Annuel'],['journal','Journal mensuel'],['holiday','Vacances']];
+  /* Trimestriel et Semestriel retirés (même jour, Paulo : « à supprimer ») ; un choix enregistré sur l'un d'eux revient au rapport mensuel */
+  const SGHR_ONG=[['week','Hebdomadaire'],['month','Mensuel'],['year','Annuel'],['journal','Journal mensuel'],['holiday','Vacances']];
   /* barre : les menus Récapitulatif / Rapport / Aperçu des vacances (remplacés par les onglets) deviennent « Affichage ▾ » avec leurs options */
   { const T0=V.tools; V.tools=function(){ const G=(T0.call(this)||[]).slice(), rec=['week','month','quarter','half','year'].includes(HR.kind), jr=HR.kind==='journal';
       const opt=rec?[{t:'Toutes les colonnes',chk:HR.ext,fn:()=>{ HR.ext=!HR.ext; hrKeep(); go('h-rapport'); }}]:jr?[{t:'Détails du rapport',chk:HR.det,fn:()=>{ HR.det=!HR.det; hrKeep(); go('h-rapport'); }}]:[];
       const i=G.findIndex(g=>Array.isArray(g)&&g.some(x=>x&&x.label==='Récapitulatif'));
       if(i>=0){ if(opt.length) G[i]=[{label:'Affichage',menu:()=>opt}]; else G.splice(i,1); }
       return G; }; }
-  V.render=function(m){ R0.call(this,m); const cols=m.querySelector('.cols'); if(!cols) return; const L=cols.firstElementChild; if(L) L.style.display='none';
+  V.render=function(m){ if(HR.kind==='quarter'||HR.kind==='half'){ HR.kind='month'; try{ hrKeep(); }catch(_){} } R0.call(this,m); const cols=m.querySelector('.cols'); if(!cols) return; const L=cols.firstElementChild; if(L) L.style.display='none';
     const haut=h('div',{class:'sgnf-haut sghr-haut'}), info=h('div'), ou=h('div',{class:'sgfh-outils'}), nav=h('div',{class:'sg-nav sghr-nav'}); haut.append(info,ou,nav); m.insertBefore(haut,cols);
     /* les rapports en onglets, sous la barre (même jour, Paulo : « ajouter ici les différents rapports ») */
     nav.innerHTML='<div class="sg-onglets">'+SGHR_ONG.map(([k,t])=>'<button data-hrk="'+k+'"'+(HR.kind===k?' class="on"':'')+' title="'+nxE((typeof HR_TITLE==='object'&&HR_TITLE[k])||t)+'">'+nxE(t)+'</button>').join('')+'</div>';

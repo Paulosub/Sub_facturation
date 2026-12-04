@@ -413,7 +413,9 @@ function sgfhImprimer(D0,ids){ try{
   { const T0=V.tools; V.tools=function(){ if(HS_ON()) HR.kind='year'; const G=(T0.call(this)||[]).slice(), rec=['week','month','quarter','half','year'].includes(HR.kind), jr=HR.kind==='journal';
       const opt=HS_ON()?[]:rec?[{t:'Toutes les colonnes',chk:HR.ext,fn:()=>{ HR.ext=!HR.ext; hrKeep(); go('h-rapport'); }}]:jr?[{t:'Détails du rapport',chk:HR.det,fn:()=>{ HR.det=!HR.det; hrKeep(); go('h-rapport'); }}]:[];
       const i=G.findIndex(g=>Array.isArray(g)&&g.some(x=>x&&x.label==='Récapitulatif'));
-      if(i>=0){ if(opt.length) G[i]=[{label:'Affichage',menu:()=>opt}]; else G.splice(i,1); }
+      /* Fonctions : « Copier le contenu du tableau dans le presse-papier » retiré (même jour, Paulo : « supprimer ») */
+      G.forEach(g=>Array.isArray(g)&&g.forEach(x=>{ if(x&&x.i==='gear'&&typeof x.menu==='function'&&!x._sgSansCopie){ const m0=x.menu; x.menu=()=>(m0()||[]).filter(e=>!(e&&/^Copier le contenu du tableau/.test(e.t||''))); x._sgSansCopie=1; } }));
+      if(i>=0) G.splice(i,1);   /* menu « Affichage » retiré (04.12.2026, Paulo : « supprimer ») : Toutes les colonnes / Détails du rapport gardent leur dernier réglage */
       return G; }; }
   V.render=function(m){ if(HR.kind==='quarter'||HR.kind==='half'){ HR.kind='month'; try{ hrKeep(); }catch(_){} } if(HS_ON()) HR.kind='year'; R0.call(this,m); const cols=m.querySelector('.cols'); if(!cols) return; const L=cols.firstElementChild; if(L) L.style.display='none';
     const haut=h('div',{class:'sgnf-haut sghr-haut'}), info=h('div'), ou=h('div',{class:'sgfh-outils'}), nav=h('div',{class:'sg-nav sghr-nav'}); haut.append(info,ou,nav); m.insertBefore(haut,cols);

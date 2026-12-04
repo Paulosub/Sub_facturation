@@ -877,8 +877,9 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   restantes (`sghsCalc` : même calcul que `sgBoucler`, borné à la DERNIÈRE SAISIE du collaborateur dans l'année — même jour, Paulo : « ne pas mettre de chiffres
   négatifs tant que le mois n'est pas encore en cours » ; le mois de la dernière saisie compté jusqu'à ce jour-là, les mois suivants affichés en gris « pas encore
   saisi » avec « — », hors totaux) ; Imprimer → document au papier de l'app (`SGHR_ONG`, `.sghr-nav` = `.sg-nav` des pages de l'app ; clic = `HR.kind`, `hrKeep`, `go('h-rapport')`) ; dans la barre, les menus
-  Récapitulatif / Rapport / Aperçu des vacances remplacés par « Affichage ▾ » avec l'option du rapport choisi (Toutes les colonnes ; Détails du rapport),
-  absent pour les vacances (enveloppe de `V.tools`).
+  Récapitulatif / Rapport / Aperçu des vacances remplacés par « Affichage ▾ » (Toutes les colonnes ; Détails du rapport), puis ce menu retiré le même jour
+  (« supprimer ») : ces deux réglages gardent leur dernière valeur (`HR.ext`, `HR.det`) ; barre = période ‹ ›, Aujourd'hui, Imprimer, Fonctions — réduit à « Exporter le tableau dans un
+  fichier CSV … » (« Copier le contenu du tableau… » retiré le même jour, « supprimer ») (enveloppe de `V.tools`).
   **Imprimer les feuilles d'heures (04.12.2026, Paulo : « dans la feuille d'heures, ajouter une option pour imprimer les feuilles d'heures »)** : bouton
   « Imprimer ▾ » à la fin de la barre (enveloppe de `V.tools`, aussi dans le Journal) — « Feuille d'heures · <collaborateur> · <période> (PDF) » et, si la personne
   voit plusieurs collaborateurs (`ch08bMyStaffs`), « Feuilles d'heures de tous les collaborateurs · <période> (PDF) » (ceux qui ont des heures dans la période) ;

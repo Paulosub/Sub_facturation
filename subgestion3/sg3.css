@@ -1907,3 +1907,6 @@ html[data-vep] #main .pp-fix tr.mgl1 td:first-child{background:var(--s-nuit3)!im
 .sghs{padding:4px 0 24px;overflow:auto}.sghs-t h4{margin:0 0 10px;font-size:14px;font-weight:700}.sghs-t td small{color:var(--s-gris);font-size:11px}
 .sghs-t tr.sub td{color:var(--s-gris)}.sghs-n{font-size:12.5px;color:var(--s-gris);margin:12px 0 0}
 .sghs-t tr.sghs-att td{color:#b9b9b6}
+/* Rapport des heures : texte toujours en entier (04.12.2026, Paulo : « toujours afficher le texte en entier ») — les cellules passent à la ligne au lieu de couper par « … » */
+.sghr-cols table.g td,.sghr-cols table.g th{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:break-word;vertical-align:top}
+.sghr-cols table.g td>*,.sghr-cols table.g th>*{white-space:normal!important}

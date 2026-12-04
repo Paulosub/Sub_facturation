@@ -14,11 +14,11 @@
   const garder=v=>{ try{ v?sessionStorage.setItem(K,JSON.stringify(v)):sessionStorage.removeItem(K); }catch(_){} };
   const e=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
   const ESS_ADM=['userAdmin','admin','superadmin'];
-  const reelAdmin=()=>(ESS.on?ESS.reel:SG_ACC).profil==='admin';
+  const reelAdmin=()=>['admin','concepteur'].includes((ESS.on?ESS.reel:SG_ACC).profil);
   /* membres proposés : collaborateurs actuels ; d'office, celui d'un compte qui a ce profil, sinon le membre de l'utilisateur */
   const membres=()=>staffList().slice().sort((a,b)=>cmp(staffName(a),staffName(b)));
   const reelStaff=()=>{ if(!ESS.on) return ME.staff; const u=ESS.meu.get.call(ME); return ESS.me&&ESS.me.get?ESS.me.get.call({u}):null; };
-  function membreDe(p){ if(p==='admin'){ const r=reelStaff(); if(r) return r; }   // administrateur : d'office l'utilisateur réel
+  function membreDe(p){ if(p==='admin'||p==='concepteur'){ const r=reelStaff(); if(r) return r; }   // administrateur : d'office l'utilisateur réel
     const us=DS.all('appuser').filter(u=>+u.ISENABLED&&u.USERID!=='mayday'&&sgProfilDe(u)===p);
     for(const u of us){ const l=DS.by('appuser_staff','APPUSER_ID',u.ID)[0], s=l&&DS.get('staff',l.STAFFS_ID); if(s&&+s.ISACTIVE!==0) return s; }
     return reelStaff()||membres()[0]||null; }
@@ -27,13 +27,13 @@
     DS.commit=function(){ if(ESS.on){ toast('Essai « '+SG_PROFILS[ESS.p]+' » : rien n’est enregistré. Quittez l’essai pour modifier.',true); const x=new Error('essai'); x.conflict=true; return Promise.reject(x); }
       return c0.apply(this,arguments); }; }
   /* droits d'administration de l'ancien logiciel refusés à un profil autre qu'administrateur quand le membre n'a pas de compte à lui */
-  { const c0=ch08aCan; ch08aCan=function(key,u){ if(ESS.on&&ESS.p!=='admin'&&ESS.uid==null&&(u===undefined||u===ME.u)&&ESS_ADM.includes(key)) return false; return c0.apply(this,arguments); }; }
+  { const c0=ch08aCan; ch08aCan=function(key,u){ if(ESS.on&&ESS.p!=='admin'&&ESS.p!=='concepteur'&&ESS.uid==null&&(u===undefined||u===ME.u)&&ESS_ADM.includes(key)) return false; return c0.apply(this,arguments); }; }
   function debloquer(){ if(DS._sgEssai){ DS.commit=DS._sgEssai; delete DS._sgEssai; } }
   function appliquer(p,sid,muet){
     if(!SG_PROFILS[p]) return; if(!ESS.on){ if(!reelAdmin()){ toast('Seul l’administrateur peut tester les profils.',true); return; }
       ESS.reel=SG_ACC; ESS.me=Object.getOwnPropertyDescriptor(ME,'staff'); ESS.meu=Object.getOwnPropertyDescriptor(ME,'u'); }
     const s=DS.get('staff',sid)||membreDe(p); ESS.on=true; ESS.p=p; ESS.sid=s?s.ID:null;
-    SG_ACC=Object.assign({},ESS.reel,{profil:p,droits:p==='admin'?{...SG_TOUT}:sgDroitsRole(p),auth:true,essai:true});   // auth : écrans jugés par le profil (ch08bViewOk)
+    SG_ACC=Object.assign({},ESS.reel,{profil:p,droits:(p==='admin'||p==='concepteur')?{...SG_TOUT}:sgDroitsRole(p),auth:true,essai:true});   // auth : écrans jugés par le profil (ch08bViewOk)
     Object.defineProperty(ME,'staff',{configurable:true,get(){ return ESS.sid!=null?DS.get('staff',ESS.sid):null; }});
     /* compte de l'ancien logiciel du membre (droits « gestion des utilisateurs », « administrateur »…) : le sien s'il en a un, sinon celui de
        l'utilisateur réel, mais sans les droits d'administration pour un profil autre qu'administrateur (voir l'enveloppe de ch08aCan) */
@@ -42,14 +42,14 @@
     const lu=lus.find(u=>sgProfilDe(u)===p)||lus[0]; ESS.uid=lu?lu.ID:null;   // jamais le compte de l'utilisateur réel
     Object.defineProperty(ME,'u',{configurable:true,get(){ return ESS.uid!=null?DS.get('appuser',ESS.uid):g0.call(ME); }});
     bloquer(); garder({p,sid:ESS.sid}); bandeau();
-    try{ document.body.dataset.profil=p; }catch(_){} sgSide(); sgNav();
+    try{ document.body.dataset.profil=p; }catch(_){} sgSide(); sgNav(); try{ nxFoot(); }catch(_){}
     if(VIEW&&!sgVueOk(VIEW.id)) go('nx-home'); else if(VIEW) go(VIEW.id,VIEW.arg);
     if(!muet) toast('Vous voyez l’app comme « '+SG_PROFILS[p]+' »'+(s?' — '+staffName(s):'')+'.'); }
   function quitter(apres){ if(!ESS.on) return; ESS.on=false; SG_ACC=ESS.reel; ESS.reel=null;
     if(ESS.me) Object.defineProperty(ME,'staff',ESS.me); else delete ME.staff; ESS.me=null;
     if(ESS.meu) Object.defineProperty(ME,'u',ESS.meu); ESS.meu=null; ESS.uid=null;
     debloquer(); garder(null); const b=document.getElementById('sg-essai'); if(b) b.remove(); document.documentElement.classList.remove('sg-essai-on');
-    try{ document.body.dataset.profil=SG_ACC.profil; }catch(_){} sgSide(); sgNav();
+    try{ document.body.dataset.profil=SG_ACC.profil; }catch(_){} sgSide(); sgNav(); try{ nxFoot(); }catch(_){}
     if(apres) go(apres); else if(VIEW) go(VIEW.id,VIEW.arg); toast('Essai terminé : retour à votre profil.'); }
   function bandeau(){ let b=document.getElementById('sg-essai'); if(!b){ b=document.createElement('div'); b.id='sg-essai'; document.body.append(b); }
     document.documentElement.classList.add('sg-essai-on');
@@ -73,7 +73,7 @@
     +'.sg-essai-c .pf select{width:100%;margin-bottom:8px}';
   document.head.append(css);
   /* Réglages ▸ Profils et accès : carte « Tester l'app comme… » en tête */
-  const AIDE={admin:'Tout le bureau, toutes les fonctions.',cdp:'Ses projets (équipe et heures), droits de la colonne « Chef de projet ».',collab:'Ses projets en cours, ses heures et ses frais, droits de la colonne « Collaborateur ».'};
+  const AIDE={concepteur:'Comme l’administrateur, avec le chapitre Proposition (programmation de l’app).',admin:'Tout le bureau, toutes les fonctions.',cdp:'Ses projets (équipe et heures), droits de la colonne « Chef de projet ».',collab:'Ses projets en cours, ses heures et ses frais, droits de la colonne « Collaborateur ».'};
   { const r0=VIEWS['nx-profils'].render; VIEWS['nx-profils'].render=function(m){ r0.apply(this,arguments);
       const ref=m.querySelector('.nx-card'); if(!ref) return; const L=membres();
       const card=document.createElement('div'); card.className='nx-card c12 sg-essai-c'; card.style.marginBottom='24px';

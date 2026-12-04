@@ -2155,9 +2155,9 @@ def sg_contexte(h, c):
         return hit[1]
     reg = ch08_rec(c, "sgacces", "user:" + uid) or {}
     profil = reg.get("PROFIL")
-    if profil not in ("admin", "cdp", "collab"):
+    if profil not in ("admin", "concepteur", "cdp", "collab"):
         profil = "admin" if (u.get("USERID") in CH08_INTERNAL or ch08_can(c, u, "superadmin") or ch08_can(c, u, "userAdmin")) else "collab"
-    if profil == "admin":
+    if profil in ("admin", "concepteur"):   # concepteur (04.12.2026) : droits de l'administrateur + chapitre Proposition (app)
         _sg_ctx_cache[uid] = (seq, None)
         return None
     droits = sg_droits_roles(c)[profil]
@@ -2614,7 +2614,13 @@ def sg_session_info(h, c):
     """profil et droits de la session (pour SUBGestion)"""
     ctx = sg_contexte(h, c)
     if ctx is None:
-        return {"profil": "admin", "droits": SG_TOUT, "staffs": []}
+        p = "admin"
+        s = getattr(h, "ch08_user", None)
+        if s and ch08_auth_on(c):
+            reg = ch08_rec(c, "sgacces", "user:" + str(s["user"].get("ID"))) or {}
+            if reg.get("PROFIL") == "concepteur":
+                p = "concepteur"
+        return {"profil": p, "droits": SG_TOUT, "staffs": []}
     return {"profil": ctx["profil"], "droits": ctx["droits"], "staffs": sorted(ctx["staffs"]),
             "projets": None if ctx["voir"] is None else sorted(ctx["voir"])}
 

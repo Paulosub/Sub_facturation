@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>SUBGestion — Substances Architectes</title>
-<!-- SUBGestion 3 — générée le 03.12.2026 16:37 par subgestion3/construire.py : moteur DeltaSub.html + app Facturation.html (cadre)
+<!-- SUBGestion 3 — générée le 04.12.2026 10:11 par subgestion3/construire.py : moteur DeltaSub.html + app Facturation.html (cadre)
      + subgestion3/sg3.css et sg3.js (charte Substances). NE PAS MODIFIER À LA MAIN : modifier les sources puis reconstruire. -->
 <script>try{var v=JSON.parse(localStorage.getItem('sg3_visuel'));if(/^(papier|brume|signaletique|nocturne|mac)$/.test(v))document.documentElement.setAttribute('data-visuel',v)}catch(e){}</script><style id="sg3-css">
 /* ══ SUBGestion 3 — charte graphique Substances Architectes ═══════════════════════════════════════
@@ -28537,10 +28537,17 @@ const SG_DROITS_LIB=[
   ['bibliotheque','Bibliothèque','Modèles, documents types.',{aucune:'Aucun accès',lecture:'Lecture',ecriture:'Lecture et modification'}],
   ['reglages','Configuration','Chapitres Configuration et Réglages : comptes, sauvegardes, paramètres du bureau.',{non:'Aucun accès',oui:'Accès complet'}]];
 const SG_TOUT=Object.fromEntries(Object.entries(SG_DROITS).map(([k,v])=>[k,v[v.length-1]]));
-const SG_PROFILS={admin:'Administrateur',cdp:'Chef de projet',collab:'Collaborateur'};
-let SG_ACC={profil:'admin',droits:{...SG_TOUT},staffs:[],projets:null,auth:false};
+/* Concepteur (04.12.2026, Paulo : « créer un compte concepteur où apparaîtra Proposition ; ce sera le compte affiché dans Claude pour la programmation de
+   l'app ») : profil « concepteur » = droits de l'administrateur + chapitre Proposition (seul profil qui le voit). Dans les aperçus de travail de Claude
+   (SG_APERCU_CLAUDE : http://localhost, ports de .claude/launch.json), l'app s'ouvre d'office en Concepteur ; ailleurs (double-clic, NAS, Tailscale) :
+   administrateur, sans Proposition — sur le NAS, un compte peut recevoir le profil Concepteur dans Réglages ▸ Profils et accès. */
+const SG_APERCU_CLAUDE=(()=>{ try{ return /^https?:$/.test(location.protocol)&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+  &&['7796','7797','7798','7799','7801','7802','7803'].includes(location.port); }catch(_){ return false; } })();
+const SG_PROFILS={admin:'Administrateur',cdp:'Chef de projet',collab:'Collaborateur',concepteur:'Concepteur'};
+let SG_ACC={profil:SG_APERCU_CLAUDE?'concepteur':'admin',droits:{...SG_TOUT},staffs:[],projets:null,auth:false};
 var SG_ACC_PRET=null, SG_COUTS=null;
-const sgAdmin=()=>SG_ACC.profil==='admin';
+const sgAdmin=()=>SG_ACC.profil==='admin'||SG_ACC.profil==='concepteur';   /* concepteur : droits de l'administrateur */
+const sgConcepteur=()=>SG_ACC.profil==='concepteur';
 function sgDroit(k,niv){ const L=SG_DROITS[k]; if(!L) return true; const a=L.indexOf(SG_ACC.droits[k]); return (a<0?L.length-1:a)>=L.indexOf(niv); }
 function sgAccPret(){ return SG_ACC_PRET||Promise.resolve(); }
 async function sgCoutsCharger(){ try{ const r=await fetch('/api/couts',{cache:'no-store'}), d=await r.json(); if(d&&d.ok) SG_COUTS=d.projets; }catch(_){} }
@@ -28549,7 +28556,9 @@ SG_ACC_PRET=(async()=>{ for(let i=0;i<900&&!(typeof DS!=='undefined'&&DS.info);i
   try{ const r=await fetch('/api/session',{cache:'no-store'}), d=await r.json(); if(d&&d.auth&&d.acces) SG_ACC=Object.assign({auth:true,userid:d.user&&d.user.USERID},d.acces); }catch(_){}
   if(!sgAdmin()&&sgDroit('finances','projets')){ await sgCoutsCharger(); setInterval(sgCoutsCharger,10*60e3); }
   const t=setInterval(()=>{ if(NX.booted){ clearInterval(t); sgAccesAppliquer(); } },150); })();
-function sgAccesAppliquer(){ try{ document.body.dataset.profil=SG_ACC.profil; }catch(_){} sgSide(); sgNav();
+{ const f0=nxFoot; nxFoot=function(){ f0.apply(this,arguments); if(!sgConcepteur()) return; const f=document.getElementById('nx-who'); if(!f) return;
+    const av=f.querySelector('.nx-av'), b=f.querySelector('.who b'); if(av){ av.textContent='CO'; av.title='Concepteur — compte de programmation de l’app'; } if(b) b.textContent='Concepteur'; }; }
+function sgAccesAppliquer(){ try{ document.body.dataset.profil=SG_ACC.profil; }catch(_){} sgSide(); sgNav(); try{ nxFoot(); }catch(_){}
   if(VIEW&&!sgVueOk(VIEW.id)) go('nx-home'); else if(VIEW&&VIEW.id==='nx-home') go('nx-home');
   if(!sgAdmin()) toast('Connecté·e : profil « '+SG_PROFILS[SG_ACC.profil]+' ».');
   setTimeout(()=>sgATraiter().catch(()=>{}),2500); }
@@ -28565,14 +28574,9 @@ const SG_VUE_DROIT={'aff-toutes':()=>sgDroit('projets_voir','tous'),'aff-gestion
    heures (ou notes de frais) « de ses projets » au moins ; le périmètre des affaires est appliqué dans le bloc */
 ['nx-ah','nx-ah-ctlh','nx-ah-anah','nx-ahc'].forEach(v=>{ SG_VUE_DROIT[v]=()=>SG_ACC.profil!=='collab'&&sgDroit('heures','projets'); });
 ['nx-af','nx-ah-ctlf','nx-ah-anaf'].forEach(v=>{ SG_VUE_DROIT[v]=()=>SG_ACC.profil!=='collab'&&sgDroit('frais','projets'); });
-/* chapitre Proposition (03.12.2026, Paulo : « uniquement visible par l'administrateur dans Claude, mais pas dans l'app ») : seulement dans les aperçus de
-   travail de Claude (http://localhost, ports des configurations de .claude/launch.json) ; ni en double-clic, ni sur le NAS, ni par Tailscale */
-const SG_APERCU_CLAUDE=(()=>{ try{ return /^https?:$/.test(location.protocol)&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
-  &&['7796','7797','7798','7799','7801','7802','7803'].includes(location.port); }catch(_){ return false; } })();
-function sgVueOk(v){ if(!SG_APERCU_CLAUDE&&(v==='dom-proposition'||(v&&nxDomVue(v)==='proposition'))) return false;
+function sgVueOk(v){ if(!sgConcepteur()&&(v==='dom-proposition'||(v&&nxDomVue(v)==='proposition'))) return false;   /* Proposition : compte Concepteur seulement */
   if(!v||sgAdmin()) return true;
   if(/^dom-/.test(v)){ const d=SG_D[v.slice(4)]; return !!d&&d.items.some(it=>!it.hide&&sgVueOk(it.v)); }
-  if(nxDomVue(v)==='proposition') return false;   /* chapitre Proposition (21.11.2026) : propositions en cours de travail, administrateur seulement */
   if(nxDomVue(v)==='administration') return false;   /* écrans propres au chapitre Administration (contrôle et analyse des heures, 24.10.2026) : administrateur seulement ;
      ses sous-menus Équipe, Ressources humaines, Facturation et Finances (25.10.2026) gardent les droits de leur chapitre d'origine (dom) */
   if(nxDomVue(v)==='biblio'&&!sgDroit('bibliotheque','lecture')) return false;   /* Bibliothèque « Aucun accès » (03.12.2026) : tout le chapitre masqué ; les impressions gardent leurs modèles */
@@ -51741,11 +51745,11 @@ VIEWS['mq-conditions-2']={ render(m){ montrer(m,'Conditions générales · propo
   const garder=v=>{ try{ v?sessionStorage.setItem(K,JSON.stringify(v)):sessionStorage.removeItem(K); }catch(_){} };
   const e=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
   const ESS_ADM=['userAdmin','admin','superadmin'];
-  const reelAdmin=()=>(ESS.on?ESS.reel:SG_ACC).profil==='admin';
+  const reelAdmin=()=>['admin','concepteur'].includes((ESS.on?ESS.reel:SG_ACC).profil);
   /* membres proposés : collaborateurs actuels ; d'office, celui d'un compte qui a ce profil, sinon le membre de l'utilisateur */
   const membres=()=>staffList().slice().sort((a,b)=>cmp(staffName(a),staffName(b)));
   const reelStaff=()=>{ if(!ESS.on) return ME.staff; const u=ESS.meu.get.call(ME); return ESS.me&&ESS.me.get?ESS.me.get.call({u}):null; };
-  function membreDe(p){ if(p==='admin'){ const r=reelStaff(); if(r) return r; }   // administrateur : d'office l'utilisateur réel
+  function membreDe(p){ if(p==='admin'||p==='concepteur'){ const r=reelStaff(); if(r) return r; }   // administrateur : d'office l'utilisateur réel
     const us=DS.all('appuser').filter(u=>+u.ISENABLED&&u.USERID!=='mayday'&&sgProfilDe(u)===p);
     for(const u of us){ const l=DS.by('appuser_staff','APPUSER_ID',u.ID)[0], s=l&&DS.get('staff',l.STAFFS_ID); if(s&&+s.ISACTIVE!==0) return s; }
     return reelStaff()||membres()[0]||null; }
@@ -51754,13 +51758,13 @@ VIEWS['mq-conditions-2']={ render(m){ montrer(m,'Conditions générales · propo
     DS.commit=function(){ if(ESS.on){ toast('Essai « '+SG_PROFILS[ESS.p]+' » : rien n’est enregistré. Quittez l’essai pour modifier.',true); const x=new Error('essai'); x.conflict=true; return Promise.reject(x); }
       return c0.apply(this,arguments); }; }
   /* droits d'administration de l'ancien logiciel refusés à un profil autre qu'administrateur quand le membre n'a pas de compte à lui */
-  { const c0=ch08aCan; ch08aCan=function(key,u){ if(ESS.on&&ESS.p!=='admin'&&ESS.uid==null&&(u===undefined||u===ME.u)&&ESS_ADM.includes(key)) return false; return c0.apply(this,arguments); }; }
+  { const c0=ch08aCan; ch08aCan=function(key,u){ if(ESS.on&&ESS.p!=='admin'&&ESS.p!=='concepteur'&&ESS.uid==null&&(u===undefined||u===ME.u)&&ESS_ADM.includes(key)) return false; return c0.apply(this,arguments); }; }
   function debloquer(){ if(DS._sgEssai){ DS.commit=DS._sgEssai; delete DS._sgEssai; } }
   function appliquer(p,sid,muet){
     if(!SG_PROFILS[p]) return; if(!ESS.on){ if(!reelAdmin()){ toast('Seul l’administrateur peut tester les profils.',true); return; }
       ESS.reel=SG_ACC; ESS.me=Object.getOwnPropertyDescriptor(ME,'staff'); ESS.meu=Object.getOwnPropertyDescriptor(ME,'u'); }
     const s=DS.get('staff',sid)||membreDe(p); ESS.on=true; ESS.p=p; ESS.sid=s?s.ID:null;
-    SG_ACC=Object.assign({},ESS.reel,{profil:p,droits:p==='admin'?{...SG_TOUT}:sgDroitsRole(p),auth:true,essai:true});   // auth : écrans jugés par le profil (ch08bViewOk)
+    SG_ACC=Object.assign({},ESS.reel,{profil:p,droits:(p==='admin'||p==='concepteur')?{...SG_TOUT}:sgDroitsRole(p),auth:true,essai:true});   // auth : écrans jugés par le profil (ch08bViewOk)
     Object.defineProperty(ME,'staff',{configurable:true,get(){ return ESS.sid!=null?DS.get('staff',ESS.sid):null; }});
     /* compte de l'ancien logiciel du membre (droits « gestion des utilisateurs », « administrateur »…) : le sien s'il en a un, sinon celui de
        l'utilisateur réel, mais sans les droits d'administration pour un profil autre qu'administrateur (voir l'enveloppe de ch08aCan) */
@@ -51769,14 +51773,14 @@ VIEWS['mq-conditions-2']={ render(m){ montrer(m,'Conditions générales · propo
     const lu=lus.find(u=>sgProfilDe(u)===p)||lus[0]; ESS.uid=lu?lu.ID:null;   // jamais le compte de l'utilisateur réel
     Object.defineProperty(ME,'u',{configurable:true,get(){ return ESS.uid!=null?DS.get('appuser',ESS.uid):g0.call(ME); }});
     bloquer(); garder({p,sid:ESS.sid}); bandeau();
-    try{ document.body.dataset.profil=p; }catch(_){} sgSide(); sgNav();
+    try{ document.body.dataset.profil=p; }catch(_){} sgSide(); sgNav(); try{ nxFoot(); }catch(_){}
     if(VIEW&&!sgVueOk(VIEW.id)) go('nx-home'); else if(VIEW) go(VIEW.id,VIEW.arg);
     if(!muet) toast('Vous voyez l’app comme « '+SG_PROFILS[p]+' »'+(s?' — '+staffName(s):'')+'.'); }
   function quitter(apres){ if(!ESS.on) return; ESS.on=false; SG_ACC=ESS.reel; ESS.reel=null;
     if(ESS.me) Object.defineProperty(ME,'staff',ESS.me); else delete ME.staff; ESS.me=null;
     if(ESS.meu) Object.defineProperty(ME,'u',ESS.meu); ESS.meu=null; ESS.uid=null;
     debloquer(); garder(null); const b=document.getElementById('sg-essai'); if(b) b.remove(); document.documentElement.classList.remove('sg-essai-on');
-    try{ document.body.dataset.profil=SG_ACC.profil; }catch(_){} sgSide(); sgNav();
+    try{ document.body.dataset.profil=SG_ACC.profil; }catch(_){} sgSide(); sgNav(); try{ nxFoot(); }catch(_){}
     if(apres) go(apres); else if(VIEW) go(VIEW.id,VIEW.arg); toast('Essai terminé : retour à votre profil.'); }
   function bandeau(){ let b=document.getElementById('sg-essai'); if(!b){ b=document.createElement('div'); b.id='sg-essai'; document.body.append(b); }
     document.documentElement.classList.add('sg-essai-on');
@@ -51800,7 +51804,7 @@ VIEWS['mq-conditions-2']={ render(m){ montrer(m,'Conditions générales · propo
     +'.sg-essai-c .pf select{width:100%;margin-bottom:8px}';
   document.head.append(css);
   /* Réglages ▸ Profils et accès : carte « Tester l'app comme… » en tête */
-  const AIDE={admin:'Tout le bureau, toutes les fonctions.',cdp:'Ses projets (équipe et heures), droits de la colonne « Chef de projet ».',collab:'Ses projets en cours, ses heures et ses frais, droits de la colonne « Collaborateur ».'};
+  const AIDE={concepteur:'Comme l’administrateur, avec le chapitre Proposition (programmation de l’app).',admin:'Tout le bureau, toutes les fonctions.',cdp:'Ses projets (équipe et heures), droits de la colonne « Chef de projet ».',collab:'Ses projets en cours, ses heures et ses frais, droits de la colonne « Collaborateur ».'};
   { const r0=VIEWS['nx-profils'].render; VIEWS['nx-profils'].render=function(m){ r0.apply(this,arguments);
       const ref=m.querySelector('.nx-card'); if(!ref) return; const L=membres();
       const card=document.createElement('div'); card.className='nx-card c12 sg-essai-c'; card.style.marginBottom='24px';

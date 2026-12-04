@@ -3431,11 +3431,15 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   `subgestion3/_backup_20261121_0951_avant_fonds_graphiques/`, `subgestion3/_backup_20261121_1114_avant_choix_encre/`,
   `SUBGestion3_backup_20261121_1114_avant_choix_encre.html`, `subgestion3/_backup_20261121_1153_avant_sans_cartouche/`,
   `subgestion3/_backup_20261121_1211_avant_sans_liste/`.
-- **Proposition visible seulement dans les aperçus de Claude (03.12.2026, Paulo : « proposition uniquement visible par administrateur dans Claude, mais pas
-  dans l'app »)** : `SG_APERCU_CLAUDE` (`sg3_plus.js`, avant `sgVueOk`) = page servie en http par localhost / 127.0.0.1 sur un port d'aperçu de
-  `.claude/launch.json` (7796–7799, 7801–7803) ; ailleurs (double-clic `file://`, NAS, Tailscale) le chapitre Proposition et tous ses écrans sont refusés,
-  administrateur compris (menu, ⌘K, `go`). Cockpit : « Ouvrir en grand » de la carte des projets masqué hors aperçu (la carte elle-même reste). Nouveau port
-  d'aperçu : l'ajouter à la liste.
+- **Compte « Concepteur » et chapitre Proposition (04.12.2026, Paulo : « créer un compte concepteur où apparaîtra Proposition ; ce sera le compte affiché
+  dans Claude pour la programmation de l'app » ; remplace la règle du 03.12.2026 « Proposition visible seulement dans les aperçus de Claude »)** : profil
+  `concepteur` dans `SG_PROFILS` (`sg3_plus.js`) = droits de l'administrateur (`sgAdmin()` vrai) + chapitre Proposition, que lui seul voit (`sgConcepteur()`,
+  en tête de `sgVueOk` : refusé même à l'administrateur). Dans les aperçus de travail de Claude (`SG_APERCU_CLAUDE` : page en http sur localhost / 127.0.0.1,
+  ports 7796–7799, 7801–7803 de `.claude/launch.json` — nouveau port d'aperçu : l'ajouter), l'app s'ouvre d'office en Concepteur : pied du menu « CO ·
+  Concepteur » (enveloppe de `nxFoot` ; les données restent celles de l'utilisateur : « mes projets », feuille d'heures). Ailleurs (double-clic, NAS,
+  Tailscale) : administrateur, sans Proposition. Réglages ▸ Profils et accès : « Concepteur » proposé dans le profil de chaque compte, et dans « Tester
+  l'app comme… ». Serveur du NAS (`serveur_deltasub.py`) : profil `concepteur` accepté, traité comme l'administrateur (aucun filtrage), renvoyé par
+  `/api/session` — actif après redémarrage du conteneur. Cockpit : « Ouvrir en grand » de la carte des projets seulement si Proposition est permise.
 - **Proposition ▸ Carte · variantes 1 à 10 (23.11.2026, bloc 60, `subgestion3/sg3_carte_variantes.js`, concaténé après `sg3_proposition.js`)** — Paulo, 18 images
   d'inspiration à l'appui (affiches de villes, plans noir et blanc, relevé bleu, diagrammes de flux, billets, affiche suisse, parcours à cercles rouges) : « 5
   propositions de carte et d'organisation de la fenêtre ; pouvoir sélectionner les projets et identifier les données, avec visuellement les chantiers en cours, les

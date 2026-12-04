@@ -1367,10 +1367,17 @@ const SG_DROITS_LIB=[
   ['bibliotheque','Bibliothèque','Modèles, documents types.',{aucune:'Aucun accès',lecture:'Lecture',ecriture:'Lecture et modification'}],
   ['reglages','Configuration','Chapitres Configuration et Réglages : comptes, sauvegardes, paramètres du bureau.',{non:'Aucun accès',oui:'Accès complet'}]];
 const SG_TOUT=Object.fromEntries(Object.entries(SG_DROITS).map(([k,v])=>[k,v[v.length-1]]));
-const SG_PROFILS={admin:'Administrateur',cdp:'Chef de projet',collab:'Collaborateur'};
-let SG_ACC={profil:'admin',droits:{...SG_TOUT},staffs:[],projets:null,auth:false};
+/* Concepteur (04.12.2026, Paulo : « créer un compte concepteur où apparaîtra Proposition ; ce sera le compte affiché dans Claude pour la programmation de
+   l'app ») : profil « concepteur » = droits de l'administrateur + chapitre Proposition (seul profil qui le voit). Dans les aperçus de travail de Claude
+   (SG_APERCU_CLAUDE : http://localhost, ports de .claude/launch.json), l'app s'ouvre d'office en Concepteur ; ailleurs (double-clic, NAS, Tailscale) :
+   administrateur, sans Proposition — sur le NAS, un compte peut recevoir le profil Concepteur dans Réglages ▸ Profils et accès. */
+const SG_APERCU_CLAUDE=(()=>{ try{ return /^https?:$/.test(location.protocol)&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+  &&['7796','7797','7798','7799','7801','7802','7803'].includes(location.port); }catch(_){ return false; } })();
+const SG_PROFILS={admin:'Administrateur',cdp:'Chef de projet',collab:'Collaborateur',concepteur:'Concepteur'};
+let SG_ACC={profil:SG_APERCU_CLAUDE?'concepteur':'admin',droits:{...SG_TOUT},staffs:[],projets:null,auth:false};
 var SG_ACC_PRET=null, SG_COUTS=null;
-const sgAdmin=()=>SG_ACC.profil==='admin';
+const sgAdmin=()=>SG_ACC.profil==='admin'||SG_ACC.profil==='concepteur';   /* concepteur : droits de l'administrateur */
+const sgConcepteur=()=>SG_ACC.profil==='concepteur';
 function sgDroit(k,niv){ const L=SG_DROITS[k]; if(!L) return true; const a=L.indexOf(SG_ACC.droits[k]); return (a<0?L.length-1:a)>=L.indexOf(niv); }
 function sgAccPret(){ return SG_ACC_PRET||Promise.resolve(); }
 async function sgCoutsCharger(){ try{ const r=await fetch('/api/couts',{cache:'no-store'}), d=await r.json(); if(d&&d.ok) SG_COUTS=d.projets; }catch(_){} }
@@ -1379,7 +1386,9 @@ SG_ACC_PRET=(async()=>{ for(let i=0;i<900&&!(typeof DS!=='undefined'&&DS.info);i
   try{ const r=await fetch('/api/session',{cache:'no-store'}), d=await r.json(); if(d&&d.auth&&d.acces) SG_ACC=Object.assign({auth:true,userid:d.user&&d.user.USERID},d.acces); }catch(_){}
   if(!sgAdmin()&&sgDroit('finances','projets')){ await sgCoutsCharger(); setInterval(sgCoutsCharger,10*60e3); }
   const t=setInterval(()=>{ if(NX.booted){ clearInterval(t); sgAccesAppliquer(); } },150); })();
-function sgAccesAppliquer(){ try{ document.body.dataset.profil=SG_ACC.profil; }catch(_){} sgSide(); sgNav();
+{ const f0=nxFoot; nxFoot=function(){ f0.apply(this,arguments); if(!sgConcepteur()) return; const f=document.getElementById('nx-who'); if(!f) return;
+    const av=f.querySelector('.nx-av'), b=f.querySelector('.who b'); if(av){ av.textContent='CO'; av.title='Concepteur — compte de programmation de l’app'; } if(b) b.textContent='Concepteur'; }; }
+function sgAccesAppliquer(){ try{ document.body.dataset.profil=SG_ACC.profil; }catch(_){} sgSide(); sgNav(); try{ nxFoot(); }catch(_){}
   if(VIEW&&!sgVueOk(VIEW.id)) go('nx-home'); else if(VIEW&&VIEW.id==='nx-home') go('nx-home');
   if(!sgAdmin()) toast('Connecté·e : profil « '+SG_PROFILS[SG_ACC.profil]+' ».');
   setTimeout(()=>sgATraiter().catch(()=>{}),2500); }
@@ -1395,14 +1404,9 @@ const SG_VUE_DROIT={'aff-toutes':()=>sgDroit('projets_voir','tous'),'aff-gestion
    heures (ou notes de frais) « de ses projets » au moins ; le périmètre des affaires est appliqué dans le bloc */
 ['nx-ah','nx-ah-ctlh','nx-ah-anah','nx-ahc'].forEach(v=>{ SG_VUE_DROIT[v]=()=>SG_ACC.profil!=='collab'&&sgDroit('heures','projets'); });
 ['nx-af','nx-ah-ctlf','nx-ah-anaf'].forEach(v=>{ SG_VUE_DROIT[v]=()=>SG_ACC.profil!=='collab'&&sgDroit('frais','projets'); });
-/* chapitre Proposition (03.12.2026, Paulo : « uniquement visible par l'administrateur dans Claude, mais pas dans l'app ») : seulement dans les aperçus de
-   travail de Claude (http://localhost, ports des configurations de .claude/launch.json) ; ni en double-clic, ni sur le NAS, ni par Tailscale */
-const SG_APERCU_CLAUDE=(()=>{ try{ return /^https?:$/.test(location.protocol)&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
-  &&['7796','7797','7798','7799','7801','7802','7803'].includes(location.port); }catch(_){ return false; } })();
-function sgVueOk(v){ if(!SG_APERCU_CLAUDE&&(v==='dom-proposition'||(v&&nxDomVue(v)==='proposition'))) return false;
+function sgVueOk(v){ if(!sgConcepteur()&&(v==='dom-proposition'||(v&&nxDomVue(v)==='proposition'))) return false;   /* Proposition : compte Concepteur seulement */
   if(!v||sgAdmin()) return true;
   if(/^dom-/.test(v)){ const d=SG_D[v.slice(4)]; return !!d&&d.items.some(it=>!it.hide&&sgVueOk(it.v)); }
-  if(nxDomVue(v)==='proposition') return false;   /* chapitre Proposition (21.11.2026) : propositions en cours de travail, administrateur seulement */
   if(nxDomVue(v)==='administration') return false;   /* écrans propres au chapitre Administration (contrôle et analyse des heures, 24.10.2026) : administrateur seulement ;
      ses sous-menus Équipe, Ressources humaines, Facturation et Finances (25.10.2026) gardent les droits de leur chapitre d'origine (dom) */
   if(nxDomVue(v)==='biblio'&&!sgDroit('bibliotheque','lecture')) return false;   /* Bibliothèque « Aucun accès » (03.12.2026) : tout le chapitre masqué ; les impressions gardent leurs modèles */

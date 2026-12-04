@@ -496,6 +496,7 @@ function sgfhImprimer(D0,ids){ try{
   /* rapport annuel sans les lignes des trimestres et des semestres (même jour, Paulo : « supprimer trimestre et semestre ») : les mois puis le total */
   const SGHR_SANS_L=/^(1er|2ème|3ème|4ème) (trimestre|semestre)$/;
   const sansCols=M=>{ if(!M||!['week','month','quarter','half','year'].includes(HR.kind)||!Array.isArray(M.cols)) return M;
+    if(M.chart) M=Object.assign({},M,{chart:null});   /* « Rapport hebdomadaire : Heures d'affaires » (barres sous le tableau) retiré (04.12.2026, Paulo : « supprimer l'info ») */
     if(HR.kind==='year'&&Array.isArray(M.rows)) M=Object.assign({},M,{rows:M.rows.filter(r=>!(Array.isArray(r)&&SGHR_SANS_L.test(String(r[0]||'').trim())))});
     const garde=M.cols.map(c=>!SGHR_SANS.test(String(c&&c.t||'')));
     if(garde.every(Boolean)) return M; const f=r=>Object.assign(r.filter((_,j)=>garde[j]),Object.fromEntries(Object.keys(r).filter(k=>!/^\d+$/.test(k)).map(k=>[k,r[k]])));

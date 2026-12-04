@@ -868,7 +868,7 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   20.10.2026) = `nxH` ; vacances des membres (`sg3_tableaux.js`) à deux décimales ; tableau du Rapport des heures : `num(n,2)` (apostrophe droite et « - » comme les
   autres tableaux). Pas touché : les cartes de Proposition (`HR` de sg3_carte_variantes.js).
   **Heures supplémentaires sans les colonnes « dont vacances » et « Cumul <année> »** (même jour, Paulo, à la question posée : « Retirer la colonne », puis « supprimer la
-  colonne » sur Cumul ; le cumul se lit dans « Heures sup. (report compris) ») : les vacances restent comptées dans les
+  colonne » sur Cumul ; le cumul se lit dans « Heures sup. », report compris — « (report compris) » retiré du titre, « supprimer le texte », gardé en infobulle) : les vacances restent comptées dans les
   heures effectives (comme dans tous les rapports), écran et impression.
   **Tableau au graphisme des tableaux de l'app (même jour, Paulo : « revoir le graphisme, plus proche du contrôle du coût ou des tableaux dans projet »)** : le tableau
   du moteur reste dessiné mais masqué (copie, CSV) ; à sa place `sghrTableau(M)` (`sg3_feuille.js`, boîte `.sghr-tab`) — tableau `nx-tbl` fait de `hrModel` : titres gris

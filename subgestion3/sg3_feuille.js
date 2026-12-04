@@ -542,7 +542,7 @@ function sghsTableau(S){ if(!S) return '<div class="nx-empty">Aucun collaborateu
   const att=S.mois.some(r=>r.attente)?'Mois sans heures saisies : pas encore comptés (calcul jusqu’à la dernière saisie, '+(S.der?dfr(diso(S.borne)):'aucune')+'). ':'';
   const b=S.bcl, etat=b&&b.TRANSFERE?'Bouclement '+S.y+' validé et transféré sur '+(S.y+1):b&&b.VALIDE?'Bouclement '+S.y+' validé'+(b.VALIDE_LE?' le '+dfr(String(b.VALIDE_LE).slice(0,10)):''):S.enCours?'Année en cours : bouclement au 31 décembre (Administration ▸ Ressources humaines ▸ Bouclement annuel)':'Bouclement '+S.y+' pas encore validé';
   return '<div class="sghs-t"><h4>Situation des heures supplémentaires · '+S.y+'</h4><table class="nx-tbl"><thead><tr><th>Mois</th><th class="r">Heures prévues</th><th class="r" title="Vacances comprises">Heures effectives</th>'
-    +'<th class="r">Différence</th><th class="r">Heures sup. (report compris)</th></tr></thead><tbody>'
+    +'<th class="r">Différence</th><th class="r" title="Report de l’année précédente compris">Heures sup.</th></tr></thead><tbody>'
     +'<tr class="sub"><td>Report '+(S.y-1)+'</td><td></td><td></td><td></td><td'+cl(S.rep)+'><b>'+sghsH(S.rep,1)+'</b></td></tr>'+L
     +'<tr class="tot"><td>Total '+S.y+(S.der&&S.enCours?' au '+nxE(dfr(diso(S.borne))):'')+'</td><td class="r">'+nxH(Math.round(S.T.P*100)/100)+'</td><td class="r">'+nxH(Math.round(S.T.E*100)/100)+'</td>'
     +'<td'+cl(S.solde)+'>'+sghsH(S.solde,1)+'</td><td'+cl(S.hs)+'><b>'+sghsH(S.hs,1)+'</b></td></tr></tbody></table>'

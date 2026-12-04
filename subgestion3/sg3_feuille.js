@@ -498,8 +498,8 @@ function sgfhImprimer(D0,ids){ try{
   const sansCols=M=>{ if(!M||!['week','month','quarter','half','year'].includes(HR.kind)||!Array.isArray(M.cols)) return M;
     if(M.chart) M=Object.assign({},M,{chart:null});   /* « Rapport hebdomadaire : Heures d'affaires » (barres sous le tableau) retiré (04.12.2026, Paulo : « supprimer l'info ») */
     if(HR.kind==='year'&&Array.isArray(M.rows)) M=Object.assign({},M,{rows:M.rows.filter(r=>!(Array.isArray(r)&&SGHR_SANS_L.test(String(r[0]||'').trim())))});
-    /* rapport mensuel sans la colonne « Solde cumulé » (même jour, Paulo : « supprimer la colonne dans mensuel ») ; le chiffre du haut reste */
-    const garde=M.cols.map(c=>!SGHR_SANS.test(String(c&&c.t||''))&&!(HR.kind==='month'&&/^Solde cumulé$/.test(String(c&&c.t||''))));
+    /* rapports mensuel et hebdomadaire sans la colonne « Solde cumulé » (même jour, Paulo : « supprimer la colonne dans mensuel », puis dans hebdomadaire) ; le chiffre du haut reste */
+    const garde=M.cols.map(c=>!SGHR_SANS.test(String(c&&c.t||''))&&!((HR.kind==='month'||HR.kind==='week')&&/^Solde cumulé$/.test(String(c&&c.t||''))));
     if(garde.every(Boolean)) return M; const f=r=>Object.assign(r.filter((_,j)=>garde[j]),Object.fromEntries(Object.keys(r).filter(k=>!/^\d+$/.test(k)).map(k=>[k,r[k]])));
     return Object.assign({},M,{cols:M.cols.filter((_,j)=>garde[j]),rows:(M.rows||[]).map(r=>Array.isArray(r)?f(r):r)}); };
   if(typeof hrModel==='function'){ const HM0=hrModel; hrModel=function(){ const M=HM0.apply(this,arguments); return M&&HR.kind==='holiday'&&!SGHR_DET?vacMois(M):sansCols(M); }; }

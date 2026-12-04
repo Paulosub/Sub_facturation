@@ -863,6 +863,8 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   **Colonnes retirées (même jour, Paulo : « supprimer l'info »)** : rapports hebdomadaire, mensuel et annuel sans Vacances saisies, Heures d'appoint prévues, Heures
   d'appoint, Heures d'appoint prévues cumulées (`sansCols`, enveloppe de `hrModel` dans `sg3_feuille.js`, aussi à l'impression) ; les vacances restent dans l'onglet Vacances. Rapport annuel sans les lignes des trimestres et des semestres (même jour, « supprimer trimestre
   et semestre » : `SGHR_SANS_L`) : les douze mois puis le total.
+  **Heures supplémentaires sans la colonne « dont vacances »** (même jour, Paulo, à la question posée : « Retirer la colonne ») : les vacances restent comptées dans les
+  heures effectives (comme dans tous les rapports), écran et impression.
   **Tableau au graphisme des tableaux de l'app (même jour, Paulo : « revoir le graphisme, plus proche du contrôle du coût ou des tableaux dans projet »)** : le tableau
   du moteur reste dessiné mais masqué (copie, CSV) ; à sa place `sghrTableau(M)` (`sg3_feuille.js`, boîte `.sghr-tab`) — tableau `nx-tbl` fait de `hrModel` : titres gris
   sur filet noir, lignes fines, lignes en gras (totaux, droit, solde) sur trame bleu nuit pâle, nombres à l'apostrophe (« 2’150.50 », signe « − »), Différence / Solde

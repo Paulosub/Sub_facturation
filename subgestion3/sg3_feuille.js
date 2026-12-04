@@ -422,6 +422,21 @@ function sgfhImprimer(D0,ids){ try{
       G.forEach(g=>Array.isArray(g)&&g.forEach(x=>{ if(x&&x.i==='gear'&&typeof x.menu==='function'&&!x._sgSansCopie){ const m0=x.menu; x.menu=()=>(m0()||[]).filter(e=>!(e&&/^Copier le contenu du tableau/.test(e.t||''))); x._sgSansCopie=1; } }));
       if(i>=0) G.splice(i,1);   /* menu « Affichage » retiré (04.12.2026, Paulo : « supprimer ») : Toutes les colonnes / Détails du rapport gardent leur dernier réglage */
       return G; }; }
+  /* tableau du rapport au graphisme des tableaux de l'app (04.12.2026, Paulo : « revoir le graphisme, plus proche du contrôle du coût ou des tableaux dans projet ») :
+     le tableau du moteur reste dessiné, masqué (copie, CSV) ; à sa place un tableau nx-tbl fait du même modèle (hrModel) : titres gris sur filet noir, lignes fines,
+     lignes en gras (totaux, droit, solde) sur trame bleu nuit pâle, montants à l'apostrophe, différences et soldes négatifs en rouge ; double-clic sur une inscription
+     du journal = la modifier (hsEdit), comme le moteur */
+  const sghrNb=v=>{ const t=String(v==null?'':v).trim(); return /^-?[\d'’]+(\.\d+)?$/.test(t)?parseFloat(t.replace(/['’]/g,'')):null; };
+  const sghrFmt=n=>{ const neg=n<0, a=Math.abs(n).toFixed(2).split('.'); return (neg?'−':'')+a[0].replace(/\B(?=(\d{3})+(?!\d))/g,'’')+'.'+a[1]; };
+  const sghrTableau=M=>{ if(!M||!(M.rows||[]).length) return '<div class="nx-empty">Aucune donnée pour cette période.</div>';
+    const C=M.cols||[], sig=C.map(c=>/^(Différence|Solde)/.test(String(c.t||'')));
+    const th=C.map(c=>'<th'+(c.r?' class="r"':'')+'>'+nxE(c.t||'')+'</th>').join('');
+    const tb=M.rows.map((r,i)=>{ const cls=[r._bold?'tot':'',r._id?'sghr-ins':''].filter(Boolean).join(' ');
+      const st=r._color&&!r._bold?' style="color:'+nxE(r._color)+'"':'';
+      return '<tr'+(cls?' class="'+cls+'"':'')+(r._id?' data-hrid="'+nxE(r._id)+'" title="Double-clic : modifier l’inscription"':'')+st+'>'+C.map((c,j)=>{ const v=r[j]==null?'':r[j], n=c.r?sghrNb(v):null;
+        const k=[c.r?'r':'',n!=null&&sig[j]?(n<-.005?'sgfh-neg':''):''].filter(Boolean).join(' ');
+        let x=n!=null?sghrFmt(n):nxE(v); if(r._italic) x='<i>'+x+'</i>'; return '<td'+(k?' class="'+k+'"':'')+'>'+x+'</td>'; }).join('')+'</tr>'; }).join('');
+    return '<table class="nx-tbl sghr-t"><thead><tr>'+th+'</tr></thead><tbody>'+tb+'</tbody></table>'; };
   /* collaborateur fixe (04.12.2026, Paulo : « modifier le collaborateur uniquement dans concepteur et admin, reste fixe pour les collaborateurs », puis « bloquer
      également ici pour le collaborateur ADMIN, la vision des heures des collaborateurs uniquement dans administration ») : dans Heures, chacun — administrateur
      et concepteur compris — voit son propre rapport (ME.staff), sans ▾ ; le choix du collaborateur n'existe que dans Administration ▸ Rapport des heures
@@ -437,13 +452,15 @@ function sgfhImprimer(D0,ids){ try{
     const tl=document.getElementById('tools'); if(tl){ ou.append(tl); document.documentElement.classList.add('sgfh-on'); }
     const Rc=L&&L.nextElementSibling, head=Rc&&Rc.firstElementChild, foot=Rc&&Rc.lastElementChild; if(head&&head.classList.contains('ph2')) head.style.display='none';   /* titre en double avec le bandeau */
     const hsBox=h('div',{class:'sghs'}); if(Rc) Rc.append(hsBox);
+    const pane=head&&head.nextElementSibling, tabBox=h('div',{class:'sghr-tab'}); if(Rc&&pane){ Rc.insertBefore(tabBox,pane.nextSibling); pane.style.display='none'; }
+    tabBox.addEventListener('dblclick',e=>{ const tr=e.target.closest('tr[data-hrid]'); const t=tr&&DS.get('timelog',tr.dataset.hrid); if(t&&typeof hsEdit==='function') hsEdit(t); });
     const maj=()=>{ let M=null; try{ M=hrModel(); }catch(e){ console.error(e); }
       if(HS_ON()&&M){ const S=sghsCalc(DS.get('staff',HR.staff),hrRange()[1].getFullYear()); M=Object.assign({},M,{title:'Heures supplémentaires'});
         info.innerHTML=tete(M)+sghsChiffres(S); hsBox.innerHTML=sghsTableau(S); hsBox.style.display='';
         [...Rc.children].forEach(x=>{ if(x!==hsBox) x.style.display='none'; }); return; }
-      hsBox.style.display='none'; info.innerHTML=M?tete(M)+chiffres(M):'';
+      hsBox.style.display='none'; info.innerHTML=M?tete(M)+chiffres(M):''; tabBox.innerHTML=sghrTableau(M);
       /* libellés sur une ligne (même jour, Paulo : « sur une ligne ») : un texte trop long prend les cellules vides à sa droite ; à la ligne seulement s'il ne tient toujours pas */
-      setTimeout(()=>{ try{ (Rc||cols).querySelectorAll('table.g tbody tr').forEach(tr=>{ for(let i=0;i<tr.cells.length;i++){ const td=tr.cells[i]; if(!td.textContent.trim()) continue;
+      setTimeout(()=>{ try{ tabBox.querySelectorAll('table tbody tr').forEach(tr=>{ for(let i=0;i<tr.cells.length;i++){ const td=tr.cells[i]; if(!td.textContent.trim()) continue;
           td.classList.add('sghr-1l');
           /* largeur réelle du texte (Range) comparée à la place utile de la cellule (scrollWidth vaut au moins clientWidth : inutilisable ici) */
           const besoin=()=>{ const r=document.createRange(); r.selectNodeContents(td); return r.getBoundingClientRect().width; }, cs=getComputedStyle(td),

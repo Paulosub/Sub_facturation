@@ -1911,3 +1911,8 @@ html[data-vep] #main .pp-fix tr.mgl1 td:first-child{background:var(--s-nuit3)!im
 .sghr-cols table.g td,.sghr-cols table.g th{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:break-word;vertical-align:top}
 .sghr-cols table.g td>*,.sghr-cols table.g th>*{white-space:normal!important}
 .sghr-cols table.g td.sghr-1l,.sghr-cols table.g td.sghr-1l *{white-space:nowrap!important}
+/* Rapport des heures : tableau au graphisme des tableaux de l'app (04.12.2026) */
+.sghr-tab{flex:0 1 auto;min-height:0;overflow:auto;padding:4px 0 20px}
+.sghr-tab .nx-tbl{width:100%}.sghr-tab .nx-tbl{font-variant-numeric:normal}.sghr-tab .nx-tbl td.r,.sghr-tab .nx-tbl th.r{text-align:right;white-space:nowrap}.sghr-tab .nx-tbl td.r{font-variant-numeric:tabular-nums}
+.sghr-tab .nx-tbl td{white-space:normal;overflow-wrap:break-word}.sghr-tab .nx-tbl td.sghr-1l,.sghr-tab .nx-tbl td.sghr-1l *{white-space:nowrap}
+.sghr-tab .nx-tbl tr.sghr-ins{cursor:default}.sghr-tab .nx-tbl tr.sghr-ins:hover td{background:#FFFBDC}

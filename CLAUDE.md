@@ -868,9 +868,7 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   du pied masquées (mêmes chiffres), autres rapports : détails des vacances gardés. « Imprimer » (`hrPrint` enveloppé) = le rapport affiché au papier des
   documents de l'app (`SGDH.ouvrir` : page de garde avec période, collaborateur et les valeurs du rapport) ; repli : impression d'origine.
   **Rapports en onglets (même jour, Paulo : « ajouter ici les différents rapports », sous la barre)** : Hebdomadaire, Mensuel, Annuel, Journal mensuel, Vacances
-  (Trimestriel et Semestriel retirés le même jour, « à supprimer » : un choix enregistré sur l'un d'eux revient au mensuel) ; Hebdomadaire, Mensuel et
-  Annuel réservés à l'administrateur (même jour, « ajouter uniquement pour administrateur » : `sgAdmin()`, concepteur compris) — chef de projet et collaborateur
-  ont Journal mensuel et Vacances, le rapport s'ouvre alors sur le journal (`SGHR_ONG`, `.sghr-nav` = `.sg-nav` des pages de l'app ; clic = `HR.kind`, `hrKeep`, `go('h-rapport')`) ; dans la barre, les menus
+  (Trimestriel et Semestriel retirés le même jour, « à supprimer » : un choix enregistré sur l'un d'eux revient au mensuel) (`SGHR_ONG`, `.sghr-nav` = `.sg-nav` des pages de l'app ; clic = `HR.kind`, `hrKeep`, `go('h-rapport')`) ; dans la barre, les menus
   Récapitulatif / Rapport / Aperçu des vacances remplacés par « Affichage ▾ » avec l'option du rapport choisi (Toutes les colonnes ; Détails du rapport),
   absent pour les vacances (enveloppe de `V.tools`).
   **Imprimer les feuilles d'heures (04.12.2026, Paulo : « dans la feuille d'heures, ajouter une option pour imprimer les feuilles d'heures »)** : bouton

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>SUBGestion — Substances Architectes</title>
-<!-- SUBGestion 3 — générée le 04.12.2026 11:12 par subgestion3/construire.py : moteur DeltaSub.html + app Facturation.html (cadre)
+<!-- SUBGestion 3 — générée le 04.12.2026 11:02 par subgestion3/construire.py : moteur DeltaSub.html + app Facturation.html (cadre)
      + subgestion3/sg3.css et sg3.js (charte Substances). NE PAS MODIFIER À LA MAIN : modifier les sources puis reconstruire. -->
 <script>try{var v=JSON.parse(localStorage.getItem('sg3_visuel'));if(/^(papier|brume|signaletique|nocturne|mac)$/.test(v))document.documentElement.setAttribute('data-visuel',v)}catch(e){}</script><style id="sg3-css">
 /* ══ SUBGestion 3 — charte graphique Substances Architectes ═══════════════════════════════════════
@@ -33090,15 +33090,10 @@ function sgfhImprimer(D0,ids){ try{
       const i=G.findIndex(g=>Array.isArray(g)&&g.some(x=>x&&x.label==='Récapitulatif'));
       if(i>=0){ if(opt.length) G[i]=[{label:'Affichage',menu:()=>opt}]; else G.splice(i,1); }
       return G; }; }
-  /* Hebdomadaire, Mensuel, Annuel : administrateur seulement (même jour, Paulo : « ajouter uniquement pour administrateur ») ; les autres profils ont le
-     journal mensuel et les vacances */
-  const SGHR_ADM=['week','month','year','quarter','half'], ongOk=k=>sgAdmin()||!SGHR_ADM.includes(k);
-  V.render=function(m){ if(HR.kind==='quarter'||HR.kind==='half'){ HR.kind='month'; try{ hrKeep(); }catch(_){} }
-    if(!ongOk(HR.kind)) HR.kind='journal';   /* sans enregistrer : l'administrateur garde son choix sur ce poste */
-    R0.call(this,m); const cols=m.querySelector('.cols'); if(!cols) return; const L=cols.firstElementChild; if(L) L.style.display='none';
+  V.render=function(m){ if(HR.kind==='quarter'||HR.kind==='half'){ HR.kind='month'; try{ hrKeep(); }catch(_){} } R0.call(this,m); const cols=m.querySelector('.cols'); if(!cols) return; const L=cols.firstElementChild; if(L) L.style.display='none';
     const haut=h('div',{class:'sgnf-haut sghr-haut'}), info=h('div'), ou=h('div',{class:'sgfh-outils'}), nav=h('div',{class:'sg-nav sghr-nav'}); haut.append(info,ou,nav); m.insertBefore(haut,cols);
     /* les rapports en onglets, sous la barre (même jour, Paulo : « ajouter ici les différents rapports ») */
-    nav.innerHTML='<div class="sg-onglets">'+SGHR_ONG.filter(([k])=>ongOk(k)).map(([k,t])=>'<button data-hrk="'+k+'"'+(HR.kind===k?' class="on"':'')+' title="'+nxE((typeof HR_TITLE==='object'&&HR_TITLE[k])||t)+'">'+nxE(t)+'</button>').join('')+'</div>';
+    nav.innerHTML='<div class="sg-onglets">'+SGHR_ONG.map(([k,t])=>'<button data-hrk="'+k+'"'+(HR.kind===k?' class="on"':'')+' title="'+nxE((typeof HR_TITLE==='object'&&HR_TITLE[k])||t)+'">'+nxE(t)+'</button>').join('')+'</div>';
     nav.addEventListener('click',e=>{ const b=e.target.closest('[data-hrk]'); if(!b||b.dataset.hrk===HR.kind) return; HR.kind=b.dataset.hrk; try{ hrKeep(); }catch(_){} go('h-rapport'); });
     const tl=document.getElementById('tools'); if(tl){ ou.append(tl); document.documentElement.classList.add('sgfh-on'); }
     const Rc=L&&L.nextElementSibling, head=Rc&&Rc.firstElementChild, foot=Rc&&Rc.lastElementChild; if(head&&head.classList.contains('ph2')) head.style.display='none';   /* titre en double avec le bandeau */

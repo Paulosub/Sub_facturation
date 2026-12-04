@@ -1406,6 +1406,9 @@ const SG_VUE_DROIT={'aff-toutes':()=>sgDroit('projets_voir','tous'),'aff-gestion
 ['nx-af','nx-ah-ctlf','nx-ah-anaf'].forEach(v=>{ SG_VUE_DROIT[v]=()=>SG_ACC.profil!=='collab'&&sgDroit('frais','projets'); });
 function sgVueOk(v){ if(!sgConcepteur()&&(v==='dom-proposition'||(v&&nxDomVue(v)==='proposition'))) return false;   /* Proposition : compte Concepteur seulement */
   if(!v||sgAdmin()) return true;
+  /* Administration masquée au collaborateur (04.12.2026, Paulo : « supprimer administration pour collaborateur ») : tout le chapitre, y compris ses
+     sous-menus venus d'autres chapitres (Équipe ▸ Membres…) ; le chef de projet garde ce que ses droits permettent */
+  if(SG_ACC.profil==='collab'&&(v==='dom-administration'||((SG_D.administration||{}).items||[]).some(it=>it.v===v))) return false;
   if(/^dom-/.test(v)){ const d=SG_D[v.slice(4)]; return !!d&&d.items.some(it=>!it.hide&&sgVueOk(it.v)); }
   if(nxDomVue(v)==='administration') return false;   /* écrans propres au chapitre Administration (contrôle et analyse des heures, 24.10.2026) : administrateur seulement ;
      ses sous-menus Équipe, Ressources humaines, Facturation et Finances (25.10.2026) gardent les droits de leur chapitre d'origine (dom) */

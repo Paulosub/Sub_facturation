@@ -249,6 +249,9 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   serveur). Côté app : menu (`sgVueOk`, qui remplace aussi les droits d'origine Deltaproject), accueil personnel, fiches,
   feuille d'heures (son nom seulement ; admin : tous les collaborateurs actuels), poste changé de main → données
   Facturation de l'utilisateur précédent effacées (`sg3_kv_user`). Fichier ouvert par double-clic : seul, administrateur.
+  **Administration masquée au collaborateur (04.12.2026, Paulo : « supprimer administration pour collaborateur »)** : `sgVueOk` refuse au profil `collab`
+  `dom-administration` et tout écran listé dans le chapitre Administration de `SG_DOM`, y compris ses sous-menus venus d'autres chapitres (Équipe ▸ Membres…) ;
+  le chef de projet garde ce que ses droits permettent. Interface seulement (le serveur filtre déjà les données selon les droits).
   **Bibliothèque « Aucun accès » (03.12.2026, Paulo : « ajouter l'option non accessible pour la bibliothèque pour chef de projet et collaborateur »)** :
   niveaux du droit `bibliotheque` = aucune | lecture | ecriture (`SG_DROITS` de `sg3_plus.js` et de `serveur_deltasub.py`, identiques ; défaut inchangé :
   lecture) ; « Aucun accès » → tout le chapitre Bibliothèque (domaine `biblio`, Documents Substances compris) masqué du menu, de ⌘K et refusé par `go`

@@ -441,12 +441,30 @@ function sgfhImprimer(D0,ids){ try{
     haut.addEventListener('click',e=>{ const t=e.target.closest('[data-hr="chg"]'); if(!t) return;
       popMenu(t,ch08bMyStaffs().map(s=>({t:staffName(s),chk:s.ID===HR.staff,fn:()=>{ HR.staff=s.ID; try{ hrKeep(); }catch(_){} this.draw(); }}))); }); };
   /* Imprimer : le rapport affiché au papier des documents de l'app */
+  /* Vacances regroupées par mois (04.12.2026, Paulo : « regrouper par mois, mais permettre d'afficher le détail dans le document à imprimer ») : à l'écran, une ligne
+     par mois (jours, heures, solde en fin de mois, commentaires) ; le détail jour par jour reste dans le moteur (SGHR_DET) et dans le document (option du volet) */
+  let SGHR_DET=false; const nbh=v=>{ const n=parseFloat(String(v==null?'':v).replace(/['’\s]/g,'')); return isFinite(n)?n:0; };
+  const vacMois=M=>{ const det=(M.rows||[]).filter(r=>!r._bold&&/^\d{2}\.\d{2}\.\d{4}$/.test(String(r[0]||'')));
+    const G=new Map(); det.forEach(r=>{ const [d,mo,y]=String(r[0]).split('.'), k=y+'-'+mo; if(!G.has(k)) G.set(k,{lib:MOISL[+mo-1]+' '+y,j:new Set(),h:0,sol:'',com:new Set()}); const g=G.get(k);
+      g.j.add(r[0]); g.h+=nbh(r[3]); if(r[4]!=='') g.sol=r[4]; if(String(r[5]||'').trim()) g.com.add(String(r[5]).trim()); });
+    const cols=[{t:'Mois',w:16,px:170},{t:'Jours',w:8,r:1,px:80},{t:'Durée [h]',w:10,r:1,px:100},{t:'Solde de vacances',w:14,r:1,px:140},{t:'Commentaire',w:40}];
+    const gras=(M.rows||[]).filter(r=>r._bold), droit=gras.filter(r=>/^Droit/.test(String(r[1]||''))), reste=gras.filter(r=>!/^Droit/.test(String(r[1]||'')));
+    const lg=r=>Object.assign(/^Vacances saisies/.test(String(r[1]||''))?[r[1],'',r[4],'','']:[r[1],'','',r[4],''],{_bold:1,_line:r._line});   /* total des vacances saisies sous la Durée */   /* ligne en gras du moteur : libellé en 2e colonne, solde en 5e */
+    const out=[...droit.map(lg)];
+    [...G.keys()].sort().forEach(k=>{ const g=G.get(k); out.push([g.lib,String(g.j.size),hrs(g.h),g.sol,[...g.com].join(' · ')]); });
+    reste.forEach(r=>out.push(lg(r)));
+    return Object.assign({},M,{cols,rows:out}); };
+  if(typeof hrModel==='function'){ const HM0=hrModel; hrModel=function(){ const M=HM0.apply(this,arguments); return M&&HR.kind==='holiday'&&!SGHR_DET?vacMois(M):M; }; }
+  /* Imprimer : le rapport affiché au papier des documents de l'app */
   if(typeof hrPrint==='function'){ const P0=hrPrint; hrPrint=function(){ try{ if(!(window.SGDH&&SGDH.ouvrir)) return P0.apply(this,arguments);
       const M=hrModel(), s=DS.get('staff',HR.staff); if(!M||!M.cols||!M.cols.length) return P0.apply(this,arguments);
       const meta=[['Période',M.period],['Collaborateur',s?staffName(s):''],...(M.notes||[]).map(([a,b])=>[a,String(b)])];
-      const rows=(M.rows||[]).map(r=>({c:M.cols.map((_,j)=>r[j]==null?'':String(r[j])),g:r._bold?(r._line?'t':'s'):''}));
-      if(SGDH.ouvrir({cle:'Rapport des heures · '+(M.title||''),titre:M.title||'Rapport des heures',p:null,lb:'Heures · Documents',type:'Heures',sous:M.period,meta,
-          cols:M.cols.map(c=>({t:c.t,r:c.r?1:0})),rows})) return;
+      const enRows=X=>(X.rows||[]).map(r=>({c:X.cols.map((_,j)=>r[j]==null?'':String(r[j])),g:r._bold?(r._line?'t':'s'):''})), enCols=X=>X.cols.map(c=>({t:c.t,r:c.r?1:0}));
+      let opt={};
+      if(HR.kind==='holiday'){ SGHR_DET=true; let Md=null; try{ Md=hrModel(); }finally{ SGHR_DET=false; }
+        if(Md) opt={options:[{k:'detail',t:'Détail des jours',def:false}],selon:rg=>rg.detail?{cols:enCols(Md),rows:enRows(Md)}:null}; }
+      if(SGDH.ouvrir(Object.assign({cle:'Rapport des heures · '+(M.title||''),titre:M.title||'Rapport des heures',p:null,lb:'Heures · Documents',type:'Heures',sous:M.period,meta,
+          cols:enCols(M),rows:enRows(M)},opt))) return;
     }catch(e){ console.error(e); } return P0.apply(this,arguments); }; }
 } }
 /* ── Heures supplémentaires d'un collaborateur pour une année (04.12.2026) : mois par mois jusqu'à aujourd'hui (année en cours) ou au 31.12 ── */

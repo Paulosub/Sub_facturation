@@ -47,7 +47,8 @@ const rubriques=Dc=>{ const p=Dc.p, R=[]; if(p){ try{ (deGardeRub(p,{filter:null
   if(tot.length){ const tx=m=>{ const l=un(m[0]).replace(/^total\s*/i,''); return (l?l.charAt(0).toLocaleUpperCase('fr')+l.slice(1)+' ':'')+un(m[1]); }; R.push({lib:tot.length>1?'Totaux':'Total',nom:tx(tot[0]),adr:tot.slice(1).map(tx).join('\n')}); }
   return R; };
 /* ── le PDF ── */
-async function octets(Dc){ const rg0=regDe(Dc.cle), tri=triDe(Dc,rg0);
+async function octets(Dc){ if(typeof Dc.selon==='function'){ const x=Dc.selon(regDe(Dc.cle)); if(x) Dc=normaliser(Object.assign({},Dc,x,{selon:null})); }   /* variante selon une option du volet (Dc.options) */
+  const rg0=regDe(Dc.cle), tri=triDe(Dc,rg0);
   if(Dc.grouper&&rg0.parCol===true) Dc=parCollaborateur(Dc,tri,perDe(rg0));
   else if(tri!=='none'){ const X=sousTotaux(Dc.cols,Dc.rows,tri,true,true); if(X) Dc=Object.assign({},Dc,X); }
   const M=await mesure(), {w,R,fn}=await SGDS.ressources(), rg=rg0, ori=formatDe(Dc), W=ori==='portrait'?WP:WL, cap=Math.max(1,Math.floor((ori==='portrait'?DG_HP:DG_HT)/DG_RH)), p=Dc.p||{};
@@ -116,7 +117,9 @@ const reglages=Dc=>{ const rg=regDe(Dc.cle), f=formatDe(Dc), tl=!!(Dc.grouper&&D
       .concat(PER_L.map(([k,l])=>({t:l,chk:!!per[k],grp:'Affichage',ind:true,dis:!parCol,fn:()=>{ const p=perDe(regDe(Dc.cle)); p[k]=p[k]?0:1; regSet(Dc.cle,{per:p}); }}))):[])
     /* « Composer le rapport » du moteur, dans le volet (26.11.2026, Paulo : « ajouter ses options dans l'image 2 ») : un seul tri à la fois ; avec le récapitulatif par
        collaborateur, le tri s'applique dans chaque chapitre (tri par collaborateur alors sans objet) */
-    .concat(tl?TRI_L.map(([k,l])=>({t:l,chk:tri===k,grp:'Tri',dis:k==='st'&&parCol,fn:()=>regSet(Dc.cle,{tri:k})})):[]); };
+    .concat(tl?TRI_L.map(([k,l])=>({t:l,chk:tri===k,grp:'Tri',dis:k==='st'&&parCol,fn:()=>regSet(Dc.cle,{tri:k})})):[])
+    /* options propres à un document (Dc.options = [{k, t, def}], lues par Dc.selon) — p. ex. « Détail des jours » du rapport des vacances (04.12.2026) */
+    .concat((Dc.options||[]).map(o=>{ const v=rg[o.k]!=null?!!rg[o.k]:!!o.def; return {t:o.t,chk:v,grp:'Affichage',fn:()=>{ const r=regDe(Dc.cle), cur=r[o.k]!=null?!!r[o.k]:!!o.def; regSet(Dc.cle,{[o.k]:!cur}); }}; })); };
 /* ── « Grouper par collaborateur », option renommée « Récapitulatif par collaborateur » le même soir (Paulo, 26.11.2026 : « ajouter une option permettant de grouper
    les heures par collaborateur ») : rapport d'heures et rapport de
    frais. Présentation choisie par Paulo le même jour parmi 5 essais (« garde la variante 4 et crée le récapitulatif des heures collaborateur comme variante 5 ») :

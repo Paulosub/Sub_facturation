@@ -883,6 +883,11 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   (même jour, « toujours afficher le texte en entier ») : passage à la ligne au lieu de « … » (`.sghr-cols`, fin de `sg3.css`). Puis (même jour, « sur une ligne ») : un libellé
   trop long (« Vacances saisies », « Solde de vacances »…) prend les cellules vides à sa droite (colspan posé après chaque dessin, dans `maj`) ; à la ligne
   seulement s'il ne tient toujours pas.
+  **Vacances regroupées par mois (même jour, Paulo : « regrouper par mois, mais permettre d'afficher le détail dans le document à imprimer »)** : onglet Vacances
+  = une ligne par mois (Mois, Jours, Durée [h], Solde de vacances en fin de mois, Commentaires) entre « Droit aux vacances » et « Vacances saisies » (total sous la
+  Durée) / « Solde de vacances » — enveloppe de `hrModel` (`vacMois`, sauf `SGHR_DET`) ; Imprimer : même regroupement, case « Détail des jours » du volet Réglages
+  (non cochée d'office, gardée sur le poste) = détail jour par jour du moteur. Bloc 56 (`sg3_docs_heures.js`) : options propres à un document `Dc.options`
+  [{k, t, def}] dans le volet (groupe Affichage) et variante `Dc.selon(réglages)` → {cols, rows} appliquée par `octets`.
   **Imprimer les feuilles d'heures (04.12.2026, Paulo : « dans la feuille d'heures, ajouter une option pour imprimer les feuilles d'heures »)** : bouton
   « Imprimer ▾ » à la fin de la barre (enveloppe de `V.tools`, aussi dans le Journal) — « Feuille d'heures · <collaborateur> · <période> (PDF) » et, si la personne
   voit plusieurs collaborateurs (`ch08bMyStaffs`), « Feuilles d'heures de tous les collaborateurs · <période> (PDF) » (ceux qui ont des heures dans la période) ;

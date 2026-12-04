@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>SUBGestion — Substances Architectes</title>
-<!-- SUBGestion 3 — générée le 04.12.2026 11:47 par subgestion3/construire.py : moteur DeltaSub.html + app Facturation.html (cadre)
+<!-- SUBGestion 3 — générée le 04.12.2026 12:00 par subgestion3/construire.py : moteur DeltaSub.html + app Facturation.html (cadre)
      + subgestion3/sg3.css et sg3.js (charte Substances). NE PAS MODIFIER À LA MAIN : modifier les sources puis reconstruire. -->
 <script>try{var v=JSON.parse(localStorage.getItem('sg3_visuel'));if(/^(papier|brume|signaletique|nocturne|mac)$/.test(v))document.documentElement.setAttribute('data-visuel',v)}catch(e){}</script><style id="sg3-css">
 /* ══ SUBGestion 3 — charte graphique Substances Architectes ═══════════════════════════════════════
@@ -33127,12 +33127,30 @@ function sgfhImprimer(D0,ids){ try{
     haut.addEventListener('click',e=>{ const t=e.target.closest('[data-hr="chg"]'); if(!t) return;
       popMenu(t,ch08bMyStaffs().map(s=>({t:staffName(s),chk:s.ID===HR.staff,fn:()=>{ HR.staff=s.ID; try{ hrKeep(); }catch(_){} this.draw(); }}))); }); };
   /* Imprimer : le rapport affiché au papier des documents de l'app */
+  /* Vacances regroupées par mois (04.12.2026, Paulo : « regrouper par mois, mais permettre d'afficher le détail dans le document à imprimer ») : à l'écran, une ligne
+     par mois (jours, heures, solde en fin de mois, commentaires) ; le détail jour par jour reste dans le moteur (SGHR_DET) et dans le document (option du volet) */
+  let SGHR_DET=false; const nbh=v=>{ const n=parseFloat(String(v==null?'':v).replace(/['’\s]/g,'')); return isFinite(n)?n:0; };
+  const vacMois=M=>{ const det=(M.rows||[]).filter(r=>!r._bold&&/^\d{2}\.\d{2}\.\d{4}$/.test(String(r[0]||'')));
+    const G=new Map(); det.forEach(r=>{ const [d,mo,y]=String(r[0]).split('.'), k=y+'-'+mo; if(!G.has(k)) G.set(k,{lib:MOISL[+mo-1]+' '+y,j:new Set(),h:0,sol:'',com:new Set()}); const g=G.get(k);
+      g.j.add(r[0]); g.h+=nbh(r[3]); if(r[4]!=='') g.sol=r[4]; if(String(r[5]||'').trim()) g.com.add(String(r[5]).trim()); });
+    const cols=[{t:'Mois',w:16,px:170},{t:'Jours',w:8,r:1,px:80},{t:'Durée [h]',w:10,r:1,px:100},{t:'Solde de vacances',w:14,r:1,px:140},{t:'Commentaire',w:40}];
+    const gras=(M.rows||[]).filter(r=>r._bold), droit=gras.filter(r=>/^Droit/.test(String(r[1]||''))), reste=gras.filter(r=>!/^Droit/.test(String(r[1]||'')));
+    const lg=r=>Object.assign(/^Vacances saisies/.test(String(r[1]||''))?[r[1],'',r[4],'','']:[r[1],'','',r[4],''],{_bold:1,_line:r._line});   /* total des vacances saisies sous la Durée */   /* ligne en gras du moteur : libellé en 2e colonne, solde en 5e */
+    const out=[...droit.map(lg)];
+    [...G.keys()].sort().forEach(k=>{ const g=G.get(k); out.push([g.lib,String(g.j.size),hrs(g.h),g.sol,[...g.com].join(' · ')]); });
+    reste.forEach(r=>out.push(lg(r)));
+    return Object.assign({},M,{cols,rows:out}); };
+  if(typeof hrModel==='function'){ const HM0=hrModel; hrModel=function(){ const M=HM0.apply(this,arguments); return M&&HR.kind==='holiday'&&!SGHR_DET?vacMois(M):M; }; }
+  /* Imprimer : le rapport affiché au papier des documents de l'app */
   if(typeof hrPrint==='function'){ const P0=hrPrint; hrPrint=function(){ try{ if(!(window.SGDH&&SGDH.ouvrir)) return P0.apply(this,arguments);
       const M=hrModel(), s=DS.get('staff',HR.staff); if(!M||!M.cols||!M.cols.length) return P0.apply(this,arguments);
       const meta=[['Période',M.period],['Collaborateur',s?staffName(s):''],...(M.notes||[]).map(([a,b])=>[a,String(b)])];
-      const rows=(M.rows||[]).map(r=>({c:M.cols.map((_,j)=>r[j]==null?'':String(r[j])),g:r._bold?(r._line?'t':'s'):''}));
-      if(SGDH.ouvrir({cle:'Rapport des heures · '+(M.title||''),titre:M.title||'Rapport des heures',p:null,lb:'Heures · Documents',type:'Heures',sous:M.period,meta,
-          cols:M.cols.map(c=>({t:c.t,r:c.r?1:0})),rows})) return;
+      const enRows=X=>(X.rows||[]).map(r=>({c:X.cols.map((_,j)=>r[j]==null?'':String(r[j])),g:r._bold?(r._line?'t':'s'):''})), enCols=X=>X.cols.map(c=>({t:c.t,r:c.r?1:0}));
+      let opt={};
+      if(HR.kind==='holiday'){ SGHR_DET=true; let Md=null; try{ Md=hrModel(); }finally{ SGHR_DET=false; }
+        if(Md) opt={options:[{k:'detail',t:'Détail des jours',def:false}],selon:rg=>rg.detail?{cols:enCols(Md),rows:enRows(Md)}:null}; }
+      if(SGDH.ouvrir(Object.assign({cle:'Rapport des heures · '+(M.title||''),titre:M.title||'Rapport des heures',p:null,lb:'Heures · Documents',type:'Heures',sous:M.period,meta,
+          cols:enCols(M),rows:enRows(M)},opt))) return;
     }catch(e){ console.error(e); } return P0.apply(this,arguments); }; }
 } }
 /* ── Heures supplémentaires d'un collaborateur pour une année (04.12.2026) : mois par mois jusqu'à aujourd'hui (année en cours) ou au 31.12 ── */
@@ -48743,7 +48761,8 @@ const rubriques=Dc=>{ const p=Dc.p, R=[]; if(p){ try{ (deGardeRub(p,{filter:null
   if(tot.length){ const tx=m=>{ const l=un(m[0]).replace(/^total\s*/i,''); return (l?l.charAt(0).toLocaleUpperCase('fr')+l.slice(1)+' ':'')+un(m[1]); }; R.push({lib:tot.length>1?'Totaux':'Total',nom:tx(tot[0]),adr:tot.slice(1).map(tx).join('\n')}); }
   return R; };
 /* ── le PDF ── */
-async function octets(Dc){ const rg0=regDe(Dc.cle), tri=triDe(Dc,rg0);
+async function octets(Dc){ if(typeof Dc.selon==='function'){ const x=Dc.selon(regDe(Dc.cle)); if(x) Dc=normaliser(Object.assign({},Dc,x,{selon:null})); }   /* variante selon une option du volet (Dc.options) */
+  const rg0=regDe(Dc.cle), tri=triDe(Dc,rg0);
   if(Dc.grouper&&rg0.parCol===true) Dc=parCollaborateur(Dc,tri,perDe(rg0));
   else if(tri!=='none'){ const X=sousTotaux(Dc.cols,Dc.rows,tri,true,true); if(X) Dc=Object.assign({},Dc,X); }
   const M=await mesure(), {w,R,fn}=await SGDS.ressources(), rg=rg0, ori=formatDe(Dc), W=ori==='portrait'?WP:WL, cap=Math.max(1,Math.floor((ori==='portrait'?DG_HP:DG_HT)/DG_RH)), p=Dc.p||{};
@@ -48812,7 +48831,9 @@ const reglages=Dc=>{ const rg=regDe(Dc.cle), f=formatDe(Dc), tl=!!(Dc.grouper&&D
       .concat(PER_L.map(([k,l])=>({t:l,chk:!!per[k],grp:'Affichage',ind:true,dis:!parCol,fn:()=>{ const p=perDe(regDe(Dc.cle)); p[k]=p[k]?0:1; regSet(Dc.cle,{per:p}); }}))):[])
     /* « Composer le rapport » du moteur, dans le volet (26.11.2026, Paulo : « ajouter ses options dans l'image 2 ») : un seul tri à la fois ; avec le récapitulatif par
        collaborateur, le tri s'applique dans chaque chapitre (tri par collaborateur alors sans objet) */
-    .concat(tl?TRI_L.map(([k,l])=>({t:l,chk:tri===k,grp:'Tri',dis:k==='st'&&parCol,fn:()=>regSet(Dc.cle,{tri:k})})):[]); };
+    .concat(tl?TRI_L.map(([k,l])=>({t:l,chk:tri===k,grp:'Tri',dis:k==='st'&&parCol,fn:()=>regSet(Dc.cle,{tri:k})})):[])
+    /* options propres à un document (Dc.options = [{k, t, def}], lues par Dc.selon) — p. ex. « Détail des jours » du rapport des vacances (04.12.2026) */
+    .concat((Dc.options||[]).map(o=>{ const v=rg[o.k]!=null?!!rg[o.k]:!!o.def; return {t:o.t,chk:v,grp:'Affichage',fn:()=>{ const r=regDe(Dc.cle), cur=r[o.k]!=null?!!r[o.k]:!!o.def; regSet(Dc.cle,{[o.k]:!cur}); }}; })); };
 /* ── « Grouper par collaborateur », option renommée « Récapitulatif par collaborateur » le même soir (Paulo, 26.11.2026 : « ajouter une option permettant de grouper
    les heures par collaborateur ») : rapport d'heures et rapport de
    frais. Présentation choisie par Paulo le même jour parmi 5 essais (« garde la variante 4 et crée le récapitulatif des heures collaborateur comme variante 5 ») :

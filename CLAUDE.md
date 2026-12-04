@@ -874,7 +874,9 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   collaborateur), son tableau remplacé par `sghsTableau` : report de l'année précédente (`TARGETTIMEREDUCTION`), mois par mois jusqu'à aujourd'hui (année en
   cours) ou au 31.12 — heures prévues, effectives, dont vacances, différence, cumul, heures sup. report compris — total, état du bouclement (`sgbouclement`) et
   sort des heures sup. positives au 31.12 (`sg3_bcl_mode`) ; chiffres : report, solde de l'année à ce jour, heures sup. à ce jour, heures effectives, vacances
-  restantes (`sghsCalc` : même calcul que `sgBoucler`, borné à aujourd'hui) ; Imprimer → document au papier de l'app (`SGHR_ONG`, `.sghr-nav` = `.sg-nav` des pages de l'app ; clic = `HR.kind`, `hrKeep`, `go('h-rapport')`) ; dans la barre, les menus
+  restantes (`sghsCalc` : même calcul que `sgBoucler`, borné à la DERNIÈRE SAISIE du collaborateur dans l'année — même jour, Paulo : « ne pas mettre de chiffres
+  négatifs tant que le mois n'est pas encore en cours » ; le mois de la dernière saisie compté jusqu'à ce jour-là, les mois suivants affichés en gris « pas encore
+  saisi » avec « — », hors totaux) ; Imprimer → document au papier de l'app (`SGHR_ONG`, `.sghr-nav` = `.sg-nav` des pages de l'app ; clic = `HR.kind`, `hrKeep`, `go('h-rapport')`) ; dans la barre, les menus
   Récapitulatif / Rapport / Aperçu des vacances remplacés par « Affichage ▾ » avec l'option du rapport choisi (Toutes les colonnes ; Détails du rapport),
   absent pour les vacances (enveloppe de `V.tools`).
   **Imprimer les feuilles d'heures (04.12.2026, Paulo : « dans la feuille d'heures, ajouter une option pour imprimer les feuilles d'heures »)** : bouton

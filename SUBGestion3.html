@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>SUBGestion — Substances Architectes</title>
-<!-- SUBGestion 3 — générée le 04.12.2026 11:16 par subgestion3/construire.py : moteur DeltaSub.html + app Facturation.html (cadre)
+<!-- SUBGestion 3 — générée le 04.12.2026 11:22 par subgestion3/construire.py : moteur DeltaSub.html + app Facturation.html (cadre)
      + subgestion3/sg3.css et sg3.js (charte Substances). NE PAS MODIFIER À LA MAIN : modifier les sources puis reconstruire. -->
 <script>try{var v=JSON.parse(localStorage.getItem('sg3_visuel'));if(/^(papier|brume|signaletique|nocturne|mac)$/.test(v))document.documentElement.setAttribute('data-visuel',v)}catch(e){}</script><style id="sg3-css">
 /* ══ SUBGestion 3 — charte graphique Substances Architectes ═══════════════════════════════════════
@@ -1915,6 +1915,7 @@ html[data-vep] #main .pp-fix tr.mgl1 td:first-child{background:var(--s-nuit3)!im
 .sghr-nav{margin:0 0 6px}.sghr-haut .sgfh-outils{margin:0}
 .sghs{padding:4px 0 24px;overflow:auto}.sghs-t h4{margin:0 0 10px;font-size:14px;font-weight:700}.sghs-t td small{color:var(--s-gris);font-size:11px}
 .sghs-t tr.sub td{color:var(--s-gris)}.sghs-n{font-size:12.5px;color:var(--s-gris);margin:12px 0 0}
+.sghs-t tr.sghs-att td{color:#b9b9b6}
 </style><style id="sg3-visuel">
 /* ══ SUBGestion 3 — jetons des visuels de l'app À L'ESSAI (21.10.2026) ═══════════════════════════════════════════════════════════════
    Injectés dans la coquille ET dans le cadre Facturation. Une seule liste de jetons --p-* par visuel, lue par les bases visuels.css et
@@ -33124,39 +33125,45 @@ function sgfhImprimer(D0,ids){ try{
     }catch(e){ console.error(e); } return P0.apply(this,arguments); }; }
 } }
 /* ── Heures supplémentaires d'un collaborateur pour une année (04.12.2026) : mois par mois jusqu'à aujourd'hui (année en cours) ou au 31.12 ── */
-function sghsCalc(s,y){ if(!s) return null; const auj=new Date(today()+'T00:00'), fin=new Date(y,11,31), borne=auj<fin?auj:fin, a=new Date(y,0,1);
+function sghsCalc(s,y){ if(!s) return null; const auj=new Date(today()+'T00:00'), fin=new Date(y,11,31), a=new Date(y,0,1);
+  /* borne = dernière saisie du collaborateur dans l'année (04.12.2026, Paulo : pas de différences négatives pour les mois pas encore saisis) */
+  const der=DS.by('timelog','STAFF_ID',s.ID).filter(r=>r.TIMEYEAR===y).reduce((m,r)=>tlKey(r)>(m?tlKey(m):0)?r:m,null), dd=der?tlDate(der):null;
+  let borne=auj<fin?auj:fin; if(!dd||dd<borne) borne=dd||new Date(y,0,0);
   const tg=targetFor(s.ID,y), rep=tg&&tg.STAFF_ID?(+tg.TARGETTIMEREDUCTION||0):0, M=hrMaps(s.ID,a,fin), mois=[]; let cum=0;
-  for(let m=0;m<12;m++){ const d=new Date(y,m,1); if(d>borne) break; const e=new Date(y,m+1,0), b=e<borne?e:borne, x=M.sum(d,b), diff=x.E-x.P; cum+=diff;
-    mois.push({m,P:x.P,E:x.E,V:x.V,diff,cum,hs:cum+rep,enCours:b<e}); }
-  const T=mois.reduce((t,r)=>({P:t.P+r.P,E:t.E+r.E,V:t.V+r.V}),{P:0,E:0,V:0}), H=typeof hrHoliday==='function'?hrHoliday(s,a,fin):null;
+  for(let m=0;m<12;m++){ const d=new Date(y,m,1), e=new Date(y,m+1,0); if(d>(auj<fin?auj:fin)) break;
+    if(d>borne){ mois.push({m,P:M.sum(d,e).P,attente:true}); continue; }
+    const b=e<borne?e:borne, x=M.sum(d,b), diff=x.E-x.P; cum+=diff; mois.push({m,P:x.P,E:x.E,V:x.V,diff,cum,hs:cum+rep,enCours:b<e}); }
+  const C=mois.filter(r=>!r.attente), T=C.reduce((t,r)=>({P:t.P+r.P,E:t.E+r.E,V:t.V+r.V}),{P:0,E:0,V:0}), H=typeof hrHoliday==='function'?hrHoliday(s,a,fin):null;
   const bcl=DS.get('sgbouclement',y+':'+s.ID), mode=nxLS.get('sg3_bcl_mode','vacances')==='report'?'report':'vacances';
-  return {s,y,rep,mois,T,solde:T.E-T.P,hs:T.E-T.P+rep,borne,enCours:auj<fin,vac:H?H.saldo:null,bcl,mode}; }
+  return {s,y,rep,mois,T,solde:T.E-T.P,hs:T.E-T.P+rep,borne,der:dd,enCours:auj<fin||borne<fin,vac:H?H.saldo:null,bcl,mode}; }
 const sghsH=(v,sg)=>(sg&&v>0.005?'+':'')+nxH(Math.round(v*100)/100);
 function sghsChiffres(S){ if(!S) return ''; const k=(l,v,c,ti,u)=>'<div class="nx-kpi"'+(ti?' title="'+nxE(ti)+'"':'')+'><div class="l">'+l+'</div><div class="v'+(c?' '+c:'')+'">'+v+'<small>'+(u||'h')+'</small></div></div>';
   const cl=v=>v<-.25?'sgfh-neg':v>.25?'sgfh-pos':'';
   return '<div class="nx-kpis sgfh-kp">'+k('Report '+(S.y-1),sghsH(S.rep,1),cl(S.rep),'Heures supplémentaires reportées de l’année précédente (bouclement)')
-    +k('Solde '+S.y+(S.enCours?' à ce jour':''),sghsH(S.solde,1),cl(S.solde),'Heures effectives − heures prévues du 1er janvier au '+dfr(diso(S.borne)))
-    +k('Heures sup.'+(S.enCours?' à ce jour':' au 31.12'),sghsH(S.hs,1),cl(S.hs),'Solde de l’année + report')
+    +k('Solde '+S.y+(S.der?' au '+dfr(diso(S.borne)).slice(0,5):''),sghsH(S.solde,1),cl(S.solde),'Heures effectives − heures prévues du 1er janvier à la dernière saisie ('+(S.der?dfr(diso(S.borne)):'aucune')+')')
+    +k('Heures sup.'+(S.der?' au '+dfr(diso(S.borne)).slice(0,5):''),sghsH(S.hs,1),cl(S.hs),'Solde de l’année + report, jusqu’à la dernière saisie')
     +k('Heures effectives',nxH(Math.round(S.T.E*100)/100),'','Heures saisies du 1er janvier au '+dfr(diso(S.borne)))
     +k('Vacances restantes',S.vac==null?'—':nxH(Math.round(S.vac*100)/100),'','Solde de vacances à reporter')+'</div>'; }
 function sghsTableau(S){ if(!S) return '<div class="nx-empty">Aucun collaborateur.</div>';
   const cl=v=>v<-.25?' class="r sgfh-neg"':v>.25?' class="r sgfh-pos"':' class="r"';
-  const L=S.mois.map(r=>'<tr><td>'+nxE(MOISL[r.m]+' '+S.y)+(r.enCours?' <small>à ce jour</small>':'')+'</td><td class="r">'+nxH(Math.round(r.P*100)/100)+'</td><td class="r">'+nxH(Math.round(r.E*100)/100)+'</td><td class="r">'+(r.V?nxH(r.V):'')+'</td>'
+  const L=S.mois.map(r=>r.attente?'<tr class="sghs-att" title="Aucune heure saisie : mois pas encore compté"><td>'+nxE(MOISL[r.m]+' '+S.y)+' <small>pas encore saisi</small></td><td class="r">'+nxH(Math.round(r.P*100)/100)+'</td><td class="r">—</td><td></td><td class="r">—</td><td class="r">—</td><td class="r">—</td></tr>'
+    :'<tr><td>'+nxE(MOISL[r.m]+' '+S.y)+(r.enCours?' <small>au '+nxE(dfr(diso(S.borne)).slice(0,5))+'</small>':'')+'</td><td class="r">'+nxH(Math.round(r.P*100)/100)+'</td><td class="r">'+nxH(Math.round(r.E*100)/100)+'</td><td class="r">'+(r.V?nxH(r.V):'')+'</td>'
     +'<td'+cl(r.diff)+'>'+sghsH(r.diff,1)+'</td><td'+cl(r.cum)+'>'+sghsH(r.cum,1)+'</td><td'+cl(r.hs)+'><b>'+sghsH(r.hs,1)+'</b></td></tr>').join('');
+  const att=S.mois.some(r=>r.attente)?'Mois sans heures saisies : pas encore comptés (calcul jusqu’à la dernière saisie, '+(S.der?dfr(diso(S.borne)):'aucune')+'). ':'';
   const b=S.bcl, etat=b&&b.TRANSFERE?'Bouclement '+S.y+' validé et transféré sur '+(S.y+1):b&&b.VALIDE?'Bouclement '+S.y+' validé'+(b.VALIDE_LE?' le '+dfr(String(b.VALIDE_LE).slice(0,10)):''):S.enCours?'Année en cours : bouclement au 31 décembre (Administration ▸ Ressources humaines ▸ Bouclement annuel)':'Bouclement '+S.y+' pas encore validé';
   return '<div class="sghs-t"><h4>Situation des heures supplémentaires · '+S.y+'</h4><table class="nx-tbl"><thead><tr><th>Mois</th><th class="r">Heures prévues</th><th class="r">Heures effectives</th><th class="r">dont vacances</th>'
     +'<th class="r">Différence</th><th class="r">Cumul '+S.y+'</th><th class="r">Heures sup. (report compris)</th></tr></thead><tbody>'
     +'<tr class="sub"><td>Report '+(S.y-1)+'</td><td></td><td></td><td></td><td></td><td></td><td'+cl(S.rep)+'><b>'+sghsH(S.rep,1)+'</b></td></tr>'+L
-    +'<tr class="tot"><td>Total '+S.y+(S.enCours?' à ce jour':'')+'</td><td class="r">'+nxH(Math.round(S.T.P*100)/100)+'</td><td class="r">'+nxH(Math.round(S.T.E*100)/100)+'</td><td class="r">'+(S.T.V?nxH(S.T.V):'')+'</td>'
+    +'<tr class="tot"><td>Total '+S.y+(S.der&&S.enCours?' au '+nxE(dfr(diso(S.borne))):'')+'</td><td class="r">'+nxH(Math.round(S.T.P*100)/100)+'</td><td class="r">'+nxH(Math.round(S.T.E*100)/100)+'</td><td class="r">'+(S.T.V?nxH(S.T.V):'')+'</td>'
     +'<td'+cl(S.solde)+'>'+sghsH(S.solde,1)+'</td><td></td><td'+cl(S.hs)+'><b>'+sghsH(S.hs,1)+'</b></td></tr></tbody></table>'
-    +'<p class="sghs-n">'+nxE(etat)+'. Heures sup. positives au 31.12 : '+(S.mode==='vacances'?'compensées en vacances (contrat du bureau)':'reportées en heures sur l’année suivante')+'.</p></div>'; }
+    +'<p class="sghs-n">'+nxE(att+etat)+'. Heures sup. positives au 31.12 : '+(S.mode==='vacances'?'compensées en vacances (contrat du bureau)':'reportées en heures sur l’année suivante')+'.</p></div>'; }
 /* impression de l'onglet Heures supplémentaires */
 if(typeof hrPrint==='function'){ const P1=hrPrint; hrPrint=function(){ if(!(nxLS.get('sg3_hr_hs',false)===true&&window.SGDH&&SGDH.ouvrir)) return P1.apply(this,arguments);
   try{ const S=sghsCalc(DS.get('staff',HR.staff),hrRange()[1].getFullYear()); if(!S) return; const f=v=>sghsH(v,1), n=v=>nxH(Math.round(v*100)/100);
     SGDH.ouvrir({cle:'Heures supplémentaires',titre:'Heures supplémentaires',p:null,lb:'Heures · Documents',type:'Heures',sous:String(S.y),
-      meta:[['Période',String(S.y)+(S.enCours?' (au '+dfr(diso(S.borne))+')':'')],['Collaborateur',staffName(S.s)],['Report '+(S.y-1),f(S.rep)+' h'],['Heures sup.',f(S.hs)+' h']],
+      meta:[['Période',String(S.y)+(S.der?' (jusqu’à la dernière saisie, '+dfr(diso(S.borne))+')':'')],['Collaborateur',staffName(S.s)],['Report '+(S.y-1),f(S.rep)+' h'],['Heures sup.',f(S.hs)+' h']],
       cols:[{t:'Mois'},{t:'Heures prévues',r:1},{t:'Heures effectives',r:1},{t:'dont vacances',r:1},{t:'Différence',r:1},{t:'Cumul',r:1},{t:'Heures sup.',r:1}],
-      rows:[{c:['Report '+(S.y-1),'','','','','',f(S.rep)],g:''},...S.mois.map(r=>({c:[MOISL[r.m]+' '+S.y,n(r.P),n(r.E),r.V?n(r.V):'',f(r.diff),f(r.cum),f(r.hs)],g:''})),
+      rows:[{c:['Report '+(S.y-1),'','','','','',f(S.rep)],g:''},...S.mois.map(r=>r.attente?{c:[MOISL[r.m]+' '+S.y+' (pas encore saisi)',n(r.P),'—','','—','—','—'],g:''}:{c:[MOISL[r.m]+' '+S.y,n(r.P),n(r.E),r.V?n(r.V):'',f(r.diff),f(r.cum),f(r.hs)],g:''}),
         {c:['Total '+S.y,n(S.T.P),n(S.T.E),S.T.V?n(S.T.V):'',f(S.solde),'',f(S.hs)],g:'t'}]});
   }catch(e){ console.error(e); return P1.apply(this,arguments); } }; }
 

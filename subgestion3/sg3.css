@@ -1904,3 +1904,5 @@ html[data-vep] #main .pp-fix tr.mgl1 td:first-child{background:var(--s-nuit3)!im
 .nx-it[data-go="nx-ahc"]{white-space:normal;height:auto;min-height:30px;padding-top:5px;padding-bottom:5px;line-height:1.3}
 /* Rapport des heures : les rapports en onglets sous la barre (04.12.2026) */
 .sghr-nav{margin:0 0 6px}.sghr-haut .sgfh-outils{margin:0}
+.sghs{padding:4px 0 24px;overflow:auto}.sghs-t h4{margin:0 0 10px;font-size:14px;font-weight:700}.sghs-t td small{color:var(--s-gris);font-size:11px}
+.sghs-t tr.sub td{color:var(--s-gris)}.sghs-n{font-size:12.5px;color:var(--s-gris);margin:12px 0 0}

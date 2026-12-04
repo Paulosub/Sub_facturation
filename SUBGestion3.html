@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>SUBGestion — Substances Architectes</title>
-<!-- SUBGestion 3 — générée le 04.12.2026 11:02 par subgestion3/construire.py : moteur DeltaSub.html + app Facturation.html (cadre)
+<!-- SUBGestion 3 — générée le 04.12.2026 11:16 par subgestion3/construire.py : moteur DeltaSub.html + app Facturation.html (cadre)
      + subgestion3/sg3.css et sg3.js (charte Substances). NE PAS MODIFIER À LA MAIN : modifier les sources puis reconstruire. -->
 <script>try{var v=JSON.parse(localStorage.getItem('sg3_visuel'));if(/^(papier|brume|signaletique|nocturne|mac)$/.test(v))document.documentElement.setAttribute('data-visuel',v)}catch(e){}</script><style id="sg3-css">
 /* ══ SUBGestion 3 — charte graphique Substances Architectes ═══════════════════════════════════════
@@ -1913,6 +1913,8 @@ html[data-vep] #main .pp-fix tr.mgl1 td:first-child{background:var(--s-nuit3)!im
 .nx-it[data-go="nx-ahc"]{white-space:normal;height:auto;min-height:30px;padding-top:5px;padding-bottom:5px;line-height:1.3}
 /* Rapport des heures : les rapports en onglets sous la barre (04.12.2026) */
 .sghr-nav{margin:0 0 6px}.sghr-haut .sgfh-outils{margin:0}
+.sghs{padding:4px 0 24px;overflow:auto}.sghs-t h4{margin:0 0 10px;font-size:14px;font-weight:700}.sghs-t td small{color:var(--s-gris);font-size:11px}
+.sghs-t tr.sub td{color:var(--s-gris)}.sghs-n{font-size:12.5px;color:var(--s-gris);margin:12px 0 0}
 </style><style id="sg3-visuel">
 /* ══ SUBGestion 3 — jetons des visuels de l'app À L'ESSAI (21.10.2026) ═══════════════════════════════════════════════════════════════
    Injectés dans la coquille ET dans le cadre Facturation. Une seule liste de jetons --p-* par visuel, lue par les bases visuels.css et
@@ -33083,21 +33085,31 @@ function sgfhImprimer(D0,ids){ try{
       +k('Différence',D,sg(D),'Heures effectives − heures prévues de la période')+k('Solde cumulé',C,sg(C),'Depuis le 1er janvier jusqu’à la fin de la période')
       +k('Vacances restantes',Va,'','Solde de vacances à reporter (droit, report, vacances saisies)')+'</div>'; };
   /* Trimestriel et Semestriel retirés (même jour, Paulo : « à supprimer ») ; un choix enregistré sur l'un d'eux revient au rapport mensuel */
-  const SGHR_ONG=[['week','Hebdomadaire'],['month','Mensuel'],['year','Annuel'],['journal','Journal mensuel'],['holiday','Vacances']];
+  const SGHR_ONG=[['week','Hebdomadaire'],['month','Mensuel'],['year','Annuel'],['journal','Journal mensuel'],['holiday','Vacances'],['hsup','Heures supplémentaires']];
+  /* Heures supplémentaires (même jour, Paulo : « ajouter également la situation des heures supplémentaires ») : onglet propre à l'app (le moteur n'a pas ce
+     rapport) — l'écran du moteur est dessiné en rapport annuel (année, ‹ ›, collaborateur), son tableau remplacé par la situation des heures sup. de l'année
+     (même calcul que le Bouclement annuel : heures effectives − heures prévues, + report de l'année précédente TARGETTIMEREDUCTION). Choix : sg3_hr_hs. */
+  const HS_ON=()=>nxLS.get('sg3_hr_hs',false)===true;
   /* barre : les menus Récapitulatif / Rapport / Aperçu des vacances (remplacés par les onglets) deviennent « Affichage ▾ » avec leurs options */
-  { const T0=V.tools; V.tools=function(){ const G=(T0.call(this)||[]).slice(), rec=['week','month','quarter','half','year'].includes(HR.kind), jr=HR.kind==='journal';
-      const opt=rec?[{t:'Toutes les colonnes',chk:HR.ext,fn:()=>{ HR.ext=!HR.ext; hrKeep(); go('h-rapport'); }}]:jr?[{t:'Détails du rapport',chk:HR.det,fn:()=>{ HR.det=!HR.det; hrKeep(); go('h-rapport'); }}]:[];
+  { const T0=V.tools; V.tools=function(){ if(HS_ON()) HR.kind='year'; const G=(T0.call(this)||[]).slice(), rec=['week','month','quarter','half','year'].includes(HR.kind), jr=HR.kind==='journal';
+      const opt=HS_ON()?[]:rec?[{t:'Toutes les colonnes',chk:HR.ext,fn:()=>{ HR.ext=!HR.ext; hrKeep(); go('h-rapport'); }}]:jr?[{t:'Détails du rapport',chk:HR.det,fn:()=>{ HR.det=!HR.det; hrKeep(); go('h-rapport'); }}]:[];
       const i=G.findIndex(g=>Array.isArray(g)&&g.some(x=>x&&x.label==='Récapitulatif'));
       if(i>=0){ if(opt.length) G[i]=[{label:'Affichage',menu:()=>opt}]; else G.splice(i,1); }
       return G; }; }
-  V.render=function(m){ if(HR.kind==='quarter'||HR.kind==='half'){ HR.kind='month'; try{ hrKeep(); }catch(_){} } R0.call(this,m); const cols=m.querySelector('.cols'); if(!cols) return; const L=cols.firstElementChild; if(L) L.style.display='none';
+  V.render=function(m){ if(HR.kind==='quarter'||HR.kind==='half'){ HR.kind='month'; try{ hrKeep(); }catch(_){} } if(HS_ON()) HR.kind='year'; R0.call(this,m); const cols=m.querySelector('.cols'); if(!cols) return; const L=cols.firstElementChild; if(L) L.style.display='none';
     const haut=h('div',{class:'sgnf-haut sghr-haut'}), info=h('div'), ou=h('div',{class:'sgfh-outils'}), nav=h('div',{class:'sg-nav sghr-nav'}); haut.append(info,ou,nav); m.insertBefore(haut,cols);
     /* les rapports en onglets, sous la barre (même jour, Paulo : « ajouter ici les différents rapports ») */
-    nav.innerHTML='<div class="sg-onglets">'+SGHR_ONG.map(([k,t])=>'<button data-hrk="'+k+'"'+(HR.kind===k?' class="on"':'')+' title="'+nxE((typeof HR_TITLE==='object'&&HR_TITLE[k])||t)+'">'+nxE(t)+'</button>').join('')+'</div>';
-    nav.addEventListener('click',e=>{ const b=e.target.closest('[data-hrk]'); if(!b||b.dataset.hrk===HR.kind) return; HR.kind=b.dataset.hrk; try{ hrKeep(); }catch(_){} go('h-rapport'); });
+    nav.innerHTML='<div class="sg-onglets">'+SGHR_ONG.map(([k,t])=>'<button data-hrk="'+k+'"'+((HS_ON()?k==='hsup':HR.kind===k)?' class="on"':'')+' title="'+nxE((typeof HR_TITLE==='object'&&HR_TITLE[k])||t)+'">'+nxE(t)+'</button>').join('')+'</div>';
+    nav.addEventListener('click',e=>{ const b=e.target.closest('[data-hrk]'); if(!b||b.classList.contains('on')) return; const k=b.dataset.hrk;
+      if(k==='hsup') nxLS.set('sg3_hr_hs',true); else { nxLS.set('sg3_hr_hs',false); HR.kind=k; try{ hrKeep(); }catch(_){} } go('h-rapport'); });
     const tl=document.getElementById('tools'); if(tl){ ou.append(tl); document.documentElement.classList.add('sgfh-on'); }
     const Rc=L&&L.nextElementSibling, head=Rc&&Rc.firstElementChild, foot=Rc&&Rc.lastElementChild; if(head&&head.classList.contains('ph2')) head.style.display='none';   /* titre en double avec le bandeau */
-    const maj=()=>{ let M=null; try{ M=hrModel(); }catch(e){ console.error(e); } info.innerHTML=M?tete(M)+chiffres(M):'';
+    const hsBox=h('div',{class:'sghs'}); if(Rc) Rc.append(hsBox);
+    const maj=()=>{ let M=null; try{ M=hrModel(); }catch(e){ console.error(e); }
+      if(HS_ON()&&M){ const S=sghsCalc(DS.get('staff',HR.staff),hrRange()[1].getFullYear()); M=Object.assign({},M,{title:'Heures supplémentaires'});
+        info.innerHTML=tete(M)+sghsChiffres(S); hsBox.innerHTML=sghsTableau(S); hsBox.style.display='';
+        [...Rc.children].forEach(x=>{ if(x!==hsBox) x.style.display='none'; }); return; }
+      hsBox.style.display='none'; info.innerHTML=M?tete(M)+chiffres(M):'';
       if(foot&&foot!==head&&HR.kind==='journal'&&!(M&&M.warn)) foot.style.display='none'; };   /* journal : ses tuiles du pied répètent les chiffres du haut */
     const d0=this.draw; this.draw=()=>{ d0(); maj(); }; maj();
     haut.addEventListener('click',e=>{ const t=e.target.closest('[data-hr="chg"]'); if(!t) return;
@@ -33111,6 +33123,43 @@ function sgfhImprimer(D0,ids){ try{
           cols:M.cols.map(c=>({t:c.t,r:c.r?1:0})),rows})) return;
     }catch(e){ console.error(e); } return P0.apply(this,arguments); }; }
 } }
+/* ── Heures supplémentaires d'un collaborateur pour une année (04.12.2026) : mois par mois jusqu'à aujourd'hui (année en cours) ou au 31.12 ── */
+function sghsCalc(s,y){ if(!s) return null; const auj=new Date(today()+'T00:00'), fin=new Date(y,11,31), borne=auj<fin?auj:fin, a=new Date(y,0,1);
+  const tg=targetFor(s.ID,y), rep=tg&&tg.STAFF_ID?(+tg.TARGETTIMEREDUCTION||0):0, M=hrMaps(s.ID,a,fin), mois=[]; let cum=0;
+  for(let m=0;m<12;m++){ const d=new Date(y,m,1); if(d>borne) break; const e=new Date(y,m+1,0), b=e<borne?e:borne, x=M.sum(d,b), diff=x.E-x.P; cum+=diff;
+    mois.push({m,P:x.P,E:x.E,V:x.V,diff,cum,hs:cum+rep,enCours:b<e}); }
+  const T=mois.reduce((t,r)=>({P:t.P+r.P,E:t.E+r.E,V:t.V+r.V}),{P:0,E:0,V:0}), H=typeof hrHoliday==='function'?hrHoliday(s,a,fin):null;
+  const bcl=DS.get('sgbouclement',y+':'+s.ID), mode=nxLS.get('sg3_bcl_mode','vacances')==='report'?'report':'vacances';
+  return {s,y,rep,mois,T,solde:T.E-T.P,hs:T.E-T.P+rep,borne,enCours:auj<fin,vac:H?H.saldo:null,bcl,mode}; }
+const sghsH=(v,sg)=>(sg&&v>0.005?'+':'')+nxH(Math.round(v*100)/100);
+function sghsChiffres(S){ if(!S) return ''; const k=(l,v,c,ti,u)=>'<div class="nx-kpi"'+(ti?' title="'+nxE(ti)+'"':'')+'><div class="l">'+l+'</div><div class="v'+(c?' '+c:'')+'">'+v+'<small>'+(u||'h')+'</small></div></div>';
+  const cl=v=>v<-.25?'sgfh-neg':v>.25?'sgfh-pos':'';
+  return '<div class="nx-kpis sgfh-kp">'+k('Report '+(S.y-1),sghsH(S.rep,1),cl(S.rep),'Heures supplémentaires reportées de l’année précédente (bouclement)')
+    +k('Solde '+S.y+(S.enCours?' à ce jour':''),sghsH(S.solde,1),cl(S.solde),'Heures effectives − heures prévues du 1er janvier au '+dfr(diso(S.borne)))
+    +k('Heures sup.'+(S.enCours?' à ce jour':' au 31.12'),sghsH(S.hs,1),cl(S.hs),'Solde de l’année + report')
+    +k('Heures effectives',nxH(Math.round(S.T.E*100)/100),'','Heures saisies du 1er janvier au '+dfr(diso(S.borne)))
+    +k('Vacances restantes',S.vac==null?'—':nxH(Math.round(S.vac*100)/100),'','Solde de vacances à reporter')+'</div>'; }
+function sghsTableau(S){ if(!S) return '<div class="nx-empty">Aucun collaborateur.</div>';
+  const cl=v=>v<-.25?' class="r sgfh-neg"':v>.25?' class="r sgfh-pos"':' class="r"';
+  const L=S.mois.map(r=>'<tr><td>'+nxE(MOISL[r.m]+' '+S.y)+(r.enCours?' <small>à ce jour</small>':'')+'</td><td class="r">'+nxH(Math.round(r.P*100)/100)+'</td><td class="r">'+nxH(Math.round(r.E*100)/100)+'</td><td class="r">'+(r.V?nxH(r.V):'')+'</td>'
+    +'<td'+cl(r.diff)+'>'+sghsH(r.diff,1)+'</td><td'+cl(r.cum)+'>'+sghsH(r.cum,1)+'</td><td'+cl(r.hs)+'><b>'+sghsH(r.hs,1)+'</b></td></tr>').join('');
+  const b=S.bcl, etat=b&&b.TRANSFERE?'Bouclement '+S.y+' validé et transféré sur '+(S.y+1):b&&b.VALIDE?'Bouclement '+S.y+' validé'+(b.VALIDE_LE?' le '+dfr(String(b.VALIDE_LE).slice(0,10)):''):S.enCours?'Année en cours : bouclement au 31 décembre (Administration ▸ Ressources humaines ▸ Bouclement annuel)':'Bouclement '+S.y+' pas encore validé';
+  return '<div class="sghs-t"><h4>Situation des heures supplémentaires · '+S.y+'</h4><table class="nx-tbl"><thead><tr><th>Mois</th><th class="r">Heures prévues</th><th class="r">Heures effectives</th><th class="r">dont vacances</th>'
+    +'<th class="r">Différence</th><th class="r">Cumul '+S.y+'</th><th class="r">Heures sup. (report compris)</th></tr></thead><tbody>'
+    +'<tr class="sub"><td>Report '+(S.y-1)+'</td><td></td><td></td><td></td><td></td><td></td><td'+cl(S.rep)+'><b>'+sghsH(S.rep,1)+'</b></td></tr>'+L
+    +'<tr class="tot"><td>Total '+S.y+(S.enCours?' à ce jour':'')+'</td><td class="r">'+nxH(Math.round(S.T.P*100)/100)+'</td><td class="r">'+nxH(Math.round(S.T.E*100)/100)+'</td><td class="r">'+(S.T.V?nxH(S.T.V):'')+'</td>'
+    +'<td'+cl(S.solde)+'>'+sghsH(S.solde,1)+'</td><td></td><td'+cl(S.hs)+'><b>'+sghsH(S.hs,1)+'</b></td></tr></tbody></table>'
+    +'<p class="sghs-n">'+nxE(etat)+'. Heures sup. positives au 31.12 : '+(S.mode==='vacances'?'compensées en vacances (contrat du bureau)':'reportées en heures sur l’année suivante')+'.</p></div>'; }
+/* impression de l'onglet Heures supplémentaires */
+if(typeof hrPrint==='function'){ const P1=hrPrint; hrPrint=function(){ if(!(nxLS.get('sg3_hr_hs',false)===true&&window.SGDH&&SGDH.ouvrir)) return P1.apply(this,arguments);
+  try{ const S=sghsCalc(DS.get('staff',HR.staff),hrRange()[1].getFullYear()); if(!S) return; const f=v=>sghsH(v,1), n=v=>nxH(Math.round(v*100)/100);
+    SGDH.ouvrir({cle:'Heures supplémentaires',titre:'Heures supplémentaires',p:null,lb:'Heures · Documents',type:'Heures',sous:String(S.y),
+      meta:[['Période',String(S.y)+(S.enCours?' (au '+dfr(diso(S.borne))+')':'')],['Collaborateur',staffName(S.s)],['Report '+(S.y-1),f(S.rep)+' h'],['Heures sup.',f(S.hs)+' h']],
+      cols:[{t:'Mois'},{t:'Heures prévues',r:1},{t:'Heures effectives',r:1},{t:'dont vacances',r:1},{t:'Différence',r:1},{t:'Cumul',r:1},{t:'Heures sup.',r:1}],
+      rows:[{c:['Report '+(S.y-1),'','','','','',f(S.rep)],g:''},...S.mois.map(r=>({c:[MOISL[r.m]+' '+S.y,n(r.P),n(r.E),r.V?n(r.V):'',f(r.diff),f(r.cum),f(r.hs)],g:''})),
+        {c:['Total '+S.y,n(S.T.P),n(S.T.E),S.T.V?n(S.T.V):'',f(S.solde),'',f(S.hs)],g:'t'}]});
+  }catch(e){ console.error(e); return P1.apply(this,arguments); } }; }
+
 
 /* ═══ 28. Temps ▸ fenêtre « Éditer l'inscription » redessinée (24.10.2026) ════════════════════════════════════════════════════════════════
    Demande de Paulo : « revoir le graphisme de Éditer inscription, améliorer et rendre plus intuitif ». C'est la fenêtre du moteur (hsEdit) :

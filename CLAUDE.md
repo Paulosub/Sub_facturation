@@ -880,7 +880,9 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   Récapitulatif / Rapport / Aperçu des vacances remplacés par « Affichage ▾ » (Toutes les colonnes ; Détails du rapport), puis ce menu retiré le même jour
   (« supprimer ») : ces deux réglages gardent leur dernière valeur (`HR.ext`, `HR.det`) ; barre = période ‹ ›, Aujourd'hui, Imprimer, Fonctions — réduit à « Exporter le tableau dans un
   fichier CSV … » (« Copier le contenu du tableau… » retiré le même jour, « supprimer ») (enveloppe de `V.tools`). Texte des cellules et des titres toujours en entier
-  (même jour, « toujours afficher le texte en entier ») : passage à la ligne au lieu de « … » (`.sghr-cols`, fin de `sg3.css`).
+  (même jour, « toujours afficher le texte en entier ») : passage à la ligne au lieu de « … » (`.sghr-cols`, fin de `sg3.css`). Puis (même jour, « sur une ligne ») : un libellé
+  trop long (« Vacances saisies », « Solde de vacances »…) prend les cellules vides à sa droite (colspan posé après chaque dessin, dans `maj`) ; à la ligne
+  seulement s'il ne tient toujours pas.
   **Imprimer les feuilles d'heures (04.12.2026, Paulo : « dans la feuille d'heures, ajouter une option pour imprimer les feuilles d'heures »)** : bouton
   « Imprimer ▾ » à la fin de la barre (enveloppe de `V.tools`, aussi dans le Journal) — « Feuille d'heures · <collaborateur> · <période> (PDF) » et, si la personne
   voit plusieurs collaborateurs (`ch08bMyStaffs`), « Feuilles d'heures de tous les collaborateurs · <période> (PDF) » (ceux qui ont des heures dans la période) ;

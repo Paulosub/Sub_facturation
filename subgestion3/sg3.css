@@ -1910,3 +1910,4 @@ html[data-vep] #main .pp-fix tr.mgl1 td:first-child{background:var(--s-nuit3)!im
 /* Rapport des heures : texte toujours en entier (04.12.2026, Paulo : « toujours afficher le texte en entier ») — les cellules passent à la ligne au lieu de couper par « … » */
 .sghr-cols table.g td,.sghr-cols table.g th{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:break-word;vertical-align:top}
 .sghr-cols table.g td>*,.sghr-cols table.g th>*{white-space:normal!important}
+.sghr-cols table.g td.sghr-1l,.sghr-cols table.g td.sghr-1l *{white-space:nowrap!important}

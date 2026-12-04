@@ -431,6 +431,11 @@ function sgfhImprimer(D0,ids){ try{
         info.innerHTML=tete(M)+sghsChiffres(S); hsBox.innerHTML=sghsTableau(S); hsBox.style.display='';
         [...Rc.children].forEach(x=>{ if(x!==hsBox) x.style.display='none'; }); return; }
       hsBox.style.display='none'; info.innerHTML=M?tete(M)+chiffres(M):'';
+      /* libellés sur une ligne (même jour, Paulo : « sur une ligne ») : un texte trop long prend les cellules vides à sa droite ; à la ligne seulement s'il ne tient toujours pas */
+      setTimeout(()=>{ try{ (Rc||cols).querySelectorAll('table.g tbody tr').forEach(tr=>{ for(let i=0;i<tr.cells.length;i++){ const td=tr.cells[i]; if(!td.textContent.trim()) continue;
+          td.classList.add('sghr-1l'); if(td.scrollWidth<=td.clientWidth+1){ td.classList.remove('sghr-1l'); continue; }
+          while(td.scrollWidth>td.clientWidth+1){ const n=td.nextElementSibling; if(!n||n.textContent.trim()) break; td.colSpan+=n.colSpan||1; n.remove(); }
+          if(td.scrollWidth>td.clientWidth+1) td.classList.remove('sghr-1l'); } }); }catch(e){ console.error(e); } },0);
       if(foot&&foot!==head&&HR.kind==='journal'&&!(M&&M.warn)) foot.style.display='none'; };   /* journal : ses tuiles du pied répètent les chiffres du haut */
     const d0=this.draw; this.draw=()=>{ d0(); maj(); }; maj();
     haut.addEventListener('click',e=>{ const t=e.target.closest('[data-hr="chg"]'); if(!t) return;

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>SUBGestion — Substances Architectes</title>
-<!-- SUBGestion 3 — générée le 04.12.2026 12:19 par subgestion3/construire.py : moteur DeltaSub.html + app Facturation.html (cadre)
+<!-- SUBGestion 3 — générée le 04.12.2026 12:23 par subgestion3/construire.py : moteur DeltaSub.html + app Facturation.html (cadre)
      + subgestion3/sg3.css et sg3.js (charte Substances). NE PAS MODIFIER À LA MAIN : modifier les sources puis reconstruire. -->
 <script>try{var v=JSON.parse(localStorage.getItem('sg3_visuel'));if(/^(papier|brume|signaletique|nocturne|mac)$/.test(v))document.documentElement.setAttribute('data-visuel',v)}catch(e){}</script><style id="sg3-css">
 /* ══ SUBGestion 3 — charte graphique Substances Architectes ═══════════════════════════════════════
@@ -33162,7 +33162,13 @@ function sgfhImprimer(D0,ids){ try{
       else out.push(Object.assign([MOISL[m]+' '+y,'0',hrs(0),sol,''],{_color:'#9a9a96'})); }
     reste.forEach(r=>out.push(lg(r)));
     return Object.assign({},M,{cols,rows:out}); };
-  if(typeof hrModel==='function'){ const HM0=hrModel; hrModel=function(){ const M=HM0.apply(this,arguments); return M&&HR.kind==='holiday'&&!SGHR_DET?vacMois(M):M; }; }
+  /* rapports hebdomadaire, mensuel et annuel sans les colonnes Vacances saisies, Heures d'appoint prévues, Heures d'appoint, Heures d'appoint prévues cumulées
+     (04.12.2026, Paulo : « supprimer l'info ») — à l'écran et à l'impression ; les vacances restent dans l'onglet Vacances */
+  const SGHR_SANS=/^(Vacances saisies|Heures d[’']appoint( prévues( cumulées)?)?)$/;
+  const sansCols=M=>{ if(!M||!['week','month','quarter','half','year'].includes(HR.kind)||!Array.isArray(M.cols)) return M; const garde=M.cols.map(c=>!SGHR_SANS.test(String(c&&c.t||'')));
+    if(garde.every(Boolean)) return M; const f=r=>Object.assign(r.filter((_,j)=>garde[j]),Object.fromEntries(Object.keys(r).filter(k=>!/^\d+$/.test(k)).map(k=>[k,r[k]])));
+    return Object.assign({},M,{cols:M.cols.filter((_,j)=>garde[j]),rows:(M.rows||[]).map(r=>Array.isArray(r)?f(r):r)}); };
+  if(typeof hrModel==='function'){ const HM0=hrModel; hrModel=function(){ const M=HM0.apply(this,arguments); return M&&HR.kind==='holiday'&&!SGHR_DET?vacMois(M):sansCols(M); }; }
   /* Imprimer : le rapport affiché au papier des documents de l'app */
   if(typeof hrPrint==='function'){ const P0=hrPrint; hrPrint=function(){ try{ if(!(window.SGDH&&SGDH.ouvrir)) return P0.apply(this,arguments);
       const M=hrModel(), s=DS.get('staff',HR.staff); if(!M||!M.cols||!M.cols.length) return P0.apply(this,arguments);

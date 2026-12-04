@@ -860,6 +860,12 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   l'écran du moteur `h-rapport` (ex-« Rapports de temps » d'Archives ▸ Heures ; rapports semaine / mois / année / vacances, journal mensuel) remis sous la
   Feuille d'heures, nommé « Rapport des heures », comme le module Heures de l'ancien logiciel (Saisie, Rapport, Disponibilité) ; tous les profils : chacun son
   rapport (`ch08bMyStaffs`), l'administrateur tous les collaborateurs actuels. Vérifié en essai administrateur, chef de projet, collaborateur.
+  **Collaborateur fixe dans Heures, choix dans Administration (même jour, Paulo : « modifier le collaborateur uniquement dans concepteur et admin, reste fixe pour les
+  collaborateurs », puis « bloquer également ici pour le collaborateur ADMIN, la vision des heures des collaborateurs uniquement dans administration »)** : Heures ▸
+  Rapport des heures = toujours le rapport de l'utilisateur (`ME.staff`), sans ▾, pour TOUS les profils (administrateur et concepteur compris ; `sghrChgOk`,
+  `sghrFixe`) ; **Administration ▸ Rapport des heures des collaborateurs** (`h-rapport-adm`, entrée après Contrôle des heures collaborateurs, domaine Administration :
+  administrateur seulement par `sgVueOk`) = le même écran (`Object.create(VIEWS['h-rapport'])`, fin de `sg3_feuille.js`) avec le ▾ ; les `go('h-rapport')` du moteur
+  et des onglets lancés depuis cet écran y restent (drapeau `SGHR_A` posé par les clics et touches dans `#main`, `#tools`, `.menu`, enveloppe de `go`).
   **Graphisme de l'app (même jour, Paulo : « adapter le graphisme en lien avec l'app »)** — fin de `sg3_feuille.js`, enveloppe de `VIEWS['h-rapport'].render` :
   colonne des collaborateurs du moteur masquée ; au-dessus, bandeau jaune de la feuille d'heures (initiales, « Rapport des heures · <sorte de rapport> »,
   nom, ▾ = changer de collaborateur parmi `ch08bMyStaffs`, au bureau depuis, heures complètes jusqu'au ; période à droite), chiffres de la période (heures

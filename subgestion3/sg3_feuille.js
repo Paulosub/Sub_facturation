@@ -395,7 +395,7 @@ function sgfhImprimer(D0,ids){ try{
     const meta=[s&&s.JOININGDATE?'Au bureau depuis le '+dt(s.JOININGDATE):'',s&&s.QUITTINGDATE?'a quitté le bureau le '+dt(s.QUITTINGDATE):'',
       s&&s.TIMELOGCOMPLETEDDATE?'heures complètes jusqu’au '+dt(s.TIMELOGCOMPLETEDDATE):''].filter(Boolean).join(' · ');
     return '<div class="sgfh-tete"><div class="sgfh-id"><span class="sgfh-ini">'+nxE(s?sgtIni(s):'—')+'</span><div class="sgfh-nm"><div class="lb">Rapport des heures · '+nxE(M.title||'')+'</div><h2>'+nxE(s?staffName(s):'Aucun collaborateur')
-        +(sl.length>1?'<button class="sgfh-chg" data-hr="chg" title="Changer de collaborateur">'+nxSvg('fwd')+'</button>':'')+'</h2><div class="sgfh-meta">'+nxE(meta)+'</div></div></div>'
+        +(sl.length>1&&sghrChgOk()?'<button class="sgfh-chg" data-hr="chg" title="Changer de collaborateur">'+nxSvg('fwd')+'</button>':'')+'</h2><div class="sgfh-meta">'+nxE(meta)+'</div></div></div>'
       +'<div class="sgfh-per"><span class="lbl">'+nxE(M.period||'')+'</span></div></div>'; };
   const chiffres=M=>{ const k=(l,v,c,ti)=>'<div class="nx-kpi"'+(ti?' title="'+nxE(ti)+'"':'')+'><div class="l">'+l+'</div><div class="v'+(c?' '+c:'')+'">'+(v==null?'—':(()=>{ const n=nb(v); return n==null?nxE(v):(c&&n>0?'+':'')+nxH(n); })()+'<small>h</small>')+'</div></div>';
     const sg=v=>{ const n=nb(v); return n==null?'':n<-.25?'sgfh-neg':n>.25?'sgfh-pos':''; };
@@ -422,7 +422,13 @@ function sgfhImprimer(D0,ids){ try{
       G.forEach(g=>Array.isArray(g)&&g.forEach(x=>{ if(x&&x.i==='gear'&&typeof x.menu==='function'&&!x._sgSansCopie){ const m0=x.menu; x.menu=()=>(m0()||[]).filter(e=>!(e&&/^Copier le contenu du tableau/.test(e.t||''))); x._sgSansCopie=1; } }));
       if(i>=0) G.splice(i,1);   /* menu « Affichage » retiré (04.12.2026, Paulo : « supprimer ») : Toutes les colonnes / Détails du rapport gardent leur dernier réglage */
       return G; }; }
-  V.render=function(m){ if(HR.kind==='quarter'||HR.kind==='half'){ HR.kind='month'; try{ hrKeep(); }catch(_){} } if(HS_ON()) HR.kind='year'; R0.call(this,m); const cols=m.querySelector('.cols'); if(!cols) return; cols.classList.add('sghr-cols');   /* texte toujours en entier (même jour) : voir sg3.css */ const L=cols.firstElementChild; if(L) L.style.display='none';
+  /* collaborateur fixe (04.12.2026, Paulo : « modifier le collaborateur uniquement dans concepteur et admin, reste fixe pour les collaborateurs », puis « bloquer
+     également ici pour le collaborateur ADMIN, la vision des heures des collaborateurs uniquement dans administration ») : dans Heures, chacun — administrateur
+     et concepteur compris — voit son propre rapport (ME.staff), sans ▾ ; le choix du collaborateur n'existe que dans Administration ▸ Rapport des heures
+     des collaborateurs (h-rapport-adm, fin de ce fichier), réservée à l'administrateur */
+  const sghrChgOk=()=>typeof VIEW!=='undefined'&&!!VIEW&&VIEW.id==='h-rapport-adm'&&(typeof sgAdmin!=='function'||sgAdmin());
+  const sghrFixe=()=>{ if(!sghrChgOk()&&ME.staff&&HR.staff!==ME.staff.ID){ HR.staff=ME.staff.ID; try{ hrKeep(); }catch(_){} } };
+  V.render=function(m){ sghrFixe(); if(HR.kind==='quarter'||HR.kind==='half'){ HR.kind='month'; try{ hrKeep(); }catch(_){} } if(HS_ON()) HR.kind='year'; R0.call(this,m); const cols=m.querySelector('.cols'); if(!cols) return; cols.classList.add('sghr-cols');   /* texte toujours en entier (même jour) : voir sg3.css */ const L=cols.firstElementChild; if(L) L.style.display='none';
     const haut=h('div',{class:'sgnf-haut sghr-haut'}), info=h('div'), ou=h('div',{class:'sgfh-outils'}), nav=h('div',{class:'sg-nav sghr-nav'}); haut.append(info,ou,nav); m.insertBefore(haut,cols);
     /* les rapports en onglets, sous la barre (même jour, Paulo : « ajouter ici les différents rapports ») */
     nav.innerHTML='<div class="sg-onglets">'+SGHR_ONG.map(([k,t])=>'<button data-hrk="'+k+'"'+((HS_ON()?k==='hsup':HR.kind===k)?' class="on"':'')+' title="'+nxE((typeof HR_TITLE==='object'&&HR_TITLE[k])||t)+'">'+nxE(t)+'</button>').join('')+'</div>';
@@ -447,7 +453,7 @@ function sgfhImprimer(D0,ids){ try{
           if(besoin()>place()) td.classList.remove('sghr-1l'); } }); }catch(e){ console.error(e); } },0);
       if(foot&&foot!==head&&HR.kind==='journal'&&!(M&&M.warn)) foot.style.display='none'; };   /* journal : ses tuiles du pied répètent les chiffres du haut */
     const d0=this.draw; this.draw=()=>{ d0(); maj(); }; maj();
-    haut.addEventListener('click',e=>{ const t=e.target.closest('[data-hr="chg"]'); if(!t) return;
+    haut.addEventListener('click',e=>{ const t=e.target.closest('[data-hr="chg"]'); if(!t||!sghrChgOk()) return;
       popMenu(t,ch08bMyStaffs().map(s=>({t:staffName(s),chk:s.ID===HR.staff,fn:()=>{ HR.staff=s.ID; try{ hrKeep(); }catch(_){} this.draw(); }}))); }); };
   /* Imprimer : le rapport affiché au papier des documents de l'app */
   /* Vacances regroupées par mois (04.12.2026, Paulo : « regrouper par mois, mais permettre d'afficher le détail dans le document à imprimer ») : à l'écran, une ligne
@@ -523,3 +529,12 @@ if(typeof hrPrint==='function'){ const P1=hrPrint; hrPrint=function(){ if(!(nxLS
         {c:['Total '+S.y,n(S.T.P),n(S.T.E),S.T.V?n(S.T.V):'',f(S.solde),'',f(S.hs)],g:'t'}]});
   }catch(e){ console.error(e); return P1.apply(this,arguments); } }; }
 
+/* ── Administration ▸ Rapport des heures des collaborateurs (04.12.2026, Paulo : « la vision des heures des collaborateurs uniquement dans administration ») :
+   le même écran que Heures ▸ Rapport des heures (onglets, chiffres, impression), avec le ▾ pour choisir le collaborateur parmi ch08bMyStaffs. Écran du domaine
+   Administration (SG_DOM, sg3.js) : refusé à qui n'est pas administrateur (sgVueOk). Les go('h-rapport') du moteur et des onglets, lancés depuis cet écran,
+   y restent (drapeau SGHR_A posé par les clics dans la page, comme le Journal des heures). ── */
+{ const V=VIEWS['h-rapport']; if(V){ VIEWS['h-rapport-adm']=Object.create(V);
+  let SGHR_A=false;
+  const ici=()=>typeof VIEW!=='undefined'&&VIEW&&VIEW.id==='h-rapport-adm';
+  ['click','keydown'].forEach(t=>document.addEventListener(t,e=>{ if(ici()&&e.target&&e.target.closest&&e.target.closest('#main,#tools,.menu')){ SGHR_A=true; setTimeout(()=>{ SGHR_A=false; },0); } },true));
+  const g0=go; go=function(v,...a){ return g0.call(this,v==='h-rapport'&&SGHR_A&&ici()?'h-rapport-adm':v,...a); }; } }

@@ -1411,9 +1411,12 @@ SG_VUE_DROIT['nx-ah-ctlh']=()=>sgAdmin();
    sgVueOk répond déjà vrai pour l'administrateur (et le concepteur) avant de lire cette règle */
 ['nx-af','nx-ah-ctlf','nx-ah-anaf'].forEach(v=>{ SG_VUE_DROIT[v]=()=>sgAdmin(); });
 const SG_FX_PROJET=['fx-contrats','fx-calchono','fx-factures','fx-saisie'];
-/* menu, vues d'ensemble, ⌘K (nxCan) : chapitres Administration et Bibliothèque réservés à l'administrateur (05.12.2026) */
-function sgMenuVu(v){ if(!v||sgAdmin()) return true; if(v==='dom-administration'||v==='dom-biblio') return false;
-  return !['administration','biblio'].some(k=>((SG_D[k]||{}).items||[]).some(it=>it.v===v)); }
+/* Archives : administrateur seulement aussi (même jour, Paulo, essai « Chef de projet » : « supprimer pour chef de projet et collaborateur ») — sauf Registre et
+   Suivi & écarts (aff-gestion, aff-controlling), dont d'autres écrans se servent (« Modifier le projet … », menu d'un projet) : retirés du menu seulement */
+const SG_ARCH_GARDE=['aff-gestion','aff-controlling'];
+/* menu, vues d'ensemble, ⌘K (nxCan) : chapitres Administration, Bibliothèque et Archives réservés à l'administrateur (05.12.2026) */
+function sgMenuVu(v){ if(!v||sgAdmin()) return true; if(v==='dom-administration'||v==='dom-biblio'||v==='dom-archives') return false;
+  return !['administration','biblio','archives'].some(k=>((SG_D[k]||{}).items||[]).some(it=>it.v===v)); }
 function sgVueOk(v){ if(!sgConcepteur()&&(v==='dom-proposition'||(v&&nxDomVue(v)==='proposition'))) return false;   /* Proposition : compte Concepteur seulement */
   if(!v||sgAdmin()) return true;
   /* Administration masquée au collaborateur (04.12.2026, Paulo : « supprimer administration pour collaborateur »), puis aussi au chef de projet, avec la
@@ -1422,6 +1425,7 @@ function sgVueOk(v){ if(!sgConcepteur()&&(v==='dom-proposition'||(v&&nxDomVue(v)
      seulement retirés du menu, de la vue d'ensemble et de ⌘K (sgMenuVu, lu par nxCan de sg3.js) */
   if(v==='dom-administration'||v==='dom-biblio'||nxDomVue(v)==='biblio') return false;
   if(!SG_FX_PROJET.includes(v)&&((SG_D.administration||{}).items||[]).some(it=>it.v===v)) return false;
+  if(v==='dom-archives'||(!SG_ARCH_GARDE.includes(v)&&((SG_D.archives||{}).items||[]).some(it=>it.v===v))) return false;
   if(/^dom-/.test(v)){ const d=SG_D[v.slice(4)]; return !!d&&d.items.some(it=>!it.hide&&sgVueOk(it.v)); }
   if(nxDomVue(v)==='administration') return false;   /* écrans propres au chapitre Administration (contrôle et analyse des heures, 24.10.2026) : administrateur seulement ;
      ses sous-menus Équipe, Ressources humaines, Facturation et Finances (25.10.2026) gardent les droits de leur chapitre d'origine (dom) */

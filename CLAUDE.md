@@ -258,6 +258,9 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   `fx-saisie`) reste permis selon les droits (contrats, factures), parce que la page du projet s'en sert (Offres d'honoraires, Contrats honoraires, Factures :
   `sg3_offres.js`) ; ces quatre écrans sont seulement retirés du menu, des vues d'ensemble et de ⌘K (`sgMenuVu`, lu par `nxCan` de `sg3.js`). Le droit
   « Bibliothèque » des profils (aucune / lecture / écriture) ne règle plus que l'écriture (bibliothèque d'articles des soumissions).
+  **Archives aussi (même jour, essai « Chef de projet » : « supprimer pour chef de projet et collaborateur »)** : `dom-archives` et les écrans du chapitre
+  refusés au chef de projet et au collaborateur, sauf `SG_ARCH_GARDE` (Registre `aff-gestion`, Suivi & écarts `aff-controlling` : d'autres écrans les
+  ouvrent) — ces deux-là seulement retirés du menu (`sgMenuVu`) et gardent leurs droits propres.
   **Bibliothèque « Aucun accès » (03.12.2026, Paulo : « ajouter l'option non accessible pour la bibliothèque pour chef de projet et collaborateur »)** :
   niveaux du droit `bibliotheque` = aucune | lecture | ecriture (`SG_DROITS` de `sg3_plus.js` et de `serveur_deltasub.py`, identiques ; défaut inchangé :
   lecture) ; « Aucun accès » → tout le chapitre Bibliothèque (domaine `biblio`, Documents Substances compris) masqué du menu, de ⌘K et refusé par `go`

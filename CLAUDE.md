@@ -998,7 +998,9 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   remboursables, dernière note ; CSV `Analyse_des_frais`), chiffres de la période ; un clic = `go('nx-af', ID)` : page de l'affaire, tuiles Contrôle des frais et
   Critères d'analyse des frais, module affiché dessous (`ID|ctlf`) ; « ‹ Analyse de l'affaire » des pages pleines `nx-ah-ctlf` / `nx-ah-anaf` (parent `nx-af`) y
   ramène. Les quatre entrées portent `dom:'temps'` (droits, code d'accès et visuel épuré du chapitre Heures : la saisie garde sa colonne des collaborateurs).
-  Droits : `SG_VUE_DROIT['nx-af']` = ceux des frais du Controlling (jamais le profil collaborateur, qui ne voit que la saisie). **L'Analyse des heures ne parle plus
+  Droits : `SG_VUE_DROIT['nx-af']` = ceux des frais du Controlling (jamais le profil collaborateur, qui ne voit que la saisie) — **depuis le 05.12.2026,
+administrateur seulement** (Paulo : « uniquement visible pour admin » ; `nx-af`, `nx-ah-ctlf`, `nx-ah-anaf` → `sgAdmin()`, `sg3_plus.js` ; le chef de projet ne
+la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures ne parle plus
   que des heures** : plus de colonnes, chiffres ni tuiles des frais ; page de l'affaire = Heures saisies, À contrôler, Refusées, À facturer, Facturées + tuiles
   Contrôle des heures d'affaires et Critères d'analyse des heures (deux de front). Statistiques des frais ajoutées à `statsAff` : `ffa`, `faf`, `frb`. Copie d'avant :
   `subgestion3/_backup_20261125_1037_avant_menu_notes_de_frais/`.

@@ -1403,7 +1403,9 @@ const SG_VUE_DROIT={'aff-toutes':()=>sgDroit('projets_voir','tous'),'aff-gestion
 /* Heures ▸ Analyse des heures et ses quatre modules (15.11.2026, sg3_analyse_heures.js) : droits du Controlling (aff-controlling) — jamais le profil collaborateur ;
    heures (ou notes de frais) « de ses projets » au moins ; le périmètre des affaires est appliqué dans le bloc */
 ['nx-ah','nx-ah-ctlh','nx-ah-anah','nx-ahc'].forEach(v=>{ SG_VUE_DROIT[v]=()=>SG_ACC.profil!=='collab'&&sgDroit('heures','projets'); });
-['nx-af','nx-ah-ctlf','nx-ah-anaf'].forEach(v=>{ SG_VUE_DROIT[v]=()=>SG_ACC.profil!=='collab'&&sgDroit('frais','projets'); });
+/* Analyse des frais et ses deux modules : administrateur seulement (05.12.2026, Paulo : « uniquement visible pour admin » ; avant : chef de projet compris) —
+   sgVueOk répond déjà vrai pour l'administrateur (et le concepteur) avant de lire cette règle */
+['nx-af','nx-ah-ctlf','nx-ah-anaf'].forEach(v=>{ SG_VUE_DROIT[v]=()=>sgAdmin(); });
 function sgVueOk(v){ if(!sgConcepteur()&&(v==='dom-proposition'||(v&&nxDomVue(v)==='proposition'))) return false;   /* Proposition : compte Concepteur seulement */
   if(!v||sgAdmin()) return true;
   /* Administration masquée au collaborateur (04.12.2026, Paulo : « supprimer administration pour collaborateur ») : tout le chapitre, y compris ses

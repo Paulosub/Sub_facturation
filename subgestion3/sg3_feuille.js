@@ -468,7 +468,11 @@ function sgfhImprimer(D0,ids){ try{
           if(besoin()<=place()){ td.classList.remove('sghr-1l'); continue; }
           while(besoin()>place()){ const n=td.nextElementSibling; if(!n||n.textContent.trim()) break; td.colSpan+=n.colSpan||1; n.remove(); }
           if(besoin()>place()) td.classList.remove('sghr-1l'); } }); }catch(e){ console.error(e); } },0);
-      if(foot&&foot!==head&&HR.kind==='journal'&&!(M&&M.warn)) foot.style.display='none'; };   /* journal : ses tuiles du pied répètent les chiffres du haut */
+      if(foot&&foot!==head&&HR.kind==='journal'&&!(M&&M.warn)) foot.style.display='none';   /* journal : ses tuiles du pied répètent les chiffres du haut */
+      /* rapports hebdomadaire, mensuel et annuel sans les tuiles de vacances du pied (droit annuel, droit de l'année, vacances saisies, solde à reporter, date de
+         mise à jour ; 05.12.2026, Paulo : « supprimer les données visibles sur la page rapport hebdo, mensuel, annuel ») — à l'écran seulement : le modèle les garde
+         (chiffre « Vacances restantes », page de garde du document imprimé) ; l'avertissement « Aucune durée prévue … » reste */
+      if(foot&&foot!==head&&['week','month','quarter','half','year'].includes(HR.kind)){ foot.querySelectorAll('.kv').forEach(x=>{ x.style.display='none'; }); if(!(M&&M.warn)) foot.style.display='none'; } };
     const d0=this.draw; this.draw=()=>{ d0(); maj(); }; maj();
     haut.addEventListener('click',e=>{ const t=e.target.closest('[data-hr="chg"]'); if(!t||!sghrChgOk()) return;
       popMenu(t,ch08bMyStaffs().map(s=>({t:staffName(s),chk:s.ID===HR.staff,fn:()=>{ HR.staff=s.ID; try{ hrKeep(); }catch(_){} this.draw(); }}))); }); };

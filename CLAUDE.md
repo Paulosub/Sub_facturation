@@ -864,7 +864,10 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   d'appoint, Heures d'appoint prévues cumulées (`sansCols`, enveloppe de `hrModel` dans `sg3_feuille.js`, aussi à l'impression) ; les vacances restent dans l'onglet Vacances. Rapport annuel sans les lignes des trimestres et des semestres (même jour, « supprimer trimestre
   et semestre » : `SGHR_SANS_L`) : les douze mois puis le total. Rapport hebdomadaire sans le graphique « Heures d'affaires » sous le tableau (même jour,
   « supprimer l'info » : `M.chart` vidé). Rapports mensuel et hebdomadaire sans la colonne « Solde cumulé » (même jour, « supprimer la colonne dans mensuel », puis
-  dans hebdomadaire ; chiffre du haut gardé ; l'annuel la garde).
+  dans hebdomadaire ; chiffre du haut gardé ; l'annuel la garde). Rapports hebdomadaire, mensuel et annuel sans les tuiles de vacances du pied (Droit aux vacances annuel, Droit
+  aux vacances du collaborateur <année>, Vacances saisies…, Nouveau solde à reporter, Date de la dernière mise à jour du droit aux vacances ; 05.12.2026, Paulo :
+  « supprimer les données visibles sur la page rapport hebdo, mensuel, annuel ») : `.kv` du pied masqué dans `maj` (`sg3_feuille.js`), pied entier masqué sauf
+  avertissement « Aucune durée prévue … » ; à l'écran seulement — le modèle les garde (chiffre « Vacances restantes », page de garde du document imprimé).
   **Heures à deux décimales dans toute l'app (même jour, Paulo : « pour toutes les heures dans l'app afficher deux décimales »)** : `nxH` (sg3.js) = toujours deux
   décimales (« 2'150.50 », « 66.50 », « 0.00 ») au lieu d'une décimale sans zéro inutile ; `sgHr` (sg3_plus.js : heures entières du tableau de bord du projet, décision du
   20.10.2026) = `nxH` ; vacances des membres (`sg3_tableaux.js`) à deux décimales ; tableau du Rapport des heures : `num(n,2)` (apostrophe droite et « - » comme les

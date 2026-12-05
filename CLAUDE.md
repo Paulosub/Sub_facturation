@@ -708,7 +708,7 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   l'équipe ou de mes projets) tout en haut, au-dessus de la carte des projets et de « À traiter » (« afficher tout en haut » ; `sg3_carte_variantes.js`, après
   la pose de la carte), puis « Mes projets en cours » et « Mes tâches à exécuter » juste dessous, dans une grille à elles (« déplacer en haut sous les
   données »), puis « À traiter aujourd'hui » (« déplacer ») — ordre : chiffres, projets et tâches, À traiter, carte des projets, autres cartes ; réservés à l'administrateur (« supprimer pour chef de projet et collaborateur ») : carte « Factures à suivre » (`sg3.js`) et, dans
-  « À traiter », « Factures échues à relancer » et « Contrats envoyés, non signés depuis 30 jours » (`sgATraiter`).
+  « À traiter », « Factures échues à relancer » et « Contrats envoyés, non signés depuis 30 jours » (`sgATraiter`) ; part facturable (texte « n % facturable » et jauge) du chiffre « Temps sur mes projets ce mois » (`sg3.js`, « supprimer chez collaborateur et chef de projet »).
   **« Accueil » renommé « Cockpit » (22.10.2026)** : entrée du menu (`SG_DOM` k « accueil », vue `nx-home`), infobulle du logo, lien « Cockpit ▸ À traiter ».
   ⚠ Facturation a aussi un module « Cockpit » (`fx-cockpit`, tableau de bord des honoraires) : deux entrées du même nom.
   **Affaires ▸ vue d'ensemble (22.10.2026)** = `VIEWS['dom-affaires']`, même présentation que la vue d'ensemble Projets (`.sg-pv`) : en-tête et total en

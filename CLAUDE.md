@@ -715,6 +715,10 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   rien n'est écrit (prélude qui coupe localStorage et la base). Sources : `subgestion3/_backup_20261205_maquette_cockpit/` (`harnais.js` : données D et
   emplacements carte / actions / factures / favoris / semaines12 / equipe ; `variante_1..5.js` ; `construire_page.py` → page). Écrites par 5 agents en
   parallèle puis relues (workflow) ; vérifiées dans l'aperçu pour collaborateur, chef de projet et administrateur. À intégrer dans `nx-home` une fois choisie.
+  **Puis propositions 6 à 10 (même jour, « fais-moi 5 nouvelles propositions »)**, mêmes onglets : 6 Échéancier (frise de 6 semaines, un jour par colonne : jours sans
+  heure, heures, délais numérotés ; liste des échéances), 7 Onglets (colonne fixe à gauche : moi, mon temps, actions ; onglets À faire · Mes projets · Mes heures ·
+  Équipe / Bureau), 8 Tout sur un écran (grille dense de blocs de tailles différentes, sans défilement à 1440 × 900), 9 Par projet (une fiche par projet avec ses
+  tâches, alertes, refus ; bande « Hors projet »), 10 Le point du jour (paragraphe rédigé + liste de contrôle numérotée). `construire_page.py` lit variante_1..10.js.
   **« Accueil » renommé « Cockpit » (22.10.2026)** : entrée du menu (`SG_DOM` k « accueil », vue `nx-home`), infobulle du logo, lien « Cockpit ▸ À traiter ».
   ⚠ Facturation a aussi un module « Cockpit » (`fx-cockpit`, tableau de bord des honoraires) : deux entrées du même nom.
   **Affaires ▸ vue d'ensemble (22.10.2026)** = `VIEWS['dom-affaires']`, même présentation que la vue d'ensemble Projets (`.sg-pv`) : en-tête et total en

@@ -912,10 +912,11 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   **Journal annuel (05.12.2026, Paulo : « créer un journal annuel », « avec les mêmes données que le journal mensuel mais par année »)** : onglet après Journal
   mensuel ; ordre des onglets depuis ce jour : Hebdomadaire, Mensuel, Annuel, Journal mensuel, Journal annuel, Heures supplémentaires, Vacances (« Heures
   supplémentaires » placé avant « Vacances », même jour, « déplacer avant vacances »). Comme les heures supplémentaires : drapeau `sg3_hr_ja` (`JA_ON`, jamais
-  écrit dans `ds_hr` du moteur), le moteur dessiné en rapport annuel (année, ‹ ›), modèle remplacé par `jaModel` (enveloppe de `hrModel`, `sg3_feuille.js`) :
+  écrit dans `ds_hr` du moteur ; les deux choix — `sg3_hr_hs`, `sg3_hr_ja` — sont lus une fois au chargement puis tenus en mémoire, `SGHR_M` : relus à
+  chaque calcul, un clic dans un autre onglet du navigateur changeait le rapport affiché, relecture du 05.12.2026), le moteur dessiné en rapport annuel (année, ‹ ›), modèle remplacé par `jaModel` (enveloppe de `hrModel`, `sg3_feuille.js`) :
   le journal mensuel du moteur appelé mois par mois (`HR.kind='journal'`, `HR.d` changés le temps de l'appel, rétablis dans `finally`) — mêmes colonnes,
   inscriptions (si « Détails du rapport » `HR.det`) et « Total du jour » —, un « Total <mois> <année> » après chaque mois qui a des heures, le « Total <année> »
-  à la fin ; en-tête, chiffres et avertissement = ceux du rapport annuel ; tuiles du pied masquées ; Imprimer = document au papier de l'app (« Journal
+  à la fin, calculé sur les durées brutes comme le « Total » du moteur (pas sur les totaux mensuels arrondis) ; en-tête, chiffres et avertissement = ceux du rapport annuel ; tuiles du pied masquées ; Imprimer = document au papier de l'app (« Journal
   annuel », A4 paysage ; année détaillée de Michel Cachin : 1'433 lignes, 227 pages) ; CSV « Journal_annuel ». Passe « sur une ligne » sautée au-delà de
   300 lignes (chaque mesure refaisait la mise en page du tableau : 7 s pour une année). Vérifié sur 99TST / base de test : total de l'année = heures de la base,
   totaux des mois = heures effectives de l'onglet Heures supplémentaires.
@@ -923,6 +924,13 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   l'ancien logiciel »)**, journal mensuel et journal annuel (`jourArret`, `sg3_feuille.js`) : début, fin et durée effacés de la ligne, ligne gardée seulement
   les jours qui ont un arrêt (Michel Cachin, 2026 : 142 jours sur 189 ; 1'433 → 1'386 lignes) ; sans « Détails du rapport » (`HR.det` faux) la ligne du jour est
   la seule du jour : gardée entière ; totaux du mois et de l'année inchangés ; écran, impression et CSV.
+  **Sélecteur de période (05.12.2026, Paulo : « lorsque je clique sur le sélecteur d'année, semaines, etc. ça ouvre la liste des années disponibles dans les
+  données ; si aucune donnée n'existe pour l'année 2023, par exemple, ne pas afficher l'année ; idem pour les semaines »)** : le libellé de la période entre ‹ ›
+  de la barre (« 2026 ▾ », « Décembre 2026 ▾ », « Semaine 49 / 2026 … ▾ ») ouvre un menu (`sghrPerMenu`, `sghrPeriodes`, `sg3_feuille.js` ; style `.sghr-per`)
+  des seules périodes où le collaborateur a des inscriptions : années, la plus récente d'abord (Annuel, Journal annuel, Heures supplémentaires, Vacances) ;
+  mois (Mensuel, Journal mensuel) et semaines ISO (Hebdomadaire) en sous-menus par année quand il y en a plusieurs ; période affichée cochée ; Entrée / Espace
+  au clavier. Les flèches ‹ › gardent leur pas d'une période. Heures et Administration ▸ Rapport des heures des collaborateurs. Pas la Feuille d'heures (il
+  faut pouvoir y ouvrir une semaine sans heures pour saisir). Vérifié : Camille Humbert (heures en 2022, 2025, 2026) → menu 2026, 2025, 2022.
   **Vacances regroupées par mois (même jour, Paulo : « regrouper par mois, mais permettre d'afficher le détail dans le document à imprimer »)** : onglet Vacances
   = une ligne par mois (Mois, Jours, Durée [h], Solde de vacances en fin de mois, Commentaires) entre « Droit aux vacances » et « Vacances saisies » (total sous la
   Durée) / « Solde de vacances » — enveloppe de `hrModel` (`vacMois`, sauf `SGHR_DET`) ; Imprimer : même regroupement, case « Détail des jours » du volet Réglages

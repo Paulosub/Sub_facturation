@@ -152,8 +152,9 @@ function sgfhOutilsRendre(){ const tl=document.getElementById('tools'), bar=docu
      la feuille du collaborateur affiché, ou celles de tous les collaborateurs (si la personne en voit plusieurs), pour la période affichée (semaine ou mois),
      au graphisme des documents des heures (bloc 56 : page de garde, tableau bleu nuit, fenêtre « Document PDF »). Un chapitre par collaborateur, une
      rubrique par jour (jours ouvrés sans saisie et fériés signalés), horaire, projet, activité, phase, phase partielle, heures, commentaire dessous. */
+  /* réservé à l'administrateur (05.12.2026, Paulo, essai « Chef de projet » : « supprimer imprimer ») */
   { const T0=V.tools; V.tools=function(){ const G=T0.call(this)||[];
-      return window.SGDH&&SGDH.ouvrir?[...G,[{i:'print',label:'Imprimer',t:'Imprimer les feuilles d’heures (PDF)',menu:()=>sgfhImpMenu()}]]:G; }; }
+      return window.SGDH&&SGDH.ouvrir&&typeof sgAdmin==='function'&&sgAdmin()?[...G,[{i:'print',label:'Imprimer',t:'Imprimer les feuilles d’heures (PDF)',menu:()=>sgfhImpMenu()}]]:G; }; }
 
   /* clic droit (même soir, Paulo : « supprimer les Fonctions et les ajouter au clic droit ») : les réglages du menu Fonctions du moteur, sans ceux qui
      ne s'appliquent plus (sgfhMenuSans) — en sous-menu « Fonctions » sur une saisie, tels quels ailleurs dans la feuille */

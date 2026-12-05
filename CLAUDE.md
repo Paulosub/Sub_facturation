@@ -965,6 +965,8 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   collaborateur(s), total, heures prévues, écart, vacances restantes —, tableau bleu nuit, fenêtre « Document PDF », Paysage / Portrait, page de garde) :
   un chapitre par collaborateur (« n | NOM », période · heures), une rubrique par jour (jour ouvré passé sans saisie et férié sur une ligne), colonnes
   Horaire, Projet, Activité, Phase, Phase partielle, Heures, commentaire dessous (« > … »), total du jour, total du collaborateur, total général.
+  **Bouton réservé à l'administrateur (05.12.2026, Paulo, essai « Chef de projet » : « supprimer imprimer »)** : absent pour le chef de projet et le
+  collaborateur, Feuille d'heures et Journal des heures (`sgAdmin()` dans l'enveloppe de `V.tools`).
   **Journal dans le menu de gauche, icônes retirées (24.10.2026 au soir, Paulo : « déplace le journal dans le menu de gauche et supprime les logos de
   la feuille d'heures »)** : Heures = Feuille d'heures + **Journal** (`h-journal` = `Object.create(VIEWS['h-saisie'])`, `journal:true` : même rendu,
   rafraîchissement et clic droit ; en-tête « Journal » ; barre sans Semaine | Mois, `HS.mode` mis à « sem ») ; le choix Agenda | Journal de l'en-tête

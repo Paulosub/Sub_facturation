@@ -454,7 +454,7 @@ const nomF=p=>p?(p.NUMBER||(p._sid!=null?sI(p._sid):p.ID)):'';
 /* le paramètre de l'écran suit l'affaire choisie (reprise de session, historique) sans repasser par go */
 const majArg=()=>{ try{ if(typeof VIEW==='undefined'||!VIEW||!IDS[VIEW.id]) return; const pe=VIEW.id===VE||VIEW.id===VF||VIEW.id===VC, e0=CUR.mod==='entree'||CUR.mod==='fentree'||CUR.mod==='centree'; if(pe&&!e0&&CUR.mod!=='affaire'&&CUR.mod!=='faffaire') return; const sj=CUR.mod==='centree'?ST.sid:ST.pid; const a=pe?(e0?(sj!=null||ST.amod?(sj!=null?String(sj):'')+(ST.amod?'|'+ST.amod:''):null):String(ST.aff)+(ST.amod?'|'+ST.amod:'')):ST.pid==null?null:String(ST.pid); VIEW.arg=a; nxLS.set('sg3_vue_arg',{id:VIEW.id,arg:a}); const t=NX.hist[NX.pos]; if(t&&t.id===VIEW.id) t.arg=a==null?undefined:a; }catch(_){ } };
 const selZone=(dom,mode)=>{ const n=ST.sel.size, T=CTX[dom].length, ec=ecrit(dom), d=(n&&ec)?'':' disabled';
-  return '<small>'+(n?num(n,0)+' choisie'+(n>1?'s':''):(mode==='ctl'?'cochez des lignes pour les traiter ensemble':'cochez des positions : « Fonctions » agit sur elles'))+'</small>'
+  return '<small>'+(n?num(n,0)+' choisie'+(n>1?'s':''):(mode==='ctl'?'cochez des lignes pour les traiter ensemble':'cochez des positions : le clic droit agit sur elles'))+'</small>'
     +bt('selTout',n&&n>=T?'Tout désélectionner':'Tout sélectionner','',' data-dom="'+dom+'"'+(T?'':' disabled'))
     +(mode==='ctl'?bt('apSel','Approuver','check',' data-dom="'+dom+'"'+d)+bt('rfSel','Refuser','',' data-dom="'+dom+'"'+d,'rg')+bt('rzSel','Réinitialiser','',' data-dom="'+dom+'"'+d):''); };
 const selz=(dom,mode)=>'<span class="sgah-selz" data-selz="'+dom+'" data-mode="'+mode+'">'+selZone(dom,mode)+'</span>';
@@ -598,12 +598,14 @@ const kpAnaH=L=>{ const c=cptH(L); return kpis([kpi('Heures',Hh(c.h)+'<small>h</
   kpi('À facturer',Hh(c.af)+'<small>h</small>','facturables non facturées'),coutOk()?kpi('Coût de revient',F0(cout(L))+'<small>CHF</small>','heures × taux internes'):'',kpi('À contrôler',num(c.ctl,0),c.blo?c.blo+' en période bloquée':'',c.ctl?'':'pos')]); };
 const kpAnaF=L=>{ const c=cptF(L); return kpis([kpi('Frais',F0(c.v)+'<small>CHF</small>',num(c.n,0)+' note'+(c.n>1?'s':'')),kpi('Facturables',F0(c.fa)+'<small>CHF</small>',c.v?Math.round(c.fa/c.v*100)+' % du montant':''),kpi('Facturés',F0(c.fd)+'<small>CHF</small>',c.fa?Math.round(c.fd/c.fa*100)+' % du facturable':''),
   kpi('Remboursables',F0(c.rb)+'<small>CHF</small>','aux collaborateurs'),kpi('À contrôler',num(c.ctl,0),'',c.ctl?'':'pos')]); };
+/* « Fonctions ▾ » (copie, CSV) : administrateur seulement (05.12.2026, Paulo, essai « Chef de projet » : « supprimer pour chef de projet ») */
+const fonOk=()=>typeof sgAdmin==='function'&&sgAdmin();
 const corpsAna=(dom,emb)=>{ const sk=SK(), p=SP(), Pr=periode(), tl=dom==='h', L=filtrer(dom,sk), nT=base(dom,sk).length, g=''; CTX[dom]=L; garderSel(L);
   const nc=Object.values(ST.crit[dom]).reduce((s,x)=>s+(x?x.size:0),0)+(ST.fa[dom]!=null?1:0)+(ST.fd[dom]===0?1:0);
   /* ouvert sous les tuiles de la page d'entrée : ni titre ni chiffres du module, doublons du bandeau de l'affaire (25.11.2026, Paulo : « à supprimer car doublon avec
      l'en-tête ») — le module se referme par un second clic sur sa tuile */
   const e0=emb&&(CUR.mod==='entree'||CUR.mod==='fentree'||CUR.mod==='centree');
-  const btns=DR(bt('pres','Présentation ▾','list',' data-dom="'+dom+'" title="Colonnes du tableau"')+bt('fonc','Fonctions ▾','gear',' data-dom="'+dom+'"')+bt('docs','Documents ▾','doc',' data-dom="'+dom+'"')+bt('rap','Rapports ▾','analyse',' data-dom="'+dom+'"'));
+  const btns=DR(bt('pres','Présentation ▾','list',' data-dom="'+dom+'" title="Colonnes du tableau"')+(fonOk()?bt('fonc','Fonctions ▾','gear',' data-dom="'+dom+'"'):'')+bt('docs','Documents ▾','doc',' data-dom="'+dom+'"')+bt('rap','Rapports ▾','analyse',' data-dom="'+dom+'"'));
   return (e0?'':ent(emb,p,(tl?'Critères d’analyse des heures · ':'Critères d’analyse des frais · ')+Pr.lib,E(num(L.length,0)+' position'+(L.length>1?'s':'')+' sur '+num(nT,0)+(nc?' · '+nc+' critère'+(nc>1?'s':''):' · cochez des critères : les chiffres et le tableau suivent aussitôt')))
     +(tl?kpAnaH(L):kpAnaF(L)))+lecture(dom)
     +(e0?'':'<div class="sgah-bar sgah-sp"></div>')
@@ -862,7 +864,7 @@ const FN={
   /* fonctions, documents et rapports : fenêtres et impressions du moteur */
   /* Fonctions : copie et CSV seulement — « Modifier le statut « Facturable » / « Facturé » … » et « Modifier le commentaire … » retirés (26.11.2026, Paulo : « supprimer » ;
      les statuts restent au clic droit sur une position, le commentaire dans la fenêtre de l'inscription, double-clic) ; heures et frais */
-  fonc:b=>{ const d=b.dataset.dom, p=SP(), L=CTX[d]; if(!p) return;
+  fonc:b=>{ const d=b.dataset.dom, p=SP(), L=CTX[d]; if(!p||!fonOk()) return;
     popMenu(b,[
       {t:'Copier les positions dans le presse-papier',dis:!L.length,fn:()=>copyTable(grille(d,L))},{t:'Exporter les positions en CSV …',dis:!L.length,fn:()=>csvTable(grille(d,L),(d==='h'?'Analyse_heures_':'Analyse_frais_')+nomF(p))}]); },
   docs:b=>{ const d=b.dataset.dom, tl=d==='h', T=tl?'timelog':'projectcost', p=SP(), L=CTX[d], S=selRows(d), F=filtreMoteur(d); if(!p) return;

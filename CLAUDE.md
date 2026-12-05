@@ -664,6 +664,13 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   Archivés). Mes projets : numéros sans cadre jaune (`.nx-tbl.sg-mesp .nx-tag.num`).
   **Mes projets, administrateur (21.10.2026)** : tous les projets (« En cours » par défaut, bouton « Tous les projets »), pas seulement ceux de
   son équipe ; chef de projet et collaborateur : projets attribués, comme avant.
+  **Puis projets attribués seulement, administrateur compris (05.12.2026, Paulo : « dans mes projets afficher uniquement les projets attribués »)** : Mes
+  projets = `sgProjetsAssignes()` pour tous (intervenant « Collaborateurs », rôle 12, de l'affaire) ; tous les projets du bureau : Affaires ▸ Liste des affaires.
+  **Tuiles de la page du projet réservées à l'administrateur (même jour, essai « Collaborateur », une annotation par tuile : « supprimer pour chef de projet et
+  collaborateur »)** : `SG_PDOM_ADMIN` (Suivi du projet : Séances, Frais ; Chantier : Soumission, Planning) et `SG_PMOD_ADMIN.Projet` (Planning, Surfaces et
+  volumes, Estimations, Descriptifs & devis, Calcul des coûts — groupe Projet seulement, Faisabilité garde son Calcul des coûts) : tuiles retirées, pages des
+  domaines refusées (« ID|Séances »…), rubriques Estimations et Descriptifs & devis retirées du module Projet ; PV MO, Devis général et Contrôle des coûts du
+  Chantier non touchés.
   Collaborateur (18.10.2026) : Projets = Mes projets + Tâches seulement (Registre et Suivi & écarts masqués même si ses droits le
   permettent : `SG_VUE_DROIT['aff-gestion'|'aff-controlling']`) ; sa vue d'ensemble = ses projets attribués (« mes projets ») et SES
   tâches (« tâches à faire »). Vue d'ensemble : modules sans le groupe « Tâches » (il reste au menu) ; **menu déroulant « Tâches » (19.10.2026)** à la place de la

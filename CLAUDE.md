@@ -706,7 +706,8 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   Accueil : mention « Substances Architectes — Gestion » retirée au-dessus de « Bonjour … » (22.10.2026 ; libellé vide de `sgIntro` : la ligne épaisse reste, `.sg-lbl.vide`).
   **Cockpit (05.12.2026, Paulo, essai « Chef de projet »)** : rangée de chiffres (mon temps cette semaine, ce mois, mes projets en cours, temps de
   l'équipe ou de mes projets) tout en haut, au-dessus de la carte des projets et de « À traiter » (« afficher tout en haut » ; `sg3_carte_variantes.js`, après
-  la pose de la carte) ; réservés à l'administrateur (« supprimer pour chef de projet et collaborateur ») : carte « Factures à suivre » (`sg3.js`) et, dans
+  la pose de la carte), puis « Mes projets en cours » et « Mes tâches à exécuter » juste dessous, dans une grille à elles (« déplacer en haut sous les
+  données ») ; réservés à l'administrateur (« supprimer pour chef de projet et collaborateur ») : carte « Factures à suivre » (`sg3.js`) et, dans
   « À traiter », « Factures échues à relancer » et « Contrats envoyés, non signés depuis 30 jours » (`sgATraiter`).
   **« Accueil » renommé « Cockpit » (22.10.2026)** : entrée du menu (`SG_DOM` k « accueil », vue `nx-home`), infobulle du logo, lien « Cockpit ▸ À traiter ».
   ⚠ Facturation a aussi un module « Cockpit » (`fx-cockpit`, tableau de bord des honoraires) : deux entrées du même nom.

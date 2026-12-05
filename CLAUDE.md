@@ -709,6 +709,12 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   la pose de la carte), puis « Mes projets en cours » et « Mes tâches à exécuter » juste dessous, dans une grille à elles (« déplacer en haut sous les
   données »), puis « À traiter aujourd'hui » (« déplacer ») — ordre : chiffres, projets et tâches, À traiter, carte des projets, autres cartes ; réservés à l'administrateur (« supprimer pour chef de projet et collaborateur ») : carte « Factures à suivre » (`sg3.js`) et, dans
   « À traiter », « Factures échues à relancer » et « Contrats envoyés, non signés depuis 30 jours » (`sgATraiter`) ; part facturable (texte « n % facturable » et jauge) du chiffre « Temps sur mes projets ce mois » (`sg3.js`, « supprimer chez collaborateur et chef de projet »). Carte des 12 semaines retirée pour le chef de projet (« supprimer chez chef de projet »), puis pour le collaborateur avec la carte Favoris (« supprimer pour collaborateur ») : 12 semaines = administrateur seulement ; Favoris = administrateur et chef de projet.
+  **Cockpit · propositions 1 à 5 (05.12.2026, maquette, choix de Paulo attendu ; Paulo : « peux-tu me faire des propositions d'organisation de la page et
+  améliorer la lecture des éléments, fais-moi 5 propositions »)** : page `proposition_cockpit.html` de l'aperçu (port 7797), onglets « Actuel · 1 Ma journée · 2
+  Semaine en frise · 3 Trois colonnes · 4 Fil des priorités · 5 Tuiles » en tête du Cockpit, données réelles de la personne affichée (essai des profils compris),
+  rien n'est écrit (prélude qui coupe localStorage et la base). Sources : `subgestion3/_backup_20261205_maquette_cockpit/` (`harnais.js` : données D et
+  emplacements carte / actions / factures / favoris / semaines12 / equipe ; `variante_1..5.js` ; `construire_page.py` → page). Écrites par 5 agents en
+  parallèle puis relues (workflow) ; vérifiées dans l'aperçu pour collaborateur, chef de projet et administrateur. À intégrer dans `nx-home` une fois choisie.
   **« Accueil » renommé « Cockpit » (22.10.2026)** : entrée du menu (`SG_DOM` k « accueil », vue `nx-home`), infobulle du logo, lien « Cockpit ▸ À traiter ».
   ⚠ Facturation a aussi un module « Cockpit » (`fx-cockpit`, tableau de bord des honoraires) : deux entrées du même nom.
   **Affaires ▸ vue d'ensemble (22.10.2026)** = `VIEWS['dom-affaires']`, même présentation que la vue d'ensemble Projets (`.sg-pv`) : en-tête et total en

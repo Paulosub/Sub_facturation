@@ -762,7 +762,8 @@ Object.assign(MK,{PROPS,ajouter(v){ const i=PROPS.findIndex(x=>x.n===v.n); if(i>
       /* puis « Mes projets en cours » et « Mes tâches à exécuter » juste sous les chiffres (même jour, « déplacer en haut sous les données ») : les deux premières
          cartes de la grille du Cockpit, dans une grille à elles */
       const gr=[...col.querySelectorAll(':scope > .nx-grid')].find(g=>g.id!=='sg-at'&&!g.classList.contains('sgcv-ckg'));
-      if(kp&&gr&&gr.children.length>=2){ const g2=h('div','nx-grid sg-ck-haut'); g2.style.marginBottom='30px'; const c1=gr.children[0], c2=gr.children[1]; g2.append(c1,c2); kp.after(g2); } }
+      if(kp&&gr&&gr.children.length>=2){ const g2=h('div','nx-grid sg-ck-haut'); g2.style.marginBottom='30px'; const c1=gr.children[0], c2=gr.children[1]; g2.append(c1,c2); kp.after(g2);
+        const at=col.querySelector(':scope > #sg-at'); if(at) g2.after(at); } }   /* « À traiter aujourd'hui » juste dessous, avant la carte des projets (même jour, « déplacer ») */
     wrap.querySelectorAll('[data-go="nx-carte-v2"]').forEach(a=>a.onclick=e=>{ e.stopPropagation(); go('nx-carte-v2'); });
     wrap.querySelectorAll('[data-ck]').forEach(a=>a.onclick=e=>{ e.stopPropagation(); ckOuv=a.dataset.ck==='afficher'; if(!ckOuv){ fin(); vueCk=null; } go('nx-home'); });
     if(!ckOuv){ const c=wrap.querySelector('.sgcv-ck'); if(c){ c.style.cursor='pointer'; c.title='Afficher la carte des projets'; c.onclick=()=>{ ckOuv=true; go('nx-home'); }; } return; }

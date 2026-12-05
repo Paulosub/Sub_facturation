@@ -600,12 +600,13 @@ const kpAnaF=L=>{ const c=cptF(L); return kpis([kpi('Frais',F0(c.v)+'<small>CHF<
   kpi('Remboursables',F0(c.rb)+'<small>CHF</small>','aux collaborateurs'),kpi('À contrôler',num(c.ctl,0),'',c.ctl?'':'pos')]); };
 /* « Fonctions ▾ » (copie, CSV) : administrateur seulement (05.12.2026, Paulo, essai « Chef de projet » : « supprimer pour chef de projet ») */
 const fonOk=()=>typeof sgAdmin==='function'&&sgAdmin();
+/* « Documents ▾ » renommé « Imprimer ▾ » (même jour, Paulo : « renommer imprimer ») : mêmes documents */
 const corpsAna=(dom,emb)=>{ const sk=SK(), p=SP(), Pr=periode(), tl=dom==='h', L=filtrer(dom,sk), nT=base(dom,sk).length, g=''; CTX[dom]=L; garderSel(L);
   const nc=Object.values(ST.crit[dom]).reduce((s,x)=>s+(x?x.size:0),0)+(ST.fa[dom]!=null?1:0)+(ST.fd[dom]===0?1:0);
   /* ouvert sous les tuiles de la page d'entrée : ni titre ni chiffres du module, doublons du bandeau de l'affaire (25.11.2026, Paulo : « à supprimer car doublon avec
      l'en-tête ») — le module se referme par un second clic sur sa tuile */
   const e0=emb&&(CUR.mod==='entree'||CUR.mod==='fentree'||CUR.mod==='centree');
-  const btns=DR(bt('pres','Présentation ▾','list',' data-dom="'+dom+'" title="Colonnes du tableau"')+(fonOk()?bt('fonc','Fonctions ▾','gear',' data-dom="'+dom+'"'):'')+bt('docs','Documents ▾','doc',' data-dom="'+dom+'"')+bt('rap','Rapports ▾','analyse',' data-dom="'+dom+'"'));
+  const btns=DR(bt('pres','Présentation ▾','list',' data-dom="'+dom+'" title="Colonnes du tableau"')+(fonOk()?bt('fonc','Fonctions ▾','gear',' data-dom="'+dom+'"'):'')+bt('docs','Imprimer ▾','print',' data-dom="'+dom+'" title="Documents d’analyse (PDF)"')+bt('rap','Rapports ▾','analyse',' data-dom="'+dom+'"'));
   return (e0?'':ent(emb,p,(tl?'Critères d’analyse des heures · ':'Critères d’analyse des frais · ')+Pr.lib,E(num(L.length,0)+' position'+(L.length>1?'s':'')+' sur '+num(nT,0)+(nc?' · '+nc+' critère'+(nc>1?'s':''):' · cochez des critères : les chiffres et le tableau suivent aussitôt')))
     +(tl?kpAnaH(L):kpAnaF(L)))+lecture(dom)
     +(e0?'':'<div class="sgah-bar sgah-sp"></div>')

@@ -252,6 +252,12 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   **Administration masquée au collaborateur (04.12.2026, Paulo : « supprimer administration pour collaborateur »)** : `sgVueOk` refuse au profil `collab`
   `dom-administration` et tout écran listé dans le chapitre Administration de `SG_DOM`, y compris ses sous-menus venus d'autres chapitres (Équipe ▸ Membres…) ;
   le chef de projet garde ce que ses droits permettent. Interface seulement (le serveur filtre déjà les données selon les droits).
+  **Administration et Bibliothèque réservées à l'administrateur (05.12.2026, Paulo, essai « Chef de projet », les deux chapitres encadrés : « afficher
+  uniquement pour admin »)** : le chef de projet ne les voit plus non plus — menu, vues d'ensemble, ⌘K et `go` (`sgVueOk` : `dom-administration`,
+  `dom-biblio`, tout écran du domaine `biblio` et des sous-menus d'Administration). Exception : `SG_FX_PROJET` (`fx-contrats`, `fx-calchono`, `fx-factures`,
+  `fx-saisie`) reste permis selon les droits (contrats, factures), parce que la page du projet s'en sert (Offres d'honoraires, Contrats honoraires, Factures :
+  `sg3_offres.js`) ; ces quatre écrans sont seulement retirés du menu, des vues d'ensemble et de ⌘K (`sgMenuVu`, lu par `nxCan` de `sg3.js`). Le droit
+  « Bibliothèque » des profils (aucune / lecture / écriture) ne règle plus que l'écriture (bibliothèque d'articles des soumissions).
   **Bibliothèque « Aucun accès » (03.12.2026, Paulo : « ajouter l'option non accessible pour la bibliothèque pour chef de projet et collaborateur »)** :
   niveaux du droit `bibliotheque` = aucune | lecture | ecriture (`SG_DROITS` de `sg3_plus.js` et de `serveur_deltasub.py`, identiques ; défaut inchangé :
   lecture) ; « Aucun accès » → tout le chapitre Bibliothèque (domaine `biblio`, Documents Substances compris) masqué du menu, de ⌘K et refusé par `go`

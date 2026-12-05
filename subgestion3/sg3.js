@@ -297,7 +297,7 @@ function nxFirstName(){ const s=nxMe(), c=s&&DS.get('contact',s.PERSON_ID), o=c&
 function nxWorkdays(y,m){ let n=0; const d=new Date(y,m,1); while(d.getMonth()===m){ const w=d.getDay(); if(w&&w<6) n++; d.setDate(d.getDate()+1); } return n; }
 function nxTarget(staffId,y,m){ const t=DS.by('stafftargettime','STAFF_ID',staffId).find(x=>+x.TARGETTIMEYEAR===y); const v=t?+t['TARGETHOURS'+m]:NaN; return isFinite(v)&&v>0?v:nxWorkdays(y,m)*8.5; }
 function nxRate(staffId,d){ const rs=DS.by('staffrate','STAFF_ID',staffId).filter(r=>r.VALIDFROM).sort((a,b)=>cmp(a.VALIDFROM,b.VALIDFROM)); const k=diso(d); let r=0; for(const x of rs){ if(x.VALIDFROM<=k) r=+x.RATE||0; } return r||(rs[0]?+rs[0].RATE||0:0); }
-const nxCan=v=>(typeof sgVueOk!=='function'||sgVueOk(v))&&(/^(fx-|nx-|dom-)/.test(v)||typeof ch08bViewOk!=='function'||ch08bViewOk(v));   // sgVueOk : profil d'accès (sg3_plus.js)
+const nxCan=v=>(typeof sgVueOk!=='function'||sgVueOk(v))&&(typeof sgMenuVu!=='function'||sgMenuVu(v))&&(/^(fx-|nx-|dom-)/.test(v)||typeof ch08bViewOk!=='function'||ch08bViewOk(v));   // sgVueOk : profil d'accès (sg3_plus.js)
 
 /* ═══ Logo officiel (charte : lettres « cryptées », parties grisées à 50 %) ═══ */
 const SG_LOGO=`__LOGO__`;

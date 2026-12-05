@@ -758,6 +758,7 @@ Object.assign(MK,{PROPS,ajouter(v){ const i=PROPS.findIndex(x=>x.n===v.n); if(i>
       :'<span class="dr"><span class="a" data-ck="afficher">Afficher la carte</span>'+(sgVueOk('nx-carte-v2')?'<span class="a" data-go="nx-carte-v2">Ouvrir en grand</span>':'')+'</span>';
     wrap.innerHTML=nxCard('c12 sgcv-ck'+(ckOuv?'':' sgcv-ck-plie'),'Carte des projets',ckOuv?'<div class="sgcv-zone"></div>':'',dr);
     col.prepend(wrap);   /* tout en haut du Cockpit, avant « À traiter » (même jour, « déplacer la carte tout en haut du cockpit ») */
+    { const kp=col.querySelector(':scope > .nx-kpis'); if(kp) col.prepend(kp); }   /* chiffres (mon temps, mes projets…) tout en haut, au-dessus de la carte (05.12.2026, Paulo : « afficher tout en haut ») */
     wrap.querySelectorAll('[data-go="nx-carte-v2"]').forEach(a=>a.onclick=e=>{ e.stopPropagation(); go('nx-carte-v2'); });
     wrap.querySelectorAll('[data-ck]').forEach(a=>a.onclick=e=>{ e.stopPropagation(); ckOuv=a.dataset.ck==='afficher'; if(!ckOuv){ fin(); vueCk=null; } go('nx-home'); });
     if(!ckOuv){ const c=wrap.querySelector('.sgcv-ck'); if(c){ c.style.cursor='pointer'; c.title='Afficher la carte des projets'; c.onclick=()=>{ ckOuv=true; go('nx-home'); }; } return; }

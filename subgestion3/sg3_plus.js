@@ -2940,7 +2940,7 @@ VIEWS['nx-mesprojets']={
         sgKpis([sgKpi('Projets',String(L.length),tous?'tous les états':'en cours'),sgKpi('En cours',String(nE)),sgKpi('En attente',String(nA)),sgKpi('Mes heures',nxH(hT)+'<small>h</small>','ces 30 derniers jours'),sgKpi('Projets actifs',String(nH),'avec mes heures ces 30 jours')])
         +sgPageNav({onglets:collab?[]:[{t:'En cours',arg:'0',on:!tous,fn:'encours'},{t:adm?'Tous les projets':'Tous mes projets',arg:'1',on:tous,fn:'tous'}],
           choix:[{html:'<input class="inp" id="sg-mesp-q" placeholder="Rechercher un projet…" value="'+nxE(q)+'" style="width:240px"><span class="sg-nn n"></span>'}],
-          gauche:[{t:'Présentation',i:'list',fn:'pres',dd:1,ti:'Colonnes du tableau : Standard, présentations enregistrées, Personnalisé …'},{t:'Imprimer',i:'print',fn:'imp',ti:'Liste affichée (PDF)'}],
+          gauche:[...(sgAdmin()?[{t:'Présentation',i:'list',fn:'pres',dd:1,ti:'Colonnes du tableau : Standard, présentations enregistrées, Personnalisé …'}]:[]),{t:'Imprimer',i:'print',fn:'imp',ti:'Liste affichée (PDF)'}],   /* Présentation : administrateur seulement (05.12.2026, Paulo, essai « Collaborateur » : « supprimer pour chef de projet et collaborateur ») */
           droite:[{t:'Fonctions',i:'gear',fn:'fonctions',dd:1}]}))
       +'<div>'+(L.length?'<table class="nx-tbl sgtab-t"><thead>'+sgtabEntete(cols)+'</thead><tbody>'+L.map(row).join('')+'</tbody></table>'
         :'<div class="nx-empty">'+(me?'Vous ne faites partie de l’équipe d’aucun projet'+(tous?'':' en cours')+' (Intervenants du projet).':'Votre compte n’est relié à aucun membre de l’équipe.')+(collab?'':' <a href="#" data-go="nx-listeprojets" data-arg="tous">Liste des projets</a>')+'</div>')+'</div></div>';
@@ -2949,7 +2949,7 @@ VIEWS['nx-mesprojets']={
     const filt=()=>{ const v=inp.value.trim().toLowerCase(); nxLS.set('sg3_mesp_q',inp.value); let n=0;
       pg.querySelectorAll('tr[data-q]').forEach(tr=>{ const ok=!v||tr.dataset.q.includes(v); tr.style.display=ok?'table-row':'none'; if(ok) n++; }); nb.textContent=n+' projet'+(n>1?'s':''); };
     const vis=()=>[...pg.querySelectorAll('tr[data-q]')].filter(tr=>tr.style.display!=='none').map(tr=>DS.get('project',tr.dataset.arg)).filter(Boolean);
-    pg._fn.pres=b=>sgtabMenu('mesprojets',b,()=>go('nx-mesprojets'));
+    pg._fn.pres=b=>{ if(sgAdmin()) sgtabMenu('mesprojets',b,()=>go('nx-mesprojets')); };
     pg._fn.imp=()=>{ const v=inp.value.trim(); sgtabImprimer('mesprojets',vis(),X,{titre:'Mes projets',lb:'Projets · Documents',type:'Projets',sous:(tous?(adm?'Tous les projets':'Tous mes projets'):'Projets en cours')+(v?' · « '+v+' »':''),
       meta:[['Projets',tous?(adm?'Tous les projets':'Tous mes projets'):'En cours'],['Recherche',v?'« '+v+' »':'']]}); };
     pg._fn.fonctions=b=>sgMenuSous(b,[{t:'Exporter en CSV …',fn:()=>sgtabCsv('mesprojets',vis(),X,'mes_projets')},{t:'Copier le tableau',fn:()=>{ const t=pg.querySelector('table.sgtab-t'); if(t) ctCopy(sgCtxTexteTableau(t),'Tableau copié (à coller dans un tableur).'); }}]);

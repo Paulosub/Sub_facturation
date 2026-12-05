@@ -665,7 +665,7 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   **Mes projets, administrateur (21.10.2026)** : tous les projets (« En cours » par défaut, bouton « Tous les projets »), pas seulement ceux de
   son équipe ; chef de projet et collaborateur : projets attribués, comme avant.
   **Puis projets attribués seulement, administrateur compris (05.12.2026, Paulo : « dans mes projets afficher uniquement les projets attribués »)** : Mes
-  projets = `sgProjetsAssignes()` pour tous (intervenant « Collaborateurs », rôle 12, de l'affaire) ; tous les projets du bureau : Affaires ▸ Liste des affaires.
+  projets = `sgProjetsAssignes()` pour tous (intervenant « Collaborateurs », rôle 12, de l'affaire) ; tous les projets du bureau : Affaires ▸ Liste des affaires. « Présentation ▾ » de Mes projets réservé à l'administrateur (même jour, « supprimer pour chef de projet et collaborateur ») : barre = Imprimer, Fonctions.
   **Tuiles de la page du projet réservées à l'administrateur (même jour, essai « Collaborateur », une annotation par tuile : « supprimer pour chef de projet et
   collaborateur »)** : `SG_PDOM_ADMIN` (Suivi du projet : Séances, Frais ; Chantier : Soumission, Planning) et `SG_PMOD_ADMIN.Projet` (Planning, Surfaces et
   volumes, Estimations, Descriptifs & devis, Calcul des coûts — groupe Projet seulement, Faisabilité garde son Calcul des coûts) : tuiles retirées, pages des

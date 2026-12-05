@@ -607,7 +607,7 @@ const corpsAna=(dom,emb)=>{ const sk=SK(), p=SP(), Pr=periode(), tl=dom==='h', L
   /* ouvert sous les tuiles de la page d'entrée : ni titre ni chiffres du module, doublons du bandeau de l'affaire (25.11.2026, Paulo : « à supprimer car doublon avec
      l'en-tête ») — le module se referme par un second clic sur sa tuile */
   const e0=emb&&(CUR.mod==='entree'||CUR.mod==='fentree'||CUR.mod==='centree');
-  const btns=DR(bt('pres','Présentation ▾','list',' data-dom="'+dom+'" title="Colonnes du tableau"')+(fonOk()?bt('fonc','Fonctions ▾','gear',' data-dom="'+dom+'"'):'')+bt('docs','Imprimer ▾','print',' data-dom="'+dom+'" title="Documents d’analyse (PDF)"')+(fonOk()?bt('rap','Rapports ▾','analyse',' data-dom="'+dom+'"'):''));
+  const btns=DR(bt('pres','Présentation ▾','list',' data-dom="'+dom+'" title="Colonnes du tableau"')+(fonOk()?bt('fonc','Fonctions ▾','gear',' data-dom="'+dom+'"'):'')+bt('docs','Imprimer','print',' data-dom="'+dom+'" title="Établir le document d’analyse (PDF)"'+(L.length?'':' disabled'))+(fonOk()?bt('rap','Rapports ▾','analyse',' data-dom="'+dom+'"'):''));
   return (e0?'':ent(emb,p,(tl?'Critères d’analyse des heures · ':'Critères d’analyse des frais · ')+Pr.lib,E(num(L.length,0)+' position'+(L.length>1?'s':'')+' sur '+num(nT,0)+(nc?' · '+nc+' critère'+(nc>1?'s':''):' · cochez des critères : les chiffres et le tableau suivent aussitôt')))
     +(tl?kpAnaH(L):kpAnaF(L)))+lecture(dom)
     +(e0?'':'<div class="sgah-bar sgah-sp"></div>')
@@ -869,9 +869,10 @@ const FN={
   fonc:b=>{ const d=b.dataset.dom, p=SP(), L=CTX[d]; if(!p||!fonOk()) return;
     popMenu(b,[
       {t:'Copier les positions dans le presse-papier',dis:!L.length,fn:()=>copyTable(grille(d,L))},{t:'Exporter les positions en CSV …',dis:!L.length,fn:()=>csvTable(grille(d,L),(d==='h'?'Analyse_heures_':'Analyse_frais_')+nomF(p))}]); },
-  docs:b=>{ const d=b.dataset.dom, tl=d==='h', T=tl?'timelog':'projectcost', p=SP(), L=CTX[d], S=selRows(d), F=filtreMoteur(d); if(!p) return;
-    popMenu(b,[{t:'Établir le document d’analyse …',dis:!L.length,fn:()=>{ ctxDoc(p); ctlPrint(p,T,grilleDoc(d,L)); }},{t:'Document des positions choisies …',dis:!S.length,fn:()=>{ ctxDoc(p); ctlPrint(p,T,grilleDoc(d,S)); }},
-      ...(tl&&coutOk()?['-',{t:'Établir le document d’analyse des collaborateurs …',dis:!L.length,fn:()=>ctlStaffReport(p,grille(d,L).view,F)},{t:'Document des collaborateurs pour les positions choisies …',dis:!S.length,fn:()=>ctlStaffReport(p,grille(d,S).view,F)}]:[])]); },
+  /* Imprimer = « Établir le document d'analyse » directement, sans menu (05.12.2026, Paulo : « pas de menu déroulant, lorsque je clique imprimer, affiche
+     établir document d'analyse ») — les documents des positions choisies et des collaborateurs ne sont plus proposés */
+  docs:b=>{ const d=b.dataset.dom, T=d==='h'?'timelog':'projectcost', p=SP(), L=CTX[d]; if(!p) return;
+    if(!L.length){ toast('Aucune position à imprimer.',true); return; } ctxDoc(p); ctlPrint(p,T,grilleDoc(d,L)); },
   rap:b=>{ const d=b.dataset.dom, T=d==='h'?'timelog':'projectcost', p=SP(), L=CTX[d], S=selRows(d), F=filtreMoteur(d); if(!p||!fonOk()) return;
     popMenu(b,[{t:'Afficher le rapport …',dis:!L.length,fn:()=>ctlReport(p,T,grille(d,L).view,F)},{t:'Rapport des positions choisies …',dis:!S.length,fn:()=>ctlReport(p,T,grille(d,S).view,F)},'-',
       {t:'Grouper …',dis:!L.length,fn:()=>ctlSummary(p,T,grille(d,L).view,F)},{t:'Grouper les positions choisies …',dis:!S.length,fn:()=>ctlSummary(p,T,grille(d,S).view,F)}]); },

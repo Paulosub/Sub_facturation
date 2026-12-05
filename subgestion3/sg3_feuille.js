@@ -307,7 +307,8 @@ function sgfhOutilsRendre(){ const tl=document.getElementById('tools'), bar=docu
       {t:'Annuler « ristourné »',dis:!n,fn:()=>DS.commit(choisies().map(r=>({t:'projectcost',id:r.ID,val:{...r,ISREFUNDED:0}})))},'-',
       {t:'Copier le tableau dans le presse-papier',fn:()=>typeof sgtabCopie==='function'?sgtabCopie(z):toast('Copie indisponible.',true)},
       {t:'Exporter le tableau dans un fichier CSV …',fn:()=>{ colonnes(); if(typeof sgtabCsv==='function') sgtabCsv('notesfrais',lignes(),null,'Notes_de_frais_'+NF.y+'-'+String(NF.m+1).padStart(2,'0')); }},'-',
-      {t:'Rapport mensuel …',fn:()=>{ NFR.staff=NF.staff; NFR.per='Mois'; NFR.y=NF.y; NFR.i=NF.m; go('frais-rapport'); }}]; };
+      {t:'Rapport mensuel …',fn:()=>{ if(typeof window.sgRapportFrais==='function'){ window.sgRapportFrais(NF.staff,NF.y,NF.m); return; }   /* Rapport des notes de frais (05.12.2026, sg3_rapport_frais.js) */
+        NFR.staff=NF.staff; NFR.per='Mois'; NFR.y=NF.y; NFR.i=NF.m; go('frais-rapport'); }}]; };
     const ligne=r=>{ if(!U.sel.has(r.ID)){ U.sel.clear(); U.sel.add(r.ID); U.der=r.ID; dessinerZone(z); } const n=choisies().length; return [
       {t:'Modifier la note de frais …',dis:n!==1,fn:()=>modifier(r)},{t:'Dupliquer',fn:()=>dupliquer(0)},{t:'Dupliquer dans le mois suivant',fn:()=>dupliquer(1)},'-',
       {t:'Approuver',fn:()=>etat(3)},{t:'Refuser',fn:()=>etat(1)},{t:'Réinitialiser',fn:()=>etat(0)},'-',

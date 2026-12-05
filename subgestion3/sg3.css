@@ -1921,3 +1921,6 @@ html[data-vep] #main .pp-fix tr.mgl1 td:first-child{background:var(--s-nuit3)!im
 .sghr-per:hover{text-decoration:underline;text-underline-offset:3px}
 .sghr-per:focus-visible{outline:2px solid var(--s-nuit);outline-offset:2px}
 .sghr-per .car{font-size:10px;color:var(--s-gris);text-decoration:none}
+/* Notes de frais ▸ Rapport des notes de frais (05.12.2026, sg3_rapport_frais.js) : mêmes bandeau, chiffres, onglets et tableau que le Rapport des heures */
+.sgrf-corps{flex:1;min-height:0;overflow:auto;padding:0 24px 20px}.sgrf-corps .sghr-tab{overflow:visible}
+.nx-it[data-go="frais-rapport-sg-adm"]{white-space:normal;height:auto;min-height:30px;padding-top:5px;padding-bottom:5px;line-height:1.3}

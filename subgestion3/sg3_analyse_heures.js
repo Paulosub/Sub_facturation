@@ -635,7 +635,10 @@ const pageCtlf=()=>deux('ctlf',()=>corpsCtlf(false));
    chapitre Notes de frais, 25.11.2026 : les frais ne sont plus dans l'Analyse des heures) ── */
 /* heures : plus de tuile « Contrôle des heures d'affaires » (26.11.2026, Paulo : « et supprimer ») — « ID|ctlh » n'ouvre plus rien ici ; la page pleine
    nx-ah-ctlh reste (renvois d'Administration) */
-const KND={h:{v:VE,ch:'Heures',t:'Analyse des heures d’affaires',mods:['anah']},f:{v:VF,ch:'Notes de frais',t:'Analyse des frais',mods:['ctlf','anaf']}};
+/* heures : tuiles Critères d'analyse et Contrôle des heures d'affaires remises (05.12.2026, Paulo, page Analyse des frais à l'appui : « ajouter Critère et contrôle
+   des heures dans analyse des heures d'affaires ») — comme les notes de frais : un clic choisit l'affaire, la tuile affiche le module dessous ; le double-clic sur
+   une affaire ouvre toujours ses critères d'analyse */
+const KND={h:{v:VE,ch:'Heures',t:'Analyse des heures d’affaires',mods:['anah','ctlh']},f:{v:VF,ch:'Notes de frais',t:'Analyse des frais',mods:['ctlf','anaf']}};
 /* liste des affaires tant qu'aucun module n'est ouvert (25.11.2026, Paulo : « affiche la liste des affaires, pas les frais, tant que je n'ai pas sélectionné
    critère ou contrôle ») : numéro, désignation, maître de l'ouvrage, statut, dernière saisie / note — les chiffres sont dans le bandeau et dans les modules ;
    un clic = page de l'affaire (ses chiffres et ses modules). Ancienne liste chiffrée : copie subgestion3/_backup_20261125_*_avant_liste_affaires_simple/. */
@@ -698,7 +701,7 @@ const pageEntree0=k=>{ const tl=k==='h', Pr=periode(), M=statsAff(Pr);
   /* bouton « ‹ Liste des affaires » dans le bandeau (heures) : juste avant la fermeture du bandeau, c.-à-d. le dernier </div> avant les chiffres */
   const retL=h=>{ if(!tl) return h; const i0=h.indexOf('<div class="nx-kpis'), j=h.lastIndexOf('</div>',(i0>=0?i0:h.lastIndexOf('</header>'))-1); if(j<0) return h;
     return h.slice(0,j)+'<div class="sgah-hact">'+bt('lista','Liste des affaires','prev',' title="Retour à la liste des affaires"')+'</div>'+h.slice(j); };
-  return '<div class="sg-split">'+(pE?retL(sgTete(KND[k].t+' · '+Pr.lib,E(pE.TITLE||''),[moE?'Maître de l’ouvrage : '+E(moE):'',dE?(tl?'dernière saisie le ':'dernière note le ')+fK(dE):''].filter(Boolean).join(' · '),figs,pE.NUMBER||'')):(tl?sgTete(KND[k].ch,KND[k].t,'Analyser les heures des affaires, critère par critère. '+A.length+' affaire'+(A.length>1?'s':'')+' « '+E(etatLib().toLowerCase())+' ».','')
+  return '<div class="sg-split">'+(pE?retL(sgTete(KND[k].t+' · '+Pr.lib,E(pE.TITLE||''),[moE?'Maître de l’ouvrage : '+E(moE):'',dE?(tl?'dernière saisie le ':'dernière note le ')+fK(dE):''].filter(Boolean).join(' · '),figs,pE.NUMBER||'')):(tl?sgTete(KND[k].ch,KND[k].t,'Contrôler et analyser les heures des affaires, semaine par semaine et critère par critère. '+A.length+' affaire'+(A.length>1?'s':'')+' « '+E(etatLib().toLowerCase())+' ».','')
       :sgTete(KND[k].ch,KND[k].t,'Contrôler et analyser les notes de frais des affaires, mois par mois et critère par critère. <b>'+E(Pr.lib)+'</b> · '+A.length+' affaire'+(A.length>1?'s':'')+' « '+E(etatLib().toLowerCase())+' » avec des saisies.','',Pr.court)))
     /* les modules sont dans la page de l'affaire, ouverte par un clic sur sa ligne (25.11.2026, Paulo : « lorsque je clique sur une affaire, tu ouvres une page
        analyse de l'heure de cette affaire et tu appliques la possibilité de sélectionner les tuiles » ; ni fiche flottante ni tuiles dans la page du projet) */
@@ -707,9 +710,10 @@ const pageEntree0=k=>{ const tl=k==='h', Pr=periode(), M=statsAff(Pr);
        tuiles, avec la colonne des affaires (une affaire choisie d'office) ; le tableau des affaires revient quand le module est refermé (second clic, « Fermer ») */
     /* heures : plus de tuiles (la tuile Critères seule, sans chiffre, puis plus de tuile du tout), la liste seule ; un double-clic sur une affaire ouvre ses critères
        d'analyse (26.11.2026, Paulo : « supprimer » sur « 6'423.5 h · 2026 », puis « supprimer les modules dans la page ») */
-    +(tl?'':'<div class="sgah-t"><span>Modules</span><small>un clic affiche le module juste en dessous ; un second clic le referme</small></div><div class="sg-tiles sgah-tuiles">'
-      /* critères d'analyse avant le contrôle (25.11.2026, Paulo : « déplacer, également pour les frais, les critères devant ») */
-      +tuileE('anaf',F0(U.f)+' CHF · '+Pr.lib)+tuileE('ctlf',U.fctl?num(U.fctl,0)+' note'+(U.fctl>1?'s':'')+' à contrôler · '+Pr.lib:'tout est contrôlé · '+Pr.lib)+'</div>')
+    +'<div class="sgah-t"><span>Modules</span><small>un clic affiche le module juste en dessous ; un second clic le referme</small></div><div class="sg-tiles sgah-tuiles">'
+      /* critères d'analyse avant le contrôle (25.11.2026, Paulo : « déplacer, également pour les frais, les critères devant ») ; heures : tuiles remises le 05.12.2026 */
+      +(tl?tuileE('anah',Hh(U.h)+' h · '+Pr.lib)+tuileE('ctlh',U.ctl?num(U.ctl,0)+' inscription'+(U.ctl>1?'s':'')+' à contrôler · '+Pr.lib:'tout est contrôlé · '+Pr.lib)
+        :tuileE('anaf',F0(U.f)+' CHF · '+Pr.lib)+tuileE('ctlf',U.fctl?num(U.fctl,0)+' note'+(U.fctl>1?'s':'')+' à contrôler · '+Pr.lib:'tout est contrôlé · '+Pr.lib))+'</div>'
     /* barre de la période et des affaires sous les tuiles (25.11.2026, Paulo : « déplacer sous les critères ») ; critères ouverts : plus bas, entre les listes de
        critères et « Afficher », Présentation · Fonctions · Documents · Rapports à sa droite (même jour, Paulo : « déplacer ») — dessinée par corpsAna */
     +(anaE?'':barE)
@@ -722,7 +726,7 @@ const pageEntree0=k=>{ const tl=k==='h', Pr=periode(), M=statsAff(Pr);
     /* module ouvert : plus de ligne de l'affaire au-dessus du module — l'affaire est dans le bandeau (25.11.2026, Paulo : « ne plus afficher ici l'affaire ») */
     +(em?(selEntree(A,k),'<div class="sgah-emb" id="sgah-emb">'+(Pj(ST.pid)?CORPS[em](true):'<div class="sgah-vide">Choisissez une affaire dans la liste.</div>')+'</div>')
       /* sans module, un clic choisit l'affaire (25.11.2026, Paulo : « lorsque je clique, juste sélectionner ») — les tuiles ouvrent ensuite le module pour elle */
-      :'<div class="sgah-t"><span>Affaires</span><span class="sgah-tr"><small>'+(()=>{ const o=A.find(o=>String(o.p.ID)===String(ST.pid)); return tl?'un double-clic ouvre les critères d’analyse de l’affaire':o?'affaire choisie : '+E(o.p.NUMBER||'')+' — ouvrez un module ci-dessus':'un clic choisit l’affaire des modules'; })()+'</small>'
+      :'<div class="sgah-t"><span>Affaires</span><span class="sgah-tr"><small>'+(()=>{ const o=A.find(o=>String(o.p.ID)===String(ST.pid)); return tl?(o?'affaire choisie : '+E(o.p.NUMBER||'')+' — ouvrez un module ci-dessus ; un double-clic ouvre ses critères d’analyse':'un clic choisit l’affaire des modules ; un double-clic ouvre ses critères d’analyse'):o?'affaire choisie : '+E(o.p.NUMBER||'')+' — ouvrez un module ci-dessus':'un clic choisit l’affaire des modules'; })()+'</small>'
       +(col&&G.length>1?(t=>bt('plt',t?'Tout déplier':'Tout replier','',' data-k="'+(t?0:1)+'"'))(G.every(c=>ST.plie.has(String(c.sid)))):'')+'<small id="sgah-qn"></small></span></div>'+(col?tabCol(G,k):tabAff(A,k,true,false)))+'</div>'; };
 /* ── Analyse des heures des collaborateurs (nx-ahc, 26.11.2026, Paulo : « ajoute ici analyse des heures collaborateurs », choix « même principe, par collaborateur »,
    accès comme l'Analyse des heures d'affaires) : liste des collaborateurs qui ont des heures sur la période (affaires du périmètre) ; un clic le choisit ; tuiles
@@ -811,7 +815,10 @@ const FN={
     let a=v('a'), c=v('b'); if(a&&c&&a>c) [a,c]=[c,a]; ST.per.a=a; ST.per.b=c; ST.per.d=null; ST.per.mode=a||c?'perso':'tout'; ST.ppOuvert=false; if(CUR.mod==='centree'){ ST.csem=false; ST.col=null; ST.jour=null; } garder(); razSel(); redess(); }, pdec:b=>{ perDec(+b.dataset.n); razSel(); redess(); },
   aff:b=>{ if(String(b.dataset.id)===String(ST.pid)) return; choisir(b.dataset.id); majArg(); redess(); },
   affsel:b=>{ if(String(b.dataset.id)===String(ST.pid)) return; choisir(b.dataset.id); razSel(); majArg();
-    if(b.dataset.dbl!=null){ const tb=b.closest('tbody'); if(tb) tb.querySelectorAll('tr.on').forEach(x=>x.classList.remove('on')); b.classList.add('on'); return; } redess(); },
+    if(b.dataset.dbl!=null){ const tb=b.closest('tbody'); if(tb) tb.querySelectorAll('tr.on').forEach(x=>x.classList.remove('on')); b.classList.add('on');
+      /* tuiles remises (05.12.2026) : l'indication du titre suit l'affaire choisie, sans redessiner (le double-clic doit rester sur la même ligne) */
+      const sm=document.querySelector('#main .sgah-tr small'), p=Pj(b.dataset.id); if(sm&&p) sm.textContent='affaire choisie : '+(p.NUMBER||'')+' — ouvrez un module ci-dessus ; un double-clic ouvre ses critères d’analyse';
+      return; } redess(); },
   /* retour du module à la liste des affaires (heures) */
   lista:()=>go(VE,ST.pid!=null?String(ST.pid):undefined),
   mod:b=>{ go(VM[b.dataset.k],b.dataset.id!=null&&b.dataset.id!==''?b.dataset.id:undefined); },

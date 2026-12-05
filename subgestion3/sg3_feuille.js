@@ -274,7 +274,7 @@ function sgfhOutilsRendre(){ const tl=document.getElementById('tools'), bar=docu
       +bt('edit','Modifier',{i:'edit',dis:n!==1,ti:'Modifier la note de frais (double-clic)'})+bt('del','Supprimer',{i:'minus',dis:!n,c:'rg'})
       +(statOk()?sep+bt('s3','Approuver',{dis:!n})+bt('s1','Refuser',{dis:!n})+bt('s0','Réinitialiser',{dis:!n}):'')
       +(pres?sep+bt('pres','Présentation ▾',{i:'list',ti:'Colonnes du tableau : Standard, présentations enregistrées, Personnalisé …'})+bt('imp','Imprimer',{i:'print',dis:!L.length,ti:'Notes de frais du mois (PDF)'}):'')
-      +'<span class="sgnf-fin"></span><span class="sgnf-nb">'+(n?pl(n,'choisie')+' sur ':'')+pl(L.length,'note')+'</span>'+bt('fn','Fonctions ▾')+'</div>'; };
+      +'<span class="sgnf-fin"></span><span class="sgnf-nb">'+(n?pl(n,'choisie')+' sur ':'')+pl(L.length,'note')+'</span>'+(statOk()?bt('fn','Fonctions ▾'):'')+'</div>'; };   /* Fonctions : administrateur seulement (05.12.2026, Paulo) */
   const tableau=(L,cols)=>{ const T=nfTotals(L), n=cols.length, iM=cols.findIndex(c=>c.k==='montant');
     const ligne=(cl,lib,v)=>iM<0?'<tr class="'+cl+'"><td colspan="'+n+'" class="lib g">'+lib+' : '+v+' CHF</td></tr>'
       :'<tr class="'+cl+'">'+(iM?'<td colspan="'+iM+'" class="lib">'+lib+'</td>':'')+'<td class="r">'+v+'</td>'+(n-iM-1?'<td colspan="'+(n-iM-1)+'"'+(iM?'':' class="lib g"')+'>'+(iM?'':lib)+'</td>':'')+'</tr>';
@@ -314,7 +314,7 @@ function sgfhOutilsRendre(){ const tl=document.getElementById('tools'), bar=docu
     const ligne=r=>{ if(!U.sel.has(r.ID)){ U.sel.clear(); U.sel.add(r.ID); U.der=r.ID; dessinerZone(z); } const n=choisies().length; return [
       {t:'Modifier la note de frais …',dis:n!==1,fn:()=>modifier(r)},{t:'Dupliquer',fn:()=>dupliquer(0)},{t:'Dupliquer dans le mois suivant',fn:()=>dupliquer(1)},'-',
       ...(statOk()?[{t:'Approuver',fn:()=>etat(3)},{t:'Refuser',fn:()=>etat(1)},{t:'Réinitialiser',fn:()=>etat(0)},'-']:[]),
-      {t:'Marquer comme ristourné (remboursé)',fn:()=>DS.commit(choisies().filter(x=>x.ISREFUNDABLE).map(x=>({t:'projectcost',id:x.ID,val:{...x,ISREFUNDED:1}})))},'-',
+      ...(statOk()?[{t:'Marquer comme ristourné (remboursé)',fn:()=>DS.commit(choisies().filter(x=>x.ISREFUNDABLE).map(x=>({t:'projectcost',id:x.ID,val:{...x,ISREFUNDED:1}})))},'-']:[]),
       {t:'Supprimer …',danger:true,fn:supprimer}]; };
     const choisir=(id,ev)=>{ const L=lignes().map(r=>r.ID);
       if(ev&&ev.shiftKey&&U.der!=null&&L.includes(U.der)){ const a=L.indexOf(U.der), b=L.indexOf(id); L.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>U.sel.add(x)); }
@@ -438,6 +438,10 @@ function sgfhImprimer(D0,ids){ try{
         sp.addEventListener('click',e=>{ e.stopPropagation(); sghrPerMenu(sp); });
         sp.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); sghrPerMenu(sp); } }); });
       if(i>=0) G.splice(i,1);   /* menu « Affichage » retiré (04.12.2026, Paulo : « supprimer ») : Toutes les colonnes / Détails du rapport gardent leur dernier réglage */
+      /* « Fonctions ▾ » (export CSV) réservé à l'administrateur (05.12.2026, Paulo : « supprimer fonction dans rapport des heures », puis « uniquement pour
+         les collaborateurs et chef de projet […] fonction visible uniquement pour admin ») — Heures et Administration */
+      if(!(typeof sgAdmin==='function'&&sgAdmin())) for(let j=G.length-1;j>=0;j--){ const g=G[j];
+        if(Array.isArray(g)&&g.some(x=>x&&x.i==='gear')){ const r=g.filter(x=>!(x&&x.i==='gear')); if(r.length) G[j]=r; else G.splice(j,1); } }
       return G; }; }
   /* sélecteur de période (05.12.2026, Paulo : « lorsque je clique sur le sélecteur d'année, semaines, etc. ça ouvre la liste des années disponibles dans les
      données ; si aucune donnée n'existe pour l'année 2023, par exemple, ne pas afficher l'année ; idem pour les semaines ») : périodes où le collaborateur a des

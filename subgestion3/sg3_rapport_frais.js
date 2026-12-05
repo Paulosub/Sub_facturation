@@ -107,7 +107,8 @@
       sp.addEventListener('click',e=>{ e.stopPropagation(); perMenu(sp); });
       sp.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); perMenu(sp); } });
       return [[{i:'prev',fn:()=>pas(-1)},sp,{i:'next',fn:()=>pas(1)}],[{i:'today',label:'Aujourd’hui',fn:()=>{ RF.d=new Date(); aller(); }}],
-        [{i:'print',t:'Imprimer le rapport …',fn:()=>imprimer()},{i:'gear',t:'Fonctions',menu:()=>[{t:'Exporter le tableau dans un fichier CSV …',fn:()=>csv()}]}]]; },
+        [{i:'print',t:'Imprimer le rapport …',fn:()=>imprimer()},   /* Fonctions (export CSV) : administrateur seulement (05.12.2026, Paulo) */
+        ...(typeof sgAdmin==='function'&&sgAdmin()?[{i:'gear',t:'Fonctions',menu:()=>[{t:'Exporter le tableau dans un fichier CSV …',fn:()=>csv()}]}]:[])]]; },
     render(m){ fixe();
       const haut=h('div',{class:'sgnf-haut sghr-haut'}), info=h('div'), ou=h('div',{class:'sgfh-outils'}), nav=h('div',{class:'sg-nav sghr-nav'}), corps=h('div',{class:'sgrf-corps'}), tab=h('div',{class:'sghr-tab'});
       haut.append(info,ou,nav); corps.append(tab); m.append(haut,corps);

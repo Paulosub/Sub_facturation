@@ -75,21 +75,6 @@
       return '<tr'+(cls?' class="'+cls+'"':'')+(r._id?' data-rfid="'+nxE(r._id)+'" title="Double-clic : modifier la note de frais"':'')+st+'>'+M.cols.map((c,j)=>{ let x=nxE(fmt(c,r[j]));
         if(r._italic) x='<i>'+x+'</i>'; return '<td'+(c.r?' class="r"':'')+'>'+x+'</td>'; }).join('')+'</tr>'; }).join('');
     return '<table class="nx-tbl sghr-t"><thead><tr>'+th+'</tr></thead><tbody>'+tb+'</tbody></table>'; };
-  /* sélecteur de période : seules les périodes où le collaborateur a des notes de frais */
-  const perMenu=el=>{ const L=RF.staff?DS.by('projectcost','STAFF_ID',RF.staff):[], A=new Set(), Mo=new Set(), W=new Map();
-    L.forEach(r=>{ const y=+r.DATEYEAR; if(!y) return; A.add(y); Mo.add(y*100+(+r.DATEMONTH||0)); const d=pcDate(r), w=isoWeek(d), kw=w[0]*100+w[1]; if(!W.has(kw)) W.set(kw,mondayOf(d)); });
-    const cur=rang()[0], cy=cur.getFullYear(), va=d=>{ RF.d=d; aller(); };
-    const parAn=P=>{ const G=new Map(); P.forEach(([y,x])=>{ if(!G.has(y)) G.set(y,[]); G.get(y).push(x); }); return G; };
-    const etages=(G,cyr,f)=>{ const ans=[...G.keys()].sort((a,b)=>b-a); return ans.length>1?ans.map(y=>({t:String(y),chk:y===cyr,sub:()=>f(y)})):f(ans[0]); };
-    let items;
-    if(!A.size) items=[{t:'Aucune note de frais',dis:1}];
-    else if(RF.kind==='week'){ const cw=isoWeek(cur), G=parAn([...W].sort((a,b)=>a[0]-b[0]).map(([kw,lu])=>[Math.floor(kw/100),[kw%100,lu]]));
-      items=etages(G,cw[0],y=>G.get(y).map(([n,lu])=>{ const di=new Date(lu); di.setDate(di.getDate()+6);
-        return {t:'Semaine '+n+' · '+dfr(diso(lu)).slice(0,5)+' – '+dfr(diso(di)).slice(0,5),chk:y===cw[0]&&n===cw[1],fn:()=>va(new Date(lu))}; })); }
-    else if(RF.kind==='month'||RF.kind==='journal'){ const cm=cur.getMonth(), G=parAn([...Mo].sort((a,b)=>a-b).map(km=>[Math.floor(km/100),km%100]));
-      items=etages(G,cy,y=>G.get(y).map(m=>({t:MOISL[m]+' '+y,chk:y===cy&&m===cm,fn:()=>va(new Date(y,m,1))}))); }
-    else items=[...A].sort((a,b)=>b-a).map(y=>({t:String(y),chk:y===cy,fn:()=>va(new Date(y,RF.d.getMonth(),1))}));
-    sgMenuSous(el,items); };
   /* Imprimer : document au papier de l'app (bloc 56) ; CSV : montants sans séparateur de milliers */
   const imprimer=()=>{ const M=modele(), s=RF.staff&&DS.get('staff',RF.staff);
     if(!(window.SGDH&&SGDH.ouvrir)){ toast('Impression indisponible.',true); return; } if(!M.rows.length){ toast('Rien à imprimer pour cette période.',true); return; }
@@ -103,9 +88,9 @@
     document.body.append(a); a.click(); a.remove(); };
   const V=VIEWS['frais-rapport-sg']={
     tools(){ const sp=h('span',{style:{alignSelf:'center',minWidth:'250px',textAlign:'center'}},rang()[2]);
-      sp.classList.add('sghr-per'); sp.setAttribute('role','button'); sp.tabIndex=0; sp.title='Choisir une période où des notes de frais ont été saisies'; sp.append(h('span',{class:'car'},'▾'));
-      sp.addEventListener('click',e=>{ e.stopPropagation(); perMenu(sp); });
-      sp.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); perMenu(sp); } });
+      /* sélecteurs Semaine · Mois · Année (05.12.2026, sgPerSel de sg3_feuille.js : seules les périodes qui ont des notes de frais) */
+      if(typeof window.sgPerSel==='function') window.sgPerSel(sp,{kind:RF.kind==='week'?'week':RF.kind==='month'||RF.kind==='journal'?'month':'year',cur:rang()[0],mAn:RF.d.getMonth(),
+        vide:'Aucune note de frais',dates:()=>(RF.staff?DS.by('projectcost','STAFF_ID',RF.staff):[]).filter(r=>+r.DATEYEAR).map(pcDate),aller:d=>{ RF.d=d; aller(); }});
       return [[{i:'prev',fn:()=>pas(-1)},sp,{i:'next',fn:()=>pas(1)}],[{i:'today',label:'Aujourd’hui',fn:()=>{ RF.d=new Date(); aller(); }}],
         [{i:'print',t:'Imprimer le rapport …',fn:()=>imprimer()},   /* Fonctions (export CSV) : administrateur seulement (05.12.2026, Paulo) */
         ...(typeof sgAdmin==='function'&&sgAdmin()?[{i:'gear',t:'Fonctions',menu:()=>[{t:'Exporter le tableau dans un fichier CSV …',fn:()=>csv()}]}]:[])]]; },

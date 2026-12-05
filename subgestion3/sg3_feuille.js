@@ -274,7 +274,7 @@ function sgfhOutilsRendre(){ const tl=document.getElementById('tools'), bar=docu
       +bt('auj','Ce mois',{ti:'Revenir au mois en cours'})+sep+bt('new','Nouvelle note',{i:'plus',ti:'Créer une nouvelle note de frais'})+bt('dup','Dupliquer ▾',{i:'dup',dis:!n})
       +bt('edit','Modifier',{i:'edit',dis:n!==1,ti:'Modifier la note de frais (double-clic)'})+bt('del','Supprimer',{i:'minus',dis:!n,c:'rg'})
       +(statOk()?sep+bt('s3','Approuver',{dis:!n})+bt('s1','Refuser',{dis:!n})+bt('s0','Réinitialiser',{dis:!n}):'')
-      +(pres?sep+bt('pres','Présentation ▾',{i:'list',ti:'Colonnes du tableau : Standard, présentations enregistrées, Personnalisé …'})+bt('imp','Imprimer',{i:'print',dis:!L.length,ti:'Notes de frais du mois (PDF)'}):'')
+      +(pres?sep+bt('pres','Présentation ▾',{i:'list',ti:'Colonnes du tableau : Standard, présentations enregistrées, Personnalisé …'})+(statOk()?bt('imp','Imprimer',{i:'print',dis:!L.length,ti:'Notes de frais du mois (PDF)'}):''):'')   /* Imprimer : administrateur seulement (05.12.2026, Paulo, essai « Chef de projet » : « supprimer ») */
       +'<span class="sgnf-fin"></span><span class="sgnf-nb">'+(n?pl(n,'choisie')+' sur ':'')+pl(L.length,'note')+'</span>'+(statOk()?bt('fn','Fonctions ▾'):'')+'</div>'; };   /* Fonctions : administrateur seulement (05.12.2026, Paulo) */
   const tableau=(L,cols)=>{ const T=nfTotals(L), n=cols.length, iM=cols.findIndex(c=>c.k==='montant');
     const ligne=(cl,lib,v)=>iM<0?'<tr class="'+cl+'"><td colspan="'+n+'" class="lib g">'+lib+' : '+v+' CHF</td></tr>'
@@ -330,7 +330,7 @@ function sgfhOutilsRendre(){ const tl=document.getElementById('tools'), bar=docu
         else if(k==='dup') popMenu(a,[{t:'Dupliquer',fn:()=>dupliquer(0)},{t:'Dupliquer dans le mois suivant',fn:()=>dupliquer(1)}]);
         else if(k==='s3') etat(3); else if(k==='s1') etat(1); else if(k==='s0') etat(0);
         else if(k==='pres'&&typeof sgtabMenu==='function'){ colonnes(); sgtabMenu('notesfrais',a,()=>dessinerZone(z)); }
-        else if(k==='imp') imprimer(); else if(k==='fn') popMenu(a,fonctions());
+        else if(k==='imp'&&statOk()) imprimer(); else if(k==='fn') popMenu(a,fonctions());
         return; }
       const l=ev.target.closest('tr[data-nfid]'); if(l){ choisir(idDe(l),ev); z.focus({preventScroll:true}); } });
     z.addEventListener('dblclick',ev=>{ const l=ev.target.closest('tr[data-nfid]'); if(!l) return; const r=DS.get('projectcost',idDe(l)); if(r) modifier(r); });
@@ -427,44 +427,63 @@ function sgfhImprimer(D0,ids){ try{
      choix gardé dans sg3_hr_ja (jamais dans ds_hr du moteur, qui ne connaît pas ce rapport) */
   const JA_ON=()=>SGHR_M.ja;
   /* barre : les menus Récapitulatif / Rapport / Aperçu des vacances (remplacés par les onglets) deviennent « Affichage ▾ » avec leurs options */
-  { const T0=V.tools; V.tools=function(){ if(HS_ON()||JA_ON()) HR.kind='year'; const G=(T0.call(this)||[]).slice(), rec=['week','month','quarter','half','year'].includes(HR.kind), jr=HR.kind==='journal';
+  { const T0=V.tools; V.tools=function(){ if(HR.kind==='quarter'||HR.kind==='half'){ HR.kind='month'; try{ hrKeep(); }catch(_){} }   /* go() appelle tools() avant render() */
+      if(HS_ON()||JA_ON()) HR.kind='year'; const G=(T0.call(this)||[]).slice(), rec=['week','month','quarter','half','year'].includes(HR.kind), jr=HR.kind==='journal';
       const opt=HS_ON()?[]:rec?[{t:'Toutes les colonnes',chk:HR.ext,fn:()=>{ HR.ext=!HR.ext; hrKeep(); go('h-rapport'); }}]:jr?[{t:'Détails du rapport',chk:HR.det,fn:()=>{ HR.det=!HR.det; hrKeep(); go('h-rapport'); }}]:[];
       const i=G.findIndex(g=>Array.isArray(g)&&g.some(x=>x&&x.label==='Récapitulatif'));
       /* Fonctions : « Copier le contenu du tableau dans le presse-papier » retiré (même jour, Paulo : « supprimer ») */
       G.forEach(g=>Array.isArray(g)&&g.forEach(x=>{ if(x&&x.i==='gear'&&typeof x.menu==='function'&&!x._sgSansCopie){ const m0=x.menu; x.menu=()=>(m0()||[]).filter(e=>!(e&&/^Copier le contenu du tableau/.test(e.t||'')))
             .map(e=>e&&JA_ON()&&/^Exporter le tableau/.test(e.t||'')?Object.assign({},e,{fn:()=>csvTable(HR.g,'Journal_annuel')}):e); x._sgSansCopie=1; } }));
-      /* sélecteur de période : le libellé entre ‹ › ouvre la liste des périodes qui ont des heures (sghrPerMenu, plus bas) */
-      G.forEach(g=>{ if(!Array.isArray(g)||!g.some(x=>x&&x.i==='prev')) return; const sp=g.find(x=>x&&x.nodeType===1); if(!sp||sp._sgPer) return; sp._sgPer=1;
-        sp.classList.add('sghr-per'); sp.setAttribute('role','button'); sp.tabIndex=0; sp.title='Choisir une période où des heures ont été saisies'; sp.append(h('span',{class:'car'},'▾'));
-        sp.addEventListener('click',e=>{ e.stopPropagation(); sghrPerMenu(sp); });
-        sp.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); sghrPerMenu(sp); } }); });
+      /* sélecteur de période : le libellé entre ‹ › devient des sélecteurs séparés — semaine, mois, année (sgPerSel, plus bas) */
+      G.forEach(g=>{ if(!Array.isArray(g)||!g.some(x=>x&&x.i==='prev')) return; const sp=g.find(x=>x&&x.nodeType===1); if(!sp) return;
+        const k=HS_ON()||JA_ON()?'year':HR.kind==='week'?'week':HR.kind==='month'||HR.kind==='journal'?'month':'year';
+        window.sgPerSel(sp,{kind:k,cur:hrRange()[0],mAn:HR.d.getMonth(),vide:'Aucune heure saisie',
+          dates:()=>(HR.staff?DS.by('timelog','STAFF_ID',HR.staff):[]).filter(r=>+r.TIMEYEAR).map(tlDate),aller:d=>{ HR.d=d; go((VIEW&&VIEW.id)||'h-rapport'); }}); });
       if(i>=0) G.splice(i,1);   /* menu « Affichage » retiré (04.12.2026, Paulo : « supprimer ») : Toutes les colonnes / Détails du rapport gardent leur dernier réglage */
       /* « Fonctions ▾ » (export CSV) réservé à l'administrateur (05.12.2026, Paulo : « supprimer fonction dans rapport des heures », puis « uniquement pour
          les collaborateurs et chef de projet […] fonction visible uniquement pour admin ») — Heures et Administration */
       if(!(typeof sgAdmin==='function'&&sgAdmin())) for(let j=G.length-1;j>=0;j--){ const g=G[j];
         if(Array.isArray(g)&&g.some(x=>x&&x.i==='gear')){ const r=g.filter(x=>!(x&&x.i==='gear')); if(r.length) G[j]=r; else G.splice(j,1); } }
       return G; }; }
-  /* sélecteur de période (05.12.2026, Paulo : « lorsque je clique sur le sélecteur d'année, semaines, etc. ça ouvre la liste des années disponibles dans les
-     données ; si aucune donnée n'existe pour l'année 2023, par exemple, ne pas afficher l'année ; idem pour les semaines ») : périodes où le collaborateur a des
-     inscriptions (timelog) — années (la plus récente d'abord) pour Annuel, Journal annuel, Heures supplémentaires et Vacances ; mois (Mensuel, Journal mensuel)
-     et semaines ISO (Hebdomadaire) rangés par année quand il y en a plusieurs. Les flèches ‹ › gardent leur pas d'une période. */
-  const sghrPeriodes=()=>{ const A=new Set(), M=new Set(), W=new Map();
-    (HR.staff?DS.by('timelog','STAFF_ID',HR.staff):[]).forEach(r=>{ const y=+r.TIMEYEAR; if(!y) return; A.add(y); M.add(y*100+(+r.TIMEMONTH||0));
-      const d=tlDate(r), w=isoWeek(d), kw=w[0]*100+w[1]; if(!W.has(kw)) W.set(kw,mondayOf(d)); });
-    return {A:[...A].sort((a,b)=>b-a),M:[...M].sort((a,b)=>a-b),W:[...W].sort((a,b)=>a[0]-b[0])}; };
-  const sghrPerMenu=el=>{ const P=sghrPeriodes(), k=HS_ON()?'hsup':JA_ON()?'jan':HR.kind, cur=hrRange()[0], cy=cur.getFullYear(), vue=(VIEW&&VIEW.id)||'h-rapport';
-    const aller=d=>{ HR.d=d; go(vue); };
-    const parAn=L=>{ const G=new Map(); L.forEach(([y,x])=>{ if(!G.has(y)) G.set(y,[]); G.get(y).push(x); }); return G; };
-    const etages=(G,cyr,f)=>{ const ans=[...G.keys()].sort((a,b)=>b-a); return ans.length>1?ans.map(y=>({t:String(y),chk:y===cyr,sub:()=>f(y)})):f(ans[0]); };
-    let items;
-    if(!P.A.length) items=[{t:'Aucune heure saisie',dis:1}];
-    else if(k==='week'){ const cw=isoWeek(cur), G=parAn(P.W.map(([kw,lu])=>[Math.floor(kw/100),[kw%100,lu]]));
-      items=etages(G,cw[0],y=>G.get(y).map(([n,lu])=>{ const di=new Date(lu); di.setDate(di.getDate()+6);
-        return {t:'Semaine '+n+' · '+dfr(diso(lu)).slice(0,5)+' – '+dfr(diso(di)).slice(0,5),chk:y===cw[0]&&n===cw[1],fn:()=>aller(new Date(lu))}; })); }
-    else if(k==='month'||k==='journal'){ const cm=cur.getMonth(), G=parAn(P.M.map(km=>[Math.floor(km/100),km%100]));
-      items=etages(G,cy,y=>G.get(y).map(m=>({t:MOISL[m]+' '+y,chk:y===cy&&m===cm,fn:()=>aller(new Date(y,m,1))}))); }
-    else items=P.A.map(y=>({t:String(y),chk:y===cy,fn:()=>aller(new Date(y,HR.d.getMonth(),1))}));
-    sgMenuSous(el,items); };
+  /* sélecteur de période en segments (05.12.2026, Paulo : « lorsque je clique sur le sélecteur d'année, semaines, etc. ça ouvre la liste des années disponibles
+     dans les données ; si aucune donnée n'existe pour l'année 2023, par exemple, ne pas afficher l'année », puis « ne pas créer un menu déroulant comme
+     celui-ci, mais lorsque annuel est sélectionné afficher l'année et cliquer sur l'année pour sélectionner une année avec un menu déroulant ; pour
+     mensuel, idem, mais afficher un sélecteur d'année et mois ; idem pour hebdomadaire, afficher un sélecteur semaines, mois et année ») — Rapport des
+     heures et Rapport des notes de frais (sg3_rapport_frais.js). Le libellé entre ‹ › est remplacé par un, deux ou trois sélecteurs : Année (Annuel, Journal
+     annuel, Heures supplémentaires, Vacances), Mois · Année (Mensuel, Journal mensuel), Semaine · Mois · Année (Hebdomadaire). Chaque liste ne montre que les
+     périodes qui ont des données, plus la période affichée (cochée). Une semaine appartient au mois et à l'année de son jeudi (règle ISO). Autre année :
+     même mois s'il a des données, sinon le mois le plus proche qui en a ; autre mois (hebdomadaire) : sa première semaine qui a des données.
+     o = {kind:'week'|'month'|'year', cur: début de la période affichée, mAn: mois gardé quand on change d'année en annuel, dates: ()=>[Date],
+     aller: d=>…, vide: texte sans données} */
+  window.sgPerSel=(sp,o)=>{ const sem=o.kind==='week';
+    const jeu=lu=>{ const t=new Date(lu); t.setDate(t.getDate()+3); return t; };
+    const cl=sem?mondayOf(new Date(o.cur)):null, cr=sem?jeu(cl):new Date(o.cur), cy=cr.getFullYear(), cm=cr.getMonth();
+    let I=null;
+    const idx=()=>{ if(I) return I; const Y=new Set(), M=new Map(), W=new Map();
+      (o.dates()||[]).forEach(d=>{ if(!(d instanceof Date)||isNaN(d)) return; let y=d.getFullYear(), m=d.getMonth();
+        if(sem){ const lu=mondayOf(d), t=jeu(lu); y=t.getFullYear(); m=t.getMonth(); const k=y*100+m; if(!W.has(k)) W.set(k,new Map()); W.get(k).set(+lu,lu); }
+        Y.add(y); if(!M.has(y)) M.set(y,new Set()); M.get(y).add(m); });
+      return I={Y,M,W}; };
+    const mois=y=>[...(idx().M.get(y)||[])].sort((a,b)=>a-b);
+    const semaines=(y,m)=>[...(idx().W.get(y*100+m)||new Map()).values()].sort((a,b)=>a-b);
+    const proche=(L,m)=>L.length?L.reduce((b,x)=>Math.abs(x-m)<Math.abs(b-m)?x:b,L[0]):null;
+    const allerMois=(y,m)=>{ if(!sem){ o.aller(new Date(y,m,1)); return; } const S=semaines(y,m); if(S.length) o.aller(new Date(S[0])); };
+    const vide=L=>idx().Y.size?L:[{t:o.vide||'Aucune donnée',dis:1}];
+    const menuAn=el=>sgMenuSous(el,vide([...new Set([...idx().Y,cy])].sort((a,b)=>b-a).map(y=>({t:String(y),chk:y===cy,fn:()=>{ if(y===cy) return;
+      if(o.kind==='year'){ o.aller(new Date(y,o.mAn==null?0:o.mAn,1)); return; } const m=proche(mois(y),cm); if(m!=null) allerMois(y,m); }}))));
+    const menuMois=el=>sgMenuSous(el,vide([...new Set([...mois(cy),cm])].sort((a,b)=>a-b).map(m=>({t:MOISL[m],chk:m===cm,fn:()=>{ if(m!==cm) allerMois(cy,m); }}))));
+    const menuSem=el=>{ const L=semaines(cy,cm); if(!L.some(x=>+x===+cl)) L.push(cl); L.sort((a,b)=>a-b);
+      sgMenuSous(el,vide(L.map(lu=>{ const di=new Date(lu); di.setDate(di.getDate()+6);
+        return {t:'Semaine '+isoWeek(lu)[1]+' · '+dfr(diso(lu)).slice(0,5)+' – '+dfr(diso(di)).slice(0,5),chk:+lu===+cl,fn:()=>{ if(+lu!==+cl) o.aller(new Date(lu)); }}; }))); };
+    const seg=(t,ti,f)=>{ const b=document.createElement('span'); b.className='sghr-seg'; b.setAttribute('role','button'); b.tabIndex=0; b.title=ti;
+      b.append(t); const c=document.createElement('span'); c.className='car'; c.textContent='▾'; b.append(c);
+      /* index des périodes relu à chaque ouverture : la barre n'est pas refaite quand le collaborateur ou les données changent sans go (relecture du 05.12.2026) */
+      b.addEventListener('click',e=>{ e.stopPropagation(); I=null; f(b); });
+      b.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); e.stopPropagation(); I=null; f(b); } }); return b; };
+    sp.textContent=''; sp.classList.add('sghr-per'); sp.removeAttribute('role'); sp.removeAttribute('tabindex'); sp.removeAttribute('title');
+    if(sem) sp.append(seg('Semaine '+isoWeek(cl)[1],'Choisir une semaine',menuSem));
+    if(o.kind!=='year') sp.append(seg(MOISL[cm],'Choisir un mois',menuMois));
+    sp.append(seg(String(cy),'Choisir une année',menuAn)); };
   /* tableau du rapport au graphisme des tableaux de l'app (04.12.2026, Paulo : « revoir le graphisme, plus proche du contrôle du coût ou des tableaux dans projet ») :
      le tableau du moteur reste dessiné, masqué (copie, CSV) ; à sa place un tableau nx-tbl fait du même modèle (hrModel) : titres gris sur filet noir, lignes fines,
      lignes en gras (totaux, droit, solde) sur trame bleu nuit pâle, montants à l'apostrophe, différences et soldes négatifs en rouge ; double-clic sur une inscription

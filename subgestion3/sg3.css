@@ -1916,3 +1916,8 @@ html[data-vep] #main .pp-fix tr.mgl1 td:first-child{background:var(--s-nuit3)!im
 .sghr-tab .nx-tbl{width:100%}.sghr-tab .nx-tbl{font-variant-numeric:normal}.sghr-tab .nx-tbl td.r,.sghr-tab .nx-tbl th.r{text-align:right;white-space:nowrap}.sghr-tab .nx-tbl td.r{font-variant-numeric:tabular-nums}
 .sghr-tab .nx-tbl td{white-space:normal;overflow-wrap:break-word}.sghr-tab .nx-tbl td.sghr-1l,.sghr-tab .nx-tbl td.sghr-1l *{white-space:nowrap}
 .sghr-tab .nx-tbl tr.sghr-ins{cursor:default}.sghr-tab .nx-tbl tr.sghr-ins:hover td{background:#FFFBDC}
+/* Rapport des heures : libellé de la période = sélecteur des périodes qui ont des heures (05.12.2026, sg3_feuille.js, sghrPerMenu) */
+.sghr-per{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;user-select:none}
+.sghr-per:hover{text-decoration:underline;text-underline-offset:3px}
+.sghr-per:focus-visible{outline:2px solid var(--s-nuit);outline-offset:2px}
+.sghr-per .car{font-size:10px;color:var(--s-gris);text-decoration:none}

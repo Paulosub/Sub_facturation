@@ -409,19 +409,54 @@ function sgfhImprimer(D0,ids){ try{
       +k('Différence',D,sg(D),'Heures effectives − heures prévues de la période')+k('Solde cumulé',C,sg(C),'Depuis le 1er janvier jusqu’à la fin de la période')
       +k('Vacances restantes',Va,'','Solde de vacances à reporter (droit, report, vacances saisies)')+'</div>'; };
   /* Trimestriel et Semestriel retirés (même jour, Paulo : « à supprimer ») ; un choix enregistré sur l'un d'eux revient au rapport mensuel */
-  const SGHR_ONG=[['week','Hebdomadaire'],['month','Mensuel'],['year','Annuel'],['journal','Journal mensuel'],['holiday','Vacances'],['hsup','Heures supplémentaires']];
+  /* Journal annuel (05.12.2026, Paulo : « créer un journal annuel », « avec les mêmes données que le journal mensuel mais par année ») ; Heures supplémentaires
+     placé avant Vacances (même jour, « déplacer avant vacances ») */
+  const SGHR_ONG=[['week','Hebdomadaire'],['month','Mensuel'],['year','Annuel'],['journal','Journal mensuel'],['jan','Journal annuel'],['hsup','Heures supplémentaires'],['holiday','Vacances']];
   /* Heures supplémentaires (même jour, Paulo : « ajouter également la situation des heures supplémentaires ») : onglet propre à l'app (le moteur n'a pas ce
      rapport) — l'écran du moteur est dessiné en rapport annuel (année, ‹ ›, collaborateur), son tableau remplacé par la situation des heures sup. de l'année
      (même calcul que le Bouclement annuel : heures effectives − heures prévues, + report de l'année précédente TARGETTIMEREDUCTION). Choix : sg3_hr_hs. */
-  const HS_ON=()=>nxLS.get('sg3_hr_hs',false)===true;
+  /* choix d'onglet lu UNE fois au chargement, puis tenu en mémoire (comme HR du moteur) : le localStorage est commun à tous les onglets du navigateur — relu
+     à chaque calcul, un clic dans un autre onglet changeait le rapport affiché ici (relecture du 05.12.2026) ; il ne sert qu'à retrouver le choix au rechargement */
+  const SGHR_M={hs:nxLS.get('sg3_hr_hs',false)===true,ja:nxLS.get('sg3_hr_ja',false)===true}; if(SGHR_M.hs&&SGHR_M.ja) SGHR_M.ja=false;
+  const HS_ON=()=>SGHR_M.hs; window.sghrHsOn=HS_ON;
+  /* Journal annuel : comme les heures supplémentaires, le moteur est dessiné en rapport annuel (année, ‹ ›) et le modèle est remplacé (jaModel, plus bas) —
+     choix gardé dans sg3_hr_ja (jamais dans ds_hr du moteur, qui ne connaît pas ce rapport) */
+  const JA_ON=()=>SGHR_M.ja;
   /* barre : les menus Récapitulatif / Rapport / Aperçu des vacances (remplacés par les onglets) deviennent « Affichage ▾ » avec leurs options */
-  { const T0=V.tools; V.tools=function(){ if(HS_ON()) HR.kind='year'; const G=(T0.call(this)||[]).slice(), rec=['week','month','quarter','half','year'].includes(HR.kind), jr=HR.kind==='journal';
+  { const T0=V.tools; V.tools=function(){ if(HS_ON()||JA_ON()) HR.kind='year'; const G=(T0.call(this)||[]).slice(), rec=['week','month','quarter','half','year'].includes(HR.kind), jr=HR.kind==='journal';
       const opt=HS_ON()?[]:rec?[{t:'Toutes les colonnes',chk:HR.ext,fn:()=>{ HR.ext=!HR.ext; hrKeep(); go('h-rapport'); }}]:jr?[{t:'Détails du rapport',chk:HR.det,fn:()=>{ HR.det=!HR.det; hrKeep(); go('h-rapport'); }}]:[];
       const i=G.findIndex(g=>Array.isArray(g)&&g.some(x=>x&&x.label==='Récapitulatif'));
       /* Fonctions : « Copier le contenu du tableau dans le presse-papier » retiré (même jour, Paulo : « supprimer ») */
-      G.forEach(g=>Array.isArray(g)&&g.forEach(x=>{ if(x&&x.i==='gear'&&typeof x.menu==='function'&&!x._sgSansCopie){ const m0=x.menu; x.menu=()=>(m0()||[]).filter(e=>!(e&&/^Copier le contenu du tableau/.test(e.t||''))); x._sgSansCopie=1; } }));
+      G.forEach(g=>Array.isArray(g)&&g.forEach(x=>{ if(x&&x.i==='gear'&&typeof x.menu==='function'&&!x._sgSansCopie){ const m0=x.menu; x.menu=()=>(m0()||[]).filter(e=>!(e&&/^Copier le contenu du tableau/.test(e.t||'')))
+            .map(e=>e&&JA_ON()&&/^Exporter le tableau/.test(e.t||'')?Object.assign({},e,{fn:()=>csvTable(HR.g,'Journal_annuel')}):e); x._sgSansCopie=1; } }));
+      /* sélecteur de période : le libellé entre ‹ › ouvre la liste des périodes qui ont des heures (sghrPerMenu, plus bas) */
+      G.forEach(g=>{ if(!Array.isArray(g)||!g.some(x=>x&&x.i==='prev')) return; const sp=g.find(x=>x&&x.nodeType===1); if(!sp||sp._sgPer) return; sp._sgPer=1;
+        sp.classList.add('sghr-per'); sp.setAttribute('role','button'); sp.tabIndex=0; sp.title='Choisir une période où des heures ont été saisies'; sp.append(h('span',{class:'car'},'▾'));
+        sp.addEventListener('click',e=>{ e.stopPropagation(); sghrPerMenu(sp); });
+        sp.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); sghrPerMenu(sp); } }); });
       if(i>=0) G.splice(i,1);   /* menu « Affichage » retiré (04.12.2026, Paulo : « supprimer ») : Toutes les colonnes / Détails du rapport gardent leur dernier réglage */
       return G; }; }
+  /* sélecteur de période (05.12.2026, Paulo : « lorsque je clique sur le sélecteur d'année, semaines, etc. ça ouvre la liste des années disponibles dans les
+     données ; si aucune donnée n'existe pour l'année 2023, par exemple, ne pas afficher l'année ; idem pour les semaines ») : périodes où le collaborateur a des
+     inscriptions (timelog) — années (la plus récente d'abord) pour Annuel, Journal annuel, Heures supplémentaires et Vacances ; mois (Mensuel, Journal mensuel)
+     et semaines ISO (Hebdomadaire) rangés par année quand il y en a plusieurs. Les flèches ‹ › gardent leur pas d'une période. */
+  const sghrPeriodes=()=>{ const A=new Set(), M=new Set(), W=new Map();
+    (HR.staff?DS.by('timelog','STAFF_ID',HR.staff):[]).forEach(r=>{ const y=+r.TIMEYEAR; if(!y) return; A.add(y); M.add(y*100+(+r.TIMEMONTH||0));
+      const d=tlDate(r), w=isoWeek(d), kw=w[0]*100+w[1]; if(!W.has(kw)) W.set(kw,mondayOf(d)); });
+    return {A:[...A].sort((a,b)=>b-a),M:[...M].sort((a,b)=>a-b),W:[...W].sort((a,b)=>a[0]-b[0])}; };
+  const sghrPerMenu=el=>{ const P=sghrPeriodes(), k=HS_ON()?'hsup':JA_ON()?'jan':HR.kind, cur=hrRange()[0], cy=cur.getFullYear(), vue=(VIEW&&VIEW.id)||'h-rapport';
+    const aller=d=>{ HR.d=d; go(vue); };
+    const parAn=L=>{ const G=new Map(); L.forEach(([y,x])=>{ if(!G.has(y)) G.set(y,[]); G.get(y).push(x); }); return G; };
+    const etages=(G,cyr,f)=>{ const ans=[...G.keys()].sort((a,b)=>b-a); return ans.length>1?ans.map(y=>({t:String(y),chk:y===cyr,sub:()=>f(y)})):f(ans[0]); };
+    let items;
+    if(!P.A.length) items=[{t:'Aucune heure saisie',dis:1}];
+    else if(k==='week'){ const cw=isoWeek(cur), G=parAn(P.W.map(([kw,lu])=>[Math.floor(kw/100),[kw%100,lu]]));
+      items=etages(G,cw[0],y=>G.get(y).map(([n,lu])=>{ const di=new Date(lu); di.setDate(di.getDate()+6);
+        return {t:'Semaine '+n+' · '+dfr(diso(lu)).slice(0,5)+' – '+dfr(diso(di)).slice(0,5),chk:y===cw[0]&&n===cw[1],fn:()=>aller(new Date(lu))}; })); }
+    else if(k==='month'||k==='journal'){ const cm=cur.getMonth(), G=parAn(P.M.map(km=>[Math.floor(km/100),km%100]));
+      items=etages(G,cy,y=>G.get(y).map(m=>({t:MOISL[m]+' '+y,chk:y===cy&&m===cm,fn:()=>aller(new Date(y,m,1))}))); }
+    else items=P.A.map(y=>({t:String(y),chk:y===cy,fn:()=>aller(new Date(y,HR.d.getMonth(),1))}));
+    sgMenuSous(el,items); };
   /* tableau du rapport au graphisme des tableaux de l'app (04.12.2026, Paulo : « revoir le graphisme, plus proche du contrôle du coût ou des tableaux dans projet ») :
      le tableau du moteur reste dessiné, masqué (copie, CSV) ; à sa place un tableau nx-tbl fait du même modèle (hrModel) : titres gris sur filet noir, lignes fines,
      lignes en gras (totaux, droit, solde) sur trame bleu nuit pâle, montants à l'apostrophe, différences et soldes négatifs en rouge ; double-clic sur une inscription
@@ -443,12 +478,13 @@ function sgfhImprimer(D0,ids){ try{
      des collaborateurs (h-rapport-adm, fin de ce fichier), réservée à l'administrateur */
   const sghrChgOk=()=>typeof VIEW!=='undefined'&&!!VIEW&&VIEW.id==='h-rapport-adm'&&(typeof sgAdmin!=='function'||sgAdmin());
   const sghrFixe=()=>{ if(!sghrChgOk()&&ME.staff&&HR.staff!==ME.staff.ID){ HR.staff=ME.staff.ID; try{ hrKeep(); }catch(_){} } };
-  V.render=function(m){ sghrFixe(); if(HR.kind==='quarter'||HR.kind==='half'){ HR.kind='month'; try{ hrKeep(); }catch(_){} } if(HS_ON()) HR.kind='year'; R0.call(this,m); const cols=m.querySelector('.cols'); if(!cols) return; cols.classList.add('sghr-cols');   /* texte toujours en entier (même jour) : voir sg3.css */ const L=cols.firstElementChild; if(L) L.style.display='none';
+  V.render=function(m){ sghrFixe(); if(HR.kind==='quarter'||HR.kind==='half'){ HR.kind='month'; try{ hrKeep(); }catch(_){} } if(HS_ON()||JA_ON()) HR.kind='year'; R0.call(this,m); const cols=m.querySelector('.cols'); if(!cols) return; cols.classList.add('sghr-cols');   /* texte toujours en entier (même jour) : voir sg3.css */ const L=cols.firstElementChild; if(L) L.style.display='none';
     const haut=h('div',{class:'sgnf-haut sghr-haut'}), info=h('div'), ou=h('div',{class:'sgfh-outils'}), nav=h('div',{class:'sg-nav sghr-nav'}); haut.append(info,ou,nav); m.insertBefore(haut,cols);
     /* les rapports en onglets, sous la barre (même jour, Paulo : « ajouter ici les différents rapports ») */
-    nav.innerHTML='<div class="sg-onglets">'+SGHR_ONG.map(([k,t])=>'<button data-hrk="'+k+'"'+((HS_ON()?k==='hsup':HR.kind===k)?' class="on"':'')+' title="'+nxE((typeof HR_TITLE==='object'&&HR_TITLE[k])||t)+'">'+nxE(t)+'</button>').join('')+'</div>';
+    nav.innerHTML='<div class="sg-onglets">'+SGHR_ONG.map(([k,t])=>'<button data-hrk="'+k+'"'+((HS_ON()?k==='hsup':JA_ON()?k==='jan':HR.kind===k)?' class="on"':'')+' title="'+nxE((typeof HR_TITLE==='object'&&HR_TITLE[k])||t)+'">'+nxE(t)+'</button>').join('')+'</div>';
     nav.addEventListener('click',e=>{ const b=e.target.closest('[data-hrk]'); if(!b||b.classList.contains('on')) return; const k=b.dataset.hrk;
-      if(k==='hsup') nxLS.set('sg3_hr_hs',true); else { nxLS.set('sg3_hr_hs',false); HR.kind=k; try{ hrKeep(); }catch(_){} } go('h-rapport'); });
+      SGHR_M.hs=k==='hsup'; SGHR_M.ja=k==='jan'; nxLS.set('sg3_hr_hs',SGHR_M.hs); nxLS.set('sg3_hr_ja',SGHR_M.ja);
+      if(k!=='hsup'){ HR.kind=k==='jan'?'year':k; try{ hrKeep(); }catch(_){} } go('h-rapport'); });
     const tl=document.getElementById('tools'); if(tl){ ou.append(tl); document.documentElement.classList.add('sgfh-on'); }
     const Rc=L&&L.nextElementSibling, head=Rc&&Rc.firstElementChild, foot=Rc&&Rc.lastElementChild; if(head&&head.classList.contains('ph2')) head.style.display='none';   /* titre en double avec le bandeau */
     const hsBox=h('div',{class:'sghs'}); if(Rc) Rc.append(hsBox);
@@ -460,7 +496,9 @@ function sgfhImprimer(D0,ids){ try{
         [...Rc.children].forEach(x=>{ if(x!==hsBox) x.style.display='none'; }); return; }
       hsBox.style.display='none'; info.innerHTML=M?tete(M)+chiffres(M):''; tabBox.innerHTML=sghrTableau(M);
       /* libellés sur une ligne (même jour, Paulo : « sur une ligne ») : un texte trop long prend les cellules vides à sa droite ; à la ligne seulement s'il ne tient toujours pas */
-      setTimeout(()=>{ try{ tabBox.querySelectorAll('table tbody tr').forEach(tr=>{ for(let i=0;i<tr.cells.length;i++){ const td=tr.cells[i]; if(!td.textContent.trim()) continue;
+      /* grands tableaux (journal annuel : jusqu'à ~1'500 lignes) : passe sautée — chaque mesure refait la mise en page du tableau (7 s pour une année) ;
+         leurs libellés (« Total du jour », « Total janvier 2026 ») tiennent dans la colonne Affaire */
+      setTimeout(()=>{ try{ const trs=[...tabBox.querySelectorAll('table tbody tr')]; if(trs.length>300) return; trs.forEach(tr=>{ for(let i=0;i<tr.cells.length;i++){ const td=tr.cells[i]; if(!td.textContent.trim()) continue;
           td.classList.add('sghr-1l');
           /* largeur réelle du texte (Range) comparée à la place utile de la cellule (scrollWidth vaut au moins clientWidth : inutilisable ici) */
           const besoin=()=>{ const r=document.createRange(); r.selectNodeContents(td); return r.getBoundingClientRect().width; }, cs=getComputedStyle(td),
@@ -506,7 +544,36 @@ function sgfhImprimer(D0,ids){ try{
     const garde=M.cols.map(c=>!SGHR_SANS.test(String(c&&c.t||''))&&!((HR.kind==='month'||HR.kind==='week')&&/^Solde cumulé$/.test(String(c&&c.t||''))));
     if(garde.every(Boolean)) return M; const f=r=>Object.assign(r.filter((_,j)=>garde[j]),Object.fromEntries(Object.keys(r).filter(k=>!/^\d+$/.test(k)).map(k=>[k,r[k]])));
     return Object.assign({},M,{cols:M.cols.filter((_,j)=>garde[j]),rows:(M.rows||[]).map(r=>Array.isArray(r)?f(r):r)}); };
-  if(typeof hrModel==='function'){ const HM0=hrModel; hrModel=function(){ const M=HM0.apply(this,arguments); return M&&HR.kind==='holiday'&&!SGHR_DET?vacMois(M):sansCols(M); }; }
+  /* Journal annuel : le journal mensuel du moteur, mois après mois (mêmes colonnes, mêmes lignes — inscriptions, « Total du jour »), un « Total <mois> »
+     après chaque mois qui a des heures, puis le « Total <année> » ; en-tête, chiffres et avertissement = ceux du rapport annuel (heures prévues, effectives,
+     différence, solde cumulé, vacances restantes de l'année) */
+  /* « Total du jour » des journaux = total des arrêts de travail seulement (05.12.2026, Paulo : « total du jour uniquement visible le total pour les arrêts de
+     travail, comme sur l'ancien logiciel ») : début, fin et durée effacés ; ligne gardée seulement les jours qui ont un arrêt. Sans « Détails du rapport »
+     (HR.det faux), la ligne du jour est la seule ligne du jour : gardée entière. Totaux du mois et de l'année inchangés. */
+  const jourArret=M=>{ if(!M||!HR.det||!Array.isArray(M.rows)) return M;
+    const rows=[]; M.rows.forEach(r=>{ if(!(Array.isArray(r)&&r._bold&&!r._line&&String(r[2]||'')==='Total du jour')){ rows.push(r); return; }
+      if(nbh(r[11])>0) rows.push(Object.assign(r.map((v,j)=>j===8||j===9||j===10?'':v),Object.fromEntries(Object.keys(r).filter(k=>!/^\d+$/.test(k)).map(k=>[k,r[k]])))); });
+    return Object.assign({},M,{rows}); };
+  const jaModel=HM0=>{ const base=HM0(), [a0,b0]=hrRange(), y=b0.getFullYear(), k0=HR.kind, d0=HR.d, rows=[]; let cols=null;
+    try{ HR.kind='journal';
+      for(let m=0;m<12;m++){ HR.d=new Date(y,m,1); const J=jourArret(HM0()); if(!J||!Array.isArray(J.cols)||!J.cols.length) continue; cols=cols||J.cols;
+        const tot=(J.rows||[]).find(r=>r._bold&&r._line), corps=(J.rows||[]).filter(r=>r!==tot); if(!corps.length) continue;
+        rows.push(...corps,Object.assign(['','','Total '+MOISL[m].toLowerCase()+' '+y,'','','','','','','',tot?tot[10]:'',tot?tot[11]:'',''],{_bold:1})); } }
+    finally{ HR.kind=k0; HR.d=d0; }
+    /* total de l'année sur les durées brutes (relecture du 05.12.2026 : la somme des totaux mensuels déjà arrondis pouvait s'écarter de « Heures effectives ») —
+       même calcul que le « Total » du journal mensuel du moteur (DeltaSub.html, hrModel, K==='journal') : durées, et arrêts de travail = écarts entre la fin d'une
+       inscription et le début de la suivante dans la journée */
+    let T=0, TB=0, jour=null, prev=null; const ka=dayKey(a0), kb=dayKey(b0);
+    (HR.staff?DS.by('timelog','STAFF_ID',HR.staff):[]).filter(r=>tlKey(r)>=ka&&tlKey(r)<=kb)
+      .sort((x,z)=>tlKey(x)-tlKey(z)||(x.TIMEHOUR1*60+x.TIMEMINUTE1)-(z.TIMEHOUR1*60+z.TIMEMINUTE1))
+      .forEach(r=>{ const k=tlKey(r); if(k!==jour){ jour=k; prev=null; } const t1=r.TIMEHOUR1*60+(r.TIMEMINUTE1||0);
+        if(prev!=null&&t1>prev) TB+=(t1-prev)/60; prev=r.TIMEHOUR2!=null?r.TIMEHOUR2*60+(r.TIMEMINUTE2||0):t1; T+=+r.TIMEPERIOD||0; });
+    const F=base.fields||{}, nt=(l,v)=>[l,(v==null||v===''?'—':v)+' h'];
+    if(cols) rows.push(Object.assign(['','','Total '+y,'','','','','','','',hrs(T),TB?hrs(TB):'',''],{_bold:1,_line:1}));
+    return Object.assign({},base,{title:'Journal annuel',cols:cols||[],rows,chart:null,
+      notes:[nt('Heures prévues',F.timeTotalTarget),nt('Heures effectives',F.timeTotalAttendance),nt('Différence',F.timeTotalBalance),nt('Solde cumulé',F.timeTotalCumulativeBalance)]}); };
+  if(typeof hrModel==='function'){ const HM0=hrModel; hrModel=function(){ if(JA_ON()&&HR.kind==='year') return jaModel(()=>HM0.apply(this,arguments));
+      const M=HM0.apply(this,arguments); return M&&HR.kind==='holiday'&&!SGHR_DET?vacMois(M):HR.kind==='journal'?jourArret(M):sansCols(M); }; }
   /* Imprimer : le rapport affiché au papier des documents de l'app */
   if(typeof hrPrint==='function'){ const P0=hrPrint; hrPrint=function(){ try{ if(!(window.SGDH&&SGDH.ouvrir)) return P0.apply(this,arguments);
       const M=hrModel(), s=DS.get('staff',HR.staff); if(!M||!M.cols||!M.cols.length) return P0.apply(this,arguments);
@@ -553,7 +620,7 @@ function sghsTableau(S){ if(!S) return '<div class="nx-empty">Aucun collaborateu
     +'<td'+cl(S.solde)+'>'+sghsH(S.solde,1)+'</td><td'+cl(S.hs)+'><b>'+sghsH(S.hs,1)+'</b></td></tr></tbody></table>'
     +'<p class="sghs-n">'+nxE(att+etat)+'. Heures sup. positives au 31.12 : '+(S.mode==='vacances'?'compensées en vacances (contrat du bureau)':'reportées en heures sur l’année suivante')+'.</p></div>'; }
 /* impression de l'onglet Heures supplémentaires */
-if(typeof hrPrint==='function'){ const P1=hrPrint; hrPrint=function(){ if(!(nxLS.get('sg3_hr_hs',false)===true&&window.SGDH&&SGDH.ouvrir)) return P1.apply(this,arguments);
+if(typeof hrPrint==='function'){ const P1=hrPrint; hrPrint=function(){ if(!((typeof window.sghrHsOn==='function'?window.sghrHsOn():nxLS.get('sg3_hr_hs',false)===true)&&window.SGDH&&SGDH.ouvrir)) return P1.apply(this,arguments);
   try{ const S=sghsCalc(DS.get('staff',HR.staff),hrRange()[1].getFullYear()); if(!S) return; const f=v=>sghsH(v,1), n=v=>nxH(Math.round(v*100)/100);
     SGDH.ouvrir({cle:'Heures supplémentaires',titre:'Heures supplémentaires',p:null,lb:'Heures · Documents',type:'Heures',sous:String(S.y),
       meta:[['Période',String(S.y)+(S.der?' (jusqu’à la dernière saisie, '+dfr(diso(S.borne))+')':'')],['Collaborateur',staffName(S.s)],['Report '+(S.y-1),f(S.rep)+' h'],['Heures sup.',f(S.hs)+' h']],

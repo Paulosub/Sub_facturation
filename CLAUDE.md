@@ -909,6 +909,20 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   (même jour, « toujours afficher le texte en entier ») : passage à la ligne au lieu de « … » (`.sghr-cols`, fin de `sg3.css`). Puis (même jour, « sur une ligne ») : un libellé
   trop long (« Vacances saisies », « Solde de vacances »…) prend les cellules vides à sa droite (colspan posé après chaque dessin, dans `maj`) ; à la ligne
   seulement s'il ne tient toujours pas.
+  **Journal annuel (05.12.2026, Paulo : « créer un journal annuel », « avec les mêmes données que le journal mensuel mais par année »)** : onglet après Journal
+  mensuel ; ordre des onglets depuis ce jour : Hebdomadaire, Mensuel, Annuel, Journal mensuel, Journal annuel, Heures supplémentaires, Vacances (« Heures
+  supplémentaires » placé avant « Vacances », même jour, « déplacer avant vacances »). Comme les heures supplémentaires : drapeau `sg3_hr_ja` (`JA_ON`, jamais
+  écrit dans `ds_hr` du moteur), le moteur dessiné en rapport annuel (année, ‹ ›), modèle remplacé par `jaModel` (enveloppe de `hrModel`, `sg3_feuille.js`) :
+  le journal mensuel du moteur appelé mois par mois (`HR.kind='journal'`, `HR.d` changés le temps de l'appel, rétablis dans `finally`) — mêmes colonnes,
+  inscriptions (si « Détails du rapport » `HR.det`) et « Total du jour » —, un « Total <mois> <année> » après chaque mois qui a des heures, le « Total <année> »
+  à la fin ; en-tête, chiffres et avertissement = ceux du rapport annuel ; tuiles du pied masquées ; Imprimer = document au papier de l'app (« Journal
+  annuel », A4 paysage ; année détaillée de Michel Cachin : 1'433 lignes, 227 pages) ; CSV « Journal_annuel ». Passe « sur une ligne » sautée au-delà de
+  300 lignes (chaque mesure refaisait la mise en page du tableau : 7 s pour une année). Vérifié sur 99TST / base de test : total de l'année = heures de la base,
+  totaux des mois = heures effectives de l'onglet Heures supplémentaires.
+  **« Total du jour » = arrêts de travail seulement (05.12.2026, Paulo : « total du jour uniquement visible le total pour les arrêts de travail, comme sur
+  l'ancien logiciel »)**, journal mensuel et journal annuel (`jourArret`, `sg3_feuille.js`) : début, fin et durée effacés de la ligne, ligne gardée seulement
+  les jours qui ont un arrêt (Michel Cachin, 2026 : 142 jours sur 189 ; 1'433 → 1'386 lignes) ; sans « Détails du rapport » (`HR.det` faux) la ligne du jour est
+  la seule du jour : gardée entière ; totaux du mois et de l'année inchangés ; écran, impression et CSV.
   **Vacances regroupées par mois (même jour, Paulo : « regrouper par mois, mais permettre d'afficher le détail dans le document à imprimer »)** : onglet Vacances
   = une ligne par mois (Mois, Jours, Durée [h], Solde de vacances en fin de mois, Commentaires) entre « Droit aux vacances » et « Vacances saisies » (total sous la
   Durée) / « Solde de vacances » — enveloppe de `hrModel` (`vacMois`, sauf `SGHR_DET`) ; Imprimer : même regroupement, case « Détail des jours » du volet Réglages

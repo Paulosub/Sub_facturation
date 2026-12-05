@@ -581,7 +581,7 @@ const TACHESG={
     const nR=P.filter(retT).length, nP=new Set(P.map(t=>t.PROJECT_ID)).size, prj=t=>DS.get('project',t.PROJECT_ID)||{};
     const cle=kind==='done'?'tachesreg':'taches', cols=sgtabCols(cle);   /* colonnes de la présentation (bloc 57, catalogues « taches » / « tachesreg », 15.11.2026) */
     const acts=btn('pres','Présentation ▾','list',0,'Colonnes du tableau : Standard, présentations enregistrées, Personnalisé …')+btn('imp','Imprimer','print',0,'Liste affichée (PDF)')
-      +'<button class="nx-btn" data-a="menu" title="Copier, exporter" aria-label="Copier, exporter">⋯</button>';
+      +(typeof sgAdmin==='function'&&sgAdmin()?'<button class="nx-btn" data-a="menu" title="Copier, exporter" aria-label="Copier, exporter">⋯</button>':'');   /* Fonctions (copie, CSV) : administrateur seulement (05.12.2026, Paulo, essai « Chef de projet » : « supprimer pour chef de projet et collaborateur ») */
     const teteP=tete(inis(nom)||'TÂ','Tâches'+(nom?' · '+nom:''),KLIB_T[kind],[pl(base.length,'tâche'),'projets en cours'].join(' · '),acts);
     if(!sl.length) return '<div class="sgsv">'+teteP+'<div class="sgsv-vide"><b>'+(ME.u?'Aucun collaborateur n’est lié à votre utilisateur.':'Choisissez votre nom d’utilisateur (en bas à gauche).')+'</b><br>Les tâches affichées ici sont celles dont un collaborateur est responsable.</div></div>';
     const chf='<div class="nx-kpis sgsv-kp">'+kpi('Urgentes',String(U.length),'',U.length?'ret':'')+kpi('En cours',String(P.length),'')+kpi('En retard',String(nR),nR?'délai dépassé':'aucune',nR?'ret':'')+kpi('Réglées',String(D.length),'')+kpi('Projets',String(nP),'avec une tâche en cours')+'</div>';
@@ -601,7 +601,7 @@ const TACHESG={
     else if(a==='imp'){ const kind=I.p.KIND||'pending', st=u.staff?DS.get('staff',u.staff):null, q=u.q||'';
       sgtabImprimer(kind==='done'?'tachesreg':'taches',I.R||[],null,{titre:'Tâches · '+KLIB_T[kind],lb:'Projets · Documents',type:'Tâches',sous:(st?staffName(st):'')+(q?' · « '+q+' »':''),
         meta:[['Tâches',KLIB_T[kind]],['Responsable',st?staffName(st):''],['Recherche',q?'« '+q+' »':'']]}); }
-    else if(a==='menu'){ const L=I.R||[], t=I.box.querySelector('table.sgtab-t'), cle=I.p.KIND==='done'?'tachesreg':'taches';
+    else if(a==='menu'){ if(!(typeof sgAdmin==='function'&&sgAdmin())) return; const L=I.R||[], t=I.box.querySelector('table.sgtab-t'), cle=I.p.KIND==='done'?'tachesreg':'taches';
       menuSous(tg,[{t:'Copier le tableau',dis:!t,fn:()=>ctCopy(sgCtxTexteTableau(t),'Tableau copié (à coller dans un tableur).')},{t:'Exporter le tableau dans un fichier CSV …',dis:!L.length,fn:()=>sgtabCsv(cle,L,null,'taches')}]); } },
   ctx(I,tg,e){ if(tg.dataset.a!=='open') return false; const t=DS.get('projecttask',tg.dataset.t); if(!t) return false; let permis=true; try{ permis=typeof sgProjetPermis!=='function'||sgProjetPermis(t.PROJECT_ID); }catch(_){ }
     sgMenuAt(e.clientX,e.clientY,[{t:'Ouvrir la tâche…',fn:()=>ptEditReduced(t)},...(permis?[{t:'Voir dans le projet',fn:()=>go('nx-pdom',t.PROJECT_ID+'|Tâches')}]:[]),{t:'Imprimer la tâche…',fn:()=>ptPrintTask(t)}]); return true; } };

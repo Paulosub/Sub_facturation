@@ -266,11 +266,13 @@ function sgfhOutilsRendre(){ const tl=document.getElementById('tools'), bar=docu
   const entete=cols=>typeof sgtabEntete==='function'?sgtabEntete(cols):'<tr>'+cols.map(c=>'<th>'+E(c.th||c.t)+'</th>').join('')+'</tr>';
   const bt=(a,t,o)=>'<button class="sgnf-b'+(o&&o.c?' '+o.c:'')+'" data-nfa="'+a+'"'+(o&&o.dis?' disabled':'')+(o&&o.ti?' title="'+E(o.ti)+'"':'')+'>'+(o&&o.i?nxSvg(o.i):'')+(t?'<span>'+t+'</span>':'')+'</button>';
   const sep='<span class="sgnf-sep"></span>';
+  /* Approuver / Refuser / Réinitialiser : administrateur seulement (05.12.2026, Paulo : « élément visible uniquement pour admin ») */
+  const statOk=()=>typeof sgAdmin==='function'&&sgAdmin();
   const barre=L=>{ const n=choisies().length, pres=typeof SGTAB!=='undefined';
     return '<div class="sgnf-bar">'+bt('prev','',{i:'prev',c:'ic',ti:'Mois précédent'})+bt('mois',E(MOISL[NF.m]+' '+NF.y)+' ▾',{c:'sgnf-per',ti:'Choisir le mois'})+bt('next','',{i:'next',c:'ic',ti:'Mois suivant'})
       +bt('auj','Ce mois',{ti:'Revenir au mois en cours'})+sep+bt('new','Nouvelle note',{i:'plus',ti:'Créer une nouvelle note de frais'})+bt('dup','Dupliquer ▾',{i:'dup',dis:!n})
       +bt('edit','Modifier',{i:'edit',dis:n!==1,ti:'Modifier la note de frais (double-clic)'})+bt('del','Supprimer',{i:'minus',dis:!n,c:'rg'})
-      +sep+bt('s3','Approuver',{dis:!n})+bt('s1','Refuser',{dis:!n})+bt('s0','Réinitialiser',{dis:!n})
+      +(statOk()?sep+bt('s3','Approuver',{dis:!n})+bt('s1','Refuser',{dis:!n})+bt('s0','Réinitialiser',{dis:!n}):'')
       +(pres?sep+bt('pres','Présentation ▾',{i:'list',ti:'Colonnes du tableau : Standard, présentations enregistrées, Personnalisé …'})+bt('imp','Imprimer',{i:'print',dis:!L.length,ti:'Notes de frais du mois (PDF)'}):'')
       +'<span class="sgnf-fin"></span><span class="sgnf-nb">'+(n?pl(n,'choisie')+' sur ':'')+pl(L.length,'note')+'</span>'+bt('fn','Fonctions ▾')+'</div>'; };
   const tableau=(L,cols)=>{ const T=nfTotals(L), n=cols.length, iM=cols.findIndex(c=>c.k==='montant');
@@ -291,7 +293,7 @@ function sgfhOutilsRendre(){ const tl=document.getElementById('tools'), bar=docu
     const pas1=k=>{ let m=NF.m+k, y=NF.y; if(m<0){ m=11; y--; } if(m>11){ m=0; y++; } aller(y,m); };
     const nouveau=()=>{ const t=new Date(); editCost(null,{staff:NF.staff,date:new Date(NF.y,NF.m,NF.y===t.getFullYear()&&NF.m===t.getMonth()?t.getDate():1)}); };
     const modifier=r=>{ r=r||(choisies().length===1?choisies()[0]:null); if(r) editCost(r,{staff:NF.staff}); };
-    const etat=async v=>{ const rs=choisies(); if(!rs.length){ toast('Choisissez des notes de frais (Cmd-clic, Maj-clic).',true); return; }
+    const etat=async v=>{ if(!statOk()) return; const rs=choisies(); if(!rs.length){ toast('Choisissez des notes de frais (Cmd-clic, Maj-clic).',true); return; }
       await DS.commit(rs.map(r=>({t:'projectcost',id:r.ID,val:{...r,PROJECTCOSTSTATECODE:v}}))); toast(pl(rs.length,'note')+' de frais : '+TSTATE[v]+'.'); };
     const dupliquer=async k=>{ const rs=choisies(); if(!rs.length) return; const ids=DS.newIds('projectcost',rs.length);
       await DS.commit(rs.map((r,i)=>{ const d=pcDate(r); d.setMonth(d.getMonth()+k); return {t:'projectcost',id:ids[i],val:{...r,ID:ids[i],DATEYEAR:d.getFullYear(),DATEMONTH:d.getMonth(),DATEDAY:d.getDate(),PROJECTCOSTSTATECODE:0,ISCHARGED:0,CHARGEDDATE:null,ISREFUNDED:0}}; }));
@@ -311,7 +313,7 @@ function sgfhOutilsRendre(){ const tl=document.getElementById('tools'), bar=docu
         NFR.staff=NF.staff; NFR.per='Mois'; NFR.y=NF.y; NFR.i=NF.m; go('frais-rapport'); }}]; };
     const ligne=r=>{ if(!U.sel.has(r.ID)){ U.sel.clear(); U.sel.add(r.ID); U.der=r.ID; dessinerZone(z); } const n=choisies().length; return [
       {t:'Modifier la note de frais …',dis:n!==1,fn:()=>modifier(r)},{t:'Dupliquer',fn:()=>dupliquer(0)},{t:'Dupliquer dans le mois suivant',fn:()=>dupliquer(1)},'-',
-      {t:'Approuver',fn:()=>etat(3)},{t:'Refuser',fn:()=>etat(1)},{t:'Réinitialiser',fn:()=>etat(0)},'-',
+      ...(statOk()?[{t:'Approuver',fn:()=>etat(3)},{t:'Refuser',fn:()=>etat(1)},{t:'Réinitialiser',fn:()=>etat(0)},'-']:[]),
       {t:'Marquer comme ristourné (remboursé)',fn:()=>DS.commit(choisies().filter(x=>x.ISREFUNDABLE).map(x=>({t:'projectcost',id:x.ID,val:{...x,ISREFUNDED:1}})))},'-',
       {t:'Supprimer …',danger:true,fn:supprimer}]; };
     const choisir=(id,ev)=>{ const L=lignes().map(r=>r.ID);

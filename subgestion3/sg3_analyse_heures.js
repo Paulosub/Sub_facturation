@@ -639,6 +639,8 @@ const pageCtlf=()=>deux('ctlf',()=>corpsCtlf(false));
    des heures dans analyse des heures d'affaires ») — comme les notes de frais : un clic choisit l'affaire, la tuile affiche le module dessous ; le double-clic sur
    une affaire ouvre toujours ses critères d'analyse */
 const KND={h:{v:VE,ch:'Heures',t:'Analyse des heures d’affaires',mods:['anah','ctlh']},f:{v:VF,ch:'Notes de frais',t:'Analyse des frais',mods:['ctlf','anaf']}};
+/* modules permis : le Contrôle des heures d'affaires est réservé à l'administrateur (05.12.2026, Paulo : « contrôle des heures uniquement visible pour admin ») */
+const modsDe=k=>k==='h'&&typeof sgAdmin==='function'&&!sgAdmin()?['anah']:KND[k].mods;
 /* liste des affaires tant qu'aucun module n'est ouvert (25.11.2026, Paulo : « affiche la liste des affaires, pas les frais, tant que je n'ai pas sélectionné
    critère ou contrôle ») : numéro, désignation, maître de l'ouvrage, statut, dernière saisie / note — les chiffres sont dans le bandeau et dans les modules ;
    un clic = page de l'affaire (ses chiffres et ses modules). Ancienne liste chiffrée : copie subgestion3/_backup_20261125_*_avant_liste_affaires_simple/. */
@@ -683,7 +685,7 @@ const pageEntree0=k=>{ const tl=k==='h', Pr=periode(), M=statsAff(Pr);
   /* heures : TOUTES les affaires « en cours » du périmètre, avec ou sans heures sur la période (26.11.2026, Paulo : « charge toutes les affaires ») ; dernière
      saisie et ordre d'après toutes les heures (t), les chiffres de l'affaire choisie restent ceux de la période (x) ; frais : affaires avec des notes sur la période */
   const Mt=tl?statsAff({a:null,b:null}):M;
-  const A=affaires(k).map(p=>({p,x:M.get(p.ID)||VIDE,t:Mt.get(p.ID)||VIDE})).filter(o=>tl||o.x.fn).sort((a,b)=>(tl?b.t.der-a.t.der:b.x.fder-a.x.fder)||cmpN(b.p.NUMBER||'',a.p.NUMBER||'')); CTX.aff=A; CTX.affK=k; const em=ST.amod&&KND[k].mods.includes(ST.amod)?ST.amod:null, col=false, G=col?statsCol(Pr,k,new Set(A.map(o=>String(o.p.ID)))):null; CTX.col=G; CTX.par=ST.par[k];
+  const A=affaires(k).map(p=>({p,x:M.get(p.ID)||VIDE,t:Mt.get(p.ID)||VIDE})).filter(o=>tl||o.x.fn).sort((a,b)=>(tl?b.t.der-a.t.der:b.x.fder-a.x.fder)||cmpN(b.p.NUMBER||'',a.p.NUMBER||'')); CTX.aff=A; CTX.affK=k; const em=ST.amod&&modsDe(k).includes(ST.amod)?ST.amod:null, col=false, G=col?statsCol(Pr,k,new Set(A.map(o=>String(o.p.ID)))):null; CTX.col=G; CTX.par=ST.par[k];
   const T=Object.assign({},VIDE); A.forEach(o=>{ for(const q in T) if(q!=='der'&&q!=='fder') T[q]+=o.x[q]||0; });
   /* module ouvert : le bandeau porte l'affaire choisie — numéro en grand, désignation en titre ; chiffres et tuiles de cette affaire (25.11.2026, Paulo : « afficher ici le nom de l'affaire avec le numéro ») */
   if(em) selEntree(A,k); const pE=em?Pj(ST.pid):null, xE=pE?(M.get(pE.ID)||VIDE):null, dE=xE?(tl?xE.der:xE.fder):0, moE=pE?mo(pE):'';
@@ -712,7 +714,7 @@ const pageEntree0=k=>{ const tl=k==='h', Pr=periode(), M=statsAff(Pr);
        d'analyse (26.11.2026, Paulo : « supprimer » sur « 6'423.5 h · 2026 », puis « supprimer les modules dans la page ») */
     +'<div class="sgah-t"><span>Modules</span><small>un clic affiche le module juste en dessous ; un second clic le referme</small></div><div class="sg-tiles sgah-tuiles">'
       /* critères d'analyse avant le contrôle (25.11.2026, Paulo : « déplacer, également pour les frais, les critères devant ») ; heures : tuiles remises le 05.12.2026 */
-      +(tl?tuileE('anah',Hh(U.h)+' h · '+Pr.lib)+tuileE('ctlh',U.ctl?num(U.ctl,0)+' inscription'+(U.ctl>1?'s':'')+' à contrôler · '+Pr.lib:'tout est contrôlé · '+Pr.lib)
+      +(tl?tuileE('anah',Hh(U.h)+' h · '+Pr.lib)+(modsDe('h').includes('ctlh')?tuileE('ctlh',U.ctl?num(U.ctl,0)+' inscription'+(U.ctl>1?'s':'')+' à contrôler · '+Pr.lib:'tout est contrôlé · '+Pr.lib):'')
         :tuileE('anaf',F0(U.f)+' CHF · '+Pr.lib)+tuileE('ctlf',U.fctl?num(U.fctl,0)+' note'+(U.fctl>1?'s':'')+' à contrôler · '+Pr.lib:'tout est contrôlé · '+Pr.lib))+'</div>'
     /* barre de la période et des affaires sous les tuiles (25.11.2026, Paulo : « déplacer sous les critères ») ; critères ouverts : plus bas, entre les listes de
        critères et « Afficher », Présentation · Fonctions · Documents · Rapports à sa droite (même jour, Paulo : « déplacer ») — dessinée par corpsAna */
@@ -782,7 +784,7 @@ const pageAff=k=>{ const tl=k==='h', p=Pj(ST.aff), Pr=periode(), x=statsAff(Pr).
     +'<div class="sg-tiles sgah-tuiles">'
       +(tl?tuile('anah',Hh(x.h)+' h · '+Pr.lib,p.ID)+tuile('ctlh',t.ctl?num(t.ctl,0)+' inscription'+(t.ctl>1?'s':'')+' à contrôler':'tout est contrôlé',p.ID)
           :tuile('anaf',F0(x.f)+' CHF · '+Pr.lib,p.ID)+tuile('ctlf',t.fctl?num(t.fctl,0)+' note'+(t.fctl>1?'s':'')+' à contrôler':'tout est contrôlé',p.ID))+'</div>'
-    +(ST.amod&&KND[k].mods.includes(ST.amod)?'<div class="sgah-emb" id="sgah-emb">'+CORPS[ST.amod](true)+'</div>':''); };
+    +(ST.amod&&modsDe(k).includes(ST.amod)?'<div class="sgah-emb" id="sgah-emb">'+CORPS[ST.amod](true)+'</div>':''); };
 const PAGES={centree:()=>pageEntreeC(),entree:()=>pageEntree('h'),fentree:()=>pageEntree('f'),affaire:()=>pageAff('h'),faffaire:()=>pageAff('f'),ctlh:pageCtlh,anah:()=>pageAna('h'),ctlf:pageCtlf,anaf:()=>pageAna('f')};
 
 /* ── gestes ── */
@@ -887,7 +889,7 @@ const FN={
 /* ── écrans ── */
 const TABLES=['timelog','projectcost','project','staff','staffrate','projectphase','projectsubphase','projectactivity','projectactivitygroup','projectcostcategory','projectcostcategorygroup','subproject','contact'];
 const vue=mod0=>({ render(m,arg){ css(); CUR.m=m; let mod=mod0;
-    if(mod0==='entree'||mod0==='fentree'){ const k=mod0==='fentree'?'f':'h', a=String(arg==null?'':arg).split('|'), p=a[0]!==''?Pj(a[0]):null; ST.amod=KND[k].mods.includes(a[1])?a[1]:null;
+    if(mod0==='entree'||mod0==='fentree'){ const k=mod0==='fentree'?'f':'h', a=String(arg==null?'':arg).split('|'), p=a[0]!==''?Pj(a[0]):null; ST.amod=modsDe(k).includes(a[1])?a[1]:null;
       /* plus de page propre à l'affaire (25.11.2026, Paulo : « afficher la liste lorsque les tuiles ne sont pas sélectionnées ; je sélectionne l'affaire, je clique
          sur la tuile, tu ouvres les critères sans la liste des affaires mais uniquement l'affaire sélectionnée ») : « ID » ou « ID|module » = cette affaire choisie
          dans la page d'entrée (reprise de session, « ‹ Analyse de l'affaire » des pages pleines) ; pageAff reste, plus appelée */

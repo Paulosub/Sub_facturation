@@ -1402,7 +1402,10 @@ const SG_VUE_DROIT={'aff-toutes':()=>sgDroit('projets_voir','tous'),'aff-gestion
   'nx-renta':()=>sgDroit('finances','projets'),'nx-profils':()=>sgAdmin()};
 /* Heures ▸ Analyse des heures et ses quatre modules (15.11.2026, sg3_analyse_heures.js) : droits du Controlling (aff-controlling) — jamais le profil collaborateur ;
    heures (ou notes de frais) « de ses projets » au moins ; le périmètre des affaires est appliqué dans le bloc */
-['nx-ah','nx-ah-ctlh','nx-ah-anah','nx-ahc'].forEach(v=>{ SG_VUE_DROIT[v]=()=>SG_ACC.profil!=='collab'&&sgDroit('heures','projets'); });
+['nx-ah','nx-ah-anah','nx-ahc'].forEach(v=>{ SG_VUE_DROIT[v]=()=>SG_ACC.profil!=='collab'&&sgDroit('heures','projets'); });
+/* Contrôle des heures d'affaires : administrateur seulement (05.12.2026, Paulo : « contrôle des heures uniquement visible pour admin ») — page pleine ici,
+   tuile et module de la page Analyse des heures d'affaires dans sg3_analyse_heures.js (modsDe) ; le chef de projet garde les Critères d'analyse */
+SG_VUE_DROIT['nx-ah-ctlh']=()=>sgAdmin();
 /* Analyse des frais et ses deux modules : administrateur seulement (05.12.2026, Paulo : « uniquement visible pour admin » ; avant : chef de projet compris) —
    sgVueOk répond déjà vrai pour l'administrateur (et le concepteur) avant de lire cette règle */
 ['nx-af','nx-ah-ctlf','nx-ah-anaf'].forEach(v=>{ SG_VUE_DROIT[v]=()=>sgAdmin(); });

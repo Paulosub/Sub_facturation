@@ -765,8 +765,8 @@ Object.assign(MK,{PROPS,ajouter(v){ const i=PROPS.findIndex(x=>x.n===v.n); if(i>
       if(kp&&gr&&gr.children.length>=2){ const g2=h('div','nx-grid sg-ck-haut'); g2.style.marginBottom='30px'; const c1=gr.children[0], c2=gr.children[1]; g2.append(c1,c2); kp.after(g2);
         const at=col.querySelector(':scope > #sg-at'); if(at) g2.after(at); } }   /* « À traiter aujourd'hui » juste dessous, avant la carte des projets (même jour, « déplacer ») */
     wrap.querySelectorAll('[data-go="nx-carte-v2"]').forEach(a=>a.onclick=e=>{ e.stopPropagation(); go('nx-carte-v2'); });
-    wrap.querySelectorAll('[data-ck]').forEach(a=>a.onclick=e=>{ e.stopPropagation(); ckOuv=a.dataset.ck==='afficher'; if(!ckOuv){ fin(); vueCk=null; } go('nx-home'); });
-    if(!ckOuv){ const c=wrap.querySelector('.sgcv-ck'); if(c){ c.style.cursor='pointer'; c.title='Afficher la carte des projets'; c.onclick=()=>{ ckOuv=true; go('nx-home'); }; } return; }
+    wrap.querySelectorAll('[data-ck]').forEach(a=>a.onclick=e=>{ e.stopPropagation(); ckOuv=a.dataset.ck==='afficher'; if(!ckOuv){ fin(); vueCk=null; } go(VIEW&&/^nx-ckp-/.test(VIEW.id)?VIEW.id:'nx-home'); });
+    if(!ckOuv){ const c=wrap.querySelector('.sgcv-ck'); if(c){ c.style.cursor='pointer'; c.title='Afficher la carte des projets'; c.onclick=()=>{ ckOuv=true; go(VIEW&&/^nx-ckp-/.test(VIEW.id)?VIEW.id:'nx-home'); }; }   /* reste sur la proposition du Cockpit (bloc 64) */ return; }
     const zone=wrap.querySelector('.sgcv-zone');
     const monter=garder=>{ fin(); zone.innerHTML=''; MK.prop=2; MK.sel=null; MK.cur=P2(zone); MK.cur.cockpit=true; MK.toutVoir=false; preparer(); MK.cur.maj(); if(garder&&vueCk) MK.cur.poser(vueCk); };
     segs(wrap,(k,v)=>{ MK.F[2]=v; try{ sessionStorage.setItem('sgcv_f2',v); }catch(_){} wrap.querySelectorAll('.sgcv-seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); vueCk=null; MK.toutVoir=true; monter(false); });

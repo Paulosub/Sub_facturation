@@ -87,5 +87,5 @@
   /* reprise de l'essai après un rechargement de l'onglet */
   (async()=>{ const v=lire(); if(!v) return; for(let i=0;i<600&&!(typeof NX!=='undefined'&&NX.booted);i++) await new Promise(r=>setTimeout(r,100));
     try{ await sgAccPret(); }catch(_){} if(!reelAdmin()){ garder(null); return; } appliquer(v.p,v.sid,true); })();
-  window.SGESSAI={appliquer,quitter,etat:()=>({...ESS,reel:!!ESS.reel})};
+  window.SGESSAI={appliquer,quitter,etat:()=>({...ESS,reel:!!ESS.reel,reelProfil:ESS.reel?ESS.reel.profil:null})};   /* reelProfil : Proposition ▸ Cockpit · propositions ouvertes pendant l’essai (05.12.2026) */
 })();

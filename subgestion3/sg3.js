@@ -221,7 +221,19 @@ const SG_DOM=[
     {v:'nx-carte-v7',grp:'Carte · variantes',t:'7 Chronologie',ico:'carte',d:'L’histoire du bureau mois par mois : projets actifs, commencés, finis ; lecture animée et frise des heures.'},
     {v:'nx-carte-v8',grp:'Carte · variantes',t:'8 Relief · colonnes',ico:'carte',d:'Plan incliné : une colonne par projet (heures saisies, prévues, des 30 jours ou honoraires), couleur = avancement.'},
     {v:'nx-carte-v9',grp:'Carte · variantes',t:'9 Réseau · équipe et clients',ico:'carte',d:'Arcs du bureau vers les projets d’un collaborateur ; projets d’un même maître de l’ouvrage reliés.'},
-    {v:'nx-carte-v10',grp:'Carte · variantes',t:'10 Cartogramme · communes',ico:'carte',d:'Une case par commune, chiffres et finances par commune et par district.'}]},
+    {v:'nx-carte-v10',grp:'Carte · variantes',t:'10 Cartogramme · communes',ico:'carte',d:'Une case par commune, chiffres et finances par commune et par district.'},
+    /* propositions d’organisation du Cockpit (05.12.2026, Paulo : « enregistrer les propositions dans Proposition et garder la version actuelle ») :
+       écrans de sg3_cockpit_variantes.js (bloc 64) ; le Cockpit (nx-home) reste celui d’aujourd’hui */
+    {v:'nx-ckp-1',grp:'Cockpit · propositions',t:'1 Ma journée',ico:'home',d:'Bandeau personnel, une seule liste « À faire » classée par priorité, mes projets à côté.'},
+    {v:'nx-ckp-2',grp:'Cockpit · propositions',t:'2 Semaine en frise',ico:'home',d:'Le temps d’abord : la semaine et le mois en cases, les jours sans heures se voient d’un coup d’œil.'},
+    {v:'nx-ckp-3',grp:'Cockpit · propositions',t:'3 Trois colonnes',ico:'home',d:'Heures, projets et tâches côte à côte : un grand chiffre puis la liste ; le bureau à part pour l’administrateur.'},
+    {v:'nx-ckp-4',grp:'Cockpit · propositions',t:'4 Fil des priorités',ico:'home',d:'Une seule colonne à lire de haut en bas : en retard, cette semaine, à suivre, mes projets.'},
+    {v:'nx-ckp-5',grp:'Cockpit · propositions',t:'5 Tuiles',ico:'home',d:'Grandes tuiles à lire d’un regard : un chiffre par sujet, toute la tuile ouvre son écran.'},
+    {v:'nx-ckp-6',grp:'Cockpit · propositions',t:'6 Échéancier',ico:'home',d:'Six semaines sur une frise : un jour par colonne, heures et échéances posées à leur date, liste numérotée dessous.'},
+    {v:'nx-ckp-7',grp:'Cockpit · propositions',t:'7 Onglets',ico:'home',d:'Une colonne fixe pour moi, mon temps et mes actions ; à droite des onglets, un seul sujet à la fois.'},
+    {v:'nx-ckp-8',grp:'Cockpit · propositions',t:'8 Tout sur un écran',ico:'home',d:'Grille dense de blocs de tailles différentes, lisible sans défiler.'},
+    {v:'nx-ckp-9',grp:'Cockpit · propositions',t:'9 Par projet',ico:'home',d:'Tout rangé par projet : une fiche par projet avec ses tâches, alertes et refus ; le hors-projet à part.'},
+    {v:'nx-ckp-10',grp:'Cockpit · propositions',t:'10 Le point du jour',ico:'home',d:'Un court texte fait le point, puis une liste de contrôle numérotée des actions à faire.'}]},
   /* chapitre « Archives » (24.10.2026, demande de Paulo : « créer un menu archive, laisse-le vide pour le moment ») ; vide:1 = affiché à
      l'administrateur même sans module (sgSide) */
   {k:'archives',t:'Archives',ico:'archive',nav:0,vide:1,d:'Anciens modules et registres gardés pour consultation.',items:[

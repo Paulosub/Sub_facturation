@@ -719,6 +719,13 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   heure, heures, délais numérotés ; liste des échéances), 7 Onglets (colonne fixe à gauche : moi, mon temps, actions ; onglets À faire · Mes projets · Mes heures ·
   Équipe / Bureau), 8 Tout sur un écran (grille dense de blocs de tailles différentes, sans défilement à 1440 × 900), 9 Par projet (une fiche par projet avec ses
   tâches, alertes, refus ; bande « Hors projet »), 10 Le point du jour (paragraphe rédigé + liste de contrôle numérotée). `construire_page.py` lit variante_1..10.js.
+  **Enregistrées dans l'app, Cockpit actuel gardé (même jour, Paulo : « enregistrer les propositions dans Proposition et garder la version actuelle »)** : bloc 64
+  `subgestion3/sg3_cockpit_variantes.js` (concaténé en dernier par `construire.py`, copié de la maquette : harnais sans l'enveloppe de nx-home + variante_1..10.js
+  — à refaire de la même façon si la maquette change) ; écrans `nx-ckp-1` à `nx-ckp-10` = Proposition ▸ sous-menu « Cockpit · propositions » (`SG_DOM` de sg3.js) :
+  chacun dessine le Cockpit (`VIEWS['nx-home'].render`) puis le remplace par la proposition, barre « Cockpit actuel · 1 … 10 » en tête ; `nx-home` inchangé.
+  Concepteur seulement ; pendant l'essai d'un profil par le Concepteur, ces écrans restent ouverts (`sgEssaiConcepteur`, `SGESSAI.etat().reelProfil` de
+  sg3_essai.js) pour voir chaque proposition comme un collaborateur ou un chef de projet, mais Proposition n'est jamais dans le menu d'un autre profil
+  (`sgMenuVu`). La carte des projets du Cockpit reste sur la proposition quand on l'affiche ou la masque (sg3_carte_variantes.js). Débogage `window.SGCKP`.
   **« Accueil » renommé « Cockpit » (22.10.2026)** : entrée du menu (`SG_DOM` k « accueil », vue `nx-home`), infobulle du logo, lien « Cockpit ▸ À traiter ».
   ⚠ Facturation a aussi un module « Cockpit » (`fx-cockpit`, tableau de bord des honoraires) : deux entrées du même nom.
   **Affaires ▸ vue d'ensemble (22.10.2026)** = `VIEWS['dom-affaires']`, même présentation que la vue d'ensemble Projets (`.sg-pv`) : en-tête et total en

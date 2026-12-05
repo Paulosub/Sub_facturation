@@ -1415,9 +1415,12 @@ const SG_FX_PROJET=['fx-contrats','fx-calchono','fx-factures','fx-saisie'];
    Suivi & écarts (aff-gestion, aff-controlling), dont d'autres écrans se servent (« Modifier le projet … », menu d'un projet) : retirés du menu seulement */
 const SG_ARCH_GARDE=['aff-gestion','aff-controlling'];
 /* menu, vues d'ensemble, ⌘K (nxCan) : chapitres Administration, Bibliothèque et Archives réservés à l'administrateur (05.12.2026) */
-function sgMenuVu(v){ if(!v||sgAdmin()) return true; if(v==='dom-administration'||v==='dom-biblio'||v==='dom-archives') return false;
+function sgMenuVu(v){ if(v&&!sgConcepteur()&&(v==='dom-proposition'||nxDomVue(v)==='proposition')) return false;   /* Proposition jamais dans le menu d’un autre profil, même en essai */
+  if(!v||sgAdmin()) return true; if(v==='dom-administration'||v==='dom-biblio'||v==='dom-archives') return false;
   return !['administration','biblio','archives'].some(k=>((SG_D[k]||{}).items||[]).some(it=>it.v===v)); }
-function sgVueOk(v){ if(!sgConcepteur()&&(v==='dom-proposition'||(v&&nxDomVue(v)==='proposition'))) return false;   /* Proposition : compte Concepteur seulement */
+/* essai d’un profil par le Concepteur : les propositions du Cockpit (nx-ckp-<n>, bloc 64) restent ouvertes pour les voir avec ce profil (05.12.2026) */
+const sgEssaiConcepteur=()=>{ try{ const e=typeof SGESSAI!=='undefined'&&SGESSAI.etat(); return !!(e&&e.on&&e.reelProfil==='concepteur'); }catch(_){ return false; } };
+function sgVueOk(v){ if(!sgConcepteur()&&(v==='dom-proposition'||(v&&nxDomVue(v)==='proposition'))&&!(/^nx-ckp-\d+$/.test(v||'')&&sgEssaiConcepteur())) return false;   /* Proposition : compte Concepteur seulement */
   if(!v||sgAdmin()) return true;
   /* Administration masquée au collaborateur (04.12.2026, Paulo : « supprimer administration pour collaborateur »), puis aussi au chef de projet, avec la
      Bibliothèque (05.12.2026, Paulo : « afficher uniquement pour admin ») : tout le chapitre, y compris ses sous-menus venus d'autres chapitres (Équipe ▸

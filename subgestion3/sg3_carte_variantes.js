@@ -767,7 +767,10 @@ Object.assign(MK,{PROPS,ajouter(v){ const i=PROPS.findIndex(x=>x.n===v.n); if(i>
         /* « Mes tâches à exécuter » remontée juste sous les chiffres, au-dessus de « À traiter » (06.12.2026, Paulo : « remonter mes tâches à exécuter ») ;
            les deux cartes sur toute la largeur */
         const g3=h('div','nx-grid sg-ck-taches'); g3.style.marginBottom='30px'; g3.append(c2); kp.after(g3);
-        [c1,c2].forEach(c=>{ c.classList.remove('c5','c7'); c.classList.add('c12'); }); } }   /* ordre : chiffres, « À traiter aujourd'hui », mes projets et mes tâches, puis la carte (06.12.2026, Paulo : « déplacer plus bas avant la carte des projets ») */
+        [c1,c2].forEach(c=>{ c.classList.remove('c5','c7'); c.classList.add('c12'); });
+        /* « Jours sans heures saisies » à droite de « Mes tâches à exécuter », retiré de « À traiter » (06.12.2026, Paulo : « ajouter ici à côté de mes tâches ») :
+           sgAtMaj / sgHmMaj de sg3_plus.js ; sans jour manquant, les tâches reprennent toute la largeur */
+        if(typeof sgAtMaj==='function'){ const hm=document.createElement('div'); hm.id='sg-hm'; g3.append(hm); sgAtMaj(SG_AT); } } }   /* ordre : chiffres, « À traiter aujourd'hui », mes projets et mes tâches, puis la carte (06.12.2026, Paulo : « déplacer plus bas avant la carte des projets ») */
     wrap.querySelectorAll('[data-go="nx-carte-v2"]').forEach(a=>a.onclick=e=>{ e.stopPropagation(); go('nx-carte-v2'); });
     wrap.querySelectorAll('[data-ck]').forEach(a=>a.onclick=e=>{ e.stopPropagation(); ckOuv=a.dataset.ck==='afficher'; if(!ckOuv){ fin(); vueCk=null; } go(VIEW&&/^nx-ckp-/.test(VIEW.id)?VIEW.id:'nx-home'); });
     if(!ckOuv){ const c=wrap.querySelector('.sgcv-ck'); if(c){ c.style.cursor='pointer'; c.title='Afficher la carte des projets'; c.onclick=()=>{ ckOuv=true; go(VIEW&&/^nx-ckp-/.test(VIEW.id)?VIEW.id:'nx-home'); }; }   /* reste sur la proposition du Cockpit (bloc 64) */ return; }

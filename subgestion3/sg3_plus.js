@@ -75,7 +75,7 @@ function sgSauvAff(enCours){ const f=document.querySelector('#nx-who .who span')
   const w=document.getElementById('nx-who'); if(w) w.classList.toggle('sg-echec',ko);
   /* passage en échec ou retour à la normale : « À traiter » (pastille du menu, carte de l'accueil) mis à jour tout de suite */
   if(!enCours&&ko!==!!SAUV.ko){ SAUV.ko=ko;
-    if(NX.booted) sgATraiter().then(A=>{ const at=document.getElementById('sg-at'); if(at) at.innerHTML=sgATraiterHtml(A); }).catch(()=>{}); } }
+    if(NX.booted) sgATraiter().then(A=>sgAtMaj(A)).catch(()=>{}); } }
 async function sgChoisirDossier(){ if(!window.showDirectoryPicker){ sgAlert('Le choix d’un dossier demande Google Chrome (ou Edge, Brave, Arc).'); return; }
   try{ const hd=await showDirectoryPicker({id:'sg-sauvegarde',mode:'readwrite'}); await SGDB.put('reglages',hd,'dossierSauvegarde'); toast('Dossier de sauvegarde : '+hd.name+'.'); await sgSauver(true); if(VIEW&&VIEW.id==='nx-data') go('nx-data'); }
   catch(e){ if(e&&e.name!=='AbortError') toast('✗ '+(e.message||e),true); } }
@@ -933,15 +933,25 @@ async function sgATraiter(){ const G=[], td=today(), me=nxMe(), now=new Date();
   if(sgFinVerrou()) for(let i=G.length-1;i>=0;i--) if(/^(fe|cs|re)$/.test(G[i].k)) G.splice(i,1);
   SG_AT={n:G.reduce((s,g)=>s+(/^(fe|cs|tr|hm|va|vr)$/.test(g.k)?g.items.length:1),0),groupes:G}; sgSide(); return SG_AT; }
 const sgSide0=sgSide; sgSide=function(){ sgSide0(); const a=document.querySelector('#nx-nav [data-go="nx-home"] .lb'); if(a&&SG_AT.n) a.insertAdjacentHTML('beforeend',' <i class="sg-badge">'+SG_AT.n+'</i>'); };
-function sgATraiterHtml(A){ if(!A.groupes.length) return nxCard('c12','À traiter aujourd’hui','<div class="nx-empty">Rien d’urgent : factures, contrats, heures, tâches, rentabilité et sauvegarde sont à jour.</div>');
-  return nxCard('c12','À traiter aujourd’hui','<div class="b flush sg-at">'+A.groupes.map(g=>'<div class="sg-at-g"><div class="sg-at-t" data-go="'+g.go+'">'+nxSvg(g.ico)+'<b>'+nxE(g.t)+'</b><span class="nx-tag '+(g.k==='fe'||g.k==='re'||g.k==='sv'?'urg':'s3')+'">'+(g.n||g.items.length)+'</span></div>'
+/* « Jours sans heures saisies » sort de « À traiter » : carte à part à côté de « Mes tâches à exécuter » (06.12.2026, Paulo : « ajouter ici à côté de mes tâches ») —
+   sgJoursSansHtml / sgHmMaj, posée par sg3_carte_variantes.js (#sg-hm) ; « À traiter » ne garde que les autres groupes et disparaît s'il n'en reste aucun */
+const sgAtGroupeHtml=g=>'<div class="sg-at-g"><div class="sg-at-t" data-go="'+g.go+'">'+nxSvg(g.ico)+'<b>'+nxE(g.t)+'</b><span class="nx-tag '+(g.k==='fe'||g.k==='re'||g.k==='sv'?'urg':'s3')+'">'+(g.n||g.items.length)+'</span></div>'
     +g.items.slice(0,g.max||4).map(x=>'<div class="nx-row" '+(x.go?'data-go="'+x.go+'" data-arg="'+nxE(x.arg||'')+'"':x.ref?'data-ref="'+x.ref+'"':x.fn?'data-fn="'+x.fn+'"':'data-go="'+g.go+'"')+'><div class="t"><b>'+nxE(x.t)+'</b><span>'+nxE(x.s||'')+'</span></div></div>').join('')
-    +(g.items.length>(g.max||4)?'<div class="nx-row" data-go="'+g.go+'"><div class="t"><span>… et '+(g.items.length-(g.max||4))+' autre(s)</span></div></div>':'')+'</div>').join('')+'</div>','<span class="n">'+A.n+'</span>'); }
+    +(g.items.length>(g.max||4)?'<div class="nx-row" data-go="'+g.go+'"><div class="t"><span>… et '+(g.items.length-(g.max||4))+' autre(s)</span></div></div>':'')+'</div>';
+function sgJoursSansHtml(A){ const g=((A&&A.groupes)||[]).find(x=>x.k==='hm'); if(!g) return '';
+  return nxCard('c5','Jours sans heures saisies','<div class="b flush sg-at sg-hm">'+g.items.slice(0,g.max||10).map(x=>'<div class="nx-row" data-go="'+(x.go||g.go)+'" data-arg="'+nxE(x.arg||'')+'"><div class="t"><b>'+nxE(x.t)+'</b><span>'+nxE(x.s||'')+'</span></div></div>').join('')
+    +(g.items.length>(g.max||10)?'<div class="nx-row" data-go="'+g.go+'"><div class="t"><span>… et '+(g.items.length-(g.max||10))+' autre(s)</span></div></div>':'')+'</div>','<span class="n">'+g.items.length+'</span><span class="a" data-go="h-saisie">Ma feuille d’heures</span>'); }
+function sgHmMaj(A){ const el=document.getElementById('sg-hm'); if(!el) return; el.style.display='contents'; el.innerHTML=sgJoursSansHtml(A); const g=el.parentElement, t=g&&[...g.children].find(c=>c!==el);
+  if(t){ t.classList.remove('c5','c7','c12'); t.classList.add(el.firstElementChild?'c7':'c12'); } }
+function sgATraiterHtml(A){ const avecHm=!!document.getElementById('sg-hm'), G=avecHm?A.groupes.filter(g=>g.k!=='hm'):A.groupes, hm=A.groupes.find(g=>g.k==='hm'), n=A.n-(avecHm&&hm?hm.items.length:0);
+  if(!G.length) return avecHm&&A.groupes.length?'':nxCard('c12','À traiter aujourd’hui','<div class="nx-empty">Rien d’urgent : factures, contrats, heures, tâches, rentabilité et sauvegarde sont à jour.</div>');
+  return nxCard('c12','À traiter aujourd’hui','<div class="b flush sg-at">'+G.map(sgAtGroupeHtml).join('')+'</div>','<span class="n">'+n+'</span>'); }
+function sgAtMaj(A){ const at=document.getElementById('sg-at'); if(at&&at.isConnected){ at.innerHTML=sgATraiterHtml(A); at.style.display=at.innerHTML?'':'none'; } sgHmMaj(A); }
 { const r0=VIEWS['nx-home'].render; VIEWS['nx-home'].render=function(m){ r0.call(this,m); const pg=m.querySelector('.nx-page'), right=pg&&pg.querySelector('.sg-split>div:last-child'); if(!right) return;
     const at=h('div',{id:'sg-at',class:'nx-grid',style:{marginBottom:'30px'},html:SG_AT.groupes.length?sgATraiterHtml(SG_AT):'<div class="nx-card c12"><h4>À traiter aujourd’hui</h4><div class="nx-empty">Vérification…</div></div>'}); right.prepend(at);
     pg._fn.temps=()=>sgSaisieRapide({});
     const b=pg.querySelector('.acts [data-go="h-saisie"]'); if(b){ b.removeAttribute('data-go'); b.dataset.fn='temps'; b.insertAdjacentHTML('afterend','<button class="nx-btn" data-fn="chrono">'+nxSvg('clock')+'Démarrer le minuteur</button>'); pg._fn.chrono=el=>sgMinuteurMenu(el); }
-    sgATraiter().then(A=>{ if(at.isConnected) at.innerHTML=sgATraiterHtml(A); }).catch(e=>console.error(e)); }; }
+    sgATraiter().then(A=>{ if(at.isConnected) sgAtMaj(A); }).catch(e=>console.error(e)); }; }
 setInterval(()=>{ if(NX.booted) sgATraiter().catch(()=>{}); },10*60e3);
 
 /* ═══ 6. FICHIERS JOINTS ET PDF DANS L'APP ═══════════════════════════════════════════════════════════════════

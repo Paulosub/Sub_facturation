@@ -261,6 +261,12 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   **Archives aussi (même jour, essai « Chef de projet » : « supprimer pour chef de projet et collaborateur »)** : `dom-archives` et les écrans du chapitre
   refusés au chef de projet et au collaborateur, sauf `SG_ARCH_GARDE` (Registre `aff-gestion`, Suivi & écarts `aff-controlling` : d'autres écrans les
   ouvrent) — ces deux-là seulement retirés du menu (`sgMenuVu`) et gardent leurs droits propres.
+  **Bibliothèque et Archives réservées au Concepteur (09.12.2026, Paulo, essai « Administrateur » : « dans administrateur supprimer Bibliothèque et
+  archives »)** : l'administrateur ne les voit plus non plus — menu (le chapitre Archives `vide:1` n'est montré que si `nxCan('dom-archives')`, `sgSide` de
+  `sg3.js`), vues d'ensemble, ⌘K et `go` (`sgBiblioArchives` dans `sgMenuVu` et `sgVueOk`) ; liens « Ancienne version » des pages Offres / Contrats / Factures
+  du projet masqués d'eux-mêmes (`vueOk`) ; `SG_ARCH_GARDE` (Registre, Suivi & écarts) reste ouvert par les autres écrans. ⚠ Hors des aperçus de Claude,
+  l'app s'ouvre en administrateur (double-clic, NAS sans mot de passe) : Bibliothèque et Archives n'y apparaissent plus ; sur le NAS avec mot de passe,
+  donner le profil Concepteur au compte de Paulo (Réglages ▸ Profils et accès) pour les retrouver.
   **Bibliothèque « Aucun accès » (03.12.2026, Paulo : « ajouter l'option non accessible pour la bibliothèque pour chef de projet et collaborateur »)** :
   niveaux du droit `bibliotheque` = aucune | lecture | ecriture (`SG_DROITS` de `sg3_plus.js` et de `serveur_deltasub.py`, identiques ; défaut inchangé :
   lecture) ; « Aucun accès » → tout le chapitre Bibliothèque (domaine `biblio`, Documents Substances compris) masqué du menu, de ⌘K et refusé par `go`

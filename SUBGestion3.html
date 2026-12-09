@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>SUBGestion — Substances Architectes</title>
-<!-- SUBGestion 3 — générée le 06.12.2026 10:13 par subgestion3/construire.py : moteur DeltaSub.html + app Facturation.html (cadre)
+<!-- SUBGestion 3 — générée le 09.12.2026 18:18 par subgestion3/construire.py : moteur DeltaSub.html + app Facturation.html (cadre)
      + subgestion3/sg3.css et sg3.js (charte Substances). NE PAS MODIFIER À LA MAIN : modifier les sources puis reconstruire. -->
 <script>try{var v=JSON.parse(localStorage.getItem('sg3_visuel'));if(/^(papier|brume|signaletique|nocturne|mac)$/.test(v))document.documentElement.setAttribute('data-visuel',v)}catch(e){}</script><style id="sg3-css">
 /* ══ SUBGestion 3 — charte graphique Substances Architectes ═══════════════════════════════════════
@@ -26683,7 +26683,7 @@ function sgSide(){ const nav=document.getElementById('nx-nav'); if(!nav) return;
     if(d.menu===0) return;   // chapitre retiré du menu de gauche (reste joignable autrement)
     if(d.k==='accueil'){ s+='<div class="nx-g'+(c.d===d?' cur':'')+'"><div class="nx-gt'+(c.id==='nx-home'?' on':'')+'" data-go="nx-home" title="Cockpit">'+nxSvg(d.ico)+'<span class="lb">Cockpit</span></div></div>'; return; }
     const its=d.items.filter(it=>!it.hide&&nxCan(it.v)), isOpen=open[d.k]!=null?open[d.k]:c.d===d;
-    if(!its.length&&!(d.vide&&typeof sgAdmin==='function'&&sgAdmin())) return;   // domaine sans module permis pour ce profil (chapitre vide:1 : administrateur)
+    if(!its.length&&!(d.vide&&typeof sgAdmin==='function'&&sgAdmin()&&nxCan('dom-'+d.k))) return;   // domaine sans module permis pour ce profil (chapitre vide:1 : administrateur)
     s+='<div class="nx-g'+(isOpen?' open':'')+(c.d===d?' cur':'')+'"><div class="nx-gt'+(c.id==='dom-'+d.k?' on':'')+'" data-tg="'+d.k+'" title="'+nxE(d.t)+'">'+nxSvg(d.ico)+'<span class="lb">'+nxE(d.t)+(d.prov?'<i class="sg-prov" title="Chapitre provisoire">prov.</i>':'')+'</span>'+nxSvg('fwd','ch')+'</div><div class="nx-gi">'
       +((c.m&&c.m.d===d&&(c.m.fiche||(c.m.it&&c.m.it.hide&&!c.m.it.parent)))?'<div class="nx-it on fiche">'+nxE(VIEW.nxTitle||c.m.t)+'</div>':'')   // fiche ouverte juste sous le titre du chapitre (19.10.2026)
       +sgSideItems(d,its,c)+'</div></div>'; });
@@ -28642,13 +28642,19 @@ const SG_FX_PROJET=['fx-contrats','fx-calchono','fx-factures','fx-saisie'];
 /* Archives : administrateur seulement aussi (même jour, Paulo, essai « Chef de projet » : « supprimer pour chef de projet et collaborateur ») — sauf Registre et
    Suivi & écarts (aff-gestion, aff-controlling), dont d'autres écrans se servent (« Modifier le projet … », menu d'un projet) : retirés du menu seulement */
 const SG_ARCH_GARDE=['aff-gestion','aff-controlling'];
-/* menu, vues d'ensemble, ⌘K (nxCan) : chapitres Administration, Bibliothèque et Archives réservés à l'administrateur (05.12.2026) */
+/* menu, vues d'ensemble, ⌘K (nxCan) : chapitres Administration, Bibliothèque et Archives réservés à l'administrateur (05.12.2026) ; puis Bibliothèque et Archives
+   réservées au Concepteur (09.12.2026, Paulo, essai « Administrateur » : « dans administrateur supprimer Bibliothèque et archives ») — sgBiblioArchives */
+const sgBiblioArchives=v=>v==='dom-biblio'||v==='dom-archives'||['biblio','archives'].some(k=>((SG_D[k]||{}).items||[]).some(it=>it.v===v));
 function sgMenuVu(v){ if(v&&!sgConcepteur()&&(v==='dom-proposition'||nxDomVue(v)==='proposition')) return false;   /* Proposition jamais dans le menu d’un autre profil, même en essai */
-  if(!v||sgAdmin()) return true; if(v==='dom-administration'||v==='dom-biblio'||v==='dom-archives') return false;
+  if(!v||sgConcepteur()) return true; if(sgAdmin()) return !sgBiblioArchives(v);
+  if(v==='dom-administration'||v==='dom-biblio'||v==='dom-archives') return false;
   return !['administration','biblio','archives'].some(k=>((SG_D[k]||{}).items||[]).some(it=>it.v===v)); }
 /* essai d’un profil par le Concepteur : les propositions du Cockpit (nx-ckp-<n>, bloc 64) restent ouvertes pour les voir avec ce profil (05.12.2026) */
 const sgEssaiConcepteur=()=>{ try{ const e=typeof SGESSAI!=='undefined'&&SGESSAI.etat(); return !!(e&&e.on&&e.reelProfil==='concepteur'); }catch(_){ return false; } };
 function sgVueOk(v){ if(!sgConcepteur()&&(v==='dom-proposition'||(v&&nxDomVue(v)==='proposition'))&&!(/^nx-ckp-\d+$/.test(v||'')&&sgEssaiConcepteur())) return false;   /* Proposition : compte Concepteur seulement */
+  /* Bibliothèque et Archives : Concepteur seulement (09.12.2026) — l'administrateur n'y a plus accès, ni par le menu ni par go ; sauf Registre et Suivi & écarts
+     (SG_ARCH_GARDE), dont d'autres écrans se servent : retirés du menu seulement (sgMenuVu) */
+  if(v&&sgAdmin()&&!sgConcepteur()&&sgBiblioArchives(v)&&!SG_ARCH_GARDE.includes(v)&&nxDomVue(v)!=='proposition') return false;
   if(!v||sgAdmin()) return true;
   /* Administration masquée au collaborateur (04.12.2026, Paulo : « supprimer administration pour collaborateur »), puis aussi au chef de projet, avec la
      Bibliothèque (05.12.2026, Paulo : « afficher uniquement pour admin ») : tout le chapitre, y compris ses sous-menus venus d'autres chapitres (Équipe ▸

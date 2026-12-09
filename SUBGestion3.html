@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>SUBGestion — Substances Architectes</title>
-<!-- SUBGestion 3 — générée le 09.12.2026 18:18 par subgestion3/construire.py : moteur DeltaSub.html + app Facturation.html (cadre)
+<!-- SUBGestion 3 — générée le 09.12.2026 18:42 par subgestion3/construire.py : moteur DeltaSub.html + app Facturation.html (cadre)
      + subgestion3/sg3.css et sg3.js (charte Substances). NE PAS MODIFIER À LA MAIN : modifier les sources puis reconstruire. -->
 <script>try{var v=JSON.parse(localStorage.getItem('sg3_visuel'));if(/^(papier|brume|signaletique|nocturne|mac)$/.test(v))document.documentElement.setAttribute('data-visuel',v)}catch(e){}</script><style id="sg3-css">
 /* ══ SUBGestion 3 — charte graphique Substances Architectes ═══════════════════════════════════════
@@ -30782,13 +30782,20 @@ function sgEditAffaire(p){ const E=nxE, isNew=!p;
   /* en-tête : numéro et désignation en direct */
   corps.querySelector('[data-k="NUMBER"]').addEventListener('input',e=>{ corps.querySelector('[data-tete="n"]').textContent=e.target.value||'Nouvelle affaire'; e.target.classList.remove('err'); });
   corps.querySelector('[data-k="TITLE"]').addEventListener('input',e=>{ corps.querySelector('[data-tete="t"]').textContent=e.target.value; });
-  const D=dialog({title:isNew?'Nouvelle affaire':'Éditer l’affaire',width:'min(980px,95vw)',body:corps,buttons:[{t:'Annuler'},{t:isNew?'Créer l’affaire':'Enregistrer',pri:true,fn:async bd=>{
+  let sgEaEnCours=false; if(isNew&&typeof sgPlanCfcBesoin==='function') DS.need(sgPlanCfcBesoin()).catch(()=>{});   /* plan CFC standard chargé dès l'ouverture */
+  const D=dialog({title:isNew?'Nouvelle affaire':'Éditer l’affaire',width:'min(980px,95vw)',body:corps,buttons:[{t:'Annuler'},{t:isNew?'Créer l’affaire':'Enregistrer',pri:true,fn:async bd=>{ if(sgEaEnCours) return false;
     readK(bd,v,['PROJECTSTATECODE']); Object.assign(v,adr);
     const num=bd.querySelector('[data-k="NUMBER"]');
     if(!v.NUMBER){ toast('Le numéro d’affaire est obligatoire.',true); num.classList.add('err'); num.scrollIntoView({block:'center'}); num.focus(); return false; }
     if(DS.all('project').some(x=>x.NUMBER===v.NUMBER&&x.ID!==v.ID)){ toast('Ce numéro d’affaire existe déjà.',true); num.classList.add('err'); num.scrollIntoView({block:'center'}); num.focus(); return false; }
+    /* un seul enregistrement à la fois : bouton grisé jusqu'à la fin (second clic, double-clic : relecture du 09.12.2026) */
+    sgEaEnCours=true; const bOk=bd.nextElementSibling&&bd.nextElementSibling.querySelector('.btn.pri'); if(bOk) bOk.disabled=true;
+    try{
     if(v.ID==null) v.ID=DS.newIds('project')[0];
     const ops=[{t:'project',id:v.ID,val:v}], old=new Set(DS.by('project_projectkind','PROJECT_ID',v.ID).map(l=>l.PROJECTKINDS_ID));
+    /* nouvelle affaire : plan CFC standard copié dans le même enregistrement, comme l'ancien logiciel (09.12.2026, bloc 65 sg3_plan_cfc.js) */
+    if(isNew&&typeof sgPlanCfcOps==='function'&&sgPlanCfcPeut({ID:v.ID,NUMBER:v.NUMBER})){ try{ const T=sgPlanCfcBesoin(); if(T.some(t=>!DS.loaded.has(t))) toast('Chargement du plan CFC…'); await DS.need(T); if(sgPlanCfcManque(v.ID)) ops.push(...sgPlanCfcOps(v.ID)); }catch(e){ console.warn('Plan CFC',e); } }
+    if(!bd.isConnected) return false;   /* fenêtre fermée (Annuler, Échap) pendant le chargement : rien n'est écrit */
     kinds.forEach(k=>{ if(!old.has(k)) ops.push({t:'project_projectkind',id:k+'-'+v.ID,val:{PROJECT_ID:v.ID,PROJECTKINDS_ID:k}}); });
     old.forEach(k=>{ if(!kinds.has(k)) ops.push({t:'project_projectkind',id:k+'-'+v.ID,val:null}); });
     let so=DS.by('projectmember','PROJECT_ID',v.ID).reduce((a,x)=>Math.max(a,+x.SORTORDER||0),0);   /* nouveaux intervenants : à la suite */
@@ -30802,7 +30809,8 @@ function sgEditAffaire(p){ const E=nxE, isNew=!p;
     if(ajouts.length){ const ids=DS.newIds('projectmember',ajouts.length), soc=(DS.all('staff').find(s=>s.COMPANYCONTACT_ID!=null)||{}).COMPANYCONTACT_ID??null;
       ajouts.forEach((c,i)=>ops.push({t:'projectmember',id:ids[i],val:{ID:ids[i],PROJECTDIVISION:null,PROJECTROLE:null,TEAMROLECODE:12,PROJECT_ID:v.ID,CONTACT_ID:c.s.COMPANYCONTACT_ID??soc,BKP:null,NOTE:null,ISHIDDEN:0,RESPCONTACT_ID:c.s.PERSON_ID,SORTORDER:++so}})); }
     retraits.forEach(c=>MBR.filter(x=>+x.TEAMROLECODE===12&&estDe(x,c.s)).forEach(x=>ops.push({t:'projectmember',id:x.ID,val:null})));
-    await DS.commit(ops); AF.g.sel=String(v.ID); toast('Affaire enregistrée.'); }}]});
+    await DS.commit(ops); AF.g.sel=String(v.ID); toast('Affaire enregistrée.');
+    } finally{ sgEaEnCours=false; if(bOk&&bOk.isConnected) bOk.disabled=false; } }}]});
   /* sommaire : rubrique visible surlignée */
   const bd=D.bd; liens=[...corps.querySelectorAll('[data-go-sec]')];
   bd.addEventListener('scroll',()=>{ if(Date.now()-fige<500) return; const r=bd.getBoundingClientRect(), S=[...corps.querySelectorAll('[data-sec]')];
@@ -56075,6 +56083,58 @@ SGCKP.variantes[10]={
   }
 };
 
+
+/* ═══ Bloc 65 · Plan CFC de l'affaire chargé comme dans l'ancien logiciel (09.12.2026) ═══
+   Paulo : « charger les CFC dans devis comme dans Deltaproject dans l'app qui sera déployée dans le NAS », puis « afficher la liste des CFC lorsque je crée
+   un nouveau devis ». L'ancien logiciel copie le plan CFC standard (catalog ISSTANDARDCATALOG, français : « CFC », 796 positions) dans chaque affaire
+   (projectcatalog CATALOGTYPECODE 0 + projectcatalogpos) ; l'affaire peut ensuite l'adapter. Le devis (Liste CFC), le choix du CFC d'une soumission
+   (svPickCfc), l'attribution CFC des estimations (ecCfcCatalog) et l'import d'un devis d'une autre affaire lisent CE plan. Une affaire créée dans l'app
+   n'en avait pas : Liste CFC vide (« Aucun plan comptable CFC dans cette affaire. »), soumission impossible (« Aucun catalogue n'a été attribué. »).
+   Ici : copie du plan standard (même forme que 99TST, m40_couts.js) — à la création d'une affaire (sgEditAffaire, même enregistrement), et, pour une
+   affaire qui n'en a pas encore, juste avant d'ouvrir un devis, une soumission, une estimation, le choix du CFC d'une nouvelle soumission ou l'import d'un
+   devis. Écrit seulement par qui peut modifier le chantier de l'affaire (droit « chantier : écriture » et projet modifiable), jamais pendant l'essai d'un
+   profil ; sinon rien n'est écrit et l'écran du moteur reste tel quel. Un plan déjà présent (même incomplet ou adapté) n'est jamais touché.
+   Serveur du NAS : projectcatalog / projectcatalogpos font partie de SG_T_CHANTIER (même règle d'écriture) et sont gardés à la reprise quand
+   l'app les a écrits (PROTECTED_IF_EDITED, serveur_deltasub.py). Limite : un plan déjà présent n'est jamais complété (un en-tête suffit). Débogage : window.SGPCFC. */
+const SGPCFC_T=['catalog','catalogpos','projectcatalog','projectcatalogpos'];
+function sgPlanCfcStd(){ return DS.all('catalog').find(c=>+c.ISSTANDARDCATALOG&&+c.LANGUAGECODE===2&&!+c.ISHIDDEN)||DS.all('catalog').find(c=>+c.ISSTANDARDCATALOG&&+c.LANGUAGECODE===2)||DS.get('catalog',101)||null; }
+function sgPlanCfcManque(pid){ return pid!=null&&!DS.by('projectcatalog','PROJECT_ID',pid).some(c=>+c.CATALOGTYPECODE===0); }
+/* opérations de la copie (tables chargées par l'appelant : SGPCFC_T) ; [] si le plan standard est introuvable ou vide */
+function sgPlanCfcOps(pid){ const std=sgPlanCfcStd(); if(!std) return [];
+  const cmpC=typeof cfcCmp==='function'?cfcCmp:(a,b)=>String(a)<String(b)?-1:String(a)>String(b)?1:0;
+  const src=DS.by('catalogpos','CATALOG_ID',std.ID).slice().sort((a,b)=>cmpC(a.CODE,b.CODE)); if(!src.length) return [];
+  const [cid]=DS.newIds('projectcatalog'), ids=DS.newIds('projectcatalogpos',src.length);
+  return [{t:'projectcatalog',id:cid,val:{ID:cid,CATALOGTYPECODE:0,ISLICENCEREQUIRED:0,LANGUAGECODE:2,NAME:'CFC',TITLE:'CFC standard',VERSION:0,PROJECT_ID:pid}},
+    ...src.map((x,i)=>({t:'projectcatalogpos',id:ids[i],val:{ID:ids[i],TEXT1:x.TEXT1??null,HINT:null,UNIT:null,TEXT2:x.TEXT2??null,CODE:x.CODE,PROJECTCATALOG_ID:cid}}))]; }
+/* qui peut écrire le plan : comme le planning (projet modifiable) + droit « chantier : écriture » ; jamais pendant l'essai d'un profil (visite) */
+function sgPlanCfcPeut(p){ try{ if(!p) return false; if(typeof SGESSAI!=='undefined'&&SGESSAI.etat().on) return false; if(!sgDroit('chantier','ecriture')) return false;
+  return !!(sgAdmin()||sgDroit('projets_modifier','tous')||(sgDroit('projets_modifier','siens')&&sgMesProjets().has(String(p.ID)))); }catch(_){ return false; } }
+const SGPCFC_COURS=new Map();
+/* tables à charger pour une copie : le plan standard ; les plans des affaires (table lourde, ~18 Mo) seulement en base locale sans compteur
+   d'identifiants (la numérotation doit alors voir les positions existantes) — relecture du 09.12.2026 */
+function sgPlanCfcBesoin(){ const t=['catalog','catalogpos','projectcatalog'];
+  if(!(typeof dsEstBureau==='function'&&dsEstBureau())&&!(+(DS.ids||{}).projectcatalogpos)) t.push('projectcatalogpos'); return t; }
+/* assure le plan CFC de l'affaire ; renvoie true si un plan vient d'être copié. Une seule copie à la fois par affaire. Plan présent ou pas
+   le droit : rien n'est chargé (projectcatalog, en-têtes des plans, est chargé au démarrage). */
+async function sgPlanCfcAssurer(p){ if(!p||p.ID==null) return false; const pid=p.ID;
+  if(SGPCFC_COURS.has(pid)) return SGPCFC_COURS.get(pid);
+  if(!sgPlanCfcManque(pid)||!sgPlanCfcPeut(p)) return false;
+  const pr=(async()=>{ const T=sgPlanCfcBesoin(); if(T.some(t=>!DS.loaded.has(t))) toast('Chargement du plan CFC…'); await DS.need(T);
+    if(!sgPlanCfcManque(pid)) return false;   /* copié entre-temps (autre poste, relevé du NAS) */
+    const ops=sgPlanCfcOps(pid); if(!ops.length) return false;
+    try{ await DS.commit(ops); }catch(e){ console.warn('Plan CFC non chargé',e); return false; }
+    toast('Plan CFC standard chargé dans l’affaire '+(p.NUMBER||'')+' ('+(ops.length-1)+' positions).'); return true; })();
+  SGPCFC_COURS.set(pid,pr); try{ return await pr; } finally{ SGPCFC_COURS.delete(pid); } }
+{ /* points d'entrée du moteur : la copie se fait AVANT l'écran (le devis lit son plan à l'ouverture) ; une erreur ne bloque jamais l'ouverture */
+  const projDoc=(t,id)=>{ const d=DS.get(t,id); return d&&DS.get('project',d.PROJECT_ID); };
+  const avant=async p=>{ try{ await sgPlanCfcAssurer(p); }catch(e){ console.warn(e); } };
+  if(typeof dvOpen==='function'){ const f0=dvOpen; dvOpen=async function(id){ await avant(projDoc('costestimatedocument',id)); return f0.apply(this,arguments); }; }
+  if(typeof svOpenDoc==='function'){ const f0=svOpenDoc; svOpenDoc=async function(id){ await DS.need(['devisdocument']).catch(()=>{}); await avant(projDoc('devisdocument',id)); return f0.apply(this,arguments); }; }
+  if(typeof ecOpen==='function'){ const f0=ecOpen; ecOpen=async function(id){ await DS.need(['costplanningdocument']).catch(()=>{}); await avant(projDoc('costplanningdocument',id)); return f0.apply(this,arguments); }; }
+  if(typeof svPickCfc==='function'){ const f0=svPickCfc; svPickCfc=async function(p){ await avant(p); return f0.apply(this,arguments); }; }
+  if(typeof ch02dImportFromProject==='function'){ const f0=ch02dImportFromProject; ch02dImportFromProject=async function(p){ await avant(p); return f0.apply(this,arguments); }; }
+  window.SGPCFC={besoin:sgPlanCfcBesoin,std:sgPlanCfcStd,manque:sgPlanCfcManque,ops:sgPlanCfcOps,peut:sgPlanCfcPeut,assurer:sgPlanCfcAssurer};
+}
 </script>
 </body>
 </html>

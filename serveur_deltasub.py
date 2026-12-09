@@ -147,7 +147,8 @@ PROTECTED_IF_EDITED |= {"modele", "modelegroupe", "formtemplate", "formtemplateg
 PROTECTED_IF_EDITED |= {"costestimatedpdoc"}   # CH-02 lot 3 : documents .dpdoc des devis
 PROTECTED_IF_EDITED |= {"cocodoc"}   # CH-01 : documents du contrôle des coûts créés ou modifiés dans DeltaSub (conservés au ré-import)
 PROTECTED_IF_EDITED |= {"image", "arriereplan"}   # modeles.json : images (logos) ajoutées et arrière-plans dupliqués ou modifiés dans l'app, conservés au ré-import (18.10.2026)
-REF_CLE = {"statisticalvalue": "EBKPELEMENT_ID", "constructionpart": "EBKPELEMENT_ID",
+PROTECTED_IF_EDITED |= {"projectcatalog", "projectcatalogpos"}   # plan CFC de l'affaire copié dans l'app (bloc 65, 09.12.2026) ou adapté (import d'un devis) : conservé au ré-import
+REF_CLE = {"projectcatalogpos": "PROJECTCATALOG_ID", "statisticalvalue": "EBKPELEMENT_ID", "constructionpart": "EBKPELEMENT_ID",
            "constructioncomponent": "CONSTRUCTIONPART_ID", "ebkpelement": "CODE"}
 
 

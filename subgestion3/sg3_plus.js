@@ -3564,13 +3564,20 @@ function sgEditAffaire(p){ const E=nxE, isNew=!p;
   /* en-tête : numéro et désignation en direct */
   corps.querySelector('[data-k="NUMBER"]').addEventListener('input',e=>{ corps.querySelector('[data-tete="n"]').textContent=e.target.value||'Nouvelle affaire'; e.target.classList.remove('err'); });
   corps.querySelector('[data-k="TITLE"]').addEventListener('input',e=>{ corps.querySelector('[data-tete="t"]').textContent=e.target.value; });
-  const D=dialog({title:isNew?'Nouvelle affaire':'Éditer l’affaire',width:'min(980px,95vw)',body:corps,buttons:[{t:'Annuler'},{t:isNew?'Créer l’affaire':'Enregistrer',pri:true,fn:async bd=>{
+  let sgEaEnCours=false; if(isNew&&typeof sgPlanCfcBesoin==='function') DS.need(sgPlanCfcBesoin()).catch(()=>{});   /* plan CFC standard chargé dès l'ouverture */
+  const D=dialog({title:isNew?'Nouvelle affaire':'Éditer l’affaire',width:'min(980px,95vw)',body:corps,buttons:[{t:'Annuler'},{t:isNew?'Créer l’affaire':'Enregistrer',pri:true,fn:async bd=>{ if(sgEaEnCours) return false;
     readK(bd,v,['PROJECTSTATECODE']); Object.assign(v,adr);
     const num=bd.querySelector('[data-k="NUMBER"]');
     if(!v.NUMBER){ toast('Le numéro d’affaire est obligatoire.',true); num.classList.add('err'); num.scrollIntoView({block:'center'}); num.focus(); return false; }
     if(DS.all('project').some(x=>x.NUMBER===v.NUMBER&&x.ID!==v.ID)){ toast('Ce numéro d’affaire existe déjà.',true); num.classList.add('err'); num.scrollIntoView({block:'center'}); num.focus(); return false; }
+    /* un seul enregistrement à la fois : bouton grisé jusqu'à la fin (second clic, double-clic : relecture du 09.12.2026) */
+    sgEaEnCours=true; const bOk=bd.nextElementSibling&&bd.nextElementSibling.querySelector('.btn.pri'); if(bOk) bOk.disabled=true;
+    try{
     if(v.ID==null) v.ID=DS.newIds('project')[0];
     const ops=[{t:'project',id:v.ID,val:v}], old=new Set(DS.by('project_projectkind','PROJECT_ID',v.ID).map(l=>l.PROJECTKINDS_ID));
+    /* nouvelle affaire : plan CFC standard copié dans le même enregistrement, comme l'ancien logiciel (09.12.2026, bloc 65 sg3_plan_cfc.js) */
+    if(isNew&&typeof sgPlanCfcOps==='function'&&sgPlanCfcPeut({ID:v.ID,NUMBER:v.NUMBER})){ try{ const T=sgPlanCfcBesoin(); if(T.some(t=>!DS.loaded.has(t))) toast('Chargement du plan CFC…'); await DS.need(T); if(sgPlanCfcManque(v.ID)) ops.push(...sgPlanCfcOps(v.ID)); }catch(e){ console.warn('Plan CFC',e); } }
+    if(!bd.isConnected) return false;   /* fenêtre fermée (Annuler, Échap) pendant le chargement : rien n'est écrit */
     kinds.forEach(k=>{ if(!old.has(k)) ops.push({t:'project_projectkind',id:k+'-'+v.ID,val:{PROJECT_ID:v.ID,PROJECTKINDS_ID:k}}); });
     old.forEach(k=>{ if(!kinds.has(k)) ops.push({t:'project_projectkind',id:k+'-'+v.ID,val:null}); });
     let so=DS.by('projectmember','PROJECT_ID',v.ID).reduce((a,x)=>Math.max(a,+x.SORTORDER||0),0);   /* nouveaux intervenants : à la suite */
@@ -3584,7 +3591,8 @@ function sgEditAffaire(p){ const E=nxE, isNew=!p;
     if(ajouts.length){ const ids=DS.newIds('projectmember',ajouts.length), soc=(DS.all('staff').find(s=>s.COMPANYCONTACT_ID!=null)||{}).COMPANYCONTACT_ID??null;
       ajouts.forEach((c,i)=>ops.push({t:'projectmember',id:ids[i],val:{ID:ids[i],PROJECTDIVISION:null,PROJECTROLE:null,TEAMROLECODE:12,PROJECT_ID:v.ID,CONTACT_ID:c.s.COMPANYCONTACT_ID??soc,BKP:null,NOTE:null,ISHIDDEN:0,RESPCONTACT_ID:c.s.PERSON_ID,SORTORDER:++so}})); }
     retraits.forEach(c=>MBR.filter(x=>+x.TEAMROLECODE===12&&estDe(x,c.s)).forEach(x=>ops.push({t:'projectmember',id:x.ID,val:null})));
-    await DS.commit(ops); AF.g.sel=String(v.ID); toast('Affaire enregistrée.'); }}]});
+    await DS.commit(ops); AF.g.sel=String(v.ID); toast('Affaire enregistrée.');
+    } finally{ sgEaEnCours=false; if(bOk&&bOk.isConnected) bOk.disabled=false; } }}]});
   /* sommaire : rubrique visible surlignée */
   const bd=D.bd; liens=[...corps.querySelectorAll('[data-go-sec]')];
   bd.addEventListener('scroll',()=>{ if(Date.now()-fige<500) return; const r=bd.getBoundingClientRect(), S=[...corps.querySelectorAll('[data-sec]')];

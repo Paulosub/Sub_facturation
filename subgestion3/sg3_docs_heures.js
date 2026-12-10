@@ -78,7 +78,7 @@ async function octets(Dc){ if(typeof Dc.selon==='function'){ const x=Dc.selon(re
   if(som()>Wd){ let reste=Wd-Tb.cols.reduce((a,c,j)=>a+(c.r?nat[j]:0),0), n=txt.length; const T=txt.slice().sort((a,b)=>nat[a]-nat[b]);   /* des plus courtes aux plus longues */
     for(const j of T){ const part=reste/n; if(nat[j]<=part){ wd[j]=nat[j]; reste-=nat[j]; n--; } else { T.slice(T.indexOf(j)).forEach(k=>{ wd[k]=Math.max(part,Math.min(nat[k],PL)); }); break; } }
     if(som()>Wd+0.5){ const f=Wd/som(); wd=wd.map(x=>x*f); } }
-  else { /* place en trop RÉPARTIE sur les colonnes, au prorata de leur largeur (26.11.2026, Paulo, sur le rapport d'heures de 24PRC : « mieux répartir les colonnes » ;
+  else { /* place en trop RÉPARTIE sur les colonnes, au prorata de leur largeur (26.11.2026, Paulo, sur le rapport d'heures de [affaire F] : « mieux répartir les colonnes » ;
             avant : toute à la colonne de texte au contenu le plus long, d'où un grand vide après elle) ; avec des commentaires (lignes x, qui partent de la 2e colonne),
             la 1re colonne garde sa largeur, sinon la date s'élargit et le commentaire est repoussé */
     /* une colonne de texte au contenu très long (un libellé rare : « Appel et comparaisons des offres, propositions d'adjudication ») ne prend pas toute la largeur sur
@@ -283,7 +283,7 @@ if(typeof mgPrint==='function'&&typeof mgColor==='function'){ const m0=mgPrint;
    graphisme pour la section finances et ressources humaines ». Le tableau de l'écran (o.M : colonnes visibles, mêmes nombres num(rJ), dates déjà en clair) au
    graphisme des documents : ligne de titre d'un projet ou d'un contrat (k « info », première cellule seule) en bleu nuit, sous-totaux (k « sub », « tot ») en gras,
    dernier total sur bande bleu nuit ; période, année, jour de référence et contrat sur la page de garde ; projet du contrat choisi en tête. Plus de choix du modèle.
-   Les entrées « … [Ancien document] » ne changent pas. ── */
+   Les entrées « … (mise en page simple) » ne changent pas. ── */
 if(typeof ch11aReport==='function'){ const r0=ch11aReport;
   ch11aReport=function(type,job,o){ const Mo=o&&o.M; if(archives()||!Mo||!Array.isArray(Mo.cols)||!Mo.cols.length||!Array.isArray(Mo.rows)) return r0.apply(this,arguments);
     try{ const C=Mo.cols, R=Mo.rows.filter(r=>r&&!r.sp&&r.k!=='vide'), dern=R.length-1, F=(job&&job.F)||{}, p=F.project&&F.project.p?F.project.p:null;
@@ -292,7 +292,7 @@ if(typeof ch11aReport==='function'){ const r0=ch11aReport;
       const meta=[], d=x=>x&&typeof x==='object'?x.v:x;
       if(un(F.filterDesc)) meta.push(['Période',un(F.filterDesc)]);
       if(un(F.year)) meta.push(['Année',un(F.year)]);
-      if(d(F.reportingDate)) meta.push(['Jour de référence',dfr(d(F.reportingDate))]);
+      if(d(F.reportingDate)) meta.push(['Jour de référence',dfrT(d(F.reportingDate))]);
       if(un(F.projectContract)) meta.push(['Contrat',[un(F['projectContract~projectContractNumber']),un(F.projectContract)].filter(Boolean).join(' · ')+(un(F['projectContract~projectContractDate'])?' du '+un(F['projectContract~projectContractDate']):'')]);
       const per=meta.find(m=>m[0]==='Période'||m[0]==='Année');
       if(ouvrir({cle:'rapport:'+type,titre:un(o.titre)||'Rapport',p,meta,cols:C.map(c=>({t:sv(c.t),r:!!c.r})),rows,sous:per?per[1]:'',lb:'Finances · Documents',type:'Rapport'})) return Promise.resolve(null); }catch(e){ console.error(e); }

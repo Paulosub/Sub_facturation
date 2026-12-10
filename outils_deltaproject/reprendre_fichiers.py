@@ -2,7 +2,7 @@
 """Reprise des fichiers de Deltaproject dans le dépôt de fichiers de DeltaSub (CH-03 lot 4, décision D12).
 
 D12 : pas de reprise en masse dans cette vague. Cet outil est écrit et testé sur une BASE D'ESSAI ; il n'est jamais lancé sur la base
-du bureau sans décision de Paulo (option --base-du-bureau, spec_17 § 13 décision n° 4).
+du bureau sans décision de Paulo (option --base-du-bureau).
 
     DELTASUB_DB=<dossier d'essai>/deltasub.sqlite python3 outils_deltaproject/reprendre_fichiers.py [--source <…/DELTAProjectFiles>]
         [--essai] [--avec-dpdoc] [--base-du-bureau] [--serveur <serveur_deltasub.py>]
@@ -14,7 +14,7 @@ du bureau sans décision de Paulo (option --base-du-bureau, spec_17 § 13 décis
   --base-du-bureau  autorise l'écriture dans la base du bureau (sans DELTASUB_DB) : refusé par défaut (D12)
   --serveur         serveur_deltasub.py à importer (défaut : celui du dossier parent de outils_deltaproject/, c'est-à-dire du dépôt)
 
-Sélection = état courant seulement (arborescence de spec_17 § 4.3) :
+Sélection = état courant seulement :
   Construction/Costcontrol/<P>/<D>/coco/…      (dossiers « coco_<date> » exclus : anciens états)
   Construction/Costestimate/<P>/<D>/documents/…
   Construction/Costplanning/<P>/<D>/documents/… et …/docs/…

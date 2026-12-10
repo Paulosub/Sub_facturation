@@ -105,7 +105,7 @@ function sgfhHabiller(cal,D){ const head=cal.firstElementChild, sc=head&&head.ne
   const off=d=>(O.pub&&D.PH.has(diso(d)))||(O.sat&&d.getDay()===6)||(O.sun&&d.getDay()===0);
   const nh=h('div',{class:'sgfh-jours',style:{gridTemplateColumns:head.style.gridTemplateColumns}});
   nh.innerHTML='<div class="sgfh-sem"><b>S'+isoWeek(D.a)[1]+'</b><span>'+nxH(D.tot)+' h</span></div>'+cols.map(c=>{ const d=c._d, j=D.J.find(x=>x.k===dayKey(d))||{h:0,du:0,L:[]}, tag=done&&diso(d)<=String(done).slice(0,10), m=sgfhManque(D,j);
-      return '<div class="'+(off(d)?'off ':'')+(j.auj?'auj':'')+'" title="'+nxE([dfr(diso(d)),j.fer,nxH(j.h)+' h saisies'+(j.du?' sur '+nxH(j.du)+' h prévues':''),tag?'Heures taguées (complètes)':''].filter(Boolean).join('\n'))+'">'
+      return '<div class="'+(off(d)?'off ':'')+(j.auj?'auj':'')+'" title="'+nxE([dfrT(diso(d)),j.fer,nxH(j.h)+' h saisies'+(j.du?' sur '+nxH(j.du)+' h prévues':''),tag?'Heures taguées (complètes)':''].filter(Boolean).join('\n'))+'">'
         +'<div class="j">'+JOURS[d.getDay()]+(tag?'<span class="sgfh-tag">'+nxSvg('check')+'</span>':'')+'</div><div class="n">'+d.getDate()+'</div>'
         +'<div class="h"><b>'+(j.h?nxH(j.h)+' h':m?'<span class="sgfh-neg">aucune</span>':'')+'</b><span>'+(j.du?'/ '+nxH(j.du):'')+'</span></div>'+sgfhJauge(j.h,j.du)
         +(j.fer&&O.pub?'<div class="fer">'+nxE(j.fer)+'</div>':'')+'</div>'; }).join('');
@@ -136,7 +136,7 @@ function sgfhJournal(D){ const nomJ=d=>JOURS_L[d.getDay()].replace(/^./,x=>x.toU
 function sgfhResume(D){ const mx=Math.max(8.5,...D.J.map(j=>Math.max(j.h,j.du)));
   return '<div class="sgfh-big">'+sgfhAnneau(D.tot,D.duP,64)+'<div><div class="v">'+nxH(D.tot)+'<small> / '+nxH(D.duP)+' h</small></div><div class="t">'+nxE(D.duP?Math.round(D.tot/D.duP*100)+' % des heures prévues de la semaine':'')+'</div></div></div>'
     +'<div class="sgfh-h4">La semaine</div><div class="sgfh-wk">'+D.J.map(j=>{ const v=sgfhSomme(j.L.filter(r=>r.ISHOLIDAY));
-        return '<div title="'+nxE(dfr(j.iso)+' : '+nxH(j.h)+' h')+'"><i style="height:'+((j.h-v)/mx*52)+'px"></i>'+(v?'<i class="v" style="height:'+(v/mx*52)+'px"></i>':'')+JOURS[j.d.getDay()]+'</div>'; }).join('')+'</div>'
+        return '<div title="'+nxE(dfrT(j.iso)+' : '+nxH(j.h)+' h')+'"><i style="height:'+((j.h-v)/mx*52)+'px"></i>'+(v?'<i class="v" style="height:'+(v/mx*52)+'px"></i>':'')+JOURS[j.d.getDay()]+'</div>'; }).join('')+'</div>'
     +sgfhRepartition(D,'Répartition de la semaine')+sgfhLegende(); }
 /* la barre d'outils (#tools) revient à sa place, dans la barre du haut, avant tout changement d'écran */
 function sgfhOutilsRendre(){ const tl=document.getElementById('tools'), bar=document.getElementById('bar'); document.documentElement.classList.remove('sgfh-on');
@@ -166,12 +166,13 @@ function sgfhOutilsRendre(){ const tl=document.getElementById('tools'), bar=docu
       if(f==='chg') popMenu(t,ch08bMyStaffs().map(s=>({t:staffName(s),chk:s.ID===HS.staff,fn:()=>{ HS.staff=s.ID; HS.sel=null; HS.selSet.clear(); try{ localStorage.setItem('ds_h_staff',s.ID); }catch(_){} setTools(this.tools()); this.draw(); }})));
       else if(f==='ed'){ const r=DS.get('timelog',t.dataset.id); if(r) hsEdit(r); }
       else if(f==='new') hsEdit(null,{date:new Date(t.dataset.d+'T00:00')}); });
-    /* clic droit hors d'une saisie de l'agenda (celles-ci : menu du moteur, voir draw) : ligne du mois = mêmes actions qu'une saisie ; carte du
+    /* clic droit hors d'une saisie de l'agenda (celles-ci : menu du moteur, voir draw) : ligne du mois = mêmes actions qu'une saisie (Approuver,
+       Refuser, Réinitialiser seulement si le contrôle des heures le permet pour la ligne choisie : hsControleSel, comme hsBlock) ; carte du
        Journal = modifier ; ailleurs = les fonctions */
     w.addEventListener('contextmenu',e=>{ const t=e.target; if(e.defaultPrevented||e.altKey||!t||t.nodeType!==1||t.closest('input,textarea,select,.tlb')) return;
       const tr=t.closest('table.g tbody tr[data-k]'), en=t.closest('.sgfh-ent[data-id]'); let L, ligne=null;
       if(tr){ if(!tr.classList.contains('on')) tr.click(); const r=DS.get('timelog',tr.dataset.k); ligne=tr.isConnected?tr:null;
-        L=r?[{t:'Approuver',fn:()=>hsSetState(3)},{t:'Refuser',fn:()=>hsSetState(1)},{t:'Réinitialiser',fn:()=>hsSetState(0)},'-',
+        L=r?[...(hsControleSel()?[{t:'Approuver',fn:()=>hsSetState(3)},{t:'Refuser',fn:()=>hsSetState(1)},{t:'Réinitialiser',fn:()=>hsSetState(0)},'-']:[]),
           {t:tlLocked(r)?'Afficher l’inscription':'Editer l’inscription',fn:()=>hsEdit(r)},{t:'Supprimer',fn:()=>hsDelete()},'-',sousMenu]:sgfhFonctions();
         if(ligne) L=[...L,'-',...sgCtxCopie(ligne)]; }
       else if(en){ const r=DS.get('timelog',en.dataset.id); ligne=en; L=r?[{t:tlLocked(r)?'Afficher l’inscription':'Editer l’inscription',fn:()=>hsEdit(r)},'-',sousMenu]:sgfhFonctions(); }
@@ -237,7 +238,7 @@ function sgfhOutilsRendre(){ const tl=document.getElementById('tools'), bar=docu
   const choisies=()=>[...U.sel].map(id=>DS.get('projectcost',id)).filter(r=>r&&r.STAFF_ID===NF.staff&&r.DATEYEAR===NF.y&&r.DATEMONTH===NF.m);
   const STD=['date','aff','frais','qte','desc','piece','etat','fact','remb','montant'];
   const CAT={
-    date:{t:'Date',cat:'Note de frais',nw:1,v:r=>dfr(diso(pcDate(r)))},
+    date:{t:'Date',cat:'Note de frais',nw:1,v:r=>dfrT(diso(pcDate(r)))},
     aff:{t:'Affaire',l:'Affaire (numéro et désignation)',cat:'Affaire',w:210,f:r=>'<b class="n">'+E(prj(r).NUMBER||'')+'</b><small>'+E(prj(r).TITLE||'')+'</small>',v:r=>[prj(r).NUMBER,prj(r).TITLE].filter(Boolean).join(' ')},
     affn:{t:'N° affaire',l:'Numéro de l’affaire',cat:'Affaire',nw:1,v:r=>prj(r).NUMBER||''},
     afft:{t:'Désignation de l’affaire',cat:'Affaire',v:r=>prj(r).TITLE||''},
@@ -258,7 +259,7 @@ function sgfhOutilsRendre(){ const tl=document.getElementById('tools'), bar=docu
     etat:{t:'Statut',cat:'Contrôle',nw:1,f:r=>'<span class="sgnf-st s'+st(r)+'">'+pas(r)+'<span>'+E(TSTATE[st(r)]||'')+'</span></span>',v:r=>TSTATE[st(r)]||''},
     fact:{t:'Facturable',cat:'Facturation',c:1,f:r=>oui(r.ISCHARGEABLE),v:r=>r.ISCHARGEABLE?'Oui':'Non'},
     facture:{t:'Facturé',cat:'Facturation',c:1,f:r=>oui(r.ISCHARGED),v:r=>r.ISCHARGED?'Oui':'Non'},
-    factle:{t:'Facturé le',cat:'Facturation',nw:1,v:r=>r.CHARGEDDATE?dfr(String(r.CHARGEDDATE).slice(0,10)):''},
+    factle:{t:'Facturé le',cat:'Facturation',nw:1,v:r=>r.CHARGEDDATE?dfrT(String(r.CHARGEDDATE).slice(0,10)):''},
     remb:{t:'Remboursable',th:'Rembours.',l:'Remboursable au collaborateur',cat:'Remboursement',c:1,f:r=>oui(r.ISREFUNDABLE)+(r.ISREFUNDABLE&&r.ISREFUNDED?'<small>ristourné</small>':''),v:r=>r.ISREFUNDABLE?(r.ISREFUNDED?'Oui · ristourné':'Oui'):'Non'},
     risto:{t:'Ristourné',l:'Ristourné (remboursé au collaborateur)',cat:'Remboursement',c:1,f:r=>oui(r.ISREFUNDED),v:r=>r.ISREFUNDED?'Oui':'Non'}};
   const catalogue=()=>{ if(typeof SGTAB!=='undefined'&&!SGTAB.def.notesfrais&&typeof sgtabDef==='function') sgtabDef('notesfrais',{titre:'Notes de frais',std:STD,cat:CAT}); };
@@ -636,14 +637,14 @@ function sghsChiffres(S){ if(!S) return ''; const k=(l,v,c,ti,u)=>'<div class="n
 function sghsTableau(S){ if(!S) return '<div class="nx-empty">Aucun collaborateur.</div>';
   const cl=v=>v<-.25?' class="r sgfh-neg"':v>.25?' class="r sgfh-pos"':' class="r"';
   const L=S.mois.map(r=>r.attente?'<tr class="sghs-att" title="Aucune heure saisie : mois pas encore compté"><td>'+nxE(MOISL[r.m]+' '+S.y)+' <small>pas encore saisi</small></td><td class="r">'+nxH(Math.round(r.P*100)/100)+'</td><td class="r">—</td><td class="r">—</td><td class="r">—</td></tr>'
-    :'<tr><td>'+nxE(MOISL[r.m]+' '+S.y)+(r.enCours?' <small>au '+nxE(dfr(diso(S.borne)).slice(0,5))+'</small>':'')+'</td><td class="r">'+nxH(Math.round(r.P*100)/100)+'</td><td class="r">'+nxH(Math.round(r.E*100)/100)+'</td>'
+    :'<tr><td>'+nxE(MOISL[r.m]+' '+S.y)+(r.enCours?' <small>au '+nxE(dfrT(diso(S.borne)).slice(0,5))+'</small>':'')+'</td><td class="r">'+nxH(Math.round(r.P*100)/100)+'</td><td class="r">'+nxH(Math.round(r.E*100)/100)+'</td>'
     +'<td'+cl(r.diff)+'>'+sghsH(r.diff,1)+'</td><td'+cl(r.hs)+'><b>'+sghsH(r.hs,1)+'</b></td></tr>').join('');
   const att=S.mois.some(r=>r.attente)?'Mois sans heures saisies : pas encore comptés (calcul jusqu’à la dernière saisie, '+(S.der?dfr(diso(S.borne)):'aucune')+'). ':'';
   const b=S.bcl, etat=b&&b.TRANSFERE?'Bouclement '+S.y+' validé et transféré sur '+(S.y+1):b&&b.VALIDE?'Bouclement '+S.y+' validé'+(b.VALIDE_LE?' le '+dfr(String(b.VALIDE_LE).slice(0,10)):''):S.enCours?'Année en cours : bouclement au 31 décembre (Administration ▸ Ressources humaines ▸ Bouclement annuel)':'Bouclement '+S.y+' pas encore validé';
   return '<div class="sghs-t"><h4>Situation des heures supplémentaires · '+S.y+'</h4><table class="nx-tbl"><thead><tr><th>Mois</th><th class="r">Heures prévues</th><th class="r" title="Vacances comprises">Heures effectives</th>'
     +'<th class="r">Différence</th><th class="r" title="Report de l’année précédente compris">Heures sup.</th></tr></thead><tbody>'
     +'<tr class="sub"><td>Report '+(S.y-1)+'</td><td></td><td></td><td></td><td'+cl(S.rep)+'><b>'+sghsH(S.rep,1)+'</b></td></tr>'+L
-    +'<tr class="tot"><td>Total '+S.y+(S.der&&S.enCours?' au '+nxE(dfr(diso(S.borne))):'')+'</td><td class="r">'+nxH(Math.round(S.T.P*100)/100)+'</td><td class="r">'+nxH(Math.round(S.T.E*100)/100)+'</td>'
+    +'<tr class="tot"><td>Total '+S.y+(S.der&&S.enCours?' au '+nxE(dfrT(diso(S.borne))):'')+'</td><td class="r">'+nxH(Math.round(S.T.P*100)/100)+'</td><td class="r">'+nxH(Math.round(S.T.E*100)/100)+'</td>'
     +'<td'+cl(S.solde)+'>'+sghsH(S.solde,1)+'</td><td'+cl(S.hs)+'><b>'+sghsH(S.hs,1)+'</b></td></tr></tbody></table>'
     +'<p class="sghs-n">'+nxE(att+etat)+'. Heures sup. positives au 31.12 : '+(S.mode==='vacances'?'compensées en vacances (contrat du bureau)':'reportées en heures sur l’année suivante')+'.</p></div>'; }
 /* impression de l'onglet Heures supplémentaires */

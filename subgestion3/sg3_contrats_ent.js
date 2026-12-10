@@ -41,7 +41,7 @@ const COND_TYPES=['Rabais','Escompte','Prorata (%)'];
 const ETAT={sel:{},ong:{},rec:null,cour:null,imp:{}}, SV={t:null,cours:false,encore:false};
 const PIECES=[['garde','Page de garde'],['contrat','Contrat'],['soumission','Soumission'],['cg','Conditions générales'],['preadj','PV de préadjudication']], IMP_DEF={garde:true,contrat:true,soumission:false,cg:false,preadj:false};
 const peut=p=>{ try{ return !!((sgAdmin()||sgDroit('projets_modifier','tous')||(sgDroit('projets_modifier','siens')&&sgMesProjets().has(String(p.ID))))&&(sgAdmin()||sgDroit('chantier','ecriture'))); }catch(_){ return false; } };
-const num2=n=>svdFmtAmt(+n||0), dmy=d=>d?dfr(d):'', sn=v=>{ const x=parseFloat(String(v==null?'':v).replace(/['’\s]/g,'').replace(',','.')); return isFinite(x)?x:0; };
+const num2=n=>svdFmtAmt(+n||0), dmy=d=>d?dfrT(d):'', sn=v=>{ const x=parseFloat(String(v==null?'':v).replace(/['’\s]/g,'').replace(',','.')); return isFinite(x)?x:0; };
 const r2=x=>Math.round((+x||0)*100)/100, r5=x=>svdRnd(x,true), uid=()=>Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36);
 const isoDe=t=>{ const s=String(t==null?'':t).trim(), m=/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(s); return m?m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2):(/^\d{4}-\d{2}-\d{2}/.test(s)?s.slice(0,10):''); };
 const pct2=x=>num(+x||0,2)+' %';
@@ -174,7 +174,21 @@ async function creer(p,lot){ const N=contrats(p).reduce((m,c)=>Math.max(m,+c.N||
 
 /* ── enregistrement ── */
 const seq=id=>(DS.S[T]||{})[id]||0;
-async function envoi(rec){ if(SV.cours){ SV.encore=true; return; } SV.cours=true; SV.echec=false; try{ do{ SV.encore=false; await DS.commit([{t:T,id:rec.ID,val:JSON.parse(JSON.stringify(rec)),bseq:seq(rec.ID)}]); }while(SV.encore); }catch(e){ SV.echec=true; if(e&&e.conflict){ ETAT.rec=null; if(ETAT.cour&&ETAT.cour.box.isConnected) ETAT.cour.dessiner(); } } finally{ SV.cours=false; } }
+/* version envoyée = celle de l'enregistrement COPIÉ dans la fiche (ETAT.recSeq), mise à jour après chaque envoi réussi : un contrat modifié sur un autre
+   poste entre-temps donne un conflit au lieu d'être écrasé (09.12.2026 ; avant : version relue au moment de l'envoi) */
+async function envoi(rec){ if(SV.cours){ SV.encore=true; return; } SV.cours=true; SV.echec=false;
+  try{ do{ SV.encore=false; const b=ETAT.rec&&ETAT.rec.ID===rec.ID&&ETAT.recSeq!=null?ETAT.recSeq:seq(rec.ID);
+      await DS.commit([{t:T,id:rec.ID,val:JSON.parse(JSON.stringify(rec)),bseq:b}]); ETAT.recSeq=seq(rec.ID); }while(SV.encore); }
+  catch(e){ SV.echec=true;
+    /* vrai conflit (409) seulement : fiche à jour affichée. Session fermée (401) : la saisie reste dans la fiche et part après la reconnexion ; refus de
+       droits (403) : la base a déjà affiché le refus, la fiche n'est pas effacée (09.12.2026) */
+    if(e&&e.conflict&&e.message==='conflit'){ toast('Contrat modifié sur un autre poste : votre dernière modification n’a pas été enregistrée. La fiche à jour est affichée.',true);
+      ETAT.rec=null; if(ETAT.cour&&ETAT.cour.box.isConnected) ETAT.cour.dessiner(); }
+    else if(e&&e.message==='session'&&coupe()) apresReco(rec); } finally{ SV.cours=false; } }
+/* session fermée : renvoi de la fiche dès la reconnexion (fenêtre de reconnexion du moteur : CH08D.exp) */
+const coupe=()=>typeof CH08D==='object'&&!!CH08D&&!!CH08D.exp;
+const apresReco=rec=>{ if(SV.reco) return; SV.reco=true; const f=()=>{ if(coupe()){ setTimeout(f,800); return; } SV.reco=false;
+    if(ETAT.rec&&ETAT.rec.ID===rec.ID) planif(ETAT.rec); }; setTimeout(f,800); };
 const vider=async rec=>{ if(SV.t){ clearTimeout(SV.t); SV.t=null; await envoi(rec); } while(SV.cours) await new Promise(r=>setTimeout(r,60)); return !SV.echec; };
 const planif=rec=>{ rec.MODIFIE=today(); rec.PAR=ME.id; rec.HT=calc(rec).ht; clearTimeout(SV.t); SV.t=setTimeout(()=>{ SV.t=null; envoi(rec); },500); };
 
@@ -421,8 +435,8 @@ function fiche(C,p,c,I){ const ec=peut(p), v=c.ETAT==='signe'||c.ETAT==='resilie
     else if(a==='avsup'){ const id=b.closest('tr').dataset.av; sgConfirm('Supprimer cet avenant ?',()=>{ c.AVENANTS=(c.AVENANTS||[]).filter(x=>x.id!==id); planif(c); corps(); }); }
     else if(et&&et!==c.ETAT){ const faire=()=>{ c.ETAT=et; if(et==='signe'&&!c.SIGNE_LE) c.SIGNE_LE=today(); planif(c); I.garder=true; I.dessiner(); }; if(v&&(et==='brouillon'||et==='envoye')) sgConfirm('Ce contrat est verrouillé. Le rouvrir pour le modifier ?',faire); else faire(); } }); }
 function ouvrir(C,p){ css(); const I={box:null,garder:false,dessiner:null}; ETAT.cour=I;
-  I.dessiner=()=>{ const id=ETAT.sel[p.ID], d=id?DS.get(T,id):null; if(id&&d){ const c=I.garder&&ETAT.rec&&ETAT.rec.ID===id?ETAT.rec:(ETAT.rec=JSON.parse(JSON.stringify(d))); I.garder=false; fiche(C,p,c,I); } else { ETAT.rec=null; C.innerHTML=liste(p); } I.box=C.firstElementChild; };
-  C.onclick=e=>{ if(ETAT.sel[p.ID]) return; const b=e.target.closest('[data-a]'), tr=e.target.closest('tr[data-id]'); const cree=l=>{ if(I.cree) return; I.cree=true; creer(p,l).then(I.dessiner).finally(()=>{ I.cree=false; }); }; if(b&&b.dataset.a==='new'){ cree(null); return; }
+  I.dessiner=()=>{ const id=ETAT.sel[p.ID], d=id?DS.get(T,id):null; if(id&&d){ const c=I.garder&&ETAT.rec&&ETAT.rec.ID===id?ETAT.rec:(ETAT.recSeq=seq(id),ETAT.rec=JSON.parse(JSON.stringify(d))); I.garder=false; fiche(C,p,c,I); } else { ETAT.rec=null; C.innerHTML=liste(p); } I.box=C.firstElementChild; };
+  C.onclick=e=>{ if(ETAT.sel[p.ID]) return; const b=e.target.closest('[data-a]'), tr=e.target.closest('tr[data-id]'); const cree=l=>{ if(I.cree) return; I.cree=true; creer(p,l).then(I.dessiner).catch(e=>{ if(!e||!e.conflict) toast('✗ Contrat non créé : '+((e&&e.message)||e),true); }).finally(()=>{ I.cree=false; }); }; if(b&&b.dataset.a==='new'){ cree(null); return; }
     if(b&&b.dataset.a==='pres'){ sgtabMenu('contratsent',b,I.dessiner); return; }
     if(b&&b.dataset.a==='imp'){ sgtabImprimer('contratsent',contrats(p),null,{titre:'Contrats d’entreprise',p,lb:'Contrats d’entreprise · Documents',type:'Chantier',meta:[['Contrats',String(contrats(p).length)]]}); return; }
     if(b&&b.dataset.a==='menu'){ const r=b.getBoundingClientRect(); sgMenuAt(r.left,r.bottom+2,[{t:'Copier le tableau',fn:()=>sgtabCopie(C)},{t:'Exporter le tableau dans un fichier CSV …',fn:()=>sgtabCsv('contratsent',contrats(p),null,'contrats_entreprise')}]); return; } if(b&&b.dataset.a==='lot'){ const L=lots(p).find(x=>String(x.d.ID)===b.dataset.d); if(L) cree(L); return; } if(tr){ ETAT.sel[p.ID]=tr.dataset.id; ETAT.ong[p.ID]='contrat'; I.dessiner(); } };

@@ -5,12 +5,13 @@ description: "Développement des apps de bureau de Substances Architectes — Fa
 
 # Apps de bureau Substances Architectes
 
-Trois familles d'apps HTML autonomes (ouvertes par double-clic dans Chrome, sans serveur), pour Paulo et l'équipe de
-Substances Architectes. Interface, code commenté et réponses **en français**.
+Trois familles d'apps HTML autonomes (ouvertes par double-clic dans Chrome, sans serveur ; SUBGestion 3 est aussi servie par
+le NAS, avec ouverture de session obligatoire), pour Paulo et l'équipe de Substances Architectes. Interface, code commenté et
+réponses **en français**.
 
 | Fichier | Rôle | Se modifie… |
 |---|---|---|
-| `Facturation.html` | contrats d'honoraires SIA, factures, cockpit, PV de chantier, registres Admin — données `localStorage` `sa_*` | à la main (source) |
+| `Facturation.html` | contrats d'honoraires SIA, factures, cockpit, PV de chantier, registres Admin — données `localStorage` `sa_*` (aucune donnée de départ dans le fichier depuis le 09.12.2026) | à la main (source) |
 | `DeltaSub.html` | moteur de gestion, reproduction de Deltaproject : 45 écrans, base IndexedDB « DeltaSub » | à la main (source) |
 | `SUBGestion.html` (v1) | Facturation + DeltaSub en cadre | `python3 subgestion/construire.py` |
 | `SUBGestion2.html` (v2) | DeltaSub seul, interface violette « NX » | `python3 subgestion2/construire.py` |
@@ -29,7 +30,12 @@ Détails techniques (API du moteur, globales de Facturation, clés de session, i
    refonte de SUBGestion, copier aussi les sources dans `subgestionN/_backup_…/`. Le dossier est sur le NAS et les apps
    tiennent dans un seul fichier : une erreur de remplacement peut tout casser, la copie permet de revenir en arrière.
 2. **Ne jamais committer de données clients** (`facturation_data_*.json`, `deltasub/`, `extraction_deltaproject*/`,
-   `Sauvegarde *`, PDF réels, `FA26.*`, `24PRC_*`…) : le dépôt GitHub ne transporte que le code.
+   `Sauvegarde *`, PDF réels, `FA<année>.*`, `<code d'affaire>_*`…) : le dépôt GitHub ne transporte que le code. Le code et les documents
+   versionnés (`CLAUDE.md`, skills, modes d'emploi) n'en contiennent aucune : ni données de départ, ni texte de client dans les gabarits PDF ; un
+   exemple s'écrit avec l'affaire fictive 99TST, « une affaire » ou « un collaborateur » (décision de Paulo, 10.12.2026). Ni mention
+   de l'ancien logiciel : `nas/nettoyer.py` le contrôle et refuse le déploiement (audit du 09.12.2026, section « Sécurité et
+   données » de `CLAUDE.md`). Les outils qui exécutent du code de l'ancien logiciel vivent dans `_hors_git/` ; son app installée
+   n'est jamais ouverte (licence).
 3. **Les PDF reproduisent exactement les documents papier du bureau** (police AkkuratDoc, filets 0,25 pt…) : ne pas
    « améliorer » typographie ou espacements sans demande explicite.
 4. **Ne pas fusionner les fichiers sources** Facturation et DeltaSub : l'assemblage se fait par construction (cadre
@@ -48,6 +54,10 @@ Détails techniques (API du moteur, globales de Facturation, clés de session, i
    encre, Brume, Signalétique, Studio nocturne, et Mac depuis le 23.10.2026 ; Réglages ▸ Visuel de l'app ; `subgestion3/visuels_jetons.css`, `visuels.css`,
    `visuels_variantes.css`, `fx_visuels.css`, `sg3_visuel.js`) : tant que Paulo n'a pas choisi le visuel définitif, vérifier
    chaque retouche graphique dans tous les visuels (`sgVisuelAppliquer('<visuel>', true)`) — la charte reste le défaut.
+8. **Sécurité des pages** : toute donnée insérée en HTML passe par l'échappement (`esc` dans le moteur et la coquille ;
+   `escH`, `escJ`, `sanHtml` dans Facturation) ; le serveur du Mac (127.0.0.1:7788) ne s'appelle que par la fonction de l'app
+   qui porte la clé (`sgMac` coquille, `srv7788` Facturation, `ch03dAnnexeMac` moteur) ; un droit de profil se vérifie aussi côté
+   serveur du NAS (`serveur_deltasub.py`) — menu et serveur doivent dire la même chose.
 
 ## Déroulé d'une modification
 
@@ -58,7 +68,9 @@ Détails techniques (API du moteur, globales de Facturation, clés de session, i
    bruyamment si la source a changé) plutôt que des `sed` aveugles.
 4. Reconstruire (`construire.py` vérifie lui-même ses points d'ancrage et s'arrête s'ils ont bougé).
 5. **Vérifier** avec le skill `substances-verification-app` : balayage automatique de tous les écrans, captures, test
-   `file://` dans Chrome. Ne jamais toucher aux données du Chrome de Paulo pendant les tests.
+   `file://` dans Chrome, et `python3 -I tests/lancer.py`. Un défaut de comportement des serveurs, des droits ou d'un écran se
+   corrige test d'abord (skill tdd, coutures de `tests/LISEZMOI.md`). Ne jamais toucher aux données du Chrome de Paulo pendant
+   les tests.
 6. Documenter : `CLAUDE.md` (architecture, décisions datées) et la mémoire du projet.
 7. Résumer à Paulo en français : ce qui change pour lui, ce qui a été testé, les limites — sans jargon inutile.
 
@@ -77,7 +89,19 @@ Détails techniques (API du moteur, globales de Facturation, clés de session, i
 - **Commentaire `//` inséré au milieu d'une ligne** du moteur (fonctions écrites sur une seule ligne) : il avale la suite
   de la ligne et casse tout le script (l'app ne démarre plus). Utiliser `/* … */`, puis vérifier la syntaxe du plus grand
   `<script>` de DeltaSub.html (JavaScriptCore : `osascript -l JavaScript`, `new Function(source)`).
-- Profils d'accès : listes `SG_DROITS` / `SG_DEFAUTS` en double (serveur et `sg3_plus.js`) — les modifier ensemble.
+- **Règles jumelles** (écrites deux fois : le serveur du NAS contrôle, la page affiche ; elles doivent dire la même chose) — les
+  modifier ensemble et marquer chaque côté « ⚠ JUMELLE de … (fichier) : les modifier ensemble » :
+  serveur ↔ `sg3_plus.js` : `SG_DROITS` / `SG_DEFAUTS` ; `_sg_interne` ↔ `sgInterne` ; `sg_contexte` ↔ `sgMesFiches` / `sgMesProjets` / `sgProjetsAssignes` /
+  `sgProjetModifiable` ; `sg_controleur` ↔ `sgControleLigne` ; `sg_salaires` ↔ `sgSalairesVisibles` ; `sg_bancaire` ↔ `sgBancaireVisible` ; `SG_URL_WEB` ;
+  serveur ↔ `sg3_analyse_heures.js` : `sg_refus_ecriture` (heures et frais) ↔ `ecritContenu` et `sgSaisieProjets` (`sg3_plus.js`) ;
+  période bloquée `sg_heures_bloquees` ↔ `hsFrozen` / `tlGelee` (DeltaSub.html) et `bloquee` ; serveur ↔ `sg3_coco.js` : `_sg_fichier_bancaire`,
+  `SG_FICHIERS_MOTS` ↔ `SGCC.fichierBancaire`, `FT_MOTS` ; serveur ↔ `sg3_essai.js` : données retirées pendant l'essai
+  (`SG_T_SALAIRES`, `SG_T_COUTS`, `SG_T_BANQUE`, `SG_T_BANQUE_DOC`, `SG_BANQUE_CLES`, `SG_COCO_LISTES`) ; serveur ↔ DeltaSub.html : `CH08_MINLEN` /
+  `CH08_MAXLEN` ↔ `CH08D_MDP_MIN` / `CH08D_MDP_MAX`, `CH08_SET_DROITS` ↔ `CH08A_RIGHTS`. Liste à jour : `grep -rn JUMELLE` dans ces fichiers.
+- **Dates du moteur : `dfr` pour du HTML, `dfrT` pour du texte brut** (nœud de `h()`, attribut, `textContent`, document, CSV, valeur
+  passée ensuite à `esc`) : `dfr` échappe ce qui n'est pas une date, l'échapper de nouveau affiche « &amp; ». Vaut aussi dans la
+  coquille ; catalogue de tableau (`sgtabDef`) : `f` = HTML → `dfr`, `v` = texte → `dfrT`. Exceptions : `sg3_avancement.js`, `sg3_icc.js` et
+  `sg3_surfaces.js` ont leur propre `dfr`, local.
 - **Préfixe de classes et identifiant de `<style>` uniques par bloc** : deux blocs de SUBGestion 3 ont porté le même `<style id="sgce-css">` et les mêmes classes `sgce-*`
   (contrats d'entreprise et contrôle des coûts) — le premier écran ouvert privait l'autre de ses styles. Avant de créer un bloc : `grep` du préfixe et de l'identifiant
   dans `subgestion3/*.js|css`, `DeltaSub.html` et `Facturation.html`.

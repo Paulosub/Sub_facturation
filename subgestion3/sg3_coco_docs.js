@@ -163,7 +163,7 @@ const ovEtat=(o,rec)=>{ const C=o.E.C||{}, op=optsDe(o), P=presDe(C,op), F=favDe
 async function ovOctets(o,rec){ await DS.need(['subproject','contact','projectmember','contactowner','setting']).catch(()=>{});
   const M=await mesure(), S=ovEtat(o,rec), C=S.C, F=favDe(C)||{}, fo=F.options||{};
   /* copie de travail : présentation choisie (Standard par défaut, comme l'écran) avec les détails des écritures choisis ; options du document */
-  /* colonnes du PDF « Standard » = celles de l'écran + « Provision TTC » après « Contrats + avenants » (Paulo, 10.11.2026, exemple 23COL du 04.06.2025 : « ajoute les
+  /* colonnes du PDF « Standard » = celles de l'écran + « Provision TTC » après « Contrats + avenants » (Paulo, 10.11.2026, exemple [affaire B] du 04.06.2025 : « ajoute les
      colonnes dans le pdf contrôle du coûts ») */
   const std=PDF_STD().map(id=>({id,idDelta:CH01A_IDD[id],details:!!(CC_COL[id]&&CC_COL[id].det)}));
   /* colonnes de texte du catalogue (n° du contrat, descriptif, statut…) et colonnes sans données : pas imprimées (le descriptif a son réglage, sous la position) */
@@ -175,7 +175,7 @@ async function ovOctets(o,rec){ await DS.need(['subproject','contact','projectme
   const E2=Object.assign({},o.E,{C:C2}), J=ch01aOverviewJob(E2,rep), flex=ch01aFlex(C2,'controle'), T=J.tables||{};
   const titres=(T.costcontrolOverviewTable&&T.costcontrolOverviewTable.flex)||flex.map(x=>x.t), nv=flex.length;
   const ori=S.format==='portrait'?'portrait':'paysage', G=largeurs(ori,nv,nv>8?52:62);   /* portrait toujours possible (14.11.2026) : au-delà de 5 colonnes, montants en corps réduit */
-  /* colonne Entreprise (exemple 23COL) : en paysage, si la place le permet (désignation ≥ 104 pt, entreprise ≥ 90 pt) ; sinon l'entreprise passe dans la désignation */
+  /* colonne Entreprise (exemple [affaire B]) : en paysage, si la place le permet (désignation ≥ 104 pt, entreprise ≥ 90 pt) ; sinon l'entreprise passe dans la désignation */
   let aEnt=S.ent&&ori==='paysage', wv=G.wv, dw=G.tw, ew=0;
   if(aEnt){ const base=G.W-DG_CFC; wv=Math.max(40,Math.min(62,(base-230)/nv)); const reste=base-nv*wv; if(reste<190) aEnt=false; else { ew=Math.max(84,reste*0.43); dw=reste-ew; } }   /* colonne Entreprise réduite au profit de la désignation (Paulo, 10.11.2026 : « réduire la largeur de la colonne entreprise ») */   /* entreprise et écritures sur une ligne le plus souvent (montants en corps à peine réduit si besoin) */
   const TA=titresAjustes(flex.map((x,i)=>titres[i]||x.t),wv-4,M);   /* « Transferts TTC » → « Transferts » quand tous les montants sont TTC (dit dans le titre de la désignation) */
@@ -200,7 +200,7 @@ async function ovOctets(o,rec){ await DS.need(['subproject','contact','projectme
     const c0=sv(c[0]).trim(); if(c0){ const n=lg(c0); return Object.assign(ligneR(c0,recol(c[1]),r.f,n===1?'O':n===2?'W':'S'),{lv:n}); }
     return Object.assign(ligneR('',sv(c[2]),r.f,'S'),{lv:-1}); });   /* ouvrage : nom dans la désignation */
   const recap=max=>{ const out=[]; let garde=false; sum.forEach(r=>{ if(r.s==='T'){ out.push(r); return; } if(r.lv>0){ garde=r.lv<=max; if(garde) out.push(r); return; } if(garde) out.push(r); }); return out; };
-  /* document principal, ordre de l'exemple 23COL : position (avec son entreprise si elle n'en a qu'une), mutations / provisions sous la désignation, puis chaque entreprise
+  /* document principal, ordre de l'exemple [affaire B] : position (avec son entreprise si elle n'en a qu'une), mutations / provisions sous la désignation, puis chaque entreprise
      et ses contrats et paiements (colonne Entreprise) ; écritures aux couleurs de l'écran par type (Paulo, 10.11.2026 : « conserver les couleurs du contrôle des coûts
      par type »), en italique, sans trait vertical, ligne claire dessous, sans le signe « > » de l'ancien logiciel ; total */
   const max=S.niv==='tout'?99:+S.niv, ov=[]; let blk=null;
@@ -210,7 +210,7 @@ async function ovOctets(o,rec){ await DS.need(['subproject','contact','projectme
   /* « Descriptif » (réglage du devis général) : descriptif de la position sous sa ligne, en italique gris (style X), dans les colonnes de texte */
   const descDe=c0=>{ if(!S.desc||typeof ccPosDesc!=='function') return []; let t=''; try{ t=sv(ccPosDesc(C,c0,true)); }catch(_){} return t.trim()?[ligneD('',recol(t),[],'X','')]:[]; };
   const vider=()=>{ if(!blk) return; const G2=blk.groupes;
-    if(aEnt&&G2.length===1&&G2[0].row){ blk.pos.c[2]=G2[0].row.c[2]; G2[0].row=null; }   /* une seule entreprise : sur la ligne de la position (exemple 23COL) */
+    if(aEnt&&G2.length===1&&G2[0].row){ blk.pos.c[2]=G2[0].row.c[2]; G2[0].row=null; }   /* une seule entreprise : sur la ligne de la position (exemple [affaire B]) */
     ov.push(blk.pos,...descDe(sv(blk.pos.c[0]).trim()),...blk.libres); G2.forEach(g=>{ if(g.row) ov.push(g.row); ov.push(...g.det); }); blk=null; };
   ((T.costcontrolOverviewTable||{}).rows||[]).forEach(r=>{ const c=r.c||[];
     if(r.st==='ct'){ vider(); ov.push(ligneD('','Total',r.f,'T','')); return; }
@@ -219,7 +219,7 @@ async function ovOctets(o,rec){ await DS.need(['subproject','contact','projectme
     if(!blk) return;
     if(r.st==='cd'){ if(!S.det) return; const k=kindDe(r.f), x=ecriture(r,k); if(k==='ctr'||k==='pay'){ const g=blk.groupes[blk.groupes.length-1]; if(g){ g.det.push(x); return; } } blk.libres.push(x); return; }
     /* entreprise */
-    const nom=aEnt?sv(c[2]).replace(/,\s*[^,]+$/,''):sv(c[2]);   /* colonne Entreprise : le nom sans la localité (exemple 23COL) */
+    const nom=aEnt?sv(c[2]).replace(/,\s*[^,]+$/,''):sv(c[2]);   /* colonne Entreprise : le nom sans la localité (exemple [affaire B]) */
     const er=S.ent?(aEnt?ligneD('','',r.f,'S',nom):ligneD('',nom,r.f,'S','')):null; if(er) er.debR=1;
     blk.groupes.push({row:er,det:[]}); });
   vider();
@@ -305,7 +305,7 @@ async function listeOctets(o,rec,R0){ const id=/\/\*sgimp:([a-z0-9]+)\*\//.exec(
   return sortie(o,rec,pages,ori,'liste',geo); }
 
 /* ═══ Bon de paiement et arrêté de compte : dessin « Grand chiffre » (14.11.2026, Paulo : « j'aime bien la version 4 que je souhaite garder dans archives et
-   appliquer la version 2 pour le moment », puis, exemples 17QUE.BOP.135 et 17QUE.AC.222 à l'appui : « voici les bons de paiement avec les données qui doivent
+   appliquer la version 2 pour le moment », puis, exemples [affaire C].BOP.135 et [affaire C].AC.222 à l'appui : « voici les bons de paiement avec les données qui doivent
    apparaître sur le bon et l'arrêté de compte, ajoute et adapte la version actuelle », « il est possible d'avoir les documents sur deux pages si nécessaire ») ═══
    Variante 2 des maquettes du 14.11.2026 (subgestion3/_backup_20261114_maquette_bon_arrete/) : numéro et titre en grand, état en rouge, montant à régler en très
    grand, le reste en rubriques (libellé à gauche, contenu à droite), signatures en deux colonnes ; dessin = contenuDecompte de sgDsPdf (sg3_docsub.js, o.decompte).
@@ -402,7 +402,7 @@ const titre2=t=>{ const m=sv(t).trim().split(/\s+/); if(m.length<2||sv(t).length
 const benefLignes=(x,txt,op)=>{ const b=(x&&x.banque)||{}; let bank='';
   if(b.nom){ let t=[b.nom,b.npa||'',b.lieu||''].join(' ').trim(); if(b.texteCompte) t=t+'\n'+b.texteCompte; bank+='\n'+t.trim(); }
   if(b.iban) bank+='\n'+b.iban; else if(!b.nom&&b.texteCompte) bank+='\n'+b.texteCompte;
-  if(op.displayPayDate===true&&x&&x.datePaiement&&typeof dfr==='function') bank+='\nDate pmt: '+dfr(x.datePaiement);
+  if(op.displayPayDate===true&&x&&x.datePaiement&&typeof dfrT==='function') bank+='\nDate pmt: '+dfrT(x.datePaiement);
   const full=sv(txt), ok=!!bank&&full.endsWith(bank), L=[], lig=t=>sv(t).split('\n').map(v=>v.trim()).filter(Boolean), ent=lig(ok?full.slice(0,-bank.length):full);
   if(op.displayBkpText===true&&ent.length>1) L.push({t:ent.shift(),g:true});   /* texte du lot en tête (option de la présentation des ordres) */
   if(ent.length) L.push({t:ent[0],f:'r'}); if(ent.length>1) L.push({t:ent.slice(1).join(', ')});
@@ -643,13 +643,13 @@ const TABLES={
       let L=[]; try{ const P=typeof ch01cPref==='function'?ch01cPref(C):{}; L=typeof ch01cGarList==='function'?ch01cGarList(C,P.tri,true).map(x=>({a:x.a,ent:(typeof ch01cAdr==='function'&&ch01cAdr(x.cid,P.adr))||ccEntName(C,x.cid)})):[]; }catch(_){ L=[]; }
       if(!L.length) L=(C.arretes||[]).map(a=>({a,ent:ccEntName(C,a.contactId)}));
       let tg=0, tn=0; const rows=L.map(x=>{ const a=x.a, G=g(a), m=+G.montant||0, n=docNet(a); tg+=m; tn+=n;
-        return {c:[sv(a.numero),sv(x.ent).split('\n')[0],dfr(a.date),sv(ARR_ST[a.statut]||''),sv(GAR_T[G.genre]||''),dfr(G.debut),dfr(G.fin),m?F(m):'',F(n)],s:'S'}; });
+        return {c:[sv(a.numero),sv(x.ent).split('\n')[0],dfrT(a.date),sv(ARR_ST[a.statut]||''),sv(GAR_T[G.genre]||''),dfrT(G.debut),dfrT(G.fin),m?F(m):'',F(n)],s:'S'}; });
       if(rows.length) rows.push({c:['','Total','','','','','',F(tg),F(tn)],s:'T'});
       return {tit:['N°','Entreprise','Date','Statut','Garantie','Début garantie','Échéance garantie','Montant garantie','Facture finale nette'],r:[0,0,0,0,0,0,0,1,1],rows}; }},   /* montants en dernières colonnes */
   ordres:{type:'costControlPaymentOrderTable',dossier:'paymentorder-liste',titre:'Ordres de paiement',flex:3,donnees:E=>{ const C=E.C||{}, F=x=>window.num(Math.round((+x||0)*100)/100), rows=[]; let T=0;
       const OP=(C.ordresPaiement||[]).slice().sort((a,b)=>(+b.numero||0)-(+a.numero||0)||sv(b.numero).localeCompare(sv(a.numero),'fr'));   /* ordre de l'écran : du plus récent au plus ancien */
       OP.forEach(o=>{ const ps=(C.paiements||[]).filter(x=>(o.paiementIds||[]).includes(x.id)), t=ps.reduce((a,x)=>a+docNet(x),0); T+=t; let mo=''; try{ mo=contactName(DS.get('contact',o.maitreOuvrageContactId))||''; }catch(_){}
-        rows.push({c:[sv(o.numero),dfr(o.date),'',sv(mo),ps.length+(ps.length>1?' paiements':' paiement'),sv(ORD_ST[o.statut]||o.statut||''),F(t)],s:'W'});
+        rows.push({c:[sv(o.numero),dfrT(o.date),'',sv(mo),ps.length+(ps.length>1?' paiements':' paiement'),sv(ORD_ST[o.statut]||o.statut||''),F(t)],s:'W'});
         ps.forEach(x=>rows.push({c:['','',sv((x.lot||{}).numero),sv(ccEntName(C,x.contactId)),sv(x.numero),sv(PAY_ST[x.statut]||x.statut||''),F(docNet(x))],s:'S'})); });
       if(rows.length) rows.push({c:['','','','Total','','',F(T)],s:'T'});
       return {tit:['N°','Date','CFC','Maître de l’ouvrage · bénéficiaire','N° de paiement','Statut','Montant TTC'],r:[0,0,0,0,0,0,1],rows}; }}};

@@ -19,7 +19,29 @@ import argparse, base64, datetime, gzip, hashlib, os, re, sys
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 RACINE = os.path.dirname(ICI)
-lire = lambda p: open(p, encoding='utf-8').read()
+
+# copies de synchronisation (NAS, Drive, Dropbox…) et sauvegardes : JAMAIS lues par la construction (09.12.2026) — une copie « *_conflict_* »
+# ou « *_DownloadConflict* » peut contenir une version ancienne ou étrangère du fichier
+COPIE_SYNC = re.compile(r'(?i)conflict|_backup_|\(\d+\)\.[a-z]+$|copie de |\bcopy\b|\.sync-|~$')
+SAUVEGARDE = re.compile(r'(?i)_backup_')   # sauvegardes voulues (refusées comme source, mais pas signalées)
+
+
+def lire(p):
+    if COPIE_SYNC.search(os.path.basename(p)):
+        sys.exit('✗ copie de synchronisation ou sauvegarde refusée comme source : ' + p)
+    return open(p, encoding='utf-8').read()
+
+
+def signaler_copies_sync():
+    # avertit (sans arrêter) quand des copies de synchronisation traînent à côté des sources : elles ne sont pas lues, mais l'une d'elles
+    # peut être la version la plus récente d'un fichier — à vérifier, puis ranger hors du dossier
+    vues = []
+    for d in (ICI, RACINE):
+        for n in sorted(os.listdir(d)):
+            if COPIE_SYNC.search(n) and not SAUVEGARDE.search(n) and os.path.isfile(os.path.join(d, n)):   # même règle que lire()
+                vues.append(os.path.relpath(os.path.join(d, n), RACINE))
+    if vues:
+        print('⚠ ' + str(len(vues)) + ' copie(s) de synchronisation présente(s), NON lues (à vérifier puis ranger) : ' + ', '.join(vues[:8]) + (' …' if len(vues) > 8 else ''))
 
 
 def remplacer(s, old, new, n=1, quoi=''):
@@ -140,6 +162,7 @@ def main():
     ap.add_argument('--deltasub', default=os.path.join(RACINE, 'DeltaSub.html'))
     ap.add_argument('--facturation', default=os.path.join(RACINE, 'Facturation.html'))
     a = ap.parse_args()
+    signaler_copies_sync()
     s, fa = lire(a.deltasub), lire(a.facturation)
 
     # logo officiel et sigle (le « S » du logo, pour l'icône d'onglet)
@@ -159,8 +182,8 @@ def main():
     if not (0 < i < j < s.find('<style>')):
         sys.exit('✗ commentaire d’en-tête de DeltaSub.html introuvable')
     s = s[:i] + ('<!-- SUBGestion 3 — générée le ' + datetime.datetime.now().strftime('%d.%m.%Y %H:%M') +
-                 ' par subgestion3/construire.py : moteur DeltaSub.html + app Facturation.html (cadre)\n'
-                 '     + subgestion3/sg3.css et sg3.js (charte Substances). NE PAS MODIFIER À LA MAIN : modifier les sources puis reconstruire. -->') + s[j + 3:]
+                 ' par subgestion3/construire.py : moteur de gestion + app Facturation (cadre)\n'
+                 '     + coquille et charte Substances. NE PAS MODIFIER À LA MAIN : modifier les sources puis reconstruire. -->') + s[j + 3:]
     i = s.find('<style>'); j = s.find('</style>', i)
     if not (0 < i < j < s.find('</head>')):
         sys.exit('✗ feuille de style principale de DeltaSub.html introuvable')
@@ -181,7 +204,7 @@ def main():
     s = remplacer(s, "'La base locale est vide. Importez une base DeltaSub (.json.gz), créée à partir d’une sauvegarde par '",
                   "'La base de ce navigateur est vide. Importez une sauvegarde (.json.gz), créée depuis Configuration ▸ Données & sauvegarde ou par '", quoi='texte base vide')
     s = remplacer(s, "' ou par Fichier ▸ Exporter la base locale.'", "'.'", quoi='texte base vide (fin)')
-    s = remplacer(s, 'fermez les autres onglets DeltaSub', 'fermez les autres onglets SUBGestion ou DeltaSub', quoi='message base bloquée')
+    s = remplacer(s, 'fermez les autres onglets DeltaSub', 'fermez les autres onglets SUBGestion', quoi='message base bloquée')
     s = remplacer(s, "'Ce module de Deltaproject est en cours de reproduction dans DeltaSub.'", "'Cet écran n’est pas encore disponible.'", quoi='écran provisoire')
     for a_, b_ in (("background:k==='Vacances'?'#e8a54a':'#3875d7'", "background:k==='Vacances'?'#d7860d':'#003346'"),
                    ("height:'10px',background:'#3875d7'", "height:'10px',background:'#003346'"),

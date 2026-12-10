@@ -82,7 +82,7 @@
     SGDH.ouvrir({cle:'Rapport des notes de frais · '+M.title,titre:M.title,p:null,lb:'Notes de frais · Documents',type:'Notes de frais',sous:M.period,
       meta:[['Période',M.period],['Collaborateur',s?staffName(s):''],['Notes de frais',String(M.T.n)],['Montant',c2(M.T.tot)],['Facturable',c2(M.T.fac)],['Remboursable',c2(M.T.rem)],['Ristourné',c2(M.T.ris)]],
       cols:M.cols.map(c=>({t:c.t,r:c.r?1:0})),rows:M.rows.map(r=>({c:M.cols.map((c,j)=>fmt(c,r[j])),g:r._bold?(r._line?'t':'s'):''}))}); };
-  const csv=()=>{ const M=modele(), q=v=>{ const t=String(v==null?'':v); return /[;"\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; };
+  const csv=()=>{ const M=modele(), q=v=>{ const t=typeof v==='number'?String(v):sgCsvSur(v); return /[;"\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; };
     const txt=[M.cols.map(c=>q(c.t)).join(';'),...M.rows.map(r=>M.cols.map((c,j)=>q(c.m&&typeof r[j]==='number'?r[j].toFixed(2):typeof r[j]==='number'?String(r[j]):r[j])).join(';'))].join('\r\n');
     const a=h('a',{href:URL.createObjectURL(new Blob(['﻿'+txt],{type:'text/csv;charset=utf-8'})),download:'Rapport_notes_de_frais_'+M.title.replace(/\s+/g,'_')+'_'+today()+'.csv'});
     document.body.append(a); a.click(); a.remove(); };

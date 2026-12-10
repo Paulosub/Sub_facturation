@@ -5,7 +5,7 @@ convertir_devis.py — Devis généraux DELTAproject  ->  collection DeltaSub «
 ==========================================================================================
 
 Python 3.9, bibliothèque standard uniquement.  Lecture seule sur les sources.
-Schéma cible : voir spec_4_devis_soumissions.md, section « Schéma final DeltaSub ».
+Schéma cible : celui de la collection « costestimate » du moteur.
 
 1. OÙ SONT LES DEVIS (vérifié le 29.09.2026 sur APP.COSTESTIMATEDOCUMENT.csv : 221/221)
 ------------------------------------------------------------------------------------------
@@ -28,7 +28,7 @@ Schéma cible : voir spec_4_devis_soumissions.md, section « Schéma final Delta
 
 2. CHAÎNE DE CONVERSION
 ------------------------
-    a) Ser2Json.java (JVM de DELTAproject, via ./jrun) :  costestimate -> <ID>.json
+    a) outil d’extraction (hors de git, _hors_git/outils_deltaproject/) :  costestimate -> <ID>.json
        (plusieurs paires source/sortie par appel).  Copier aussi costestimateDESC -> <ID>.DESC
        dans le même dossier (facultatif, sinon « descriptif » = null).
     b) python3 convertir_devis.py <dossier_raw> <sortie.json> [--entetes APP.COSTESTIMATEDOCUMENT.csv]
@@ -437,7 +437,7 @@ def _partie(src, idx, ouv, sp_id, lg, mode_defaut, desc_part):
 
 def convert(raw, header_row=None, desc=None):
     """
-    raw        : JSON produit par Ser2Json pour un fichier « costestimate » (racine Estimate).
+    raw        : JSON produit par l’outil d’extraction pour un fichier « costestimate » (racine Estimate).
     header_row : ligne de COSTESTIMATEDOCUMENT (dict ; ID, PROJECT_ID…) ou None.
     desc       : résultat de lire_desc() pour le costestimateDESC correspondant, ou None.
     Retour     : dict au format « Schéma final DeltaSub » (collection costestimate).

@@ -2,8 +2,6 @@
 Facturation_backup_*.html
 Facturation_avant_modifs_*.html
 Facturation_avant_rebake_*.html
-.gitignore_conflict_*
-TEST_facturation_data_*.json
 Facturation_avant_phases_*.html
 Facturation_2.html
 Facturation_ancien.html
@@ -13,16 +11,12 @@ sauvegarde donnée/
 Sauvegarde Facturation/
 facturation/
 
-# Données de facturation (données clients — ne jamais pousser)
-facturation_data_*.json
-
 # Documents et factures réelles
 *.pdf
 *.xlsx
-24PRC_*
-26MOR_*
-26TEC_*
-FA26.*
+# « <2 chiffres><3 lettres>_… » : documents d'une affaire ; « FA<année>.… » : factures
+[0-9][0-9][A-Z][A-Z][A-Z]_*
+FA[0-9][0-9].*
 
 # Fichiers de travail
 PROMPT_CLAUDE.md
@@ -47,13 +41,9 @@ extraction_deltaproject_*/
 Sauvegarde Gestion/
 
 # Copies de conflit du NAS (Synology) et copies de sécurité du code
-*_conflict_*
 *DownloadConflict*
 fact_backup_server_backup_*.py
 subgestion*/_backup_*/
-
-# PV et documents d'affaires (données clients)
-17DAV_*
 
 # Copie de l'app préparée pour le NAS (régénérée par nas/preparer.sh)
 nas/a_copier/
@@ -61,3 +51,76 @@ nas/a_copier/
 # Certificats et jetons du NAS (jamais dans git)
 certificats/
 *.env
+
+# ── Ajouts du 09.12.2026 (audit : données, photos, copies, documents de l'ancien logiciel) ──
+# Documents et outils rangés hors de git (cahiers de l'ancien logiciel, outils d'extraction qui utilisent son application)
+_hors_git/
+MISE_EN_CONFORMITE_DELTAPROJECT.md
+# Liste locale des données interdites dans la version servie (nas/nettoyer.py) : contient des données du bureau
+nas/controle_donnees.txt
+# Dépôt imbriqué (second clone complet) et dossiers de travail
+Sub_facturation/
+facade_panorama_work/
+output/
+tmp/
+# Exportations et fichiers de données, dont facturation_data_*.json (données clients) ; aucun n'est suivi ; pour en suivre un :
+# ligne « !chemin/fichier »
+*.json
+*.gz
+*.sqlite
+*.sqlite-*
+*.db
+*.csv
+*.tsv
+*.zip
+*.spk
+*.dpdoc
+*.doc
+*.docx
+*.xls
+*.xlsm
+*.ods
+*.odt
+*.rtf
+*.eml
+*.msg
+# Photos et images (logos du code en .svg : suivis)
+*.jpg
+*.jpeg
+*.png
+*.heic
+*.heif
+*.tif
+*.tiff
+*.gif
+*.webp
+*.bmp
+*.mov
+*.mp4
+# Clés, certificats et secrets
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+.env.*
+# Polices sous licence (installées sur chaque poste, jamais dans git)
+*.ttf
+*.otf
+*.woff
+*.woff2
+# Copies de conflit (NAS, .gitignore_conflict_*…) et copies de sécurité supplémentaires
+*conflict*
+*_backup_[0-9]*
+*.orig
+*.bak
+
+# Tests (tests/) : aucune sortie dans le dépôt (tout est créé dans le dossier temporaire du système) ; cache Python, partout
+__pycache__/
+*.pyc
+# Outils d'extraction rangés dans _hors_git/ (09.12.2026) : jamais de retour dans outils_deltaproject/
+outils_deltaproject/extraire.sh
+outils_deltaproject/jrun.c
+outils_deltaproject/*.java
+outils_deltaproject/specs/

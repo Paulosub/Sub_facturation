@@ -1,36 +1,28 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Serveur de DeltaSub — l'app de bureau de Substances Architectes (reproduction de Deltaproject).
+"""Serveur de la base partagée de SUBGestion (moteur DeltaSub) — app de bureau de Substances Architectes.
 
-Base de données PARTAGÉE par tout le bureau, sur le Mac Studio de l'atelier. Chaque poste ouvre :
+Base de données PARTAGÉE par tout le bureau : sur le NAS (conteneur, voir nas/LISEZMOI.md) ou, pour les essais, sur un Mac.
+Modèle de données : une COLLECTION par table (project, contact, staff, timelog…), un enregistrement par ligne, noms de colonnes en
+MAJUSCULES (ex. PROJECT.TITLE). Reprise des données de l'ancien logiciel (Mac seulement) : --importer-deltaproject <dossier>.
 
-    http://<nom-du-Mac-Studio>.local:7790/
+Concurrence : chaque enregistrement porte un numéro de séquence ; un poste qui modifie un enregistrement indique la séquence qu'il
+avait lue (bseq). Si quelqu'un l'a modifié entre-temps, l'écriture est refusée (409) et le poste reçoit la version à jour — personne
+n'écrase le travail d'un autre sans le savoir. Les postes suivent les modifications via /api/changes (toutes les 4 s).
 
-Modèle de données = celui de Deltaproject : une COLLECTION par table (project, contact, staff,
-timelog…), un enregistrement par ligne, mêmes noms de colonnes (en MAJUSCULES, ex. PROJECT.TITLE).
-Les données réelles se reprennent de Deltaproject avec :
+Base : SQLite sur un disque local. Sauvegarde horaire (si modifiée), 48 copies conservées ; copie « avant_import_<date> » avant
+tout import qui remplace la base. Bibliothèque standard de Python uniquement.
 
-    python3 serveur_deltasub.py --importer-deltaproject <dossier d'extraction>   (voir outils_deltaproject/)
+Ouverture de session : TOUJOURS exigée pour la base du bureau (page servie ≠ DeltaSub.html) ; premier mot de passe d'un
+collaborateur par code d'activation à usage unique remis par un administrateur. Commandes locales (terminal du conteneur sur le
+NAS ; elles exigent un accès au NAS) :
 
-Concurrence : chaque enregistrement porte un numéro de séquence ; un poste qui modifie un
-enregistrement indique la séquence qu'il avait lue (bseq). Si quelqu'un l'a modifié entre-temps,
-l'écriture est refusée (409) et le poste reçoit la version à jour — personne n'écrase le travail
-d'un autre sans le savoir. Les postes suivent les modifications via /api/changes (toutes les 4 s).
-
-Base : SQLite sur le disque LOCAL du Mac Studio (jamais sur le NAS). Sauvegarde horaire (si
-modifiée) dans « Sauvegarde DeltaSub » (dossier de l'app, sur le NAS), 48 copies conservées.
-Bibliothèque standard de Python uniquement.
-
-Ouverture de session (CH-08) : désactivée par défaut ; un administrateur l'active dans Réglages ▸ Paramètres système ▸
-Ouverture de session. Commandes locales (sur le Mac Studio, base DELTASUB_DB ou base du bureau) :
-
-    python3 serveur_deltasub.py --desactiver-authentification     (secours : retour au mode « Qui utilise ce poste ? »)
-    python3 serveur_deltasub.py --mot-de-passe <USERID>             (mot de passe demandé deux fois ; sessions du compte fermées)
+    python3 serveur_deltasub.py --importer-base FICHIER [--remplacer]           (base exportée par SUBGestion, .json.gz)
+    python3 serveur_deltasub.py --mot-de-passe <USERID> [--administrateur]       (mot de passe demandé deux fois ; sessions fermées)
 """
 import argparse, csv, datetime, glob, gzip, hashlib, ipaddress, json, os, re, socket, sqlite3, ssl, sys, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-from urllib.parse import urlparse, parse_qs, urlsplit, urljoin
-import urllib.request, urllib.error
+from urllib.parse import urlparse, parse_qs, urlsplit
 
 PORT = 7790
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -38,6 +30,7 @@ DB_DIR = os.path.expanduser("~/Library/Application Support/DeltaSub")
 DB_PATH = os.environ.get("DELTASUB_DB") or os.path.join(DB_DIR, "deltasub.sqlite")   # DELTASUB_DB = base de test
 BACKUP_DIR = os.environ.get("DELTASUB_SAUVEGARDES") or os.path.join(HERE, "Sauvegarde DeltaSub")
 # Base du bureau sur le NAS (07.10.2026) : DELTASUB_PAGE = page servie à « / » (SUBGestion3.html), DELTASUB_APP = dossier des pages
+# (le mode bureau vient de DELTASUB_MODE=bureau, ou d'une page autre que DeltaSub.html : voir MODE_BUREAU)
 PAGE = os.environ.get("DELTASUB_PAGE") or "DeltaSub.html"
 APP_DIR = os.environ.get("DELTASUB_APP") or HERE
 # HTTPS (NAS, 07.10.2026) : certificat Let's Encrypt du domaine (renouvelé par le conteneur « certificat ») ; port chiffré
@@ -71,7 +64,7 @@ PROTECTED |= {"hfdoc"}   # CH-11 : documents d'honoraires et de facturation (off
 PROTECTED |= {"depotfichier"}   # CH-03 : métadonnées du dépôt de fichiers (jamais vidées au ré-import)
 PROTECTED |= {"costestimatehist"}   # CH-02 lot 4 : historique des devis
 
-# ── eCCC lot 0 (spec_12 § 2.12.3) ── Documents Bâtiment : un document MODIFIÉ ou CRÉÉ dans DeltaSub (dernier auteur ≠
+# ── eCCC lot 0 ── Documents Bâtiment : un document MODIFIÉ ou CRÉÉ dans DeltaSub (dernier auteur ≠
 # IMPORT_WHO) est conservé au ré-import (--force) ; un document encore tel qu'importé est remplacé par sa nouvelle
 # conversion (ex. planifications v1 → v2). S'applique à l'en-tête (…document) et au contenu, chacun pour son compte.
 # Reprise forcée (facultatif) : DELTASUB_REPRENDRE="costplanning:202 costcontrol:3601" remplace ces documents (en-tête
@@ -79,18 +72,17 @@ PROTECTED |= {"costestimatehist"}   # CH-02 lot 4 : historique des devis
 IMPORT_WHO = "import Deltaproject"
 PROTECTED_IF_EDITED = {"costplanningdocument", "costplanning", "costestimatedocument", "costestimate",
                        "costcontroldocument", "costcontrol"}
-# ── eCCC lot 3 (spec_12 § 6.5, § 12 n° 5) ── Valeurs référentielles du bureau (aussi saisies dans DeltaSub : Mes estimations
+# ── eCCC lot 3 ── Valeurs référentielles du bureau (aussi saisies dans DeltaSub : Mes estimations
 # eCCC ▸ Valeurs référentielles ▾) et propositions CFC apprises (« ebkptobkp », collection créée par DeltaSub) : un
 # enregistrement modifié ou créé dans DeltaSub est conservé au ré-import (--force), les autres sont remplacés par Deltaproject.
 PROTECTED_IF_EDITED |= {"statisticalvalue", "constructionpart", "constructioncomponent", "ebkpelement", "ebkptobkp"}
-# ── CH-08 lot 1 (spec_18 § 3.6, § 4.6) ── Utilisateurs, fonctions, jeux de privilèges et réglages : un enregistrement touché dans
+# ── CH-08 lot 1 ── Utilisateurs, fonctions, jeux de privilèges et réglages : un enregistrement touché dans
 # DeltaSub (dernier auteur ≠ IMPORT_WHO), vivant OU supprimé, est conservé tel quel au ré-import (--force) ; les autres sont
 # rafraîchis depuis Deltaproject. Les mots de passe de Deltaproject ne sont jamais repris (SKIP_COLUMNS inchangé).
 CH08_PIT = {"appuser", "appuser_staff", "appuser_appcompanyrole", "appcompanyrole", "appcompanyrole_approle", "approle", "setting"}
 PROTECTED |= {"appusersignature"}   # CH-08 : signatures PNG des comptes (collection propre à DeltaSub, lot 3)
 PROTECTED |= {"svbiblio", "sgcgmodele"}   # bibliothèque d'articles des appels d'offres (18.10.2026), écrite dans SUBGestion : jamais vidée au ré-import
 CH08_CLE = {"appuser": "USERID", "setting": "SETTINGNAME"}   # même ID des deux côtés, mais autre compte / autre réglage
-MANUEL_FR = os.environ.get("DELTASUB_MANUEL") or "/Applications/DELTAproject.app/Contents/app/rsrc/help/manual_fr.pdf"   # Aide ▸ Aide
 
 
 def _ch08_touched(c):
@@ -120,24 +112,6 @@ def _ch08_warn(t, rid, rec, c):
         print("⚠ %s %s NON repris : l'identifiant est déjà pris dans DeltaSub (%s DeltaSub %s, Deltaproject %s)." % (t, rid, k, v.get(k), rec.get(k)))
 
 
-def _ch08_manual(h):
-    """GET /aide/manual_fr.pdf : fichier fixe (aucun chemin tiré de la requête), lecture seule, sans gzip, envoyé par blocs (32 Mo)."""
-    import shutil
-    try:
-        fh = open(MANUEL_FR, "rb")
-    except OSError:
-        return h._send(404, '{"error":"manuel introuvable"}')
-    with fh:
-        h.send_response(200)
-        h.send_header("Content-Type", "application/pdf")
-        h.send_header("Content-Disposition", 'inline; filename="manual_fr.pdf"')
-        h.send_header("Content-Length", str(os.fstat(fh.fileno()).st_size))
-        h.send_header("Cache-Control", "private, max-age=3600")
-        h.end_headers()
-        try:
-            shutil.copyfileobj(fh, h.wfile, 1 << 20)
-        except (BrokenPipeError, ConnectionResetError):
-            pass
 # ── fin CH-08 lot 1 ──
 CH08_PIT |= {"contactowner", "contact", "bankaccount", "contact_property", "contactnote", "contactgroup",
              "contactgroup_contact", "contactquery", "projectmember", "projectactivity_staff"}   # CH-04 lot 1 : adresses et participations touchées dans DeltaSub
@@ -194,41 +168,78 @@ def _projet(v):
 _wlock = threading.Lock()
 
 
-# ── CH-08 lot 4 (spec_18 § 3.5, § 4.15-4.20) ── Ouverture de session et mots de passe. Tables auth_pw, auth_session et
-# auth_fail HORS de rec : jamais servies aux postes (/api/snapshot et /api/changes ne lisent que rec). Empreinte
-# PBKDF2-HMAC-SHA256, 600 000 itérations, sel de 16 octets (hashlib.scrypt absent du Python 3.9 du Mac Studio ; ~0,18 s) ; jeton
-# secrets.token_urlsafe dont seul le SHA-256 est stocké, remis dans le cookie ds_session (HttpOnly, SameSite=Strict). Désactivée par
-# défaut (meta auth_enabled) ; activée par POST /api/auth (compte userAdmin dont le mot de passe est vérifié). Aucun mot de passe ni
-# empreinte de Deltaproject n'est lu : SKIP_COLUMNS inchangé.
+# ── CH-08 ── Ouverture de session et mots de passe. Tables auth_* HORS de rec : jamais servies aux postes (/api/snapshot et
+# /api/changes ne lisent que rec). Empreinte PBKDF2-HMAC-SHA256, 600 000 itérations, sel de 16 octets ; jeton
+# secrets.token_urlsafe dont seul le SHA-256 est stocké, remis dans le cookie ds_session (HttpOnly, SameSite=Strict, Secure en
+# HTTPS). Une empreinte et une session sont liées au couple (numéro du compte, nom d'utilisateur) : un import qui renumérote
+# les comptes ne donne jamais les droits d'un compte à un autre. Aucun mot de passe de l'ancien logiciel n'est repris.
+# Base du bureau (MODE_BUREAU : DELTASUB_MODE=bureau, ou page servie ≠ DeltaSub.html) : ouverture de session TOUJOURS exigée ; aucun mode sans mot de
+# passe, aucune identité déclarée par le poste, aucun compte à droits d'office. Premier mot de passe d'un collaborateur : CODE
+# D'ACTIVATION à usage unique (7 jours) créé par un administrateur (POST /api/activation/code) et saisi avec le nom d'utilisateur
+# sur la page de connexion (POST /api/activation). Premier administrateur d'une base neuve : commande locale sur le NAS
+# (--mot-de-passe USERID --administrateur). DeltaSub.html servie par le Mac (base d'essai) : ouverture de session facultative ;
+# sans elle, seuls les appels venus de ce Mac (127.0.0.1, sans relais) sont servis.
 import base64, getpass, hashlib, hmac, secrets
 from http.cookies import SimpleCookie
 
+# Mode donné explicitement par le conteneur (DELTASUB_MODE=bureau, nas/docker-compose.yml) : base du bureau même si la variable de la
+# page manque ou change. Sans ce réglage, la page servie décide (DeltaSub.html = base d'essai du Mac).
+MODE_BUREAU = (os.environ.get("DELTASUB_MODE") or "").strip().lower() == "bureau" or PAGE != "DeltaSub.html"
 CH08_ITER = 600000
 CH08_TTL, CH08_TTL_LONG = 12 * 3600, 30 * 86400          # sans activité ; avec « Mémoriser les informations »
-CH08_FAIL_N, CH08_FAIL_WIN, CH08_FAIL_BLOCK = 5, 600, 60  # 5 échecs en 10 min → refus pendant 60 s
-CH08_MINLEN = 8                                          # décision n° 3
+CH08_MAX, CH08_MAX_LONG = 24 * 3600, 30 * 86400          # durée maximale depuis l'ouverture, même si le poste reste actif
+CH08_FAIL_WIN = 24 * 3600                                # échecs comptés sur 24 h
+CH08_FAIL_N_IP, CH08_FAIL_N_COMPTE = 10, 5               # seuils : par adresse ; par compte (essais venus d'adresses inconnues du compte)
+CH08_BLOC, CH08_BLOC_MAX = 60, 1800                      # blocage : 60 s, doublé à chaque nouveau palier d'échecs, 30 min au plus
+CH08_CONNU = 90 * 86400                                  # adresse « connue » d'un compte : connexion réussie depuis elle dans les 90 jours
+CH08_MINLEN, CH08_MAXLEN = 8, 200   # ⚠ JUMELLE de CH08D_MDP_MIN / CH08D_MDP_MAX (DeltaSub.html) : les modifier ensemble (message et page de connexion d'ici : d'après CH08_MINLEN)
+CH08_CODE_TTL = 7 * 86400                                # code d'activation : 7 jours, usage unique
+CH08_CODE_ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"     # sans 0/O ni 1/I : se dicte et se recopie sans erreur (60 bits)
 CH08_COOKIE = "ds_session"
-CH08_GET = {"/api/session", "/api/auth", "/api/sessions"}
+# comptes qui ne se connectent jamais, quel que soit leur état (ni mot de passe, ni code d'activation, ni nouveau compte de ce nom) :
+# réglage du conteneur, noms séparés par des virgules, vide par défaut. D'ordinaire, désactiver plutôt le compte (Gestion des utilisateurs).
+CH08_BLOQUES = frozenset(x.strip() for x in os.environ.get("DELTASUB_COMPTES_BLOQUES", "").split(",") if x.strip())
+CH08_GET = {"/api/session", "/api/auth", "/api/sessions", "/api/comptes", "/api/journal"}
 CH08_POST = {"/api/login", "/api/logout", "/api/password", "/api/password/first", "/api/password/reset", "/api/auth",
-             "/api/sessions/reject"}
+             "/api/sessions/reject", "/api/activation", "/api/activation/code", "/api/activation/annuler"}
 CH08_ADMIN_T = {"appuser", "appuser_appcompanyrole", "appuser_staff", "appcompanyrole", "appcompanyrole_approle", "approle"}
 CH08_SELF = {"INITIALS", "PHONE", "EMAIL", "JOBTITLE", "JOBFUNCTION"}   # Préférences ▸ Utilisateur du compte lui-même
 CH08_SET_GEN = {"genCountryPos", "mainCurrency", "genVatRatePos", "areBauadDocsLocked", "isModuleFormVisible",
                 "isProjectMenuFilesVisible"}                           # + standardFont*, standardTableFont* : admin et adminGeneral
 CH08_SET_ADR = {"displayNameFormat", "countryCodeSeparator", "areaCodeSeparator"}   # + displayPhone* : admin et adminAddresses
-CH08_CODES = {"superadmin": (0, 0), "admin": (1, 0), "adminGeneral": (1, 1), "adminAddresses": (1, 2), "userAdmin": (2, 0)}
-CH08_INTERNAL = ("admin", "mayday")                                     # userAdmin d'office (Security.hasRight@0-57)
-CH08_MSG = {"old": "Mot de passe erroné.", "new": "Le nouveau mot de passe n'est pas valable.",
+CH08_CODES = {"superadmin": (0, 0), "admin": (1, 0), "adminGeneral": (1, 1), "adminAddresses": (1, 2), "userAdmin": (2, 0),
+              "projectTime": (4, 8), "projectCosts": (4, 13)}   # contrôle des heures / des frais d'une affaire (approbation, 09.12.2026)
+CH08_COURANTS = {"12345678", "123456789", "1234567890", "87654321", "11111111", "00000000", "password", "password1", "motdepasse",
+                 "motdepasse1", "azertyui", "azertyuiop", "qwertyui", "qwertyuiop", "qwertzui", "qwertzuiop", "abcdefgh", "abcd1234",
+                 "substances", "substance", "subgestion", "architecte", "architectes", "bienvenue", "bonjour1", "soleil123",
+                 "iloveyou", "admin123", "administrateur", "changeme", "secret123"}
+_CH08_OUBLI = "Mot de passe oublié : créez un nouveau code d'activation (Réglages ▸ Gestion des utilisateurs"
+CH08_MSG = {"old": "Mot de passe erroné.", "new": "Le nouveau mot de passe n'est pas valable (%d caractères au moins, saisis deux fois à l'identique)." % CH08_MINLEN,
+            "faible": "Mot de passe trop facile à deviner : évitez votre nom d'utilisateur, votre nom et les mots de passe courants.",
             "login": "Echec d'ouverture de session", "droits": "Vous n'avez pas les droits nécessaires.",
-            "reset": "Ce compte a déjà un mot de passe : il se réinitialise quand l'ouverture de session est active.",
-            "mode": "Mode sans mot de passe.", "session": "Session requise."}
+            "identique": "Le nouveau mot de passe doit être différent de l'ancien.",
+            "reset": "Ce compte a déjà un mot de passe : seule la personne peut le changer. " + _CH08_OUBLI + ", ouverture de session active).",
+            "remise": _CH08_OUBLI + ") ; la personne choisira elle-même son mot de passe.",   # base du bureau (clé « activation »)
+            "mode": "Mode sans mot de passe.", "session": "Session requise.",
+            "code": "Nom d'utilisateur ou code d'activation incorrect, ou code échu.",
+            "activation": "La première connexion se fait avec le code d'activation remis par l'administrateur.",
+            "trop": "Trop d'essais : réessayez dans quelques minutes.",
+            "bureau": "L'ouverture de session par mot de passe est obligatoire sur la base du bureau.",
+            "clair": "Connexion chiffrée requise : ouvrez l'adresse https du bureau ou passez par le VPN.",
+            "local": "Base d'essai sans mot de passe : accessible depuis ce Mac seulement.",
+            "compte": "Compte introuvable.", "inactif": "Ce compte est désactivé (ou bloqué par le réglage du serveur) : aucun code d'activation.",
+            "requete": "Requête invalide.", "serveur": "Erreur du serveur."}
+CH08_EFFACE = "%s=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0" % CH08_COOKIE
 _ch08_rc = {"seq": None, "d": None}
+_ch08_calcul = threading.BoundedSemaphore(3)             # calculs d'empreinte simultanés (≈ 0,2 s chacun) : le reste attend
+_ch08_tours = [threading.Lock() for _ in range(512)]     # un essai à la fois par compte et par adresse (verrous par seaux)
 
 
 def ch08_hash(pw, salt=None, it=CH08_ITER):
     """Empreinte « pbkdf2_sha256$<itérations>$<sel base64>$<empreinte base64> » (itérations lues à la vérification)."""
     salt = salt if salt is not None else secrets.token_bytes(16)
-    dk = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), salt, it, 32)
+    with _ch08_calcul:
+        dk = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), salt, it, 32)
     return "pbkdf2_sha256$%d$%s$%s" % (it, base64.b64encode(salt).decode("ascii"), base64.b64encode(dk).decode("ascii"))
 
 
@@ -238,7 +249,8 @@ def ch08_verify(pw, stored):
         if alg != "pbkdf2_sha256":
             return False
         want = base64.b64decode(d)
-        got = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), base64.b64decode(s), int(it), len(want))
+        with _ch08_calcul:
+            got = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), base64.b64decode(s), int(it), len(want))
     except (ValueError, AttributeError, TypeError):
         return False
     return hmac.compare_digest(got, want)
@@ -256,11 +268,18 @@ def ch08_set_meta(c, name, value):
 
 
 def ch08_auth_on(c):
-    return ch08_meta(c, "auth_enabled", "0") == "1"
+    """Base du bureau : toujours. Base d'essai du Mac : selon le réglage (activé par un administrateur)."""
+    return MODE_BUREAU or ch08_meta(c, "auth_enabled", "0") == "1"
 
 
-def ch08_first_free(c):
-    return ch08_meta(c, "auth_first_free", "1") == "1"
+def ch08_bloque(uid):
+    """compte interdit de connexion par le réglage du conteneur (CH08_BLOQUES)"""
+    return str(uid or "") in CH08_BLOQUES
+
+
+def ch08_actif(u):
+    """Compte qui peut ouvrir une session : existant, activé, non bloqué par le réglage du conteneur."""
+    return bool(u) and u.get("ISENABLED") not in (None, 0, False, "0", "", "false") and not ch08_bloque(u.get("USERID"))
 
 
 def ch08_rec(c, t, i):
@@ -286,16 +305,20 @@ def ch08_user(c, uid):
     return None
 
 
-def ch08_pw(c, appuser_id):
-    r = c.execute("SELECT hash FROM auth_pw WHERE appuser_id=?", (str(appuser_id),)).fetchone()
-    return r[0] if r else None
+def ch08_pw(c, appuser_id, userid):
+    """Empreinte du mot de passe du compte, seulement si elle a été posée pour ce même nom d'utilisateur."""
+    r = c.execute("SELECT hash, userid FROM auth_pw WHERE appuser_id=?", (str(appuser_id),)).fetchone()
+    return r[0] if r and userid and r[1] == userid else None
 
 
-def ch08_set_pw(c, appuser_id, pw):
+def ch08_set_pw(c, appuser_id, pw, userid):
+    """Pose le mot de passe (lié au nom d'utilisateur) ; un code d'activation en attente ne sert plus."""
     hv = ch08_hash(pw)
     with _wlock:
-        c.execute("INSERT INTO auth_pw VALUES(?,?,?) ON CONFLICT(appuser_id) DO UPDATE SET hash=excluded.hash, changed=excluded.changed",
-                  (str(appuser_id), hv, datetime.datetime.now().isoformat(timespec="seconds")))
+        c.execute("INSERT INTO auth_pw(appuser_id, hash, changed, userid) VALUES(?,?,?,?) ON CONFLICT(appuser_id) DO UPDATE SET "
+                  "hash=excluded.hash, changed=excluded.changed, userid=excluded.userid",
+                  (str(appuser_id), hv, datetime.datetime.now().isoformat(timespec="seconds"), userid))
+        c.execute("DELETE FROM auth_code WHERE appuser_id=?", (str(appuser_id),))
         c.commit()
 
 
@@ -331,16 +354,32 @@ def ch08_rights_data(c):
     return _ch08_rc["d"]
 
 
-def ch08_can(c, u, key):
-    """Même règle que ch08aCan : aucun jeu → tout permis (amorçage) ; pas de compte → non ; userAdmin d'office pour admin et
-    mayday ; aucune fonction → non ; sinon union des jeux de toutes les fonctions, superadmin (0,0) donne tout."""
-    roles, c2r, u2c = ch08_rights_data(c)
-    if not roles:
-        return True
+def ch08_profil(c, u):
+    """Profil SUBGestion enregistré pour ce compte (collection « sgacces », réservée à l'administrateur), ou None."""
     if not u:
-        return False
-    if key == "userAdmin" and u.get("USERID") in CH08_INTERNAL:
-        return True
+        return None
+    p = (ch08_rec(c, "sgacces", "user:" + str(u.get("ID"))) or {}).get("PROFIL")
+    return p if p in ("admin", "concepteur", "cdp", "collab") else None
+
+
+def ch08_can(c, u, key, auth=None):
+    """Droit des fonctions du compte (jeux de privilèges, superadmin (0,0) donne tout). Ouverture de session active (ou auth=True) :
+    rien sans compte actif ; profil administrateur (ou concepteur) enregistré dans « sgacces » = tous les droits ; base SANS jeux de
+    privilèges = aucun droit pour les autres comptes (jamais « tout le monde administrateur »). Aucun droit ne dépend du nom d'un compte.
+    Base d'essai du Mac sans ouverture de session (appels de ce Mac seulement) : base sans jeux = tout permis (amorçage)."""
+    roles, c2r, u2c = ch08_rights_data(c)
+    if not (ch08_auth_on(c) if auth is None else auth):
+        if not roles:
+            return True
+        if not u:
+            return False
+    else:
+        if not ch08_actif(u):
+            return False
+        if ch08_profil(c, u) in ("admin", "concepteur"):
+            return True
+        if not roles:
+            return False
     fs = u2c.get(str(u.get("ID")))
     if not fs:
         return False
@@ -351,39 +390,53 @@ def ch08_can(c, u, key):
     return CH08_CODES[key] in have or (0, 0) in have
 
 
+# Réglages réservés : (droit exigé en plus de « admin », son libellé, noms, débuts de noms). Une seule table : un droit ajouté ici a
+# toujours son libellé. ⚠ JUMELLE de CH08A_RIGHTS (DeltaSub.html ; libellés d'adminGeneral et d'adminAddresses) : les modifier ensemble.
+CH08_SET_DROITS = (("adminGeneral", "Réglages : paramètres du système", CH08_SET_GEN, ("standardFont", "standardTableFont")),
+                   ("adminAddresses", "Réglages : paramètres des adresses", CH08_SET_ADR, ("displayPhone",)))
+
+
 def ch08_set_right(n):
-    """Droit exigé (en plus de « admin ») pour écrire le réglage n, ou None (réglage libre)."""
-    if n in CH08_SET_GEN or n.startswith(("standardFont", "standardTableFont")):
-        return "adminGeneral"
-    if n in CH08_SET_ADR or n.startswith("displayPhone"):
-        return "adminAddresses"
+    """(droit exigé en plus de « admin », son libellé) pour écrire le réglage n, ou None (réglage libre)."""
+    for k, lib, noms, debuts in CH08_SET_DROITS:
+        if n in noms or n.startswith(debuts):
+            return k, lib
     return None
 
 
-def ch08_refuse(c, ops, u):
-    """Règles d'écriture du § 4.20.3 (les deux modes) : collection du premier refus, ou None."""
+def ch08_refuse(c, ops, u, admin=True):
+    """Règles d'écriture des comptes, signatures et réglages : (collection, message à afficher) du premier refus, ou None. Le message
+    est choisi là où la règle décide (nom bloqué, droits du compte, signature d'un autre, réglage réservé). admin = profil
+    administrateur SUBGestion (contexte sans filtrage) : la gestion des comptes exige ce profil EN PLUS du droit « gestion des
+    utilisateurs »."""
     for op in ops:
         t, i, v = op.get("t"), str(op.get("id")), op.get("val")
         if t in CH08_ADMIN_T:
+            if t == "appuser" and isinstance(v, dict) and ch08_bloque(v.get("USERID")):
+                old = ch08_rec(c, "appuser", i)
+                if not old or old.get("USERID") != v.get("USERID"):
+                    return t, "Nom de compte réservé : il ne peut être donné à aucun compte."   # nom d'un compte bloqué
             if t == "appuser" and u and i == str(u.get("ID")) and isinstance(v, dict):
                 old = ch08_rec(c, "appuser", i)
                 if old is not None and all(old.get(k) == v.get(k) for k in set(old) | set(v) if k not in CH08_SELF):
                     continue   # Préférences ▸ Utilisateur : le compte lui-même, 5 champs seulement
-            if not ch08_can(c, u, "userAdmin"):
-                return t
+            if not (admin and ch08_can(c, u, "userAdmin")):
+                return t, "Comptes d'utilisateurs : réservés à l'administrateur (gestion des utilisateurs)."
         elif t == "appusersignature":
-            if not (u and i == str(u.get("ID"))) and not ch08_can(c, u, "userAdmin"):
-                return t
+            if not (u and i == str(u.get("ID"))) and not (admin and ch08_can(c, u, "userAdmin")):
+                return t, "Signature : seule la vôtre se modifie, les autres sont réservées à l'administrateur."
         elif t == "setting":
             old = ch08_rec(c, "setting", i) or {}
             for n in {str(old.get("SETTINGNAME") or ""), str((v if isinstance(v, dict) else {}).get("SETTINGNAME") or "")}:
-                k = ch08_set_right(n)
-                if k and not (ch08_can(c, u, "admin") and ch08_can(c, u, k)):
-                    return t
+                d = ch08_set_right(n)
+                if d and not ch08_can(c, u, "admin"):
+                    return t, "Paramètres système : réservés à l'administrateur."
+                if d and not ch08_can(c, u, d[0]):   # administrateur sans le droit particulier : nommer ce droit (libellé de la page)
+                    return t, "Paramètres système : il vous faut aussi le droit « %s »." % d[1]
     return None
 
 
-def ch08_send(h, code, obj, cookie=None):
+def ch08_send(h, code, obj, cookie=None, entetes=None):
     b = js(obj).encode("utf-8")
     h.send_response(code)
     h.send_header("Content-Type", "application/json; charset=utf-8")
@@ -391,13 +444,23 @@ def ch08_send(h, code, obj, cookie=None):
     h.send_header("Cache-Control", "no-store")
     if cookie:
         h.send_header("Set-Cookie", cookie)
+    for k, v in (entetes or {}).items():
+        h.send_header(k, v)
     h.end_headers()
     h.wfile.write(b)
     return False
 
 
-def ch08_err(h, code, e):
-    return ch08_send(h, code, {"ok": False, "error": e, "msg": CH08_MSG.get(e, e)})
+def ch08_err(h, code, e, msg=None):
+    """Refus : clé e du contrat et son texte (CH08_MSG) ; msg = clé d'un autre texte quand la même clé a deux sens."""
+    return ch08_send(h, code, {"ok": False, "error": e, "msg": CH08_MSG.get(msg or e, e)})
+
+
+def ch08_trop(h, attente):
+    """429 pendant un blocage (même réponse que le compte existe ou non)."""
+    attente = max(1, int(attente))
+    return ch08_send(h, 429, {"ok": False, "error": "trop", "attente": attente,
+                              "msg": "Trop d'essais : réessayez dans %s." % ("%d s" % attente if attente < 120 else "%d min" % ((attente + 59) // 60))})
 
 
 def ch08_cookie(tok, remember, h=None):
@@ -421,7 +484,10 @@ def ch08_th(tok):
 
 
 def ch08_valid(s, now):
-    return not s[8] and now - (s[6] or 0) <= (CH08_TTL_LONG if s[7] else CH08_TTL)
+    """Session non révoquée, active récemment, et ouverte depuis moins de 24 h (30 jours si « Mémoriser »)."""
+    rem = bool(s[7])
+    return (not s[8] and now - (s[6] or 0) <= (CH08_TTL_LONG if rem else CH08_TTL)
+            and now - (s[5] or 0) <= (CH08_MAX_LONG if rem else CH08_MAX))
 
 
 CH08_COLS = "token_hash, appuser_id, userid, ip, ua, created, last, remember, revoked"
@@ -429,7 +495,7 @@ CH08_COLS = "token_hash, appuser_id, userid, ip, ua, created, last, remember, re
 
 def ch08_session(h, c, touch=True):
     """Session valide du poste (cookie ds_session) → dict (avec « user » = APPUSER), sinon None et h.ch08_reason =
-    aucune | expire | reprise | rejet | mdp | session (compte supprimé, désactivé ou mayday)."""
+    aucune | expire | reprise | rejet | mdp | session (compte supprimé, désactivé, renommé ou bloqué)."""
     h.ch08_reason = "aucune"
     tok = ch08_token(h)
     if not tok:
@@ -446,7 +512,7 @@ def ch08_session(h, c, touch=True):
         h.ch08_reason = "expire"
         return None
     u = ch08_rec(c, "appuser", r[1])
-    if not u or not u.get("ISENABLED") or u.get("USERID") == "mayday":
+    if not ch08_actif(u) or u.get("USERID") != r[2]:   # session liée au compte ET à son nom d'utilisateur
         h.ch08_reason = "session"
         return None
     if touch and now - (r[6] or 0) > 60:   # « last » mis à jour une fois par minute au plus
@@ -479,26 +545,81 @@ def ch08_revoke(c, appuser_id, why, keep=None):
 def ch08_purge(c):
     now = time.time()
     with _wlock:
-        c.execute("DELETE FROM auth_session WHERE (revoked IS NOT NULL AND last<?) OR (revoked IS NULL AND COALESCE(remember,0)=0 AND last<?)"
-                  " OR (revoked IS NULL AND remember=1 AND last<?)", (now - 86400, now - CH08_TTL, now - CH08_TTL_LONG))
+        c.execute("DELETE FROM auth_session WHERE (revoked IS NOT NULL AND last<?)"
+                  " OR (revoked IS NULL AND COALESCE(remember,0)=0 AND (last<? OR created<?))"
+                  " OR (revoked IS NULL AND remember=1 AND (last<? OR created<?))",
+                  (now - 86400, now - CH08_TTL, now - CH08_MAX, now - CH08_TTL_LONG, now - CH08_MAX_LONG))
         c.execute("DELETE FROM auth_fail WHERE ts<?", (now - CH08_FAIL_WIN,))
+        c.execute("DELETE FROM auth_code WHERE expire<?", (now,))
+        c.execute("DELETE FROM auth_connu WHERE ts<?", (now - CH08_CONNU,))
+        c.execute("DELETE FROM journal WHERE ts<?", (now - 400 * 86400,))
         c.commit()
 
 
-def ch08_blocked(c, uid):
+def _ch08_attente(ts, seuil):
+    """Échecs (instants) de la fenêtre → secondes d'attente : 0 sous le seuil ; puis 60 s, doublées tous les « seuil » échecs de plus."""
+    if len(ts) < seuil:
+        return 0
+    palier = min((len(ts) - seuil) // seuil, 10)
+    return max(0, int(max(ts) + min(CH08_BLOC * (2 ** palier), CH08_BLOC_MAX) - time.time() + 0.999))
+
+
+def ch08_attente(c, uid, ip, connu):
+    """Attente imposée (secondes, 0 = libre) : par adresse toujours ; par compte seulement pour une adresse que ce compte n'a jamais
+    utilisée (un tiers ne bloque pas un collègue sur son poste habituel ; seuls ses propres essais de là-bas comptent pour lui)."""
     now = time.time()
-    ts = [t for (t,) in c.execute("SELECT ts FROM auth_fail WHERE userid=? AND ts>?", (uid, now - CH08_FAIL_WIN))]
-    return len(ts) >= CH08_FAIL_N and now - max(ts) < CH08_FAIL_BLOCK
+    a = _ch08_attente([t for (t,) in c.execute("SELECT ts FROM auth_fail WHERE ip=? AND ts>?", (ip, now - CH08_FAIL_WIN))], CH08_FAIL_N_IP)
+    if not connu:
+        a = max(a, _ch08_attente([t for (t,) in c.execute("SELECT ts FROM auth_fail WHERE userid=? AND ts>? AND COALESCE(connu,0)=0",
+                                                         (uid, now - CH08_FAIL_WIN))], CH08_FAIL_N_COMPTE))
+    return a
 
 
-def ch08_fail(c, uid):
+def ch08_fail(c, uid, ip, connu=False):
     with _wlock:
-        c.execute("INSERT INTO auth_fail VALUES(?,?)", (uid, time.time()))
+        c.execute("INSERT INTO auth_fail(userid, ts, ip, connu) VALUES(?,?,?,?)", (uid, time.time(), ip, 1 if connu else 0))
         c.commit()
+
+
+def ch08_ip_connue(c, appuser_id, ip):
+    r = c.execute("SELECT ts FROM auth_connu WHERE appuser_id=? AND ip=?", (str(appuser_id), ip)).fetchone()
+    return bool(r) and time.time() - (r[0] or 0) <= CH08_CONNU
+
+
+class _Tour:
+    """Un essai à la fois pour ce compte et cette adresse : le contrôle du blocage et l'inscription de l'échec ne se croisent pas."""
+    def __init__(self, uid, ip):
+        n = len(_ch08_tours)
+        self.v = sorted({hash(("u", uid)) % n, hash(("i", ip)) % n})
+        self.pris = []
+
+    def __enter__(self):
+        for k in self.v:
+            if not _ch08_tours[k].acquire(timeout=20):
+                self.__exit__()
+                return False
+            self.pris.append(_ch08_tours[k])
+        return True
+
+    def __exit__(self, *a):
+        while self.pris:
+            self.pris.pop().release()
+
+
+def ch08_local(h):
+    """Appel venu de cette machine sans relais (essais, outils locaux)."""
+    return (h.client_address[0] in ("127.0.0.1", "::1") and not h.headers.get("X-Forwarded-For")
+            and not h.headers.get("Tailscale-User-Login") and not h.headers.get("Forwarded"))
+
+
+def ch08_canal_ok(h):
+    """Mot de passe ou code jamais reçu en clair sur le réseau : HTTPS du serveur, relais local (Tailscale serve, proxy de DSM) ou
+    serveur sans HTTPS configuré (essais). HTTPS configuré mais certificat pas encore là : connexion refusée en HTTP."""
+    return not (TLS_CERT and TLS_KEY) or bool(getattr(h.server, "tls", False)) or relais_local(h)
 
 
 def ch08_ua_desc(ua):
-    """« Chrome · macOS » : navigateur et système du poste (champ « Utilisateur » de « Document verrouillé », E15)."""
+    """« Chrome · macOS » : navigateur et système du poste (« Document verrouillé », « Utilisateurs actifs »)."""
     ua = ua or ""
     b = next((n for k, n in (("Edg/", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"), ("Chrome/", "Chrome"), ("Safari/", "Safari"))
               if k in ua), "Navigateur")
@@ -511,57 +632,93 @@ def ch08_iso(ts):
     return datetime.datetime.fromtimestamp(ts or 0).isoformat(timespec="seconds")
 
 
+def journal(h, evt, compte="", detail=""):
+    """Journal de sécurité : ligne horodatée dans le journal du conteneur + table « journal » (400 jours ; administrateur)."""
+    ip = ip_client(h) if h is not None else "ligne de commande"
+    now = time.time()
+    print("SÉCURITÉ %s %s %s %s %s" % (ch08_iso(now), ip, evt, str(compte)[:80], str(detail)[:200]), file=sys.stderr)
+    try:
+        c = db()
+        try:
+            with _wlock:
+                c.execute("INSERT INTO journal(ts, ip, evt, compte, detail) VALUES(?,?,?,?,?)", (now, ip, evt, str(compte)[:80], str(detail)[:200]))
+                c.commit()
+        finally:
+            c.close()
+    except Exception as e:
+        print("Journal de sécurité impossible :", e, file=sys.stderr)
+
+
 def ch08_open(h, c, u, remember):
-    """Nouvelle session du compte u → valeur de l'en-tête Set-Cookie. L'ancienne session de ce navigateur (autre compte) est effacée."""
+    """Nouvelle session du compte u → valeur de l'en-tête Set-Cookie. L'ancienne session de ce navigateur (autre compte) est effacée ;
+    l'adresse devient « connue » du compte."""
     tok, now = secrets.token_urlsafe(32), time.time()
-    old = ch08_token(h)
+    old, ip = ch08_token(h), ip_client(h)
     with _wlock:
         if old:
             c.execute("DELETE FROM auth_session WHERE token_hash=?", (ch08_th(old),))
         c.execute("INSERT INTO auth_session VALUES(?,?,?,?,?,?,?,?,NULL)",
-                  (ch08_th(tok), str(u["ID"]), u.get("USERID"), ip_client(h), (h.headers.get("User-Agent") or "")[:300],
+                  (ch08_th(tok), str(u["ID"]), u.get("USERID"), ip, (h.headers.get("User-Agent") or "")[:300],
                    now, now, 1 if remember else 0))
-        c.execute("DELETE FROM auth_fail WHERE userid=?", (u.get("USERID"),))
+        c.execute("INSERT INTO auth_connu VALUES(?,?,?) ON CONFLICT(appuser_id, ip) DO UPDATE SET ts=excluded.ts", (str(u["ID"]), ip, now))
+        c.execute("DELETE FROM auth_fail WHERE userid=? AND ip=?", (u.get("USERID"), ip))
         c.commit()
     return ch08_cookie(tok, remember, h)
 
 
 def ch08_body(h):
-    n = int(h.headers.get("Content-Length") or 0)
-    if n > 65536:
+    try:
+        n = int(h.headers.get("Content-Length") or 0)
+    except ValueError:
+        raise ValueError("longueur invalide")
+    if n < 0 or n > 65536:
         raise ValueError("requête trop grande")
     b = json.loads(h.rfile.read(n).decode("utf-8") or "{}") if n else {}
     return b if isinstance(b, dict) else {}
 
 
-def ch08_new_ok(new, conf):
-    return new == conf and len(new) >= CH08_MINLEN
+def ch08_mdp_refus(new, conf, u=None):
+    """None si le nouveau mot de passe est accepté ; sinon « new » (différents, trop court ou trop long : CH08_MINLEN, CH08_MAXLEN) ou « faible » (nom
+    d'utilisateur, nom, initiales, mot de passe courant, un ou deux caractères répétés)."""
+    if not isinstance(new, str) or new != conf or len(new) < CH08_MINLEN or len(new) > CH08_MAXLEN:
+        return "new"
+    b = new.lower()
+    if b in CH08_COURANTS or len(set(b)) < 3 or re.fullmatch(r"(substances?|motdepasse|password|azerty|qwert[yz]|admin|bienvenue)\W?\d{0,4}\W?", b):
+        return "faible"
+    for x in ((u or {}).get("USERID"), (u or {}).get("NAME"), (u or {}).get("INITIALS")):
+        x = re.sub(r"\s+", "", str(x or "").lower())
+        if len(x) >= 3 and re.sub(r"\s+", "", b).rstrip("0123456789!.?-_ ") in (x, x[::-1]):
+            return "faible"
+    return None
 
 
 def ch08_login(h, c, b):
-    """§ 4.20.2 : blocage, compte (exact, actif, ≠ mayday), première connexion, empreinte, autre session (409 / reprise)."""
+    """Blocage (adresse, compte), compte (exact, actif, non bloqué), empreinte, autre session (409 / reprise).
+    Compte inconnu, désactivé, sans mot de passe ou mot de passe faux : même réponse, même durée, échec compté."""
     if not ch08_auth_on(c):
         return ch08_err(h, 400, "mode")
+    if not ch08_canal_ok(h):
+        return ch08_err(h, 403, "clair")
     ch08_purge(c)
-    uid, pw = str(b.get("userid") or ""), str(b.get("password") or "")
-    if ch08_blocked(c, uid):
-        return ch08_err(h, 401, "login")
-    u = ch08_user(c, uid)
-    if not u or not u.get("ISENABLED") or uid == "mayday":
-        ch08_hash(pw)   # même durée qu'un mot de passe faux : la réponse ne distingue pas un compte inconnu
-        ch08_fail(c, uid)
-        return ch08_err(h, 401, "login")
-    hp = ch08_pw(c, u["ID"])
-    if hp is None:
-        if ch08_first_free(c):
-            return ch08_send(h, 200, {"ok": True, "first": True})
-        ch08_hash(pw)
-        ch08_fail(c, uid)
-        return ch08_err(h, 401, "login")
-    if not ch08_verify(pw, hp):
-        ch08_fail(c, uid)
-        return ch08_err(h, 401, "login")
-    now, ip, ua = time.time(), ip_client(h), (h.headers.get("User-Agent") or "")[:300]
+    uid, pw = str(b.get("userid") or "")[:120], str(b.get("password") or "")[:CH08_MAXLEN]
+    ip = ip_client(h)
+    with _Tour(uid, ip) as libre:
+        if not libre:
+            return ch08_trop(h, 20)
+        u = ch08_user(c, uid)
+        connu = bool(u) and ch08_ip_connue(c, u["ID"], ip)
+        att = ch08_attente(c, uid, ip, connu)
+        if att:
+            journal(h, "connexion_bloquee", uid, "%d s" % att)
+            return ch08_trop(h, att)
+        hp = ch08_pw(c, u["ID"], uid) if ch08_actif(u) else None
+        if hp is None:
+            ch08_hash(pw)   # même durée qu'un mot de passe faux
+        if hp is None or not ch08_verify(pw, hp):
+            ch08_fail(c, uid, ip, connu)
+            journal(h, "connexion_refusee", uid)
+            return ch08_err(h, 401, "login")
+    now, ua = time.time(), (h.headers.get("User-Agent") or "")[:300]
     others = ch08_sessions_of(c, u["ID"], now)
     same = [r for r in others if r[3] == ip and r[4] == ua]            # même poste : reprise silencieuse
     other = [r for r in others if r not in same]
@@ -575,11 +732,13 @@ def ch08_login(h, c, b):
             c.execute("UPDATE auth_session SET revoked='reprise', last=? WHERE token_hash=?", (now, r[0]))
         c.commit()
     ck = ch08_open(h, c, u, bool(b.get("remember")))
+    journal(h, "connexion", uid)
     return ch08_send(h, 200, {"ok": True, "user": {"ID": u["ID"], "USERID": uid}}, ck)
 
 
 def ch08_actor(h, c, b):
-    """Compte qui agit : celui de la session (mode avec mot de passe) ou celui dont l'USERID est « who » (identité déclarée)."""
+    """Compte qui agit : celui de la session (mode avec mot de passe) ; base d'essai du Mac sans mot de passe (appels de ce Mac
+    seulement) : celui dont l'USERID est « who »."""
     if ch08_auth_on(c):
         s = ch08_session(h, c)
         return (s["user"] if s else None), s
@@ -587,135 +746,304 @@ def ch08_actor(h, c, b):
 
 
 def ch08_password(h, c, b):
-    """Modifier (ancien mot de passe = preuve) ou définir (compte sans mot de passe). Ordre de ChangePasswordDialog :
-    1. compte et ancien mot de passe ; 2. nouveau = confirmation et 8 caractères au moins ; 3. écriture."""
-    uid, old = str(b.get("userid") or ""), str(b.get("old") or "")
+    """Modifier son mot de passe : ancien mot de passe = preuve, nouveau saisi deux fois. Ouverture de session active : session du
+    compte exigée ; toutes ses sessions sont fermées, puis une nouvelle est ouverte sur ce poste (nouveau jeton). Nouveau identique à
+    l'ancien : refusé (« identique ») — ici seulement, pas à l'activation ni à la remise : ce refus y révélerait l'ancien."""
+    old = str(b.get("old") or "")[:CH08_MAXLEN]
     new, conf = str(b.get("new") or ""), str(b.get("confirm") or "")
-    u = ch08_user(c, uid)
-    if not u or uid == "mayday":
-        ch08_hash(old)
-        return ch08_err(h, 403, "old")
-    hp = ch08_pw(c, u["ID"])
-    if hp is not None:
-        if ch08_blocked(c, uid):
-            return ch08_err(h, 403, "old")
-        if not ch08_verify(old, hp):
-            ch08_fail(c, uid)
-            return ch08_err(h, 403, "old")
-    else:
-        if old:
-            return ch08_err(h, 403, "old")
-        if ch08_auth_on(c):   # définir sans ancien : compte de la session, ou session userAdmin
-            s = ch08_session(h, c)
-            if not s:
-                return ch08_send(h, 401, {"ok": False, "error": "session", "reason": h.ch08_reason})
-            if str(s["appuser_id"]) != str(u["ID"]) and not ch08_can(c, s["user"], "userAdmin"):
-                return ch08_err(h, 403, "droits")
-    if not ch08_new_ok(new, conf):
-        return ch08_err(h, 403, "new")
-    ch08_set_pw(c, u["ID"], new)
-    return ch08_send(h, 200, {"ok": True})
-
-
-def ch08_first(h, c, b):
-    """Premier mot de passe d'un compte qui n'en a pas ; mode avec mot de passe : si auth_first_free = 1, puis session ouverte."""
-    uid, new, conf = str(b.get("userid") or ""), str(b.get("new") or ""), str(b.get("confirm") or "")
-    on = ch08_auth_on(c)
-    u = ch08_user(c, uid)
-    if (on and not ch08_first_free(c)) or not u or not u.get("ISENABLED") or uid == "mayday" or ch08_pw(c, u["ID"]) is not None:
-        return ch08_err(h, 403, "login")
-    if not ch08_new_ok(new, conf):
-        return ch08_err(h, 403, "new")
-    ch08_set_pw(c, u["ID"], new)
-    if not on:
-        return ch08_send(h, 200, {"ok": True})
-    ck = ch08_open(h, c, u, bool(b.get("remember")))
-    return ch08_send(h, 200, {"ok": True, "user": {"ID": u["ID"], "USERID": uid}}, ck)
-
-
-def ch08_reset(h, c, b):
-    """Réinitialiser (userAdmin). Sans mot de passe : seulement définir celui d'un compte qui n'en a pas (arbitrage 29) ;
-    avec : définir ou remplacer, puis sessions du compte révoquées (« mdp »), sauf celle de l'administrateur."""
-    actor, s = ch08_actor(h, c, b)
-    on = ch08_auth_on(c)
-    if on and not s:
-        return ch08_send(h, 401, {"ok": False, "error": "session", "reason": h.ch08_reason})
-    if not ch08_can(c, actor, "userAdmin"):
-        return ch08_err(h, 403, "droits")
-    aid = str(b.get("appuser_id") or "")
-    u = ch08_rec(c, "appuser", aid)
-    if not u or u.get("USERID") == "mayday":
-        return ch08_err(h, 403, "droits")
-    if not on and ch08_pw(c, aid) is not None:
-        return ch08_err(h, 403, "reset")
-    if not ch08_new_ok(str(b.get("new") or ""), str(b.get("confirm") or "")):
-        return ch08_err(h, 403, "new")
-    ch08_set_pw(c, aid, str(b.get("new")))
-    n = ch08_revoke(c, aid, "mdp", keep=s["token_hash"] if s else None) if on else 0
-    return ch08_send(h, 200, {"ok": True, "closed": n})
-
-
-def ch08_auth_get(h, c):
-    on = ch08_auth_on(c)
-    if on:
-        s = ch08_session(h, c)
-        if not s:
-            return ch08_send(h, 401, {"ok": False, "error": "session", "reason": h.ch08_reason})
-        if not ch08_can(c, s["user"], "userAdmin"):
-            return ch08_err(h, 403, "droits")
-    now = time.time()
-    n = sum(1 for r in c.execute("SELECT %s FROM auth_session WHERE revoked IS NULL" % CH08_COLS) if ch08_valid(r, now)) if on else 0
-    return ch08_send(h, 200, {"ok": True, "auth": on, "firstFree": ch08_first_free(c), "sessions": n,
-                              "withPassword": [i for (i,) in c.execute("SELECT appuser_id FROM auth_pw ORDER BY appuser_id")]})
-
-
-def ch08_auth_post(h, c, b):
-    """Activer (compte déclaré userAdmin + mot de passe vérifié → session ouverte), désactiver ou changer « première connexion »
-    (session userAdmin)."""
-    en, ff = bool(b.get("enable")), b.get("first_free")
     if ch08_auth_on(c):
         s = ch08_session(h, c)
         if not s:
             return ch08_send(h, 401, {"ok": False, "error": "session", "reason": h.ch08_reason})
-        if not ch08_can(c, s["user"], "userAdmin"):
+        u = s["user"]
+        uid = str(u.get("USERID") or "")
+        if b.get("userid") not in (None, "", uid):
             return ch08_err(h, 403, "droits")
+        ip = ip_client(h)
+        with _Tour(uid, ip) as libre:
+            if not libre:
+                return ch08_trop(h, 20)
+            att = ch08_attente(c, uid, ip, True)
+            if att:
+                return ch08_trop(h, att)
+            hp = ch08_pw(c, u["ID"], uid)
+            if hp is None or not ch08_verify(old, hp):
+                ch08_fail(c, uid, ip, True)
+                journal(h, "changement_mdp_refuse", uid)
+                return ch08_err(h, 403, "old")
+        e = ch08_mdp_refus(new, conf, u)
+        if e:
+            return ch08_err(h, 403, e)
+        if new == old:
+            return ch08_err(h, 403, "identique")
+        ch08_set_pw(c, u["ID"], new, uid)
+        n = ch08_revoke(c, u["ID"], "mdp")
+        ck = ch08_open(h, c, u, bool(s["remember"]))
+        journal(h, "mot_de_passe_change", uid, "%d autre(s) session(s) fermée(s)" % n)
+        return ch08_send(h, 200, {"ok": True, "closed": n}, ck)
+    # base d'essai du Mac sans ouverture de session (appels de ce Mac seulement)
+    uid = str(b.get("userid") or "")
+    u = ch08_user(c, uid)
+    if not ch08_actif(u):
+        ch08_hash(old)
+        return ch08_err(h, 403, "old")
+    hp = ch08_pw(c, u["ID"], uid)
+    if hp is not None:
+        if not ch08_verify(old, hp):
+            return ch08_err(h, 403, "old")
+    elif old:
+        return ch08_err(h, 403, "old")
+    e = ch08_mdp_refus(new, conf, u)
+    if e:
+        return ch08_err(h, 403, e)
+    if new == old:
+        return ch08_err(h, 403, "identique")
+    ch08_set_pw(c, u["ID"], new, uid)
+    return ch08_send(h, 200, {"ok": True})
+
+
+def ch08_first(h, c, b):
+    """Ancienne « première connexion libre » (le premier venu choisissait le mot de passe) : supprimée, remplacée par le code d'activation."""
+    return ch08_err(h, 410, "activation")
+
+
+def ch08_gestionnaire(h, c):
+    """Session d'un administrateur SUBGestion (profil sans filtrage) qui a le droit « gestion des utilisateurs » → session ;
+    sinon réponse déjà envoyée (400, 401 ou 403) et None."""
+    if not ch08_auth_on(c):
+        ch08_err(h, 400, "mode")
+        return None
+    s = ch08_session(h, c)
+    if not s:
+        ch08_send(h, 401, {"ok": False, "error": "session", "reason": h.ch08_reason})
+        return None
+    h.ch08_user = s
+    if not ch08_can(c, s["user"], "userAdmin") or sg_contexte(h, c) is not None:
+        ch08_err(h, 403, "droits")
+        return None
+    return s
+
+
+def ch08_reset(h, c, b):
+    """Premier mot de passe d'un compte QUI N'EN A PAS, choisi par l'administrateur : base d'essai du Mac seulement, avec ou sans
+    ouverture de session. Un mot de passe choisi par une personne n'est jamais remplacé (403 « reset »), le sien compris. Aucune session
+    à fermer : sans mot de passe, un compte n'en a pas. Base du bureau : toujours refusé (403 « activation ») — la personne choisit
+    elle-même son mot de passe (oublié = nouveau code d'activation ; le changer = POST /api/password, ancien exigé)."""
+    if MODE_BUREAU:
+        return ch08_err(h, 403, "activation", "remise")
+    on = ch08_auth_on(c)
+    if on:
+        s = ch08_gestionnaire(h, c)
+        if not s:
+            return False
+    else:
+        actor, s = ch08_actor(h, c, b)
+        if not ch08_can(c, actor, "userAdmin"):
+            return ch08_err(h, 403, "droits")
+    aid = str(b.get("appuser_id") or "")
+    u = ch08_rec(c, "appuser", aid)
+    if not u or ch08_bloque(u.get("USERID")):
+        return ch08_err(h, 403, "droits")
+    u = dict(u, ID=u.get("ID", aid))
+    uid = str(u.get("USERID") or "")
+    if ch08_pw(c, aid, uid) is not None:
+        return ch08_err(h, 403, "reset")
+    e = ch08_mdp_refus(str(b.get("new") or ""), str(b.get("confirm") or ""), u)
+    if e:
+        return ch08_err(h, 403, e)
+    ch08_set_pw(c, aid, str(b.get("new")), uid)
+    if on:
+        journal(h, "premier_mot_de_passe", uid, "par " + str(s["user"].get("USERID")))
+    return ch08_send(h, 200, {"ok": True})
+
+
+def ch08_code_neuf():
+    return "-".join("".join(secrets.choice(CH08_CODE_ALPHA) for _ in range(4)) for _ in range(3))
+
+
+def ch08_code_norm(code):
+    return re.sub(r"[^A-Z0-9]", "", str(code or "").upper())[:40]
+
+
+def ch08_code_post(h, c, b):
+    """POST /api/activation/code {appuser_id} (administrateur) → code à usage unique, valable 7 jours, affiché UNE fois (seule son
+    empreinte est gardée). Un nouveau code remplace le précédent ; le mot de passe actuel éventuel reste valable jusqu'à son emploi."""
+    s = ch08_gestionnaire(h, c)
+    if not s:
+        return False
+    aid = str(b.get("appuser_id") or "")
+    u = ch08_rec(c, "appuser", aid)
+    if not u:
+        return ch08_err(h, 404, "compte")
+    u = dict(u, ID=u.get("ID", aid))
+    if not ch08_actif(u):
+        return ch08_err(h, 409, "inactif")
+    code, now = ch08_code_neuf(), time.time()
+    hv = ch08_hash(ch08_code_norm(code))
+    with _wlock:
+        c.execute("INSERT INTO auth_code VALUES(?,?,?,?,?,?) ON CONFLICT(appuser_id) DO UPDATE SET userid=excluded.userid, "
+                  "hash=excluded.hash, cree=excluded.cree, expire=excluded.expire, par=excluded.par",
+                  (aid, u.get("USERID"), hv, now, now + CH08_CODE_TTL, str(s["user"].get("USERID") or "")))
+        c.commit()
+    journal(h, "code_activation_cree", u.get("USERID"), "par " + str(s["user"].get("USERID")))
+    return ch08_send(h, 200, {"ok": True, "appuser_id": aid, "userid": u.get("USERID"), "code": code,
+                              "expire": ch08_iso(now + CH08_CODE_TTL), "mot_de_passe": ch08_pw(c, aid, u.get("USERID")) is not None})
+
+
+def ch08_code_annuler(h, c, b):
+    """POST /api/activation/annuler {appuser_id} (administrateur) : code en attente supprimé."""
+    s = ch08_gestionnaire(h, c)
+    if not s:
+        return False
+    aid = str(b.get("appuser_id") or "")
+    with _wlock:
+        n = c.execute("DELETE FROM auth_code WHERE appuser_id=?", (aid,)).rowcount
+        c.commit()
+    if n:
+        journal(h, "code_activation_annule", aid, "par " + str(s["user"].get("USERID")))
+    return ch08_send(h, 200, {"ok": True, "annule": bool(n)})
+
+
+def ch08_activation(h, c, b):
+    """POST /api/activation {userid, code, new, confirm, remember} (sans session) : première connexion (ou mot de passe oublié) avec le
+    code remis par l'administrateur → mot de passe posé, code effacé, autres sessions du compte fermées, session ouverte."""
+    if not ch08_auth_on(c):
+        return ch08_err(h, 400, "mode")
+    if not ch08_canal_ok(h):
+        return ch08_err(h, 403, "clair")
+    ch08_purge(c)
+    uid, code = str(b.get("userid") or "")[:120], ch08_code_norm(b.get("code"))
+    new, conf = str(b.get("new") or ""), str(b.get("confirm") or "")
+    e = ch08_mdp_refus(new, conf, {"USERID": uid})   # avant toute vérification : la réponse ne dit rien du code
+    if e:
+        return ch08_err(h, 400, e)
+    ip = ip_client(h)
+    with _Tour(uid, ip) as libre:
+        if not libre:
+            return ch08_trop(h, 20)
+        att = ch08_attente(c, uid, ip, False)
+        if att:
+            journal(h, "activation_bloquee", uid, "%d s" % att)
+            return ch08_trop(h, att)
+        u = ch08_user(c, uid)
+        r = c.execute("SELECT hash, expire, userid FROM auth_code WHERE appuser_id=?", (str(u["ID"]),)).fetchone() if u else None
+        if not r:
+            ch08_hash(code or "-")   # même durée qu'un code faux
+        if not (r and ch08_actif(u) and r[2] == uid and (r[1] or 0) > time.time() and ch08_verify(code, r[0])):
+            ch08_fail(c, uid, ip, False)
+            journal(h, "activation_refusee", uid)
+            return ch08_err(h, 401, "code")
+    e = ch08_mdp_refus(new, conf, u)
+    if e:
+        return ch08_err(h, 400, e)   # code gardé : le collaborateur choisit un autre mot de passe
+    ch08_set_pw(c, u["ID"], new, uid)   # efface aussi le code
+    n = ch08_revoke(c, u["ID"], "mdp")
+    ck = ch08_open(h, c, u, bool(b.get("remember")))
+    journal(h, "activation", uid, "%d autre(s) session(s) fermée(s)" % n)
+    return ch08_send(h, 200, {"ok": True, "user": {"ID": u["ID"], "USERID": uid}}, ck)
+
+
+def ch08_comptes(h, c):
+    """GET /api/comptes (administrateur) : état de chaque compte (mot de passe, code d'activation en attente, aucun) sans aucun secret."""
+    s = ch08_gestionnaire(h, c)
+    if not s:
+        return False
+    ch08_purge(c)
+    now = time.time()
+    pw = {a: (ch, uid) for a, ch, uid in c.execute("SELECT appuser_id, changed, userid FROM auth_pw")}
+    codes = {a: (cree, exp, par, uid) for a, cree, exp, par, uid in c.execute("SELECT appuser_id, cree, expire, par, userid FROM auth_code")}
+    sess = {}
+    for r in c.execute("SELECT %s FROM auth_session WHERE revoked IS NULL" % CH08_COLS):
+        if ch08_valid(r, now):
+            sess[r[1]] = sess.get(r[1], 0) + 1
+    out = []
+    for i, v in _sg_lignes(c, "appuser"):
+        uid = v.get("USERID")
+        a_pw = i in pw and pw[i][1] == uid
+        cd = codes.get(i)
+        cd = cd if cd and cd[3] == uid and cd[1] > now else None
+        out.append({"ID": v.get("ID", i), "USERID": uid, "NAME": v.get("NAME"), "actif": ch08_actif(v), "support": ch08_bloque(uid),
+                    "profil": sg_profil_de(c, dict(v, ID=v.get("ID", i))),
+                    "etat": "code" if cd else ("mot_de_passe" if a_pw else "aucun"), "mot_de_passe": a_pw,
+                    "mot_de_passe_le": pw[i][0] if a_pw else None,
+                    "code": {"cree": ch08_iso(cd[0]), "expire": ch08_iso(cd[1]), "par": cd[2]} if cd else None,
+                    "sessions": sess.get(str(i), 0)})
+    out.sort(key=lambda x: str(x["USERID"] or "").lower())
+    return ch08_send(h, 200, {"ok": True, "comptes": out, "code_jours": CH08_CODE_TTL // 86400})
+
+
+def ch08_journal_get(h, c, q):
+    """GET /api/journal?n=200 (administrateur) : derniers événements de sécurité (connexions, échecs, blocages, codes, imports…)."""
+    s = ch08_gestionnaire(h, c)
+    if not s:
+        return False
+    try:
+        n = max(1, min(1000, int((q.get("n") or ["200"])[0])))
+    except ValueError:
+        n = 200
+    rows = c.execute("SELECT ts, ip, evt, compte, detail FROM journal ORDER BY ts DESC LIMIT ?", (n,)).fetchall()
+    return ch08_send(h, 200, {"ok": True, "evenements": [{"le": ch08_iso(t), "ip": ip, "evt": e, "compte": u, "detail": d} for t, ip, e, u, d in rows]})
+
+
+def ch08_auth_get(h, c):
+    on = ch08_auth_on(c)
+    if on and not ch08_gestionnaire(h, c):
+        return False
+    now = time.time()
+    n = sum(1 for r in c.execute("SELECT %s FROM auth_session WHERE revoked IS NULL" % CH08_COLS) if ch08_valid(r, now)) if on else 0
+    return ch08_send(h, 200, {"ok": True, "auth": on, "bureau": MODE_BUREAU, "firstFree": False, "sessions": n,
+                              "withPassword": [i for (i,) in c.execute("SELECT appuser_id FROM auth_pw ORDER BY appuser_id")]})
+
+
+def ch08_auth_post(h, c, b):
+    """Base du bureau : rien à régler (ouverture de session obligatoire). Base d'essai du Mac : activer (compte « gestion des
+    utilisateurs » avec mot de passe vérifié → session ouverte) ou désactiver (session d'un administrateur)."""
+    if MODE_BUREAU:
+        return ch08_err(h, 400, "bureau")
+    en = bool(b.get("enable"))
+    if ch08_auth_on(c):
+        s = ch08_gestionnaire(h, c)
+        if not s:
+            return False
         if not en:
             ch08_set_meta(c, "auth_enabled", "0")
             with _wlock:
                 c.execute("DELETE FROM auth_session")
                 c.commit()
-            return ch08_send(h, 200, {"ok": True, "auth": False}, "%s=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0" % CH08_COOKIE)
-        if ff is not None:
-            ch08_set_meta(c, "auth_first_free", "1" if ff else "0")
+            return ch08_send(h, 200, {"ok": True, "auth": False}, CH08_EFFACE)
         return ch08_send(h, 200, {"ok": True, "auth": True})
     if not en:
         return ch08_send(h, 200, {"ok": True, "auth": False})
     uid = str(b.get("userid") or "")
     u = ch08_user(c, uid)
-    if not u or not u.get("ISENABLED") or uid == "mayday" or not ch08_can(c, u, "userAdmin"):
+    if not ch08_actif(u) or not ch08_can(c, u, "userAdmin", auth=True):   # règle « avec mot de passe » : jamais par défaut
         return ch08_err(h, 403, "droits")
-    hp = ch08_pw(c, u["ID"])
-    if ch08_blocked(c, uid) or hp is None or not ch08_verify(str(b.get("password") or ""), hp):
-        if hp is not None and not ch08_blocked(c, uid):
-            ch08_fail(c, uid)
-        return ch08_err(h, 403, "old")
-    ch08_set_meta(c, "auth_first_free", "0" if ff is False else "1")
+    ip = ip_client(h)
+    with _Tour(uid, ip) as libre:
+        if not libre:
+            return ch08_trop(h, 20)
+        att = ch08_attente(c, uid, ip, True)
+        if att:
+            return ch08_trop(h, att)
+        hp = ch08_pw(c, u["ID"], uid)
+        if hp is None or not ch08_verify(str(b.get("password") or ""), hp):
+            ch08_fail(c, uid, ip, True)
+            return ch08_err(h, 403, "old")
     ch08_set_meta(c, "auth_enabled", "1")
     ck = ch08_open(h, c, u, bool(b.get("remember")))
     return ch08_send(h, 200, {"ok": True, "auth": True, "user": {"ID": u["ID"], "USERID": uid}}, ck)
 
 
 def ch08_sessions(h, c, reject=None):
-    """« Utilisateurs actifs » (login.AppUsersDialog) et « Rejeter un utilisateur » (motif « rejet ») : session userAdmin."""
-    if not ch08_auth_on(c):
-        return ch08_err(h, 400, "mode")
-    s = ch08_session(h, c)
+    """« Utilisateurs actifs » et « Rejeter un utilisateur » (motif « rejet ») : administrateur."""
+    s = ch08_gestionnaire(h, c)
     if not s:
-        return ch08_send(h, 401, {"ok": False, "error": "session", "reason": h.ch08_reason})
-    if not ch08_can(c, s["user"], "userAdmin"):
-        return ch08_err(h, 403, "droits")
+        return False
     if reject is not None:
-        return ch08_send(h, 200, {"ok": True, "closed": ch08_revoke(c, str(reject.get("appuser_id") or ""), "rejet")})
+        aid = str(reject.get("appuser_id") or "")
+        n = ch08_revoke(c, aid, "rejet")
+        journal(h, "sessions_rejetees", aid, "par " + str(s["user"].get("USERID")))
+        return ch08_send(h, 200, {"ok": True, "closed": n})
     now, out = time.time(), []
     for r in c.execute("SELECT %s FROM auth_session WHERE revoked IS NULL ORDER BY created" % CH08_COLS).fetchall():
         if ch08_valid(r, now):
@@ -733,7 +1061,7 @@ def ch08_route(h, c, method, path):
             s = ch08_session(h, c)
             if not s:
                 return ch08_send(h, 401, {"ok": False, "error": "session", "reason": h.ch08_reason})
-            ck = ch08_cookie(ch08_token(h), True, h) if s["remember"] else None   # 30 jours glissants
+            ck = ch08_cookie(ch08_token(h), True, h) if s["remember"] else None   # 30 jours glissants (durée maximale : ch08_valid)
             h.ch08_user = s
             return ch08_send(h, 200, {"ok": True, "auth": True, "user": {"ID": s["user"]["ID"], "USERID": s["user"].get("USERID")},
                                       "acces": sg_session_info(h, c)}, ck)
@@ -741,6 +1069,10 @@ def ch08_route(h, c, method, path):
             return ch08_auth_get(h, c)
         if path == "/api/sessions":
             return ch08_sessions(h, c)
+        if path == "/api/comptes":
+            return ch08_comptes(h, c)
+        if path == "/api/journal":
+            return ch08_journal_get(h, c, parse_qs(urlparse(h.path).query))
         return ch08_send(h, 405, {"ok": False, "error": "méthode"})
     if path not in CH08_POST:
         return ch08_send(h, 405, {"ok": False, "error": "méthode"})
@@ -750,10 +1082,16 @@ def ch08_route(h, c, method, path):
     if path == "/api/logout":
         tok = ch08_token(h)
         if tok:
+            s = ch08_session(h, c, touch=False)
             with _wlock:
                 c.execute("DELETE FROM auth_session WHERE token_hash=?", (ch08_th(tok),))
                 c.commit()
-        return ch08_send(h, 200, {"ok": True}, "%s=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0" % CH08_COOKIE)
+            if s:
+                journal(h, "deconnexion", s["user"].get("USERID"))
+        # cache HTTP du navigateur vidé (fichiers et relevés gardés en cache) ; PAS « storage » : la page garde sur le poste le code
+        # d'accès et les réglages d'affichage, et purge elle-même les données du bureau (sgPurgerPoste) ; PAS « cookies » : la directive
+        # vaut pour tout le domaine enregistrable (autres sites du bureau), le cookie de session est déjà effacé par CH08_EFFACE (09.12.2026)
+        return ch08_send(h, 200, {"ok": True}, CH08_EFFACE, {"Clear-Site-Data": '"cache"'})
     if path == "/api/password":
         return ch08_password(h, c, b)
     if path == "/api/password/first":
@@ -762,42 +1100,59 @@ def ch08_route(h, c, method, path):
         return ch08_reset(h, c, b)
     if path == "/api/auth":
         return ch08_auth_post(h, c, b)
+    if path == "/api/activation":
+        return ch08_activation(h, c, b)
+    if path == "/api/activation/code":
+        return ch08_code_post(h, c, b)
+    if path == "/api/activation/annuler":
+        return ch08_code_annuler(h, c, b)
     return ch08_sessions(h, c, reject=b)
 
 
+def ch08_page_connexion(h):
+    b = LOGIN_PAGE.encode("utf-8")
+    h.send_response(200)
+    h.send_header("Content-Type", "text/html; charset=utf-8")
+    h.send_header("Content-Length", str(len(b)))
+    h.send_header("Cache-Control", "no-store")
+    h.send_header("X-Frame-Options", "DENY")
+    h.send_header("Content-Security-Policy", LOGIN_CSP)
+    h.end_headers()
+    h.wfile.write(b)
+    return False
+
+
 def ch08_gate(h, method):
-    """Première instruction de do_GET et do_POST (§ 4.20.1). True = la requête suit son cours ; False = réponse déjà envoyée.
-    1. hors du réseau local : le code existant répond 403 ; 2. routes de CH-08 traitées ici ; 3. mode sans mot de passe : rien ne
-    change ; 4. mode avec mot de passe : session valide exigée, sauf la page (/, /DeltaSub.html) et /api/ping réduit à {ok, auth}."""
+    """Contrôle de session, appelé après les contrôles d'hôte, d'origine et de réseau. True = la requête suit son cours ;
+    False = réponse déjà envoyée. Routes de session traitées ici (chacune contrôle ses droits). Base du bureau sans session : page de
+    connexion à la place de l'app, /api/ping réduit à {ok, auth}, tout le reste 401. Base d'essai du Mac sans mot de passe : appels
+    de ce Mac seulement."""
     h.ch08_user, h.ch08_reason = None, "aucune"
-    if not acces_ok(h):
-        return True
     path = urlparse(h.path).path
     c = db()
     try:
         if path in CH08_GET or path in CH08_POST:
+            if not ch08_auth_on(c) and not ch08_local(h):
+                return ch08_err(h, 403, "local")
             try:
                 ch08_route(h, c, method, path)
+            except ValueError as e:
+                ch08_send(h, 400, {"ok": False, "error": "requete", "msg": str(e)[:200]})
             except Exception as e:
-                ch08_send(h, 400, {"ok": False, "error": str(e)[:200]})
+                print("Erreur %s %s : %r" % (method, path, e), file=sys.stderr)
+                ch08_err(h, 500, "serveur")
             return False
         if not ch08_auth_on(c):
-            return True
+            if ch08_local(h):
+                return True
+            return ch08_err(h, 403, "local")
         s = ch08_session(h, c)
         if s:
             h.ch08_user = s
             return True
         if method == "GET" and path in STATIC:
-            if PAGE != "DeltaSub.html":   # base du bureau (NAS) : l'app n'est servie qu'après connexion
-                b = LOGIN_PAGE.encode("utf-8")
-                h.send_response(200)
-                h.send_header("Content-Type", "text/html; charset=utf-8")
-                h.send_header("Content-Length", str(len(b)))
-                h.send_header("Cache-Control", "no-store")
-                h.send_header("X-Frame-Options", "DENY")
-                h.end_headers()
-                h.wfile.write(b)
-                return False
+            if MODE_BUREAU:   # base du bureau (NAS) : l'app n'est servie qu'après connexion
+                return ch08_page_connexion(h)
             return True
         if method == "GET" and path == "/api/ping":
             return ch08_send(h, 200, {"ok": True, "auth": True})
@@ -807,7 +1162,8 @@ def ch08_gate(h, method):
 
 
 def ch08_who(h, c, body):
-    """/api/commit : auteur (USERID de la session, ou « who » déclaré par le poste) après les règles d'écriture ; None = 403 envoyé."""
+    """/api/commit : auteur (USERID de la session ; base d'essai du Mac sans mot de passe : « who » déclaré) après les règles
+    d'écriture des comptes et réglages ; None = 403 envoyé."""
     ops = body.get("ops") or []
     if ch08_auth_on(c):
         s = getattr(h, "ch08_user", None)
@@ -815,50 +1171,85 @@ def ch08_who(h, c, body):
             ch08_send(h, 401, {"ok": False, "error": "session", "reason": getattr(h, "ch08_reason", "aucune")})
             return None
         u, who = s["user"], str(s["user"].get("USERID") or s["userid"])
+        admin = sg_contexte(h, c) is None
     else:
         who = str(body.get("who") or ip_client(h))
-        u = ch08_user(c, str(body.get("who") or ""))
-    t = ch08_refuse(c, ops, u)
-    if t:
-        ch08_send(h, 403, {"ok": False, "error": "droits", "t": t})
+        u, admin = ch08_user(c, str(body.get("who") or "")), True
+    refus = ch08_refuse(c, ops, u, admin)
+    if refus:
+        t, msg = refus
+        ch08_send(h, 403, {"ok": False, "error": "droits", "t": t, "msg": msg})
         return None
     return who[:80]
 
 
 def ch08_after_commit(c, ops):
-    """Compte supprimé : empreinte et sessions effacées."""
-    gone = [str(op.get("id")) for op in ops if op.get("t") == "appuser" and op.get("val") is None]
-    if gone:
-        with _wlock:
-            for i in gone:
+    """Compte supprimé : empreinte, code, sessions et adresses connues effacés. Compte renommé : empreinte et code effacés, sessions
+    fermées. Compte désactivé : sessions fermées, code effacé."""
+    for op in ops:
+        if op.get("t") != "appuser":
+            continue
+        i, v = str(op.get("id")), op.get("val")
+        if v is None:
+            with _wlock:
+                for tb in ("auth_pw", "auth_session", "auth_code", "auth_connu"):
+                    c.execute("DELETE FROM %s WHERE appuser_id=?" % tb, (i,))
+                c.commit()
+            continue
+        if not isinstance(v, dict):
+            continue
+        row = c.execute("SELECT userid FROM auth_pw WHERE appuser_id=?", (i,)).fetchone()
+        if row and row[0] != v.get("USERID"):
+            with _wlock:
                 c.execute("DELETE FROM auth_pw WHERE appuser_id=?", (i,))
-                c.execute("DELETE FROM auth_session WHERE appuser_id=?", (i,))
-            c.commit()
+                c.execute("DELETE FROM auth_code WHERE appuser_id=?", (i,))
+                c.commit()
+            ch08_revoke(c, i, "session")
+        if not ch08_actif(v):
+            with _wlock:
+                c.execute("DELETE FROM auth_code WHERE appuser_id=?", (i,))
+                c.commit()
+            ch08_revoke(c, i, "session")
 
 
 def ch08_cli(c, a):
-    """--desactiver-authentification ; --mot-de-passe USERID (entrée au clavier par getpass, ou deux lignes sur l'entrée standard)."""
+    """Commandes locales (terminal du conteneur sur le NAS, ou Mac) : --importer-base FICHIER [--remplacer] ;
+    --mot-de-passe USERID [--administrateur] (mot de passe demandé deux fois, ou deux lignes sur l'entrée standard)."""
     try:
-        if a.desactiver_authentification:
-            ch08_set_meta(c, "auth_enabled", "0")
-            with _wlock:
-                c.execute("DELETE FROM auth_session")
-                c.commit()
-            print("Ouverture de session par mot de passe DÉSACTIVÉE (base : %s) : les postes reviennent à « Qui utilise ce poste ? »." % DB_PATH)
+        if a.importer_base:
+            with open(a.importer_base, "rb") as f:
+                raw = f.read()
+            if raw[:2] == b"\x1f\x8b":
+                raw = gzip.decompress(raw)
+            n, copie = base_import(c, json.loads(raw.decode("utf-8")), a.remplacer)
+            journal(None, "import_base", "", "%d enregistrements (ligne de commande)" % n)
+            print("Base importée : %d enregistrements%s. Sessions fermées ; mots de passe gardés pour les comptes identiques (même numéro, "
+                  "même nom d'utilisateur)." % (n, " ; copie de la base d'avant : %s" % copie if copie else ""))
         if a.mot_de_passe:
             u = ch08_user(c, a.mot_de_passe)
-            if not u or a.mot_de_passe == "mayday":
-                sys.exit("Compte introuvable (le nom d'utilisateur distingue majuscules et minuscules).")
+            if not u:
+                sys.exit("Compte introuvable (le nom d'utilisateur distingue majuscules et minuscules). Base vide : importez d'abord la base "
+                         "(--importer-base FICHIER).")
+            if ch08_bloque(u.get("USERID")):
+                sys.exit("Compte bloqué par le réglage du conteneur : aucune ouverture de session possible.")
+            if not ch08_actif(u):
+                sys.exit("Ce compte est désactivé : activez-le d'abord (Gestion des utilisateurs).")
             lire = getpass.getpass if sys.stdin.isatty() else (lambda p: (sys.stdin.readline() or "").rstrip("\r\n"))
             p1, p2 = lire("Nouveau mot de passe : "), lire("Confirmation : ")
-            if not ch08_new_ok(p1, p2):
-                sys.exit("Le nouveau mot de passe n'est pas valable (8 caractères au moins, saisis deux fois à l'identique).")
-            ch08_set_pw(c, u["ID"], p1)
+            e = ch08_mdp_refus(p1, p2, u)
+            if e:
+                sys.exit(CH08_MSG[e])
+            ch08_set_pw(c, u["ID"], p1, u["USERID"])
             n = ch08_revoke(c, u["ID"], "mdp")
-            print("Mot de passe enregistré pour le compte %s ; %d session(s) fermée(s)." % (u["ID"], n))
+            if a.administrateur and ch08_profil(c, u) not in ("admin", "concepteur"):
+                k = "user:%s" % u["ID"]
+                commit(c, [{"t": "sgacces", "id": k, "val": {"ID": k, "APPUSER_ID": u["ID"], "PROFIL": "admin"}}], "ligne de commande", check=False)
+            journal(None, "mot_de_passe_ligne_de_commande", u["USERID"], "administrateur" if a.administrateur else "")
+            print("Mot de passe enregistré pour le compte %s (%s)%s ; %d session(s) fermée(s)." % (
+                u["ID"], u["USERID"], " ; profil administrateur" if a.administrateur else "", n))
     finally:
         c.close()
-# ── fin CH-08 lot 4 ──
+# ── fin CH-08 ──
 
 
 def js(v):
@@ -885,10 +1276,38 @@ def init_db():
     CREATE TABLE IF NOT EXISTS auth_session(token_hash TEXT PRIMARY KEY, appuser_id TEXT NOT NULL, userid TEXT,
         ip TEXT, ua TEXT, created REAL, last REAL, remember INTEGER, revoked TEXT);
     CREATE TABLE IF NOT EXISTS auth_fail(userid TEXT, ts REAL);
+    CREATE TABLE IF NOT EXISTS auth_code(appuser_id TEXT PRIMARY KEY, userid TEXT, hash TEXT NOT NULL, cree REAL, expire REAL, par TEXT);
+    CREATE TABLE IF NOT EXISTS auth_connu(appuser_id TEXT, ip TEXT, ts REAL, PRIMARY KEY(appuser_id, ip));
+    CREATE TABLE IF NOT EXISTS journal(ts REAL, ip TEXT, evt TEXT, compte TEXT, detail TEXT);
+    CREATE INDEX IF NOT EXISTS journal_ts ON journal(ts);
+    CREATE TABLE IF NOT EXISTS depot_auteur(sha TEXT, appuser_id TEXT, ts REAL, PRIMARY KEY(sha, appuser_id));
     CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT, ver INTEGER NOT NULL, who TEXT, ts TEXT);
     CREATE INDEX IF NOT EXISTS kv_ver ON kv(ver);
     """)
     c.execute("INSERT OR IGNORE INTO meta VALUES('seq','0')")
+    cols = lambda tb: {r[1] for r in c.execute("PRAGMA table_info(%s)" % tb)}
+    if "ip" not in cols("auth_fail"):                      # échecs comptés aussi par adresse
+        c.execute("ALTER TABLE auth_fail ADD COLUMN ip TEXT")
+    if "connu" not in cols("auth_fail"):
+        c.execute("ALTER TABLE auth_fail ADD COLUMN connu INTEGER")
+    c.execute("CREATE INDEX IF NOT EXISTS auth_fail_u ON auth_fail(userid, ts)")
+    c.execute("CREATE INDEX IF NOT EXISTS auth_fail_ip ON auth_fail(ip, ts)")
+    if "userid" not in cols("auth_pw"):                    # empreinte liée au nom d'utilisateur (un compte renuméroté ne l'hérite pas)
+        c.execute("ALTER TABLE auth_pw ADD COLUMN userid TEXT")
+    comptes = {}
+    for i, v in c.execute("SELECT id, val FROM rec WHERE t='appuser' AND val IS NOT NULL"):
+        try:
+            comptes[str(i)] = json.loads(v).get("USERID")
+        except (ValueError, AttributeError):
+            pass
+    for (a,) in c.execute("SELECT appuser_id FROM auth_pw WHERE userid IS NULL").fetchall():
+        if comptes.get(str(a)):
+            c.execute("UPDATE auth_pw SET userid=? WHERE appuser_id=?", (comptes[str(a)], a))
+        else:
+            c.execute("DELETE FROM auth_pw WHERE appuser_id=?", (a,))
+    c.execute("DELETE FROM meta WHERE name='auth_first_free'")   # première connexion libre : supprimée (code d'activation)
+    if MODE_BUREAU:
+        c.execute("INSERT INTO meta VALUES('auth_enabled','1') ON CONFLICT(name) DO UPDATE SET value='1'")
     c.commit()
     return c
 
@@ -902,8 +1321,21 @@ class Conflict(Exception):
         self.items = items
 
 
-def commit(c, ops, who, check=True):
-    """ops = [{t, id, val (objet ou null=supprimé), bseq (séquence lue par le poste, 0 = création)}]."""
+IDS_INVALIDES = {"undefined", "null", "nan", "none", "[object object]", "infinity", "-infinity", "inf", "-inf"}
+
+
+def commit(c, ops, who, check=True, completer=None):
+    """ops = [{t, id, val (objet ou null=supprimé), bseq (séquence lue par le poste, 0 = création)}]. ValueError (400) si une
+    opération est mal formée (collection [a-z0-9_]{1,64}, identifiant texte ou entier de 1 à 1024 caractères, jamais « undefined »,
+    « null », « NaN » : identifiant manquant côté page, qui ferait écrire plusieurs fiches dans une seule) : rien n'est écrit.
+    completer(ops) : appelé sous le verrou d'écriture, juste avant l'écriture (champs personnels cachés au profil : sg_completer)."""
+    for op in ops:
+        if not isinstance(op, dict) or not re.fullmatch(r"[a-z0-9_]{1,64}", str(op.get("t") or "")):
+            raise ValueError("opération invalide")
+        i = op.get("id")
+        if isinstance(i, bool) or not isinstance(i, (str, int, float)) or not 0 < len(str(i)) <= 1024 \
+                or str(i).strip().lower() in IDS_INVALIDES:
+            raise ValueError("opération invalide : identifiant manquant")
     now = datetime.datetime.now().isoformat(timespec="seconds")
     with _wlock:
         if check:
@@ -913,30 +1345,35 @@ def commit(c, ops, who, check=True):
                     continue
                 row = c.execute("SELECT val, seq FROM rec WHERE t=? AND id=?", (op["t"], str(op["id"]))).fetchone()
                 cur = row[1] if row else 0
+                if row and row[0] is None and int(op["bseq"] or 0) == 0:
+                    continue   # création sur un enregistrement supprimé : rien n'est écrasé (le poste ne connaît pas l'ancienne séquence)
                 if cur > int(op["bseq"] or 0):
                     conflicts.append({"t": op["t"], "id": str(op["id"]), "seq": cur,
                                       "val": json.loads(row[0]) if row and row[0] else None})
             if conflicts:
                 raise Conflict(conflicts)
+        if completer:
+            completer(ops)
         seq = cur_seq(c) + 1
+        ecrits = []
         for op in ops:
             t, i = op["t"], str(op["id"])
-            if not re.fullmatch(r"[a-z0-9_]+", t or ""):
-                continue
             val = None if op.get("val") is None else js(op["val"])
             c.execute("INSERT INTO rec VALUES(?,?,?,?,?,?) ON CONFLICT(t,id) DO UPDATE SET "
                       "val=excluded.val, seq=excluded.seq, who=excluded.who, ts=excluded.ts",
                       (t, i, val, seq, who, now))
+            ecrits.append((t, i, val))
         c.execute("UPDATE meta SET value=? WHERE name='seq'", (str(seq),))
         c.commit()
-        SG_IDX.maj(c, ops)   # profils d'accès : rattachement des enregistrements écrits
+        SG_IDX.maj(c, ecrits, seq)   # profils d'accès : rattachement des enregistrements écrits
         return seq
 
 
 def dump_json(c, since=None, tables=None, exclude=None, garder=None):
     """{"seq":n,"tables":{t:{id:{"s":seq,"v":{…}|null}}}} — valeurs insérées telles quelles (déjà du JSON).
     tables = seulement celles-ci ; exclude = toutes sauf celles-ci (catalogues lourds chargés à la demande) ;
-    garder(t, id) = filtre du profil d'accès (sg_filtre_dump) : enregistrement omis s'il rend False (suppressions toujours transmises)."""
+    garder(t, id, val) = filtre du profil d'accès (sg_filtre_dump) : False = omis, True = tel quel, texte = valeur réduite (champs
+    personnels retirés) ; pour une suppression (val None) : transmise seulement si le profil voyait l'enregistrement."""
     seq = cur_seq(c)
     q, args = "SELECT t, id, val, seq FROM rec WHERE ", []
     if since is None:
@@ -950,8 +1387,12 @@ def dump_json(c, since=None, tables=None, exclude=None, garder=None):
     q += " ORDER BY t"
     out, cur, first = [], None, True
     for t, i, val, s in c.execute(q, args):
-        if garder is not None and val is not None and not garder(t, i):
-            continue
+        if garder is not None:
+            g = garder(t, i, val)
+            if g is False or g is None:
+                continue
+            if isinstance(g, str):
+                val = g
         if t != cur:
             out.append(("}," if cur is not None else "") + js(t) + ":{")
             cur, first = t, True
@@ -962,22 +1403,28 @@ def dump_json(c, since=None, tables=None, exclude=None, garder=None):
     return '{"seq":%d,"tables":{%s}}' % (seq, "".join(out))
 
 
+IDS_MAX = 100000   # copie d'un catalogue de projet : plus de 10 000 positions d'un coup ; borne contre un compteur épuisé exprès
+
+
 def new_ids(c, t, n):
-    """Identifiants entiers uniques (comme Deltaproject), réservés côté serveur pour tous les postes."""
+    """Identifiants entiers uniques, réservés côté serveur pour tous les postes. Collection [a-z0-9_]{1,64}, 1 à IDS_MAX à la fois ;
+    le compteur ne recule jamais (au moins le plus grand identifiant numérique de la collection + 1). ValueError = 400."""
+    if not re.fullmatch(r"[a-z0-9_]{1,64}", t or ""):
+        raise ValueError("collection invalide")
+    if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= IDS_MAX:
+        raise ValueError("nombre d'identifiants invalide (1 à %d)" % IDS_MAX)
     with _wlock:
         name = "next_id:" + t
         row = c.execute("SELECT value FROM meta WHERE name=?", (name,)).fetchone()
-        if row:
-            nxt = int(row[0])
-        else:
-            mx = 0
-            for (i,) in c.execute("SELECT id FROM rec WHERE t=?", (t,)):
-                if i.isdigit():
-                    mx = max(mx, int(i))
-            nxt = mx + 1
+        stocke = int(row[0]) if row and re.fullmatch(r"\d{1,18}", str(row[0])) else 0
+        mx = c.execute("SELECT MAX(CAST(id AS INTEGER)) FROM rec WHERE t=? AND id GLOB '[0-9]*' AND id NOT GLOB '*[^0-9]*'"
+                       " AND length(id)<=15", (t,)).fetchone()[0] or 0
+        nxt = max(stocke, int(mx) + 1, 1)
+        if nxt + n > 2 ** 53 - 1:
+            raise ValueError("compteur d'identifiants épuisé")
         c.execute("INSERT INTO meta VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", (name, str(nxt + n)))
         c.commit()
-        return list(range(nxt, nxt + n))
+    return list(range(nxt, nxt + n))
 
 
 # ─────────── Reprise des données Deltaproject (sortie de outils_deltaproject/extraire.sh) ───────────
@@ -1030,7 +1477,7 @@ def import_deltaproject(c, folder, force=False):
     with _wlock:   # anciennes lignes → « supprimées » (et non effacées) : les postes ouverts le voient via /api/changes
         seq = cur_seq(c) + 1
         prot = sorted(PROTECTED)
-        # eCCC lot 0 : kept2 calculé AVANT l'UPDATE, qui remplace « who » par IMPORT_WHO (spec_12 § 2.12.3)
+        # eCCC lot 0 : kept2 calculé AVANT l'UPDATE, qui remplace « who » par IMPORT_WHO
         pie = sorted(PROTECTED_IF_EDITED | CH08_PIT)   # CH-08 : utilisateurs, droits, réglages touchés dans DeltaSub
         kept2 = _batiment_edites(c)
         c.execute("UPDATE rec SET val=NULL, seq=?, who='import Deltaproject' WHERE val IS NOT NULL AND t IN (%s) AND t NOT IN (%s)"
@@ -1122,17 +1569,18 @@ def backup_loop():
                     os.remove(os.path.join(BACKUP_DIR, x))
                 ch03_sauvegarde()   # CH-03 : copie incrémentale des fichiers du dépôt (n'échoue jamais)
                 last = seq
+            ch08_purge(c)   # sessions, échecs, codes d'activation et adresses connues échus
             c.close()
         except Exception as e:
             print("Sauvegarde impossible :", e, file=sys.stderr)
         time.sleep(3600)
 
 
-# ── CH-10 lot 2 (spec_19 § 3.3, § 4.7) ── Fichier ▸ Importer les modèles … (TemplateImport) : POST /api/modeles/zip.
+# ── CH-10 lot 2 ── Fichier ▸ Importer les modèles … : POST /api/modeles/zip (base d'essai du Mac seulement).
 # Corps = octets d'une archive .zip d'anciens modèles DESIGN (<catégorie>/<groupe>/<type>/<nom…>/<langue>/<page>.xml) ; chaque page est lue
 # par outils_deltaproject/convertir_modeles.page (même normalisation que la reprise). AUCUNE écriture en base : la page fusionne (jamais
 # d'écrasement) et enregistre en un seul DS.commit. Réponse {"pages":[{categorie,groupe,type,nom,ft,langue,page,val}],"ignores":n,"erreurs":n}
-# (ft = 4e segment du chemin : NAME du FormTemplate créé par TemplateImport).
+# (ft = 4e segment du chemin : nom du formulaire créé).
 CH10_CATEGORIES = {"addressTemplates", "expensesTemplates", "labelTemplates", "managementTemplates",
                    "projectTemplates", "staffTemplates", "timeTemplates"}
 CH10_ZIP_MAX = 50 * 1024 * 1024
@@ -1140,7 +1588,15 @@ CH10_ZIP_MAX = 50 * 1024 * 1024
 
 def ch10_modeles_zip(h):
     import io, zipfile
-    n = int(h.headers.get("Content-Length") or 0)
+    if MODE_BUREAU:
+        h._send(404, js({"ok": False, "error": "Import des anciens modèles : non disponible sur la base du bureau."}))
+        return _ch03_vider(h)
+    if getattr(h, "ch08_user", None) is None and not ch08_local(h):
+        return h._send(403, js({"ok": False, "error": "droits"}))
+    try:
+        n = int(h.headers.get("Content-Length") or 0)
+    except ValueError:
+        n = 0
     if n > CH10_ZIP_MAX:
         reste = min(n, 64 * 1024 * 1024)      # corps lu et jeté avant la réponse : sinon le navigateur reçoit une coupure, pas le 413
         while reste > 0:
@@ -1156,7 +1612,7 @@ def ch10_modeles_zip(h):
     try:
         import convertir_modeles as cm
     except ImportError:
-        return h._send(500, js({"ok": False, "error": "outils_deltaproject/convertir_modeles.py introuvable"}))
+        return h._send(500, js({"ok": False, "error": "convertisseur des modèles introuvable sur ce serveur"}))
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
     except (zipfile.BadZipFile, ValueError):
@@ -1166,7 +1622,7 @@ def ch10_modeles_zip(h):
         if zi.is_dir():
             continue
         nom = zi.filename
-        if not zi.flag_bits & 0x800:          # noms UTF-8 sans l'indicateur (Finder, ditto, zip) : lus en UTF-8 comme ZipInputStream de Java
+        if not zi.flag_bits & 0x800:          # noms UTF-8 sans l'indicateur (Finder, ditto, zip) : lus en UTF-8
             try:
                 nom = nom.encode("cp437").decode("utf-8")
             except (UnicodeEncodeError, UnicodeDecodeError):
@@ -1179,7 +1635,7 @@ def ch10_modeles_zip(h):
         try:
             with z.open(zi) as f:
                 pg = cm.page(f)
-        except Exception as e:           # page illisible : comptée, pas bloquante (TemplateImport : erreurs en console)
+        except Exception as e:           # page illisible : comptée, pas bloquante
             pg = None
             print("  ! modèle illisible %s : %s" % (nom, e), file=sys.stderr)
         if not pg:
@@ -1191,12 +1647,12 @@ def ch10_modeles_zip(h):
 # ── fin CH-10 lot 2 ──
 
 
-# ── CH-03 ── Dépôt de fichiers, génération et outils PDF (spec_17 § 3.1, § 4, § 5) ─────────────────────────────────────────
+# ── CH-03 ── Dépôt de fichiers, génération et outils PDF ─────────────────────────────────────────
 # Contenus rangés par empreinte dans dirname(DB_PATH)/fichiers/objets/<2>/<sha256> (écriture atomique, déduplication) ; tmp/ =
 # fichiers de travail et aperçus, purgé après 24 h. L'arborescence visible est la collection « depotfichier », écrite par les
 # postes (DS.commit) et protégée au ré-import. PDF : Chrome déjà installé, sans fenêtre ; fusion et superposition : PDFKit et
-# Quartz de macOS (osascript -l JavaScript). Réseau local seulement (lan_ok) ; session : contrôle de CH-08 lot 4 placé en tête
-# de do_GET et de do_POST (spec_18 arbitrage 26, S8, S9), donc avant ces routes ; ce bloc ne l'appelle pas lui-même.
+# Quartz de macOS (osascript -l JavaScript). Réseau local seulement (lan_ok) ; session : contrôlée en tête de do_GET et de do_POST
+# (H._avant), donc avant ces routes ; ce bloc ne l'appelle pas lui-même.
 import hashlib, pathlib, plistlib, secrets, shutil, signal, subprocess, unicodedata
 import html as _ch03_html
 from urllib.parse import quote as _ch03_quote
@@ -1231,7 +1687,7 @@ CH03_TYPES = {
     "doc": ("application/msword", False, None),
     "xls": ("application/vnd.ms-excel", False, None),
 }
-CH03_MSG = {   # messages exacts (spec_17 § 3.1)
+CH03_MSG = {   # messages des routes de fichiers
     "sha": "Empreinte invalide.", "absent": "Fichier introuvable dans le dépôt.", "apercu": "Aperçu expiré.",
     "nom": "Nom de fichier invalide.", "gros": "Fichier trop volumineux (25 Mo au plus).", "type": "Type de fichier refusé.",
     "disque": "Espace disque insuffisant sur le Mac Studio.", "vide": "Document vide.",
@@ -1240,7 +1696,7 @@ CH03_MSG = {   # messages exacts (spec_17 § 3.1)
     "occupe": "Serveur occupé, réessayez.", "delai": "La génération du PDF a échoué (délai dépassé).",
     "fusion": "Fusion impossible : un des fichiers est illisible ou protégé.", "outils": "Outils PDF de macOS indisponibles.",
     "annexes": "Annexes externes non autorisées sur ce serveur (réglage DELTASUB_ANNEXES).",
-    "ref": "Le fichier {0} n'existe pas.",   # rsrc Strings|msgFileNotFound (^0 = chemin)
+    "ref": "Le fichier {0} n'existe pas.",
 }
 # navigateurs de type Chrome, dans l'ordre (DELTASUB_CHROME d'abord) ; relus à chaque démarrage (Chrome se met à jour seul)
 CH03_CHROMES = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -1266,8 +1722,8 @@ _ch03_moteur = {}                   # cache de ch03_chrome()
 # Outils PDF de macOS : pages <f…> ; fusion <sortie> <f1> <f2>… ; superposer <sortie> <base> <calque> (page 1 du calque sur la
 # dernière page de la base). Superposition : seule la dernière page est redessinée par Quartz (base + calque, même MediaBox), puis
 # remise par PDFKit à sa place avec la rotation, la CropBox et les annotations d'origine ; les autres pages restent intactes
-# (comme PDFBox en mode APPEND dans l'original ; redessiner toutes les pages perdait /Rotate, liens et annotations).
-# Pièges mesurés (spec_17 § 5.5) : CGPDFDocumentGetNumberOfPages rend une chaîne ; la boîte se passe en données (4 doubles
+# (redessiner toutes les pages perdait /Rotate, liens et annotations).
+# Pièges mesurés : CGPDFDocumentGetNumberOfPages rend une chaîne ; la boîte se passe en données (4 doubles
 # little-endian en base64) sous la clé « MediaBox ».
 CH03_JXA = r"""ObjC.import('Quartz'); ObjC.import('CoreGraphics');
 function doc(p){ const d=$.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath(p)); if(!d||d.isNil()) throw new Error('illisible'); if(d.isLocked) throw new Error('protégé'); return d; }
@@ -1298,7 +1754,7 @@ function run(argv){ const op=argv[0];
 
 
 class CH03_Erreur(Exception):
-    """Refus d'une route de fichiers : code HTTP et message exact (spec_17 § 3.1)."""
+    """Refus d'une route de fichiers : code HTTP et message."""
     def __init__(self, code, msg):
         Exception.__init__(self, msg)
         self.code = code
@@ -1313,9 +1769,19 @@ def _ch03_objet(sha):
     return os.path.join(CH03_OBJETS, sha[:2], sha)
 
 
-def _ch03_sha(sha):
+RE_EMPREINTE = re.compile(r"[0-9a-f]{64}")   # empreinte SHA-256 d'un contenu (dépôt par empreinte), en minuscules
+
+
+def sha_valide(sha):
+    """Empreinte reçue → en minuscules si elle est valable, sinon None (routes qui répondent « absent » plutôt que 400)."""
     sha = (sha or "").lower()
-    if not re.fullmatch(r"[0-9a-f]{64}", sha):
+    return sha if RE_EMPREINTE.fullmatch(sha) else None
+
+
+def _ch03_sha(sha):
+    """Empreinte reçue → en minuscules, ou erreur 400 « empreinte » (routes du dépôt)."""
+    sha = sha_valide(sha)
+    if not sha:
         raise CH03_Erreur(400, CH03_MSG["sha"])
     return sha
 
@@ -1334,7 +1800,7 @@ def _ch03_libre():
 
 
 def ch03_nom(nom):
-    """Nom de fichier accepté par le serveur (§ 4.4, § 4.5) → (nom NFC, extension) ; 400 ou 415 sinon."""
+    """Nom de fichier accepté par le serveur → (nom NFC, extension) ; 400 ou 415 sinon."""
     nom = unicodedata.normalize("NFC", nom or "")
     if (not nom or len(nom) > 128 or "/" in nom or "\\" in nom or nom.startswith(".")
             or any(unicodedata.category(ch) == "Cc" for ch in nom)):
@@ -1454,8 +1920,7 @@ def ch03_info():
 
 def ch03_nettoyer_html(html):
     """Balises <meta http-equiv=refresh> retirées, toute autre <meta> rendue inerte ; politique CSP juste après le doctype de tête
-    (après BOM, blancs et commentaires), sinon tout au début — jamais après <head> : un iframe placé avant <head> y échappait
-    (spec_17 § 1 n° 22)."""
+    (après BOM, blancs et commentaires), sinon tout au début — jamais après <head> : un iframe placé avant <head> y échappait."""
     html = _CH03_REFRESH.sub("", html)
     html = _CH03_META.sub(lambda m: "" if _CH03_REFRESH2.search(_ch03_html.unescape(m.group(0))) else m.group(0), html)
     html = _CH03_METATAG.sub("<link", html)   # balises <meta> restantes (charset, viewport…) : inertes ; la politique reste la seule <meta>
@@ -1541,7 +2006,7 @@ def _ch03_imprimer(html, jeton, chrome, delai=None):
 
 
 def ch03_pdf(html, apercu=False):
-    """HTML complet → PDF (spec_17 § 5.3) : {sha, taille, pages} rangé dans objets/, ou {apercu, taille, pages} laissé dans tmp/."""
+    """HTML complet → PDF : {sha, taille, pages} rangé dans objets/, ou {apercu, taille, pages} laissé dans tmp/."""
     if not isinstance(html, str) or not html.strip():
         raise CH03_Erreur(400, CH03_MSG["vide"])
     b = html.encode("utf-8", "replace")   # demi-paire UTF-16 isolée (texte coupé par slice au milieu d'un émoji) : « ? », pas un 500
@@ -1607,7 +2072,7 @@ def ch03_sauvegarde():
                 continue
             for s in os.listdir(sd):
                 dst = os.path.join(CH03_SAUV, "objets", d, s)
-                if not re.fullmatch(r"[0-9a-f]{64}", s) or os.path.exists(dst):
+                if not RE_EMPREINTE.fullmatch(s) or os.path.exists(dst):
                     continue
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 shutil.copyfile(os.path.join(sd, s), dst + ".part")
@@ -1768,9 +2233,8 @@ def _ch03_vider(h):
 
 
 def ch03_post(h, chemin):
-    """R3, R5, R6, R7. Le contrôle de session de CH-08 lot 4 (ch08_gate(self, "POST"), première instruction de do_POST,
-    spec_18 arbitrage 26) a déjà eu lieu quand il est intégré : il n'est pas rappelé ici (l'appel ch08_gate(h, c, u) de la
-    première rédaction de spec_18 lèverait TypeError, donc 500 sur toutes ces routes)."""
+    """R3, R5, R6, R7. Hôte, origine, réseau et session ont déjà été contrôlés (H._avant, en tête de do_POST) ; le droit
+    « documents : dépôt » l'est aussi pour /api/file."""
     h._ch03_lu = 0
     try:
         if chemin == "/api/file":
@@ -1783,11 +2247,18 @@ def ch03_post(h, chemin):
         else:
             d = _ch03_json(h, 1 << 20, 400, CH03_MSG["sha"])
             r = ch03_superposer(d.get("base"), d.get("calque"))
+        if r.get("sha"):   # l'auteur peut relire ce contenu avant que la fiche du fichier soit enregistrée
+            c = db()
+            try:
+                depot_auteur(c, r["sha"], getattr(h, "ch08_user", None))
+            finally:
+                c.close()
         h._send(200, js(dict(ok=True, **r)))
     except CH03_Erreur as e:
         h._send(e.code, js({"ok": False, "error": str(e)}))
     except Exception as e:
-        h._send(500, js({"ok": False, "error": "Erreur du serveur : %s" % e}))
+        print("Erreur %s : %r" % (chemin, e), file=sys.stderr)
+        h._send(500, js({"ok": False, "error": "Erreur du serveur."}))
     finally:
         _ch03_vider(h)
 # ── fin CH-03 ──
@@ -1822,15 +2293,54 @@ def kv_put(c, k, v, base, who):
         return ver
 
 
+SAUV_AVANT_GARDE, SAUV_IMPORT_GARDE, SAUV_INTERVALLE = 20, 10, 300   # copies « avant_* » gardées ; « avant_import_* » ; même motif : 5 min
+
+
+def sauvegarde_avant(c, motif):
+    """Copie immédiate de la base « avant_<motif>_<date>.sqlite » dans les sauvegardes (hors rotation horaire) → nom du fichier.
+    OSError si l'espace libre ne suffit pas (la base fois deux, plus 256 Mo) ou si la copie échoue. Les plus anciennes copies sont
+    retirées : 20 copies « avant_* » et 10 copies « avant_import_* » gardées."""
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+    taille = os.path.getsize(DB_PATH) if os.path.exists(DB_PATH) else 0
+    if shutil.disk_usage(BACKUP_DIR).free < 2 * taille + (256 << 20):
+        raise OSError("espace disque insuffisant pour la copie de sécurité")
+    base = "avant_%s_%s" % (motif, datetime.datetime.now().strftime("%Y%m%d_%H%M%S"))
+    nom, k = base + ".sqlite", 1
+    while os.path.exists(os.path.join(BACKUP_DIR, nom)):
+        k += 1
+        nom = "%s_%d.sqlite" % (base, k)
+    dst = sqlite3.connect(os.path.join(BACKUP_DIR, nom))
+    try:
+        c.backup(dst)
+    finally:
+        dst.close()
+    copies = sorted((x for x in os.listdir(BACKUP_DIR) if x.startswith("avant_") and x.endswith(".sqlite")),
+                    key=lambda x: os.path.getmtime(os.path.join(BACKUP_DIR, x)))
+    imp = [x for x in copies if x.startswith("avant_import_")]
+    autres = [x for x in copies if not x.startswith("avant_import_")]
+    for x in imp[:-SAUV_IMPORT_GARDE] + autres[:-SAUV_AVANT_GARDE]:
+        try:
+            os.remove(os.path.join(BACKUP_DIR, x))
+        except OSError:
+            pass
+    return nom
+
+
 def base_import(c, d, remplacer):
     """Base exportée par DeltaSub / SUBGestion (« deltasub-base ») → base du bureau. Refusé si la base contient déjà des données,
-    sauf « remplacer ». Tous les enregistrements reçoivent une nouvelle séquence : les postes ouverts rechargent."""
+    sauf « remplacer » ; dans ce cas une copie « avant_import_<date>.sqlite » est faite d'abord (import refusé si elle échoue).
+    Tous les enregistrements reçoivent une nouvelle séquence : les postes ouverts rechargent. Comptes : toutes les sessions sont
+    fermées ; une empreinte de mot de passe n'est gardée que si le même numéro de compte porte le même nom d'utilisateur.
+    → (nombre d'enregistrements, nom de la copie ou None)."""
     if not isinstance(d, dict) or not isinstance(d.get("tables"), dict):
-        raise ValueError("ce fichier n'est pas une base DeltaSub")
+        raise ValueError("ce fichier n'est pas une base SUBGestion")
+    copie = None
     with _wlock:
         n0 = c.execute("SELECT COUNT(*) FROM rec WHERE val IS NOT NULL").fetchone()[0]
         if n0 and not remplacer:
             raise ValueError("la base du bureau contient déjà %d enregistrements" % n0)
+        if n0:
+            copie = sauvegarde_avant(c, "import")
         seq = cur_seq(c) + 1
         now = datetime.datetime.now().isoformat(timespec="seconds")
         c.execute("DELETE FROM rec")
@@ -1848,9 +2358,20 @@ def base_import(c, d, remplacer):
         c.execute("UPDATE meta SET value=? WHERE name='seq'", (str(seq),))
         c.execute("INSERT INTO meta VALUES('import_base',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value",
                   (js({"source": str(d.get("source") or "")[:200], "le": now, "enregistrements": n}),))
+        comptes = {}
+        for i, v in c.execute("SELECT id, val FROM rec WHERE t='appuser' AND val IS NOT NULL"):
+            try:
+                comptes[str(i)] = json.loads(v).get("USERID")
+            except (ValueError, AttributeError):
+                pass
+        for a, uid in c.execute("SELECT appuser_id, userid FROM auth_pw").fetchall():
+            if not uid or comptes.get(str(a)) != uid:
+                c.execute("DELETE FROM auth_pw WHERE appuser_id=?", (a,))
+        for tb in ("auth_session", "auth_fail", "auth_code", "auth_connu"):
+            c.execute("DELETE FROM %s" % tb)
         c.commit()
     SG_IDX.reset(); _sg_ctx_cache.clear()
-    return n
+    return n, copie
 
 
 def base_export(c):
@@ -1864,9 +2385,10 @@ def base_export(c):
 
 
 def nas_admin(h, c):
-    """Mode avec mot de passe : session d'un compte « gestion des utilisateurs » exigée ; mode sans mot de passe : réseau local."""
+    """Export, import : administrateur SUBGestion (profil sans filtrage) avec le droit « gestion des utilisateurs ». Base d'essai du
+    Mac sans mot de passe : appels de ce Mac seulement (contrôlé par ch08_gate)."""
     if not ch08_auth_on(c):
-        return True
+        return ch08_local(h)
     s = getattr(h, "ch08_user", None)
     return bool(s) and ch08_can(c, s["user"], "userAdmin") and sg_contexte(h, c) is None
 
@@ -1885,51 +2407,70 @@ form{width:100%;display:flex;flex-direction:column;align-items:center;gap:14px}
 .grp input::placeholder{color:rgba(255,255,255,.45)}.grp .sep{height:1px;background:rgba(255,255,255,.16);margin:0 0 0 16px}
 .grp:focus-within{border-color:rgba(255,255,255,.55);background:rgba(255,255,255,.09)}
 .mdp{position:relative}
-#b{position:absolute;right:9px;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.55);
+.go{position:absolute;right:9px;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.55);
 background:transparent;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:.15s}
-#b:disabled{opacity:.3;cursor:default}#b:not(:disabled):hover{background:#fff;color:#1d1d1b}#b svg{width:15px;height:15px}
+.go:disabled{opacity:.3;cursor:default}.go:not(:disabled):hover{background:#fff;color:#1d1d1b}.go svg{width:15px;height:15px}
 #m{min-height:20px;font-size:13px;text-align:center;color:#ff8fa3;line-height:1.4}#m.info{color:#fff266}
-.n{display:none}</style></head><body><main>
+.lien{background:none;border:0;padding:4px;color:rgba(255,255,255,.62);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+.lien:hover{color:#fff}.n{display:none!important}</style></head><body><main>
 <div class="logo"><svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="600 1690 7050 1210" aria-label="Substances Architectes" role="img"> <g> <path class="L" d="M2267.99,2124.28c-33.99,25.94-74.75,29.65-116.76,29.65h-174.15v-438.55h174.15c35.21,0,71.66,4.94,101.31,24.07,32.12,21,50.66,57.45,50.66,95.15s-16.67,75.97-53.75,92.63c41.37,19.18,63,58.06,63,98.83s-12.96,74.14-44.46,98.22M2154.32,1783.93h-98.2v109.94h100.07c35.83,0,66.1-12.96,66.1-54.35s-32.14-55.59-67.97-55.59M2156.81,1960.6h-100.69v121.69h98.2c37.07,0,77.22-13.6,77.22-58.08,0-46.94-32.74-63.62-74.73-63.62"/> <polygon class="L" points="4646.59 2870.49 4646.59 2432.56 4958.51 2432.56 4958.51 2504.82 4726.28 2504.82 4726.28 2606.74 4878.83 2606.74 4878.83 2678.38 4726.28 2678.38 4726.28 2798.2 4958.51 2798.2 4958.51 2870.49 4646.59 2870.49"/> <path class="L" d="M6926.23,1931.6c-21.49-18.89-49.9-30.57-80.6-34.94-14.77-1.9-32.33-3.65-49.74-5.52-16.09-1.71-32.02-3.52-45.39-5.58-25.94-4.33-44.48-19.14-44.48-47.55,0-16.09,5.56-27.2,14.83-37.09,17.92-18.54,46.32-24.07,71.04-24.07h8.02c24.72,0,53.13,5.54,71.04,24.07,9.27,9.89,14.83,21,14.83,37.09,0,1.88-.1,3.75-.25,5.54h80.46c.02-1.03.08-2.04.08-3.09,0-34.59-15.43-63.62-38.28-86.48-29.05-28.41-77.24-46.3-128.47-46.3h-6.82c-51.26,0-99.43,17.9-128.47,46.3-22.85,22.87-38.28,51.9-38.28,86.48,0,40.46,15.6,70.59,39.83,91.13,19.43,16.5,44.4,26.78,71.35,31.17,17.58,3.01,38.57,4.64,58.97,6.68,13.29,1.36,26.31,2.87,38.01,5.05,27.17,4.94,51.86,19.78,51.86,51.88,0,21.02-7.41,31.52-17.29,42.01-16.03,16.65-43.52,23-72.57,23.45-29.03-.44-56.53-6.8-72.55-23.45-9.89-10.49-17.31-20.98-17.31-42.01,0-4.2.44-8.08,1.24-11.71h-81.26c-.16,2.84-.27,5.69-.27,8.65,0,40.74,14.83,69.8,36.45,91.42,32.39,32.39,81.67,46.15,133.7,46.91,52.05-.76,101.33-14.51,133.72-46.91,21.62-21.63,36.45-50.68,36.45-91.42s-15.51-70.3-39.83-91.71"/> <path class="L" d="M2939.54,1931.6c-21.49-18.89-49.9-30.57-80.6-34.94-14.77-1.9-32.35-3.65-49.74-5.52-16.11-1.71-32.02-3.52-45.39-5.58-25.94-4.33-44.48-19.14-44.48-47.55,0-16.09,5.56-27.2,14.83-37.09,17.92-18.54,46.3-24.07,71.04-24.07h8.02c24.72,0,53.13,5.54,71.04,24.07,9.25,9.89,14.83,21,14.83,37.09,0,1.88-.1,3.75-.27,5.54h80.48c.02-1.03.08-2.04.08-3.09,0-34.59-15.43-63.62-38.28-86.48-29.05-28.41-77.24-46.3-128.47-46.3h-6.82c-51.26,0-99.43,17.9-128.47,46.3-22.85,22.87-38.28,51.9-38.28,86.48,0,40.46,15.6,70.59,39.83,91.13,19.43,16.5,44.4,26.78,71.33,31.17,17.6,3.01,38.59,4.64,58.99,6.68,13.29,1.36,26.31,2.87,38.01,5.05,27.17,4.94,51.86,19.78,51.86,51.88,0,21.02-7.41,31.52-17.29,42.01-16.03,16.65-43.52,23-72.57,23.45-29.03-.44-56.53-6.8-72.55-23.45-9.89-10.49-17.31-20.98-17.31-42.01,0-4.2.44-8.08,1.22-11.71h-81.24c-.16,2.84-.27,5.69-.27,8.65,0,40.74,14.83,69.8,36.43,91.42,32.41,32.39,81.69,46.15,133.72,46.91,52.05-.76,101.33-14.51,133.72-46.91,21.63-21.63,36.45-50.68,36.45-91.42s-15.51-70.3-39.83-91.71"/> <path class="L" d="M946.19,1931.6c-21.49-18.89-49.9-30.57-80.6-34.94-14.77-1.9-32.33-3.65-49.74-5.52-16.09-1.71-32.02-3.52-45.39-5.58-25.94-4.33-44.48-19.14-44.48-47.55,0-16.09,5.56-27.2,14.83-37.09,17.92-18.54,46.32-24.07,71.04-24.07h8.02c24.72,0,53.13,5.54,71.04,24.07,9.27,9.89,14.83,21,14.83,37.09,0,1.88-.1,3.75-.25,5.54h80.46c.02-1.03.08-2.04.08-3.09,0-34.59-15.43-63.62-38.28-86.48-29.05-28.41-77.24-46.3-128.47-46.3h-6.82c-51.26,0-99.43,17.9-128.47,46.3-22.85,22.87-38.28,51.9-38.28,86.48,0,40.46,15.6,70.59,39.83,91.13,19.43,16.5,44.4,26.78,71.35,31.17,17.58,3.01,38.57,4.64,58.97,6.68,13.29,1.36,26.31,2.87,38.01,5.05,27.17,4.94,51.86,19.78,51.86,51.88,0,21.02-7.41,31.52-17.29,42.01-16.03,16.65-43.52,23-72.57,23.45-29.03-.44-56.53-6.8-72.55-23.45-9.89-10.49-17.31-20.98-17.31-42.01,0-4.2.44-8.08,1.24-11.71h-81.26c-.16,2.84-.27,5.69-.27,8.65,0,40.74,14.83,69.8,36.45,91.42,32.39,32.39,81.67,46.15,133.7,46.91,52.05-.76,101.33-14.51,133.72-46.91,21.63-21.63,36.45-50.68,36.45-91.42s-15.51-70.3-39.83-91.71"/> <polygon class="L" points="6171.3 2506.66 6171.3 2870.49 6091.62 2870.49 6091.62 2506.66 5961.9 2506.66 5961.9 2432.57 6301 2432.57 6301 2506.66 6171.3 2506.66"/> <polygon class="L" points="4177.95 2506.66 4177.95 2870.49 4098.27 2870.49 4098.27 2506.66 3968.55 2506.66 3968.55 2432.57 4307.67 2432.57 4307.67 2506.66 4177.95 2506.66"/> <polygon class="L" points="3513.5 1789.8 3513.5 2153.62 3433.82 2153.62 3433.82 1789.8 3304.1 1789.8 3304.1 1715.69 3643.22 1715.69 3643.22 1789.8 3513.5 1789.8"/> <polygon class="L" points="4899.22 1715.69 4899.22 2012.17 4712.07 1715.69 4627.44 1715.69 4627.44 2153.61 4705.89 2153.61 4705.89 1852.83 4895.51 2153.61 4977.66 2153.61 4977.66 1715.69 4899.22 1715.69"/> <polygon class="L" points="5975.49 2153.61 5975.49 1715.69 6287.41 1715.69 6287.41 1787.97 6055.18 1787.97 6055.18 1889.86 6207.73 1889.86 6207.73 1961.5 6055.18 1961.5 6055.18 2081.35 6287.41 2081.35 6287.41 2153.61 5975.49 2153.61"/> <path class="L" d="M7590.68,2648.48c-21.49-18.91-49.9-30.58-80.6-34.94-14.77-1.9-32.33-3.67-49.74-5.54-16.09-1.71-32.02-3.5-45.39-5.58-25.94-4.33-44.48-19.14-44.48-47.54,0-16.09,5.56-27.2,14.83-37.09,17.92-18.52,46.32-24.08,71.04-24.08h8.02c24.72,0,53.13,5.56,71.04,24.08,9.25,9.89,14.83,21,14.83,37.09,0,1.9-.1,3.75-.25,5.54h80.46c.02-1.03.08-2.04.08-3.07,0-34.61-15.43-63.64-38.28-86.51-29.05-28.41-77.24-46.3-128.47-46.3h-6.82c-51.26,0-99.43,17.9-128.47,46.3-22.85,22.87-38.28,51.9-38.28,86.51,0,40.44,15.6,70.57,39.83,91.13,19.43,16.48,44.4,26.76,71.35,31.17,17.58,2.99,38.57,4.63,58.97,6.66,13.29,1.36,26.31,2.87,38.01,5.07,27.17,4.91,51.86,19.76,51.86,51.86,0,21.02-7.41,31.52-17.29,42.03-16.03,16.63-43.52,22.98-72.57,23.43-29.03-.44-56.53-6.8-72.55-23.43-9.89-10.51-17.31-21-17.31-42.03,0-4.2.44-8.08,1.24-11.72h-81.26c-.16,2.84-.27,5.69-.27,8.65,0,40.76,14.83,69.82,36.45,91.42,32.39,32.39,81.67,46.15,133.7,46.91,52.05-.76,101.33-14.51,133.72-46.91,21.62-21.6,36.45-50.66,36.45-91.42s-15.51-70.3-39.83-91.69"/> <polygon class="L" points="6639.94 2870.49 6639.94 2432.56 6951.86 2432.56 6951.86 2504.82 6719.63 2504.82 6719.63 2606.74 6872.18 2606.74 6872.18 2678.38 6719.63 2678.38 6719.63 2798.2 6951.86 2798.2 6951.86 2870.49 6639.94 2870.49"/> <path class="L" d="M884.57,2504.21l-25.16-71.64h-87.09l-25.16,71.64-128.63,366.28h80.31l28.41-84.02h174.18l28.41,84.02h83.39l-128.65-366.28h0ZM751.94,2714.82l62.39-184.67,62.37,184.67h-124.76,0Z"/> <path class="L" d="M4206.82,1787.33l-25.16-71.64h-87.11l-25.16,71.64-128.63,366.28h80.31l28.42-84h174.16l28.43,84h83.38l-128.63-366.28h-.01ZM4074.19,1997.96l62.39-184.67,62.37,184.67h-124.76,0Z"/> <path class="L" d="M1562.12,2870.4l-72.85-165.47h-96.96v165.47h-80.27v-437.79h184.63c104.34,0,151.89,65.46,151.89,135.84,0,58.68-32.1,104.98-80.27,122.9l80.27,179.05h-86.44ZM1496.68,2502.39h-104.96v130.9h106.19c45.08,0,71.02-23.45,71.02-64.84,0-35.17-27.17-66.06-72.24-66.06"/> <polygon class="L" points="2899.05 2603.66 2899.05 2432.61 2978.72 2432.61 2978.72 2870.42 2899.05 2870.42 2899.05 2679.61 2719.36 2679.61 2719.36 2870.42 2639.71 2870.42 2639.71 2432.61 2719.36 2432.61 2719.36 2603.66 2899.05 2603.66"/> <rect class="L" x="3433.21" y="2432.61" width="80.89" height="437.79"/> <path class="L" d="M5557.56,2570.3c-4.41-16.81-11.58-32.35-23.24-44.48-17.27-18.54-42.01-29.03-67.33-29.03s-50.01,10.49-67.3,29.03c-30.27,31.5-30.27,85.84-30.27,125.99s0,94.53,30.27,126.03c17.29,18.54,42.01,29.03,67.3,29.03s50.05-10.49,67.33-29.03c12.24-12.74,19.53-29.19,23.86-46.94h82.03c-6.47,37.29-20.33,70.07-49.06,98.83-33.36,33.34-77.24,48.79-124.16,48.79s-90.78-15.45-124.14-48.79c-47.56-47.56-54.35-106.25-54.35-177.9s6.78-130.32,54.35-177.88c33.36-33.34,77.22-49.41,124.14-49.41s90.8,16.07,124.16,49.41c28.1,28.12,41.97,60.12,48.61,96.38h-82.21,0Z"/> <path class="L" d="M2235.31,2570.3c-4.41-16.81-11.56-32.35-23.22-44.48-17.29-18.54-42.03-29.03-67.32-29.03s-50.03,10.49-67.32,29.03c-30.25,31.5-30.25,85.84-30.25,125.99s0,94.53,30.25,126.03c17.29,18.54,42.01,29.03,67.32,29.03s50.03-10.49,67.32-29.03c12.22-12.74,19.51-29.19,23.84-46.94h82.03c-6.47,37.29-20.33,70.07-49.06,98.83-33.36,33.34-77.22,48.79-124.14,48.79s-90.8-15.45-124.14-48.79c-47.58-47.56-54.37-106.25-54.37-177.9s6.78-130.32,54.37-177.88c33.34-33.34,77.22-49.41,124.14-49.41s90.78,16.07,124.14,49.41c28.12,28.12,41.99,60.12,48.61,96.38h-82.21,0Z"/> <path class="L" d="M5557.56,1853.44c-4.41-16.81-11.58-32.35-23.24-44.48-17.27-18.54-42.01-29.03-67.33-29.03s-50.01,10.49-67.3,29.03c-30.27,31.5-30.27,85.84-30.27,125.99s0,94.53,30.27,126.03c17.29,18.54,42.01,29.03,67.3,29.03s50.05-10.49,67.33-29.03c12.24-12.74,19.53-29.2,23.86-46.94h82.03c-6.47,37.27-20.33,70.07-49.06,98.83-33.36,33.34-77.24,48.79-124.16,48.79s-90.78-15.45-124.14-48.79c-47.56-47.56-54.35-106.25-54.35-177.9s6.78-130.32,54.35-177.88c33.36-33.34,77.22-49.41,124.14-49.41s90.8,16.07,124.16,49.41c28.1,28.1,41.97,60.12,48.61,96.38h-82.21,0Z"/> <path class="L" d="M1480.31,2157.63c-113.02,0-171.71-71.66-171.71-176.04v-269.91h79.69v268.66c0,62.41,28.41,105,92.02,105s92.04-42.59,92.04-105v-268.66h79.69v269.91c0,104.38-58.68,176.04-171.73,176.04"/> <g class="G"> <path class="g" d="M4878.83,2798.33c.04-19.67.04-273.7,0-293.5h79.69v293.36l-79.69.14Z"/> <path class="g" d="M6841.3,1885.57c-13.35,2.06-29.3,3.86-45.39,5.58,17.39,1.86,34.96,3.61,49.72,5.52,30.7,4.37,59.11,16.05,80.6,34.94,23.61-19.99,38.98-49.16,39.75-88.04h-80.46c-2.29,24.79-20.01,37.99-44.22,42.01"/> <path class="g" d="M6757.91,1974.5c11.7-2.18,24.72-3.69,37.99-5.05-20.4-2.04-41.39-3.67-58.99-6.68-26.93-4.39-51.9-14.67-71.33-31.17-22.56,19.82-37.48,47.55-39.56,83.07h81.26c5.28-24.1,27.03-35.87,50.64-40.16"/> <path class="g" d="M2854.61,1885.57c-13.35,2.06-29.3,3.86-45.39,5.58,17.37,1.86,34.96,3.61,49.72,5.52,30.7,4.37,59.11,16.05,80.6,34.94,23.59-19.99,38.98-49.16,39.75-88.04h-80.48c-2.27,24.79-19.99,37.99-44.2,42.01"/> <path class="g" d="M2771.22,1974.5c11.68-2.18,24.72-3.69,37.99-5.05-20.4-2.04-41.39-3.67-58.99-6.68-26.93-4.39-51.9-14.67-71.33-31.17-22.56,19.82-37.48,47.55-39.58,83.07h81.26c5.3-24.1,27.05-35.87,50.66-40.16"/> <path class="g" d="M861.26,1885.57c-13.35,2.06-29.3,3.86-45.39,5.58,17.39,1.86,34.96,3.61,49.72,5.52,30.7,4.37,59.11,16.05,80.6,34.94,23.61-19.99,38.98-49.16,39.75-88.04h-80.46c-2.29,24.79-20.01,37.99-44.22,42.01"/> <path class="g" d="M777.87,1974.5c11.7-2.18,24.72-3.69,37.99-5.05-20.4-2.04-41.39-3.67-58.99-6.68-26.93-4.39-51.9-14.67-71.33-31.17-22.56,19.82-37.48,47.55-39.56,83.07h81.26c5.28-24.1,27.03-35.87,50.64-40.16"/> <rect class="g" x="5961.9" y="2796.38" width="129.72" height="74.11"/> <rect class="g" x="6171.3" y="2796.38" width="129.7" height="74.11"/> <rect class="g" x="3968.54" y="2796.38" width="129.72" height="74.11"/> <rect class="g" x="4177.95" y="2796.38" width="129.72" height="74.11"/> <rect class="g" x="3304.1" y="2079.51" width="129.72" height="74.09"/> <rect class="g" x="3513.5" y="2079.51" width="129.72" height="74.09"/> <polygon class="g" points="4899.22 1794.13 4899.22 1715.69 4712.07 1715.69 4761.59 1794.13 4899.22 1794.13"/> <polygon class="g" points="4705.89 2075.18 4705.89 2153.61 4895.51 2153.61 4846.06 2075.18 4705.89 2075.18"/> <path class="g" d="M6207.73,2081.45c.04-19.64.04-273.68,0-293.48h79.69v293.36l-79.69.12Z"/> <path class="g" d="M7505.75,2602.43c-13.35,2.08-29.3,3.86-45.39,5.58,17.39,1.86,34.96,3.63,49.72,5.54,30.7,4.35,59.11,16.03,80.6,34.94,23.59-20.01,38.98-49.18,39.75-88.06h-80.46c-2.29,24.79-20.01,37.99-44.22,42.01"/> <path class="g" d="M7422.36,2691.38c11.7-2.2,24.72-3.71,37.99-5.07-20.4-2.04-41.39-3.67-58.99-6.66-26.93-4.41-51.9-14.69-71.33-31.17-22.56,19.8-37.48,47.55-39.58,83.04h81.28c5.28-24.1,27.03-35.87,50.64-40.14"/> <path class="g" d="M6872.18,2798.33c.04-19.67.04-273.7,0-293.5h79.69v293.36l-79.69.14Z"/> <polygon class="g" points="859.41 2432.56 884.57 2504.22 1013.22 2504.22 1013.22 2432.56 859.41 2432.56"/> <polygon class="g" points="618.52 2432.54 618.52 2504.2 747.15 2504.2 772.31 2432.56 618.52 2432.54"/> <polygon class="g" points="4181.66 1715.69 4206.82 1787.34 4335.45 1787.34 4335.45 1715.69 4181.66 1715.69"/> <polygon class="g" points="3940.76 1715.69 3940.76 1787.34 4069.39 1787.34 4094.55 1715.69 3940.76 1715.69"/> <polygon class="g" points="1391.71 2800.64 1391.71 2870.41 1562.13 2870.41 1531.4 2800.64 1391.71 2800.64"/> <rect class="g" x="2769.39" y="2432.61" width="79.65" height="171.05"/> <rect class="g" x="3303.58" y="2432.61" width="129.64" height="73.78"/> <rect class="g" x="3514.1" y="2796.63" width="129.62" height="73.78"/> <path class="g" d="M5558.17,2730.89c6.41-26.17,6.41-55.15,6.41-79.06s0-54.74-7.03-81.53h82.21c4.61,25.09,5.75,52.23,5.75,81.53s-1.07,54.66-5.3,79.06h-82.04Z"/> <path class="g" d="M2235.94,2730.89c6.41-26.17,6.41-55.15,6.41-79.06s0-54.74-7.03-81.53h82.21c4.61,25.09,5.73,52.23,5.73,81.53s-1.07,54.66-5.28,79.06h-82.04Z"/> <path class="g" d="M5558.17,2014.03c6.41-26.17,6.41-55.15,6.41-79.06s0-54.74-7.03-81.53h82.21c4.61,25.09,5.75,52.23,5.75,81.53s-1.07,54.66-5.3,79.06h-82.04Z"/> <rect class="g" x="1388.27" y="1711.67" width="184.08" height="79.69"/> </g> </g> </svg></div>
-<form id="f" autocomplete="on">
-<div class="grp" id="g1"><input id="u" type="text" placeholder="Nom d'utilisateur" autocomplete="username" autocapitalize="none" spellcheck="false" required aria-label="Nom d'utilisateur">
-<div class="sep"></div><div class="mdp"><input id="p" type="password" placeholder="Mot de passe" autocomplete="current-password" required aria-label="Mot de passe">
-<button id="b" type="submit" aria-label="Se connecter" disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg></button></div></div>
-<div class="grp n" id="nv"><input id="p1" type="password" placeholder="Nouveau mot de passe (8 caractères au moins)" autocomplete="new-password" aria-label="Nouveau mot de passe">
-<div class="sep"></div><input id="p2" type="password" placeholder="Confirmer le nouveau mot de passe" autocomplete="new-password" aria-label="Confirmer le nouveau mot de passe"></div>
-<div id="m" role="status"></div></form></main>
+<form id="f" autocomplete="on" novalidate>
+<div class="grp" id="g1"><input id="u" type="text" placeholder="Nom d'utilisateur" autocomplete="username" autocapitalize="none" spellcheck="false" aria-label="Nom d'utilisateur">
+<div class="sep" id="s1"></div><div class="mdp" id="pr"><input id="p" type="password" placeholder="Mot de passe" autocomplete="current-password" aria-label="Mot de passe">
+<button id="b" class="go" type="submit" aria-label="Se connecter" disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg></button></div></div>
+<div class="grp n" id="nv"><input id="c" type="text" placeholder="Code d'activation (XXXX-XXXX-XXXX)" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" aria-label="Code d'activation">
+<div class="sep"></div><input id="p1" type="password" placeholder="Nouveau mot de passe (@MDP_MIN@ caractères au moins)" autocomplete="new-password" aria-label="Nouveau mot de passe">
+<div class="sep"></div><div class="mdp"><input id="p2" type="password" placeholder="Confirmer le nouveau mot de passe" autocomplete="new-password" aria-label="Confirmer le nouveau mot de passe">
+<button id="b2" class="go" type="button" aria-label="Activer le compte" disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg></button></div></div>
+<div id="m" role="status"></div>
+<button id="t" class="lien" type="button">Première connexion : j'ai un code d'activation</button></form></main>
 <script>
-const $=i=>document.getElementById(i), m=$("m"); let premier=false, reprise=false;
+const $=i=>document.getElementById(i), m=$("m"); let act=false, reprise=false;
 const msg=(t,info)=>{ m.textContent=t||""; m.className=info?"info":""; };
-const pret=()=>{ $("b").disabled=!($("u").value.trim()&&(premier?($("p1").value&&$("p2").value):$("p").value)); };
-["u","p","p1","p2"].forEach(i=>$(i).addEventListener("input",pret));
+const pret=()=>{ const u=!!$("u").value.trim(); $("b").disabled=!(u&&$("p").value); $("b2").disabled=!(u&&$("c").value.trim()&&$("p1").value&&$("p2").value); };
+["u","p","c","p1","p2"].forEach(i=>$(i).addEventListener("input",pret));
+const mode=a=>{ act=a; reprise=false; $("nv").classList.toggle("n",!a); $("pr").classList.toggle("n",a); $("s1").classList.toggle("n",a);
+  $("t").textContent=a?"J'ai déjà un mot de passe":"Première connexion : j'ai un code d'activation";
+  msg(a?"Saisissez le code remis par l'administrateur, puis choisissez votre mot de passe.":"",true); pret(); ($("u").value.trim()?$(a?"c":"p"):$("u")).focus(); };
+$("t").onclick=()=>mode(!act);
+$("c").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("p1").focus(); } });
 $("p1").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("p2").focus(); } });
-$("p2").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("f").requestSubmit(); } });
-async function post(u,o){ const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(o)}); let d={}; try{ d=await r.json(); }catch(e){} return [r.status,d]; }
-$("f").onsubmit=async e=>{ e.preventDefault(); msg(""); $("b").disabled=true;
-  try{ const userid=$("u").value.trim(), remember=false;
-    if(premier){ const n=$("p1").value, c=$("p2").value; if(n.length<8||n!==c){ msg("Les deux mots de passe doivent être identiques et compter 8 caractères au moins."); return; }
-      const [s,d]=await post("/api/password/first",{userid,new:n,confirm:c,remember}); if(s===200&&d.ok){ location.reload(); return; } msg(d.msg||"Mot de passe refusé."); return; }
-    const [s,d]=await post("/api/login",{userid,password:$("p").value,remember,override:reprise});
-    if(s===200&&d.first){ premier=true; $("nv").classList.remove("n"); $("p").value=""; $("p").closest(".mdp").classList.add("n"); $("p").required=false; $("g1").querySelector(".sep").classList.add("n");
-      $("nv").appendChild($("b")); $("b").style.top="75%"; $("nv").style.position="relative"; msg("Première connexion : choisissez votre mot de passe.",true); $("p1").focus(); return; }
+$("p2").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); if(!$("b2").disabled) $("f").requestSubmit(); } });
+$("b2").onclick=()=>{ if(!$("b2").disabled) $("f").requestSubmit(); };
+async function post(u,o){ const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(o)}); let d={}; try{ d=await r.json(); }catch(e){} return [r.status,d]; }
+$("f").onsubmit=async e=>{ e.preventDefault(); const userid=$("u").value.trim(); if(!userid){ $("u").focus(); return; } msg(""); $("b").disabled=$("b2").disabled=true;
+  try{
+    if(act){ const n=$("p1").value, c=$("p2").value;
+      if(n.length<@MDP_MIN@||n!==c){ msg("Les deux mots de passe doivent être identiques et compter @MDP_MIN@ caractères au moins."); return; }
+      const [s,d]=await post("/api/activation",{userid,code:$("c").value,new:n,confirm:c,remember:false});
+      if(s===200&&d.ok){ location.reload(); return; }
+      msg(d.msg||"Activation refusée."); return; }
+    if(!$("p").value){ $("p").focus(); return; }
+    const [s,d]=await post("/api/login",{userid,password:$("p").value,remember:false,override:reprise});
     if(s===200&&d.ok){ location.reload(); return; }
     if(s===409&&d.locked){ reprise=true; msg("Ce compte est déjà ouvert sur un autre appareil ("+(d.locked.user||"")+"). Appuyez à nouveau sur la flèche pour reprendre la session ici.",true); return; }
-    msg(d.msg||"Nom d'utilisateur ou mot de passe incorrect."); $("p").select();
+    msg(s!==401&&d.msg?d.msg:"Nom d'utilisateur ou mot de passe incorrect."); $("p").select();
   }catch(err){ msg("Serveur injoignable."); } finally{ pret(); } };
 $("u").focus();
-</script></body></html>"""
+</script></body></html>""".replace("@MDP_MIN@", str(CH08_MINLEN))
+_lp_script = LOGIN_PAGE[LOGIN_PAGE.index("<script>") + 8:LOGIN_PAGE.index("</script>")]
+LOGIN_CSP = ("default-src 'none'; script-src 'sha256-%s'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
+             "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+             % base64.b64encode(hashlib.sha256(_lp_script.encode("utf-8")).digest()).decode("ascii"))
+# page de l'app : beaucoup de scripts en ligne et un cadre de même origine ; la politique empêche l'encadrement par un autre site,
+# les plug-ins et la réécriture de l'adresse de base, sans toucher aux scripts
+APP_CSP = "frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
 
 
 # ═══ Profils d'accès SUBGestion (07.10.2026) ═════════════════════════════════════════════════════════════════════════
 # Trois profils : administrateur (tout), chef de projet (« cdp »), collaborateur (« collab »). Les droits des deux derniers
 # se règlent dans SUBGestion ▸ Réglages ▸ Profils et accès, collection « sgacces » :
 #   « role:cdp » / « role:collab » {ID, DROITS:{droit: niveau}} ; « user:<APPUSER.ID> » {ID, APPUSER_ID, PROFIL}.
-# Appliqués ICI, seulement quand l'ouverture de session par mot de passe est active (sinon personne n'est identifié : tout
-# est servi, comme avant) : chaque poste ne reçoit que les données de son profil (/api/snapshot, /api/changes, /api/kv),
+# Appliqués ICI dès que l'ouverture de session est active — toujours sur la base du bureau (base d'essai du Mac sans mot de passe :
+# personne n'est identifié, tout est servi à ce Mac seulement) : chaque poste ne reçoit que les données de son profil (/api/snapshot, /api/changes, /api/kv),
 # les écritures non permises sont refusées (403 « droits »), les contrats et factures Facturation modifiés au niveau
 # « validation » passent « à valider » (champ _validation, posé par le serveur seulement ; décision : /api/valider).
-# ⚠ Mêmes listes dans subgestion3/sg3_plus.js (SG_DROITS, SG_DEFAUTS) : les tenir identiques.
+# ⚠ JUMELLE de SG_DROITS / SG_DEFAUTS (subgestion3/sg3_plus.js) : les modifier ensemble.
 import unicodedata as _sg_ud
 
 SG_DROITS = {   # niveaux, du plus faible au plus fort
@@ -1964,15 +2505,28 @@ SG_T_CONTRATS = {"projectfee", "projectfeecalculation", "projectfeecalculationam
 SG_T_FACTURES = {"projectinvoice", "projectinvoicepos", "projectpayment", "projectscheduledpayment", "qrbill", "qrbillaccount"}
 SG_T_CHANTIER = {"costestimate", "costestimatedocument", "costestimatedpdoc", "costestimatehist", "costcontrol", "costcontroldocument",
                  "costplanning", "costplanningdocument", "projectcatalog", "projectcatalogpos", "projecttenderer", "devisdocument",
-                 "soumission", "soumissiondoc", "soumissionhist", "sgcontratent"}
+                 "soumission", "soumissiondoc", "soumissionhist", "sgcontratent",
+                 "sgestimdoc", "sgdocphase"}   # documents des estimations, phase des devis / estimations : « chantier : écriture », comme la page
 SG_T_CONTACTS = {"contactowner", "contact", "contact_property", "contactnote", "contactgroup", "contactgroup_contact", "contactquery", "contactqueryclause",
                  "bankaccount", "documentrecipient"}
 SG_T_BIBLIO = {"modele", "modeledocument", "modelegroupe", "doctemplate", "doctemplategroup", "formtemplate", "formtemplategroup",
                "arriereplan", "image", "catalog", "catalogpos", "boilerplategroup", "boilerplateitem", "template", "templatefield",
                "templategroup", "textstyleset", "rowstyleset"}
-SG_T_TAUX = {"staffrate"}                       # taux internes : droit « équipe : taux »
-SG_T_SALAIRES = {"sgcoutrevient", "sgbouclement", "sgcontrattravail", "sgapport"}               # coût de revient (salaires) : droits « équipe : taux » et « réglages »
-SG_T_LIBRES = {"documentlock", "setting", "appusersignature", "sgpresentation"} | CH08_ADMIN_T   # règles propres (verrous, CH-08) ; sgpresentation (15.11.2026) : présentations des tableaux (colonnes affichées), communes au bureau, enregistrables par tout profil
+SG_T_SALAIRES = {"staffrate", "sgcoutrevient", "sgbouclement", "sgcontrattravail", "sgapport"}   # taux internes, coût de revient, bouclement, contrats de travail, commissions : administrateur seulement (sg_salaires)
+SG_T_COUTS = {"planningrole": {"INTERNALRATE"}, "planningroletemplate": {"INTERNALRATE"}, "planningtime": {"INTERNALRATE"},
+              "planningstaff": {"STAFFRATE"}, "planningcostfactor": {"INTERNALCOSTFACTOR"}, "planningmonth": {"INTERNALCOSTFACTOR"}}   # planification du temps : coûts horaires et frais internes, champs retirés à tout profil filtré (sg_salaires)
+SG_T_BANQUE = {"bankaccount", "qrbill", "qrbillaccount"}   # collections faites de comptes bancaires : sg_bancaire
+SG_T_BANQUE_DOC = {"costcontrol", "cocodoc"}   # contrôle des coûts : banque copiée dans les paiements et les ordres, comptes du maître de l'ouvrage
+SG_BANQUE_CLES = {"banque", "comptesMO", "comptes"}
+SG_COCO_LISTES = {"listeColonnes", "listePresentations", "listePresActive"}   # colonnes et présentations des listes : « comptes » y nomme la liste des entreprises
+RE_DOSSIER_BANQUE = re.compile(r"/coco/(payments|paymentorder|entrepreneurInvoices)(/|$)")   # PDF des bons et ordres de paiement, factures des entreprises
+SG_T_SAISIE = {"project", "projectphase", "projectsubphase", "projectactivitygroup", "projectactivity", "projectactivity_staff",
+               "subproject", "projectcostcategorygroup", "projectcostcategory"}   # configuration de saisie d'un projet (heures, frais) : servie aussi pour un projet où l'on a des heures ou des frais
+SG_T_LIBRES = {"appusersignature", "sgpresentation"} | CH08_ADMIN_T   # règles propres (comptes : ch08_refuse) ; sgpresentation (15.11.2026) : présentations des tableaux (colonnes affichées), communes au bureau, enregistrables par tout profil
+SG_T_PERSO_STAFF = {"HOLIDAYS", "HOLIDAYBALANCE", "HOLIDAYBALANCEYEAR", "HOLIDAYBALANCECHANGEDDATE", "REMARK", "HOMECONTACT_ID"}   # fiche « staff » d'un collègue : retirés sans « équipe : taux »
+SG_T_PERSO_CIBLE = {"TARGETTIMEREDUCTION", "REMARK"}   # heures dues d'un collègue (chef de projet, contrôle des heures) : report d'heures sup. et remarque retirés
+SG_T_PERSO_OWNER = {"BIRTHDAY", "SOCIALSECURITYNUMBER"}   # date de naissance, n° AVS : seulement avec « équipe : taux » et « réglages » (ou la personne elle-même)
+SG_APPUSER_VU = {"ID", "USERID", "NAME", "INITIALS", "ISENABLED", "LANGUAGECODE"}   # comptes des autres : nom affiché seulement
 # parents explicites (enfant → (champ, parent)) ; sinon CHAMP_ID → collection « champ » si elle est rattachée à un projet
 SG_PARENTS = {"projectsubphase": ("PROJECTPHASE_ID", "projectphase"), "projectactivity": ("PROJECTACTIVITYGROUP_ID", "projectactivitygroup"),
               "projectactivity_staff": ("PROJECTACTIVITY_ID", "projectactivity"), "projectcatalogpos": ("PROJECTCATALOG_ID", "projectcatalog"),
@@ -1989,12 +2543,36 @@ def _sg_s(x):
     return None if x is None or x == "" else str(x)
 
 
+RE_SHA = re.compile(r'"([0-9a-f]{64})"')          # empreinte = valeur JSON entière
+
+
+def _shas(val):
+    s = set(RE_SHA.findall(val))
+    if "sha" in val or "SHA" in val:   # empreinte dans un texte (adresse, …), cherchée si le mot « sha » paraît
+        s |= set(RE_EMPREINTE.findall(val))
+    return s
+
+
+def _sg_interne(v):   # ⚠ JUMELLE de sgInterne (subgestion3/sg3_plus.js) : les modifier ensemble
+    """affaire interne du bureau (même règle que sgInterne de l'app) : ISINTERNAL, numéro SUBSTANCES / SUB, « Affaire bureau / modèle »"""
+    try:
+        if int(float(v.get("ISINTERNAL") or 0)):
+            return True
+    except (TypeError, ValueError):
+        pass
+    return bool(re.fullmatch(r"SUBSTANCES|SUB", str(v.get("NUMBER") or ""))
+                or re.fullmatch(r"(?i)affaire (bureau|mod[eè]le)", str(v.get("TITLE") or "").strip()))
+
+
 class _SgIndex:
     """Rattachement de chaque enregistrement à un projet (et, pour les heures et les frais, à un collaborateur), construit à la
-    première demande puis tenu à jour à chaque écriture (commit) ; reconstruit après un import de base."""
+    première demande puis tenu à jour à chaque écriture (commit) ; reconstruit après un import, ou si un autre processus a écrit dans
+    la base (commande locale pendant que le serveur tourne : séquence inattendue). Tient aussi : personnes et adresses privées du
+    personnel, affaires internes, empreintes de fichiers citées par chaque enregistrement, projet des enregistrements supprimés."""
     def __init__(self):
         self.lock = threading.RLock()
         self.pret = False
+        self.seq = None
 
     def reset(self):
         with self.lock:
@@ -2015,9 +2593,39 @@ class _SgIndex:
         s = _sg_s(v.get("STAFF_ID")) if t in ("timelog", "projectcost") else None
         return p, s, parents
 
-    def _poser(self, t, i, v):
+    def _annexes(self, t, i, v, val):
         k = (t, str(i))
+        if t == "staff":
+            if isinstance(v, dict):
+                self.personnel[str(i)] = (_sg_s(v.get("PERSON_ID")), _sg_s(v.get("HOMECONTACT_ID")))
+            else:
+                self.personnel.pop(str(i), None)
+        if t == "project":
+            if isinstance(v, dict) and _sg_interne(v):
+                self.internes.add(str(i))
+            else:
+                self.internes.discard(str(i))
+        for sha in self.sha_de.pop(k, ()):
+            e = self.sha.get(sha)
+            if e:
+                e.discard(k)
+                if not e:
+                    del self.sha[sha]
+        if val:
+            shas = _shas(val)
+            if shas:
+                self.sha_de[k] = shas
+                for sha in shas:
+                    self.sha.setdefault(sha, set()).add(k)
+
+    def _poser(self, t, i, v, val):
+        k = (t, str(i))
+        if not isinstance(v, dict):   # suppression : projet gardé pour ne transmettre la suppression qu'aux postes qui le voyaient
+            self.tombes[k] = self.proj[k] if k in self.proj else ("?" if t in self.tables_projet else None)
+        else:
+            self.tombes.pop(k, None)
         self._oter(k)
+        self._annexes(t, i, v, val)
         if not isinstance(v, dict):
             return
         p, s, parents = self._extraire(t, i, v)
@@ -2028,10 +2636,11 @@ class _SgIndex:
                     break
         if p:
             self.proj[k] = p
+            self.tables_projet.add(t)
         if s:
             self.staff[k] = s
-            if t == "timelog" and p:
-                d = self.tl.setdefault(s, {})
+            if p:
+                d = self.saisies[t].setdefault(s, {})
                 d[p] = d.get(p, 0) + 1
         if t == "projectmember":
             self.membres[str(i)] = (p, _sg_s(v.get("RESPCONTACT_ID")), _sg_s(v.get("CONTACT_ID")))
@@ -2039,18 +2648,25 @@ class _SgIndex:
     def _oter(self, k):
         p = self.proj.pop(k, None)
         s = self.staff.pop(k, None)
-        if k[0] == "timelog" and s and p and s in self.tl and p in self.tl[s]:
-            self.tl[s][p] -= 1
-            if self.tl[s][p] <= 0:
-                del self.tl[s][p]
+        d = self.saisies[k[0]].get(s) if s and p else None
+        if d and p in d:
+            d[p] -= 1
+            if d[p] <= 0:
+                del d[p]
         if k[0] == "projectmember":
             self.membres.pop(k[1], None)
 
     def construire(self, c):
+        with _wlock:   # séquence lue hors d'une écriture en cours (commit puis maj se font sous _wlock) ; jamais sous self.lock
+            seq = cur_seq(c)
         with self.lock:
-            if self.pret:
+            if self.pret and self.seq is not None and self.seq >= seq:
                 return
-            self.proj, self.staff, self.tl, self.membres = {}, {}, {}, {}
+            self.proj, self.staff, self.membres = {}, {}, {}
+            self.saisies = {"timelog": {}, "projectcost": {}}   # {collection: {collaborateur: {projet: nombre}}}
+            self.personnel, self.internes, self.sha, self.sha_de = {}, set(), {}, {}
+            if not self.pret:
+                self.tombes = {}
             rows = []
             for t, i, val in c.execute("SELECT t, id, val FROM rec WHERE val IS NOT NULL"):
                 try:
@@ -2058,6 +2674,7 @@ class _SgIndex:
                 except ValueError:
                     continue
                 if isinstance(v, dict):
+                    self._annexes(t, i, v, val)
                     p, s, parents = self._extraire(t, i, v)
                     rows.append((t, i, p, s, parents, (_sg_s(v.get("RESPCONTACT_ID")), _sg_s(v.get("CONTACT_ID"))) if t == "projectmember" else None))
             attente = []
@@ -2077,25 +2694,33 @@ class _SgIndex:
                 if len(reste) == len(attente):
                     break
                 attente = reste
+            self.tables_projet = {t for t, _ in self.proj}
             for t, i, p, s, parents, m in rows:
                 k = (t, str(i))
                 if s:
                     self.staff[k] = s
-                    if t == "timelog" and k in self.proj:
-                        d = self.tl.setdefault(s, {})
+                    if k in self.proj:
+                        d = self.saisies[t].setdefault(s, {})
                         d[self.proj[k]] = d.get(self.proj[k], 0) + 1
                 if m is not None:
                     self.membres[str(i)] = (self.proj.get(k), m[0], m[1])
-            self.pret = True
+            self.pret, self.seq = True, seq
 
-    def maj(self, c, ops):
+    def maj(self, c, ecrits, seq):
+        """ecrits = [(t, id, valeur JSON écrite ou None)] du commit de séquence seq."""
         with self.lock:
             if not self.pret:
                 return
-            for op in ops:
-                t = op.get("t")
-                if re.fullmatch(r"[a-z0-9_]+", t or ""):
-                    self._poser(t, str(op.get("id")), op.get("val"))
+            if self.seq is not None and seq > self.seq + 1:   # écriture d'un autre processus entre-temps : reconstruction
+                self.pret = False
+                return
+            for t, i, val in ecrits:
+                try:
+                    v = json.loads(val) if val else None
+                except ValueError:
+                    v = None
+                self._poser(t, str(i), v, val)
+            self.seq = max(seq, self.seq or 0)
 
     def projet(self, c, t, i):
         self.construire(c)
@@ -2140,24 +2765,34 @@ def sg_droits_roles(c):
     return out
 
 
+SG_AUCUN = {"profil": "aucun", "droits": {k: v[0] for k, v in SG_DROITS.items()}, "user": {}, "userid": "", "staffs": set(),
+            "personnes": set(), "voir": set(), "modif": set(), "heures_p": frozenset(), "saisie_p": frozenset()}   # ouverture de session active sans session : rien n'est servi ni écrit
+
+
+def sg_profil_de(c, u):
+    """Profil d'un compte : celui enregistré par l'administrateur (sgacces), sinon administrateur seulement si ses fonctions lui donnent
+    « superadmin » ou « gestion des utilisateurs » (jeux de privilèges réels ; base sans jeux : collaborateur), sinon collaborateur."""
+    p = ch08_profil(c, u)
+    if p:
+        return p
+    return "admin" if (ch08_can(c, u, "superadmin", auth=True) or ch08_can(c, u, "userAdmin", auth=True)) else "collab"
+
+
 def sg_contexte(h, c):
-    """Profil de la session : None = administrateur ou ouverture de session inactive (aucun filtrage) ; sinon dict
+    """Profil de la session : None = administrateur (ou base d'essai du Mac sans mot de passe) : aucun filtrage ; sinon dict
     {profil, droits, user, staffs, personnes, voir (projets visibles), modif (projets modifiables ; None = tous)}."""
     if not ch08_auth_on(c):
         return None
     s = getattr(h, "ch08_user", None)
     if not s:
-        return None
+        return SG_AUCUN
     u = s["user"]
     uid = str(u.get("ID"))
     seq = cur_seq(c)
     hit = _sg_ctx_cache.get(uid)
     if hit and hit[0] == seq:
         return hit[1]
-    reg = ch08_rec(c, "sgacces", "user:" + uid) or {}
-    profil = reg.get("PROFIL")
-    if profil not in ("admin", "concepteur", "cdp", "collab"):
-        profil = "admin" if (u.get("USERID") in CH08_INTERNAL or ch08_can(c, u, "superadmin") or ch08_can(c, u, "userAdmin")) else "collab"
+    profil = sg_profil_de(c, u)
     if profil in ("admin", "concepteur"):   # concepteur (04.12.2026) : droits de l'administrateur + chapitre Proposition (app)
         _sg_ctx_cache[uid] = (seq, None)
         return None
@@ -2169,15 +2804,21 @@ def sg_contexte(h, c):
         personnes |= {x for x in (_sg_s(st.get("PERSON_ID")),) if x}
     SG_IDX.construire(c)
     with SG_IDX.lock:
-        siens = {p for p, resp, ct in SG_IDX.membres.values() if p and ((resp and resp in personnes) or (ct and ct in personnes))}
-        for sid in staffs:
-            siens |= set(SG_IDX.tl.get(sid, {}).keys())   # projets où il a saisi des heures
+        equipe = {p for p, resp, ct in SG_IDX.membres.values() if p and ((resp and resp in personnes) or (ct and ct in personnes))}
+        heures, frais = (set().union(*(SG_IDX.saisies[t].get(sid, {}) for sid in staffs)) for t in ("timelog", "projectcost"))   # projets où il a saisi
+    # ⚠ JUMELLE de sgMesProjets / sgProjetsAssignes / sgProjetModifiable (subgestion3/sg3_plus.js) : les modifier ensemble.
+    # « ses projets » : chef de projet = équipe + projets où il a saisi des heures (sgMesProjets de la page) ; collaborateur = équipe du
+    # projet seulement (sgProjetsAssignes, 18.10.2026 ; aligné le 09.12.2026). Projets où il a des heures ou des notes de frais sans qu'ils
+    # soient visibles : seulement le projet et sa configuration de saisie (saisie_p, SG_T_SAISIE), pour lire et corriger ses propres
+    # inscriptions. Écrire des HEURES y demande d'en avoir déjà (heures_p) : des heures rouvriraient le projet au chef de projet.
+    siens = equipe if profil == "collab" else equipe | heures
     voir = None if droits["projets_voir"] == "tous" else siens
     modif = None if droits["projets_modifier"] == "tous" else (siens if droits["projets_modifier"] == "siens" else set())
     if modif is not None and voir is not None:
         modif = modif & voir
+    heures_p, saisie_p = (frozenset(x - voir) if voir is not None else frozenset() for x in (heures, heures | frais))
     ctx = {"profil": profil, "droits": droits, "user": u, "userid": str(u.get("USERID") or ""), "staffs": staffs,
-           "personnes": personnes, "voir": voir, "modif": modif}
+           "personnes": personnes, "voir": voir, "modif": modif, "heures_p": heures_p, "saisie_p": saisie_p}
     _sg_ctx_cache[uid] = (seq, ctx)
     return ctx
 
@@ -2188,13 +2829,76 @@ def sg_niv(ctx, k, niveau):
     return n.index(ctx["droits"][k]) >= n.index(niveau)
 
 
+def sg_salaires(ctx):   # ⚠ JUMELLE de sgSalairesVisibles (subgestion3/sg3_plus.js) : les modifier ensemble
+    """Montants liés aux salaires (taux internes, coût de revient, marge, contrats de travail, bouclement, commissions d'apport) :
+    administrateur et concepteur seulement, quels que soient les droits réglés dans Profils et accès (décision de Paulo, 10.12.2026)."""
+    return ctx is None
+
+
+def sg_bancaire(ctx):   # ⚠ JUMELLE de sgBancaireVisible (subgestion3/sg3_plus.js) : les modifier ensemble
+    """Coordonnées bancaires (IBAN des clients, des entreprises et des personnes). Collaborateur : jamais, quels que soient ses droits, ni
+    dans le contrôle des coûts, ses PDF, les QR-factures ou Facturation (décision de Paulo, 10.12.2026). Chef de projet : s'il lit les
+    factures ou modifie les adresses (Annuaire ▸ Coordonnées bancaires) ; la banque copiée dans les paiements du contrôle des coûts lui
+    est toujours servie (ordres et bons de paiement)."""
+    return ctx["profil"] != "collab" and (sg_niv(ctx, "factures", "lecture") or sg_niv(ctx, "contacts", "ecriture"))
+
+
+def _sg_rendre_banque(old, v):
+    """remet dans v (écrit par un collaborateur) les coordonnées bancaires de old qu'il n'a pas reçues ; éléments d'une liste reconnus par « id »"""
+    if isinstance(old, dict) and isinstance(v, dict):
+        for k, y in old.items():
+            if k in SG_BANQUE_CLES:
+                v[k] = y
+            elif k in v and k not in SG_COCO_LISTES:
+                _sg_rendre_banque(y, v[k])
+    elif isinstance(old, list) and isinstance(v, list):
+        par_id = {str(y["id"]): y for y in old if isinstance(y, dict) and y.get("id") is not None}
+        for y in v:
+            if isinstance(y, dict) and str(y.get("id")) in par_id:
+                _sg_rendre_banque(par_id[str(y["id"])], y)
+
+
+def _sg_sans_banque(x):
+    """copie d'une valeur JSON sans les coordonnées bancaires copiées dans un document (clés SG_BANQUE_CLES, à tous les niveaux)"""
+    if isinstance(x, dict):
+        return {k: y if k in SG_COCO_LISTES else _sg_sans_banque(y) for k, y in x.items() if k not in SG_BANQUE_CLES}
+    if isinstance(x, list):
+        return [_sg_sans_banque(y) for y in x]
+    return x
+
+
+# types des fichiers déposés (contrôle des coûts ▸ Documents), reconnus au nom dans cet ordre. ⚠ JUMELLE de FT_MOTS et ftType
+# (subgestion3/sg3_coco.js) : les modifier ensemble. Ici, une image est aussi jugée à son nom (la photo d'une facture porte le même IBAN).
+SG_FICHIERS_BANQUE = {"factures d'entreprise", "bons et ordres de paiement"}
+SG_FICHIERS_MOTS = [(t, re.compile(m, re.I)) for t, m in (
+    ("garanties", r"garantie|caution"),
+    ("bons et ordres de paiement", r"bons?[ _-]*de[ _-]*paiement|ordres?[ _-]*de[ _-]*paiement|(^|[ _.-])BOP([ _.-]|$)"),
+    ("arrêtés de compte", r"arr[êe]t[ée]s?[ _-]*de[ _-]*compte|d[ée]compte[ _-]*final"),
+    ("plans", r"(^|[ _.-])plans?([ _.-]|$)|coupe|fa[çc]ade"),
+    ("factures d'entreprise", r"facture|situation|acompte|d[ée]compte"))]
+
+
+def _sg_fichier_bancaire(r):
+    """fichier qui porte en principe un compte bancaire : bons et ordres de paiement, factures d'entreprise (dossiers des paiements ; fichiers
+    déposés de ces types : type choisi à la main, sinon sous-dossier, sinon nom)"""
+    dos = str((r or {}).get("DOSSIER") or "")
+    if RE_DOSSIER_BANQUE.search(dos):
+        return True
+    m = re.search(r"/coco/documents(?:/(.*))?$", dos)
+    if not m:
+        return False
+    nom = _sg_ud.normalize("NFC", str(r.get("NOM") or ""))
+    t = str(r.get("TYPE_DOC") or "").strip() or (m.group(1) or "").split("/")[0] or next((t for t, mots in SG_FICHIERS_MOTS if mots.search(nom)), "")
+    return _sg_ud.normalize("NFC", t).replace("’", "'").lower() in SG_FICHIERS_BANQUE
+
+
 def sg_garder(ctx, c, t, i):
     """l'enregistrement (t, i) est-il servi à ce profil ?"""
+    if ctx["profil"] == "aucun":
+        return False
     if t == "sgacces":
         return str(i).startswith("role:") or str(i) == "couleurs"   # droits des profils, couleurs des PV (lecture) ; affectations : administrateur
-    if t in SG_T_SALAIRES and not (sg_niv(ctx, "equipe", "taux") and sg_niv(ctx, "reglages", "oui")):
-        return False
-    if t in SG_T_TAUX and not sg_niv(ctx, "equipe", "taux"):
+    if t in SG_T_SALAIRES and not sg_salaires(ctx):
         return False
     if t in SG_T_CONTRATS and not sg_niv(ctx, "contrats", "lecture"):
         return False
@@ -2202,7 +2906,33 @@ def sg_garder(ctx, c, t, i):
         return False
     if t in SG_T_CHANTIER and not sg_niv(ctx, "chantier", "lecture"):
         return False
+    if t == "appusersignature":   # signature : seulement la sienne (une signature d'un autre servirait à imiter ses documents)
+        return str(i) == str(ctx["user"].get("ID"))
+    if t == "sganalyse" and not (sg_niv(ctx, "contrats", "lecture") and sg_niv(ctx, "factures", "lecture")):
+        return False
+    if t in SG_T_BANQUE and not sg_bancaire(ctx):
+        return False
+    if t == "depotfichier" and ctx["profil"] == "collab" and _sg_fichier_bancaire(ch08_rec(c, t, i)):
+        return False
+    taux = sg_niv(ctx, "equipe", "taux")
     with SG_IDX.lock:
+        if t in ("stafftargettime", "staffprojecttime"):   # heures dues, disponibilités : les siennes ; d'un collègue selon les droits
+            sid = None
+            r = ch08_rec(c, t, i)
+            if r:
+                sid = _sg_s(r.get("STAFF_ID"))
+            if sid in ctx["staffs"] or taux:
+                return True
+            return t == "stafftargettime" and sg_niv(ctx, "heures", "projets")   # contrôle des heures du chef de projet : heures prévues
+        if t == "contact" and not taux:   # adresse privée d'un collègue
+            for sid, (pers, maison) in SG_IDX.personnel.items():
+                if maison == str(i) and sid not in ctx["staffs"]:
+                    return False
+        if t == "bankaccount" and not taux:   # compte bancaire d'un collègue
+            r = ch08_rec(c, t, i)
+            own = _sg_s((r or {}).get("CONTACTOWNER_ID"))
+            if own and own not in ctx["personnes"] and any(pers == own for pers, _ in SG_IDX.personnel.values()):
+                return False
         p = SG_IDX.proj.get((t, str(i)))
         if t in ("timelog", "projectcost"):
             s = SG_IDX.staff.get((t, str(i)))
@@ -2213,22 +2943,263 @@ def sg_garder(ctx, c, t, i):
                 return True
             if d in ("siennes", "siens"):
                 return False
+            if p in SG_IDX.internes:   # affaire interne (absences, maladie, formation…) : jamais les inscriptions des collègues
+                return False
     if p is None:
         return True           # donnée générale (adresses, modèles, réglages…)
-    return ctx["voir"] is None or p in ctx["voir"]
+    if ctx["voir"] is None or p in ctx["voir"]:
+        return True
+    return p in ctx["saisie_p"] and t in SG_T_SAISIE   # projet où il a des heures ou des frais sans en être : de quoi lire et corriger les siens
+
+
+SG_T_REDUITES = {"appuser", "staff", "stafftargettime", "contactowner"} | set(SG_T_COUTS) | SG_T_BANQUE_DOC   # tables dont sg_reduire retire des champs (sg_completer les rétablit)
+
+
+def sg_reduire(ctx, c, t, i, val):
+    """Valeur servie à ce profil : champs personnels d'un collègue et coûts horaires retirés (texte JSON), sinon True (telle quelle)."""
+    if t not in SG_T_REDUITES:
+        return True
+    if t in SG_T_BANQUE_DOC and ctx["profil"] != "collab":
+        return True
+    if t == "contactowner" and '"SOCIALSECURITYNUMBER"' not in val and '"BIRTHDAY"' not in val:
+        return True
+    try:
+        v = json.loads(val)
+    except ValueError:
+        return True
+    if not isinstance(v, dict):
+        return True
+    if t == "appuser":
+        if str(i) == str(ctx["user"].get("ID")):
+            return True
+        x = {k: v[k] for k in SG_APPUSER_VU if k in v}
+    elif t in SG_T_BANQUE_DOC:
+        x = _sg_sans_banque(v)
+        return js(x) if x != v else True
+    elif t in SG_T_COUTS:
+        x = {k: y for k, y in v.items() if k not in SG_T_COUTS[t] or sg_salaires(ctx)}
+    elif t == "staff":
+        if str(i) in ctx["staffs"] or sg_niv(ctx, "equipe", "taux"):
+            return True
+        x = {k: y for k, y in v.items() if k not in SG_T_PERSO_STAFF}
+    elif t == "stafftargettime":
+        if _sg_s(v.get("STAFF_ID")) in ctx["staffs"] or sg_niv(ctx, "equipe", "taux"):
+            return True
+        x = {k: y for k, y in v.items() if k not in SG_T_PERSO_CIBLE}
+    else:
+        if str(i) in ctx["personnes"] or (sg_niv(ctx, "equipe", "taux") and sg_niv(ctx, "reglages", "oui")):
+            return True
+        x = {k: y for k, y in v.items() if k not in SG_T_PERSO_OWNER}
+    return js(x) if len(x) != len(v) else True
+
+
+def sg_completer(ctx, c, ops):
+    """Écriture d'un profil filtré : les champs que sg_reduire lui retire (date de naissance, n° AVS, soldes de vacances, report
+    d'heures sup., remarques, champs d'un compte) gardent leur valeur en base. Le poste renvoie l'objet entier tel qu'il l'a reçu
+    (sans ces champs, ou avec null si un formulaire les a lus) : sans ce complément, modifier un téléphone effacerait la date de
+    naissance. Les champs cachés ne sont jamais modifiés par ce profil ; une création (aucune valeur en base) est écrite telle quelle.
+    Appelé sous le verrou d'écriture de commit (valeur en base lue juste avant l'écriture)."""
+    if ctx is None:
+        return
+    for op in ops:
+        t, v = op.get("t"), op.get("val")
+        if t not in SG_T_REDUITES or not isinstance(v, dict):
+            continue
+        i = str(op.get("id"))
+        row = c.execute("SELECT val FROM rec WHERE t=? AND id=?", (t, i)).fetchone()
+        if not row or not row[0]:
+            continue
+        g = sg_reduire(ctx, c, t, i, row[0])
+        if not isinstance(g, str):
+            continue
+        try:
+            old, vu = json.loads(row[0]), json.loads(g)
+        except ValueError:
+            continue
+        if t in SG_T_BANQUE_DOC:
+            _sg_rendre_banque(old, v)
+            continue
+        for k in old:
+            if k not in vu:
+                v[k] = old[k]
+
+
+def sg_tombe(ctx, c, t, i):
+    """suppression transmise à ce profil ? Projet connu au moment de la suppression : selon le périmètre ; donnée générale : oui ;
+    inconnu (suppression d'avant le démarrage) : seulement pour un identifiant numérique (aucun nom de fichier ni libellé)."""
+    if ctx["profil"] == "aucun":
+        return False
+    with SG_IDX.lock:
+        k = (t, str(i))
+        p = SG_IDX.tombes[k] if k in SG_IDX.tombes else ("?" if t in SG_IDX.tables_projet else None)
+    if p is None:
+        return True
+    if p == "?":
+        return bool(re.fullmatch(r"-?\d{1,18}", str(i)))
+    return ctx["voir"] is None or p in ctx["voir"] or (p in ctx["saisie_p"] and t in SG_T_SAISIE | {"timelog", "projectcost"})
 
 
 def sg_filtre_dump(ctx, c):
     if ctx is None:
         return None
     SG_IDX.construire(c)
-    return lambda t, i: sg_garder(ctx, c, t, i)
+
+    def garder(t, i, val):
+        if val is None:
+            return sg_tombe(ctx, c, t, i)
+        if not sg_garder(ctx, c, t, i):
+            return False
+        return sg_reduire(ctx, c, t, i, val)
+    return garder
+
+
+def sg_valeur_vue(ctx, c, t, i, v):
+    """valeur d'un enregistrement (objet) telle que ce profil peut la voir (conflit 409, …) : None si elle lui est cachée"""
+    if ctx is None or v is None:
+        return v
+    SG_IDX.construire(c)
+    if not sg_garder(ctx, c, t, str(i)):
+        return None
+    r = sg_reduire(ctx, c, t, str(i), js(v))
+    return json.loads(r) if isinstance(r, str) else v
+
+
+_sg_kv_sha = {"ver": None, "d": {}}
+
+
+def sg_sha_permis(ctx, c, sha):
+    """contenu du dépôt lisible par ce profil : empreinte citée par un enregistrement qu'il voit, par une donnée Facturation qu'il
+    peut lire, ou fichier qu'il a lui-même déposé. Administrateur : tout."""
+    if ctx is None:
+        return True
+    if ctx["profil"] == "aucun":
+        return False
+    SG_IDX.construire(c)
+    with SG_IDX.lock:
+        refs = list(SG_IDX.sha.get(sha, ()))
+    if any(sg_garder(ctx, c, t, i) for t, i in refs):
+        return True
+    if c.execute("SELECT 1 FROM depot_auteur WHERE sha=? AND appuser_id=?", (sha, str(ctx["user"].get("ID")))).fetchone():
+        return True
+    r0 = c.execute("SELECT value FROM meta WHERE name='kvseq'").fetchone()
+    ver = r0[0] if r0 else "0"
+    if _sg_kv_sha["ver"] != ver:
+        d = {}
+        for k, v in c.execute("SELECT k, v FROM kv WHERE v IS NOT NULL"):
+            for x in _shas(v):
+                d.setdefault(x, set()).add(k)
+        _sg_kv_sha.update(ver=ver, d=d)
+    return any(sg_kv_lire(ctx, c, {k: {"v": None, "ver": 0}}) for k in _sg_kv_sha["d"].get(sha, ()))
+
+
+def sg_depot_ok(ctx):
+    """dépôt de fichiers (contenus) : droit « documents : dépôt »"""
+    return ctx is None or (ctx["profil"] != "aucun" and sg_niv(ctx, "documents", "depot"))
+
+
+from collections import namedtuple as _sg_nt
+_SgEtat = _sg_nt("_SgEtat", "champ droit_controle droit_profil tout libelle marques")   # champ d'état, droit de contrôle des fonctions du
+#   compte (ch08_can), droit du profil SUBGestion (sg_niv), niveau « tout » de ce droit du profil, libellé, marques de facturation posées par
+#   le contrôle seulement (« facturable » d'une note de frais : case de la fenêtre de saisie, donc à l'auteur)
+SG_ETAT = {
+    "timelog": _SgEtat("TIMELOGSTATECODE", "projectTime", "heures", "toutes", "heures", ("ISCHARGEABLE", "ISCHARGED", "CHARGEDDATE")),
+    "projectcost": _SgEtat("PROJECTCOSTSTATECODE", "projectCosts", "frais", "tous", "notes de frais", ("ISCHARGED", "CHARGEDDATE", "ISREFUNDED")),
+}
+
+
+def _sg_etat(x):
+    try:
+        return int(x or 0)
+    except (TypeError, ValueError):
+        return -1
+
+
+def sg_controleur(ctx, c, t, ps):   # ⚠ JUMELLE de sgControleLigne (subgestion3/sg3_plus.js) : les modifier ensemble
+    """Peut approuver, refuser, réinitialiser (ou modifier une fois approuvées) les heures / notes de frais de ces projets, les siennes comme
+    celles des collègues : profil autre que collaborateur, droit du profil « de ses projets » au moins, droit de contrôle des fonctions du
+    compte (analyse des heures / frais de l'affaire), puis « toutes » ou, sinon, un projet au moins et tous dans le périmètre (une
+    inscription sans projet — vacances — est donc réservée à « toutes »). L'administrateur (contexte None) n'arrive pas ici : tout lui est
+    permis. Règle unique de la page : sgControleLigne, appelée par l'analyse des heures (ecritLigne) et la feuille d'heures
+    (hsLigneControle) ; l'analyse des heures refuse en plus les périodes bloquées. Inscriptions non servies au profil : refusées par sg_refus_ecriture."""
+    e = SG_ETAT[t]
+    if ctx["profil"] == "collab" or not sg_niv(ctx, e.droit_profil, "projets") or not ch08_can(c, ctx["user"], e.droit_controle):
+        return False
+    if ctx["droits"][e.droit_profil] == e.tout:
+        return True
+    return bool(ps) and (ctx["voir"] is None or all(p in ctx["voir"] for p in ps))
+
+
+def _sg_seul_controle(t, old, v):
+    """modification qui ne touche que l'état et les marques de facturation (approuver, refuser, « facturable », « facturé »)"""
+    if not isinstance(old, dict) or not isinstance(v, dict):
+        return False
+    permis = {SG_ETAT[t].champ, "ISCHARGEABLE", "ISCHARGED", "CHARGEDDATE"}
+    return all(old.get(k) == v.get(k) for k in (set(old) | set(v)) - permis)
+
+
+def sg_refus_etat(ctx, c, t, i, v, ps):
+    """État d'une inscription d'heures / d'une note de frais (0 saisi, 1 refusé, 2 corrigé, 3 approuvé) : changé seulement par le contrôle
+    (09.12.2026). Sans ce droit : création à l'état « saisi », modification à état inchangé, « refusé » → « corrigé » (la fenêtre de saisie le
+    pose quand l'auteur corrige) ; une inscription approuvée n'est plus ni modifiée ni supprimée."""
+    champ, nom = SG_ETAT[t].champ, SG_ETAT[t].libelle
+    old = ch08_rec(c, t, i)
+    e0 = _sg_etat(old.get(champ)) if old else None
+    if isinstance(v, dict):
+        e1 = _sg_etat(v.get(champ))
+        libre = e1 == 0 if old is None else ((e1 == e0 and e0 != 3) or (e0 == 1 and e1 == 2))
+    else:
+        libre = old is None or e0 != 3
+    if libre or sg_controleur(ctx, c, t, ps):
+        return None
+    if e0 == 3 and (not isinstance(v, dict) or e1 == 3):
+        return "%s approuvées : plus modifiables ni supprimables (réservé au contrôle des %s)." % (nom[0].upper() + nom[1:], nom)
+    return "Approbation des %s (approuver, refuser, réinitialiser) : réservée au contrôle des %s de l'affaire." % (nom, nom)
+
+
+def sg_refus_marques(ctx, c, t, i, v, ps):
+    """« Facturable », « facturé », « remboursé » : posés par le contrôle. Sans lui, l'auteur n'y touche pas (à la création : ni facturé ni
+    remboursé), ne supprime plus une inscription facturée et ne modifie plus une note de frais facturée, comme dans la page."""
+    e, old = SG_ETAT[t], ch08_rec(c, t, i)
+    if old and old.get("ISCHARGED") and (v is None or t == "projectcost"):
+        m = "%s facturées : plus modifiables ni supprimables (réservé au contrôle des %s)." % (e.libelle[0].upper() + e.libelle[1:], e.libelle)
+    elif isinstance(v, dict) and any((v.get(k) or 0) != ((old or {}).get(k) or 0) for k in e.marques if old or k != "ISCHARGEABLE"):
+        m = "« Facturable », « facturé », « remboursé » : réservés au contrôle des %s de l'affaire." % e.libelle
+    else:
+        return None
+    return None if sg_controleur(ctx, c, t, ps) else m
+
+
+def sg_heures_bloquees(c, r):
+    """inscription d'heures dans une période bloquée (« saisie bloquée jusqu'au … » de la fiche du collaborateur) ?
+    ⚠ JUMELLE de hsFrozen (DeltaSub.html) et de bloquee (subgestion3/sg3_analyse_heures.js) : les modifier ensemble"""
+    st = ch08_rec(c, "staff", _sg_s((r or {}).get("STAFF_ID"))) or {}
+    if not st.get("ISTIMELOGFROZEN") or not st.get("TIMELOGFREEZINGDATE"):
+        return False
+    try:
+        return "%04d-%02d-%02d" % (int(r["TIMEYEAR"]), int(r["TIMEMONTH"]) + 1, int(r["TIMEDAY"])) <= str(st["TIMELOGFREEZINGDATE"])[:10]
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def sg_refus_bloquee(ctx, c, t, i, v, ps):
+    """Période bloquée : aucune inscription d'heures n'y entre, n'en sort, n'y change (état compris) — sauf « facturable » et « facturé », posés
+    par le contrôle : la facture est faite après la clôture des heures. L'administrateur (contexte None) n'arrive pas ici."""
+    if t != "timelog":
+        return None
+    old = ch08_rec(c, t, i)
+    if not any(sg_heures_bloquees(c, r) for r in (old, v) if isinstance(r, dict)):
+        return None
+    if old and isinstance(v, dict) and all(old.get(k) == v.get(k) for k in set(old) | set(v) if k not in SG_ETAT[t].marques):
+        return None   # marques seules : règle de sg_refus_marques
+    return "Heures en période bloquée : elles ne sont plus ni saisies, ni modifiées, ni supprimées."
 
 
 def sg_refus_ecriture(ctx, c, ops):
     """Règles d'écriture du profil (après celles de CH-08) : None = permis, sinon message du premier refus."""
     if ctx is None:
         return None
+    if ctx["profil"] == "aucun":
+        return "Session requise."
     SG_IDX.construire(c)
     voir, modif = ctx["voir"], ctx["modif"]
     dans = lambda ens, ps: ens is None or all(p in ens for p in ps)
@@ -2236,11 +3207,27 @@ def sg_refus_ecriture(ctx, c, ops):
         t, i, v = op.get("t"), str(op.get("id")), op.get("val")
         if t in SG_T_LIBRES:
             continue
+        if t == "setting":   # réglages du bureau ; groupe de modèles par défaut : bibliothèque en écriture
+            old = ch08_rec(c, "setting", i) or {}
+            noms = {str(old.get("SETTINGNAME") or ""), str((v if isinstance(v, dict) else {}).get("SETTINGNAME") or "")} - {""}
+            if sg_niv(ctx, "reglages", "oui") or (noms and all(n.startswith("ds.tplGroup.") for n in noms) and sg_niv(ctx, "bibliotheque", "ecriture")):
+                continue
+            return "Réglages du bureau : réservés à l'administrateur."
+        if t == "documentlock":   # verrou d'ouverture : posé à son nom sur un document visible ; levé par son auteur ou par qui peut modifier le document
+            old = ch08_rec(c, "documentlock", i)
+            cible = v if isinstance(v, dict) else (old or {})
+            pdoc = SG_IDX.projet(c, str(cible.get("T") or ""), str(cible.get("DOCUMENT_ID") or "")) if cible.get("T") else None
+            if isinstance(v, dict):
+                if str(v.get("USERID") or "") == ctx["userid"] and (pdoc is None or voir is None or pdoc in voir) \
+                        and (old is None or str(old.get("USERID") or "") == ctx["userid"] or pdoc is None or dans(modif, {pdoc})):
+                    continue
+                return "Verrou d'ouverture : seulement à votre nom, sur un document de vos projets."
+            if old is None or str(old.get("USERID") or "") == ctx["userid"] or (pdoc is not None and dans(modif, {pdoc})):
+                continue
+            return "Verrou d'ouverture d'un autre utilisateur : seul qui peut modifier ce document le lève."
         if t == "sgacces":
             return "Profils et accès : réservé à l'administrateur."
-        if t in SG_T_SALAIRES:   # contrats de travail, coût de revient, bouclement, commissions d'apport : administrateur
-            if sg_niv(ctx, "equipe", "taux") and sg_niv(ctx, "reglages", "oui"):
-                continue
+        if t in SG_T_SALAIRES and not sg_salaires(ctx):   # taux internes, contrats de travail, coût de revient, bouclement, commissions d'apport
             return "Données du personnel (contrats, salaires, commissions) : réservées à l'administrateur."
         if t == "svbiblio":   # bibliothèque d'articles des appels d'offres (18.10.2026) : alimentée en écrivant les soumissions
             if sg_niv(ctx, "chantier", "ecriture") or sg_niv(ctx, "bibliotheque", "ecriture"):
@@ -2254,21 +3241,35 @@ def sg_refus_ecriture(ctx, c, ops):
         p1 = SG_IDX.projet_de(c, t, i, v) if v is not None else None
         ps = {p for p in (p0, p1) if p}
         if t in ("timelog", "projectcost"):
-            with SG_IDX.lock:
-                s0 = SG_IDX.staff.get((t, i))
-            s1 = _sg_s(v.get("STAFF_ID")) if isinstance(v, dict) else None
-            perso = all(x in ctx["staffs"] for x in (s0, s1) if x)
-            d = ctx["droits"]["heures" if t == "timelog" else "frais"]
-            if d in ("toutes", "tous"):
+            m = sg_refus_etat(ctx, c, t, i, v, ps) or sg_refus_bloquee(ctx, c, t, i, v, ps) or sg_refus_marques(ctx, c, t, i, v, ps)
+            if m:   # approbation, marques de facturation : réservées au contrôle ; période bloquée
+                return m
+            old = ch08_rec(c, t, i)
+            if old is None and v is None:
+                continue   # déjà supprimée
+            auteurs = {_sg_s(x.get("STAFF_ID")) for x in (old, v) if isinstance(x, dict)} - {None}
+            perso = bool(auteurs) and auteurs <= ctx["staffs"]
+            if perso and (dans(voir, ps) or ps <= ctx["heures_p" if t == "timelog" else "saisie_p"]):   # les siennes : aussi sur un projet où il en a déjà
                 continue
-            if perso and dans(voir, ps):
+            # celles des collègues : le contrôle seulement, quel que soit le niveau du droit « heures » / « frais » (ce que la personne VOIT) ; jamais
+            # une inscription non servie à ce profil (absence d'un collègue sur une affaire interne) ; contenu : projet modifiable, ou « toutes »
+            # ⚠ JUMELLE de ecritContenu (subgestion3/sg3_analyse_heures.js) et de sgSaisieProjets (subgestion3/sg3_plus.js) : les modifier ensemble
+            cachee = old is not None and not sg_garder(ctx, c, t, i)
+            if not cachee and sg_controleur(ctx, c, t, ps) and (ctx["droits"][SG_ETAT[t].droit_profil] == SG_ETAT[t].tout or dans(modif, ps)
+                                                                or _sg_seul_controle(t, old, v)):
                 continue
-            if t == "projectcost" and d == "projets" and dans(modif, ps):
-                continue
+            if perso:   # ses propres inscriptions : le motif du refus est le projet
+                return ("Heures" if t == "timelog" else "Frais") + " : ce projet n'est pas dans vos projets, saisie impossible."
             return "Vous ne pouvez saisir que vos propres " + ("heures." if t == "timelog" else "frais.")
+        if t == "staff" and i in ctx["staffs"] and isinstance(v, dict):   # « Taguer les heures » : ses heures déclarées complètes jusqu'à une date
+            old = ch08_rec(c, t, i) or {}
+            if {k for k in set(old) | set(v) if old.get(k) != v.get(k)} <= {"TIMELOGCOMPLETEDDATE"}:
+                continue
         if t == "depotfichier":
             if sg_niv(ctx, "documents", "depot") and ps and dans(voir, ps):
-                continue
+                if ch08_rec(c, t, i) is None or sg_garder(ctx, c, t, i):
+                    continue
+                return "Un fichier de ce nom existe déjà parmi les documents réservés (paiements, factures d'entreprise) : choisissez un autre nom."
             return "Dépôt de documents non permis pour ce projet."
         if t in ("sgfaisa", "sgfaisatexte"):   # Parcelle & règlements (faisabilité, 20.10.2026) : même règle que le dépôt de documents
             if sg_niv(ctx, "documents", "depot") and ps and dans(voir, ps):
@@ -2296,6 +3297,10 @@ def sg_refus_ecriture(ctx, c, ops):
                 continue
             return "Ce projet n'est pas modifiable avec votre profil."
         if t in SG_T_CONTACTS:
+            if t in ("bankaccount", "contact") and ch08_rec(c, t, i) is not None and not sg_garder(ctx, c, t, i):
+                return "Adresse ou coordonnée bancaire non modifiable avec votre profil."   # enregistrement caché à ce profil
+            if t == "bankaccount" and not sg_bancaire(ctx):
+                return "Coordonnées bancaires : non modifiables avec votre profil."
             if sg_niv(ctx, "contacts", "ecriture"):
                 continue
             return "Adresses : lecture seule pour votre profil."
@@ -2306,6 +3311,33 @@ def sg_refus_ecriture(ctx, c, ops):
         if sg_niv(ctx, "reglages", "oui"):
             continue
         return "Paramètres du bureau (« %s ») : réservés à l'administrateur." % t
+    return sg_refus_numero(ctx, c, ops)
+
+
+SG_URL_WEB = re.compile(r"https?://[^\s\x00-\x1f\x7f]+", re.I)   # ⚠ JUMELLE de SG_URL_WEB (subgestion3/sg3_plus.js, sgOuvrirWeb) : les modifier ensemble
+
+
+def sg_refus_valeurs(ops):
+    """Contenus refusés quel que soit le profil (09.12.2026) : adresse d'une source de Parcelle & règlements (sgfaisa.SOURCES[].URL)
+    qui n'est pas une adresse web http(s) — jamais « javascript: », « data: », « file: »… (la page l'ouvre par un lien). http accepté
+    comme la page : les liens des lois repris de l'extrait RDPPF n'ont pas tous https, et un seul refus bloquerait tout l'enregistrement."""
+    for op in ops:
+        if op.get("t") != "sgfaisa" or not isinstance(op.get("val"), dict):
+            continue
+        src = op["val"].get("SOURCES")
+        if src is None:
+            continue
+        if not isinstance(src, list):
+            return "Parcelle & règlements : liste des sources illisible."
+        for x in src:
+            if not isinstance(x, dict):
+                return "Parcelle & règlements : source illisible."
+            u = x.get("URL")
+            if u is None or u == "":
+                continue
+            if not isinstance(u, str) or len(u) > 4000 or not SG_URL_WEB.fullmatch(u):
+                return "Parcelle & règlements : adresse de source non valable (« %s ») — seules les adresses web https:// (ou http://) " \
+                       "sont admises." % str(x.get("TITRE") or "sans titre")[:60]
     return None
 
 
@@ -2330,8 +3362,12 @@ def sg_refus_fige(c, ops):
 # ── Données Facturation partagées (kv) selon le profil ──
 SG_KV_FILTRES = {"sa_contrats": "contrats", "sa_factures5": "factures", "sa_pv_data": "pv"}
 SG_KV_LECTURE = {"sa_adr", "sa_affaires", "sa_affaires_statut", "sa_cfc_edits", "sa_cond_groupes", "sa_seed_ver", "sa_phases_pct_migrated",
-                 "sa_last_tva", "sa_import_ok", "sa_rap_vacinit", "sa_rap_hjour", "sa_dv_catoff"}
-SG_KV_FACTURATION = {"sa_banques", "sa_banques_ent", "sg3_liens"}   # lecture si contrats ou factures ≥ lecture ; écriture : admin
+                 "sa_last_tva", "sa_import_ok", "sa_dv_catoff"}
+# Données RH de Facturation (solde de vacances initial, heures par jour de chaque collaborateur) : même règle que les soldes de
+# vacances du moteur (SG_T_PERSO_STAFF) — lecture avec « équipe : taux » ; écriture : administrateur.
+SG_KV_RH = {"sa_rap_vacinit", "sa_rap_hjour"}
+SG_KV_FACTURATION = {"sa_banques", "sa_banques_ent", "sg3_liens"}   # lecture si contrats ou factures ≥ lecture (sa_banques_ent : en plus
+#                                                                    sg_bancaire, comme bankaccount) ; écriture : admin
 
 
 def sg_cle(s):
@@ -2349,9 +3385,11 @@ def _sg_kv_json(c, k, defaut):
 
 
 class _SgAffaires:
-    """code d'affaire (contrat Facturation, PV) → projet : même règle que sgProjetDuContrat (lien manuel, code exact, préfixe)"""
-    def __init__(self, c):
-        self.projets = [(i, sg_cle(v.get("NUMBER")), len(str(v.get("NUMBER") or ""))) for i, v in _sg_lignes(c, "project") if v.get("NUMBER")]
+    """code d'affaire (contrat Facturation, PV) → projet : même règle que sgProjetDuContrat (lien manuel, code exact, préfixe) ;
+    projets : fiches de projet à la place de celles de la base {id: fiche ou None} (état d'après une écriture : _sg_decouvre)"""
+    def __init__(self, c, projets=None):
+        fiches = dict(_sg_lignes(c, "project"), **(projets or {}))
+        self.projets = [(i, sg_cle(v.get("NUMBER")), len(str(v.get("NUMBER") or ""))) for i, v in fiches.items() if isinstance(v, dict) and v.get("NUMBER")]
         self.exact = {k: i for i, k, _ in self.projets if k}
         liens = _sg_kv_json(c, "sg3_liens", {})
         self.liens = {str(a): str(b) for a, b in (liens.items() if isinstance(liens, dict) else []) if b}
@@ -2375,12 +3413,13 @@ class _SgAffaires:
         return l or self.code(ctr.get("affaire"))
 
 
-def _sg_portee(ctx, c):
-    """fonctions « dans le périmètre » pour les contrats, factures et PV (projets visibles)"""
-    A = _SgAffaires(c)
+def _sg_portee(ctx, c, projets=None, contrats=None):
+    """fonctions « dans le périmètre » pour les contrats, factures et PV (projets visibles) ; projets, contrats : état d'après une écriture
+    (_sg_decouvre), sinon celui de la base"""
+    A = _SgAffaires(c, projets)
     voir = ctx["voir"]
     vis = lambda p: p is not None and (voir is None or p in voir)
-    contrats = _sg_kv_json(c, "sa_contrats", [])
+    contrats = _sg_kv_json(c, "sa_contrats", []) if contrats is None else contrats
     ctr_proj = {str(x.get("id")): A.contrat(x) for x in (contrats if isinstance(contrats, list) else []) if isinstance(x, dict)}
     return {
         "sa_contrats": lambda o: isinstance(o, dict) and vis(A.contrat(o)),
@@ -2390,10 +3429,38 @@ def _sg_portee(ctx, c):
     }
 
 
+def _sg_decouvre(ctx, c, avant, apres):
+    """Une écriture de ce profil lui ferait-elle lire un contrat, une facture ou un PV enregistré qui lui est caché ? Le rattachement d'une
+    facture (identifiant de son contrat) et d'un contrat ou d'un PV (code d'affaire) passe par des champs que le profil écrit : contrat leurre
+    portant l'identifiant attendu, affaire renommée au numéro d'une autre… avant, apres : _sg_portee avec l'état d'avant et d'après.
+    Profil qui voit tous les projets : rien à lui cacher."""
+    if ctx["voir"] is None:
+        return False
+    for k in SG_KV_FILTRES:
+        if any(apres[k](o) and not avant[k](o) for o in _sg_kv_json(c, k, [])):   # sa_pv_data : les clés (codes d'affaire)
+            return True
+    return False
+
+
+def sg_refus_numero(ctx, c, ops):
+    """Numéro d'un projet changé (projet créé, supprimé) : refusé s'il rattache aux projets visibles des données Facturation cachées au profil"""
+    neufs = {}
+    for op in ops:
+        if op.get("t") == "project":
+            i, v = str(op.get("id")), op.get("val")
+            if (v if isinstance(v, dict) else {}).get("NUMBER") != (ch08_rec(c, "project", i) or {}).get("NUMBER"):
+                neufs[i] = v
+    if neufs and _sg_decouvre(ctx, c, _sg_portee(ctx, c), _sg_portee(ctx, c, projets=neufs)):
+        return "Numéro d'affaire déjà employé par des contrats, factures ou PV hors de votre périmètre : modification réservée à l'administrateur."
+    return None
+
+
 def sg_kv_lire(ctx, c, items):
     """relevé /api/kv filtré : clés cachées retirées, listes et PV réduits aux projets visibles"""
     if ctx is None:
         return items
+    if ctx["profil"] == "aucun":
+        return {}
     out, P = {}, None
     for k, it in items.items():
         if k in SG_KV_FILTRES:
@@ -2416,7 +3483,14 @@ def sg_kv_lire(ctx, c, items):
             out[k] = {"v": json.dumps(v, ensure_ascii=False, separators=(",", ":")), "ver": it["ver"]}
         elif k in SG_KV_LECTURE:
             out[k] = it
+        elif k in SG_KV_RH:
+            if sg_niv(ctx, "equipe", "taux"):
+                out[k] = it
         elif k in SG_KV_FACTURATION:
+            if k == "sa_banques_ent" and not sg_bancaire(ctx):   # IBAN des entreprises : même règle que les comptes du moteur
+                continue
+            if k == "sa_banques" and ctx["profil"] == "collab":
+                continue
             if sg_niv(ctx, "contrats", "lecture") or sg_niv(ctx, "factures", "lecture"):
                 out[k] = it
         # autres clés (collaborateurs, coûts, heures et vacances de Facturation, archives…) : administrateur seulement
@@ -2424,15 +3498,77 @@ def sg_kv_lire(ctx, c, items):
 
 
 class SgRefus(Exception):
-    pass
+    """Refus d'écriture (403). permanent = le profil n'a aucun droit d'écriture sur cette donnée (la page la met en lecture seule pour la
+    séance) ; sinon refus ponctuel (élément hors du périmètre, suppression réservée, identifiant en double…) : seule cette modification
+    est annulée, les suivantes sont envoyées normalement (09.12.2026)."""
+    def __init__(self, msg, permanent=False):
+        Exception.__init__(self, msg)
+        self.permanent = bool(permanent)
+
+
+# Réponse 403 de /api/kv : « permanent » dit si le refus est permanent ; « lecture_seule » n'est donné qu'aux refus permanents. La page
+# (sg3_plus.js, sgKvEnvoi, 10.12.2026) lit « permanent » et traite tout 403 « droits » comme « annuler sans réessayer ».
+def sg_refus_json(e):
+    perm = bool(getattr(e, "permanent", False))
+    return js({"ok": False, "error": "droits", "msg": str(e), "permanent": perm, "lecture_seule": perm})
+
+
+def _sg_norm(x):
+    if isinstance(x, float):
+        return round(x, 6)
+    if isinstance(x, dict):
+        return {a: _sg_norm(b) for a, b in x.items()}
+    if isinstance(x, list):
+        return [_sg_norm(b) for b in x]
+    return x
 
 
 def _sg_sans_calc(o):
-    return json.dumps({a: b for a, b in o.items() if not str(a).startswith("_")}, sort_keys=True, ensure_ascii=False) if isinstance(o, dict) else json.dumps(o)
+    """contenu comparé pour la validation : tout sauf « _validation » (posée par le serveur) ; montants TTC (_ttc, _fttc…) compris ;
+    nombres arrondis au millionième (écarts d'arrondi du calcul sans effet)"""
+    if not isinstance(o, dict):
+        return json.dumps(o)
+    return json.dumps(_sg_norm({a: b for a, b in o.items() if a != "_validation"}), sort_keys=True, ensure_ascii=False)
 
 
 def _sg_cle_obj(o):
-    return str(o.get("id", o.get("num", o.get("code")))) if isinstance(o, dict) else None
+    """identifiant d'un contrat / d'une facture : id, sinon num, code, ID (même ordre que sgKvFusion de la page) ; « None » sans aucun"""
+    if not isinstance(o, dict):
+        return None
+    for f in ("id", "num", "code", "ID"):
+        if o.get(f) is not None:
+            return str(o[f])
+    return "None"
+
+
+def _sg_rangs(liste):
+    """clé de chaque élément : son identifiant, et pour un homonyme son rang (« id#2 », « id#3 »…) — même règle que sgKvFusion de la
+    page (09.12.2026) : deux anciennes factures au même identifiant restent distinctes. Renvoie (clés, nombre d'occurrences par id)."""
+    n, out = {}, []
+    for o in liste:
+        b = _sg_cle_obj(o)
+        n[b] = n.get(b, 0) + 1
+        out.append(b if n[b] == 1 else "%s#%d" % (b, n[b]))
+    return out, n
+
+
+def _sg_doublons(n_avant, n_apres, retrait_permis):
+    """identifiants dont le nombre d'homonymes change alors qu'il y en a deux ou plus : un doublon ajouté (toujours refusé), ou un
+    doublon retiré (ambigu : les rangs ne se correspondent plus ; permis seulement à l'administrateur, qui corrige ainsi les données)"""
+    out = []
+    for b in set(n_avant) | set(n_apres):
+        x, y = n_avant.get(b, 0), n_apres.get(b, 0)
+        if b in (None, "None") or x == y or max(x, y) < 2:
+            continue
+        if y > x or not retrait_permis:
+            out.append(b)
+    return sorted(out)
+
+
+def _sg_refus_doublons(ids, quoi):
+    l = ", ".join("« %s »" % x[:40] for x in ids[:3])
+    return SgRefus("%s : identifiant en double (%s). Deux éléments ne peuvent pas porter le même numéro : modification annulée, changez "
+                   "le numéro ; un doublon déjà enregistré se corrige par l'administrateur." % (quoi, l))
 
 
 def sg_kv_ecrire(ctx, c, k, v, who):
@@ -2444,11 +3580,11 @@ def sg_kv_ecrire(ctx, c, k, v, who):
             return v
         if k in SG_KV_LECTURE:
             if k == "sa_adr" and not sg_niv(ctx, "contacts", "ecriture"):
-                raise SgRefus("Carnet d'adresses : lecture seule pour votre profil.")
+                raise SgRefus("Carnet d'adresses : lecture seule pour votre profil.", True)
             if k != "sa_adr" and not (sg_niv(ctx, "contrats", "validation") or sg_niv(ctx, "factures", "validation")):
-                raise SgRefus("lecture seule")
+                raise SgRefus("Données de Facturation (« %s ») : lecture seule pour votre profil." % k, True)
             return v
-        raise SgRefus("Données réservées à l'administrateur.")
+        raise SgRefus("Données réservées à l'administrateur.", True)
     try:
         neuf = json.loads(v) if v is not None else None
     except ValueError:
@@ -2458,8 +3594,10 @@ def sg_kv_ecrire(ctx, c, k, v, who):
     if k == "sa_pv_data":
         if ctx is None:
             return v
+        if not sg_niv(ctx, "pv", "lecture"):
+            raise SgRefus("PV de chantier : aucun accès pour votre profil (données réservées à l'administrateur et aux profils autorisés).", True)
         if not sg_niv(ctx, "pv", "saisie"):
-            raise SgRefus("PV de chantier : lecture seule pour votre profil.")
+            raise SgRefus("PV de chantier : lecture seule pour votre profil.", True)
         P = _sg_portee(ctx, c)
         neuf = neuf if isinstance(neuf, dict) else {}
         actuel = actuel if isinstance(actuel, dict) else {}
@@ -2477,16 +3615,31 @@ def sg_kv_ecrire(ctx, c, k, v, who):
         res = {a: x for a, x in actuel.items() if not P[k](a)}
         res.update(neuf)
         return json.dumps(res, ensure_ascii=False, separators=(",", ":"))
-    # contrats, factures : listes d'objets {id…}
+    # contrats, factures : listes d'objets {id…} ; chaque élément reconnu par son identifiant ET son rang parmi ses homonymes (_sg_rangs)
     neuf = neuf if isinstance(neuf, list) else []
     actuel = actuel if isinstance(actuel, list) else []
-    par_cle = {_sg_cle_obj(o): o for o in actuel if isinstance(o, dict)}
-    if ctx is None:   # administrateur : _validation n'est changée que par /api/valider
-        out = []
+    quoi = "Contrats d'honoraires" if droit == "contrats" else "Factures"
+    if ctx is None:   # administrateur : _validation n'est changée que par /api/valider ; doublon ajouté refusé, doublon retiré permis
+        k_act, n_act = _sg_rangs([o for o in actuel if isinstance(o, dict)])
+        k_neuf, n_neuf = _sg_rangs([o for o in neuf if isinstance(o, dict)])
+        d = _sg_doublons(n_act, n_neuf, True)
+        if d:
+            raise _sg_refus_doublons(d, quoi)
+        objs = [o for o in actuel if isinstance(o, dict)]
+        par_cle = dict(zip(k_act, objs))
+        # doublon retiré : les rangs ne se correspondent plus ; chaque homonyme gardé reprend la marque de l'ancien au même contenu
+        homo = {b: [o for o in objs if _sg_cle_obj(o) == b] for b in n_act if n_act[b] != n_neuf.get(b, 0)}
+        out, kn = [], iter(k_neuf)
         for o in neuf:
             if isinstance(o, dict):
                 o = dict(o)
-                old = par_cle.get(_sg_cle_obj(o))
+                kk, b = next(kn), _sg_cle_obj(o)
+                if b in homo:
+                    old = next((x for x in homo[b] if _sg_sans_calc(x) == _sg_sans_calc(o)), None) or (homo[b][0] if homo[b] else None)
+                    if old is not None:
+                        homo[b].remove(old)
+                else:
+                    old = par_cle.get(kk)
                 if old is not None and "_validation" in old:
                     o["_validation"] = old["_validation"]
                 else:
@@ -2494,18 +3647,26 @@ def sg_kv_ecrire(ctx, c, k, v, who):
             out.append(o)
         return json.dumps(out, ensure_ascii=False, separators=(",", ":"))
     niv = ctx["droits"][droit]
+    if not sg_niv(ctx, droit, "lecture"):   # message de la page (sgKvEnvoi) : « réservées à l'administrateur » = refus permanent
+        raise SgRefus(quoi + " : aucun accès pour votre profil (données réservées à l'administrateur et aux profils autorisés).", True)
     if not sg_niv(ctx, droit, "validation"):
-        raise SgRefus(("Contrats d'honoraires" if droit == "contrats" else "Factures") + " : lecture seule pour votre profil.")
+        raise SgRefus(quoi + " : lecture seule pour votre profil.", True)
     P = _sg_portee(ctx, c)
     dans = P[k]
-    vis_old = {_sg_cle_obj(o): o for o in actuel if dans(o)}
+    if any(not isinstance(o, dict) for o in neuf):
+        raise SgRefus("élément illisible")
+    vis_act = [o for o in actuel if isinstance(o, dict) and dans(o)]
+    k_vis, n_vis = _sg_rangs(vis_act)
+    k_neuf, n_neuf = _sg_rangs(neuf)
+    d = _sg_doublons(n_vis, n_neuf, False)
+    if d:
+        raise _sg_refus_doublons(d, quoi)
+    caches = {_sg_cle_obj(o) for o in actuel if isinstance(o, dict) and not dans(o)}
+    vis_old = dict(zip(k_vis, vis_act))
     vus, sortie_vis = set(), {}
-    for o in neuf:
-        if not isinstance(o, dict):
-            raise SgRefus("élément illisible")
-        kk = _sg_cle_obj(o)
+    for kk, o in zip(k_neuf, neuf):
         old = vis_old.get(kk)
-        if kk in par_cle and old is None:
+        if old is None and _sg_cle_obj(o) in caches:
             raise SgRefus("Cet élément appartient à un projet hors de votre périmètre.")
         if not dans(o):
             raise SgRefus("Projet hors de votre périmètre (vérifiez le code d'affaire).")
@@ -2524,15 +3685,17 @@ def sg_kv_ecrire(ctx, c, k, v, who):
             val = old.get("_validation") or {}
             if not (val.get("nouveau") and val.get("etat") in ("a_valider", "refuse")):
                 raise SgRefus("Suppression d'un élément validé : réservée à l'administrateur.")
-    out = []
+    if k == "sa_contrats" and _sg_decouvre(ctx, c, P, _sg_portee(ctx, c, contrats=[o for o in actuel if not dans(o)] + neuf)):
+        raise SgRefus("Identifiant de contrat déjà employé par des factures hors de votre périmètre : modification annulée, voyez l'administrateur.")
+    out, kv_iter = [], iter(k_vis)
     for o in actuel:   # ordre d'origine ; éléments visibles remplacés (ou supprimés), autres gardés
-        kk = _sg_cle_obj(o)
-        if dans(o):
+        if isinstance(o, dict) and dans(o):
+            kk = next(kv_iter)
             if kk in sortie_vis:
                 out.append(sortie_vis.pop(kk))
         else:
             out.append(o)
-    out += [o for o in neuf if _sg_cle_obj(o) in sortie_vis]   # nouveaux, dans l'ordre du poste
+    out += [sortie_vis.pop(kk) for kk in k_neuf if kk in sortie_vis]   # nouveaux, dans l'ordre du poste (valeur traitée : marque « à valider » du serveur)
     return json.dumps(out, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -2543,16 +3706,21 @@ def sg_valider(ctx, c, k, ident, decision, motif, who):
     if ctx is not None:
         droit = "contrats" if k == "sa_contrats" else "factures"
         if not sg_niv(ctx, droit, "edition"):
-            raise SgRefus("La validation est réservée à l'administrateur.")
+            raise SgRefus("La validation est réservée à l'administrateur.", True)
     with _wlock:
         row = c.execute("SELECT v, ver FROM kv WHERE k=?", (k,)).fetchone()
         liste = json.loads(row[0]) if row and row[0] else []
-        trouve = None
-        for o in liste:
-            if isinstance(o, dict) and _sg_cle_obj(o) == str(ident):
-                trouve = o
-        if trouve is None:
-            raise ValueError("élément introuvable")
+        objs = [o for o in liste if isinstance(o, dict)]
+        cles, nb = _sg_rangs(objs)
+        ident = str(ident)
+        if nb.get(ident, 0) > 1:   # identifiant en double (anciennes données) : celui qui attend une décision ; sinon préciser « id#2 »
+            cand = [o for o in objs if _sg_cle_obj(o) == ident and isinstance(o.get("_validation"), dict)
+                    and o["_validation"].get("etat") == "a_valider"]
+        else:
+            cand = [o for kk, o in zip(cles, objs) if kk == ident]
+        if len(cand) != 1:
+            raise ValueError("élément introuvable" if not cand else "identifiant en double : précisez « %s#2 »" % ident)
+        trouve = cand[0]
         if ctx is not None and not _sg_portee(ctx, c)[k](trouve):
             raise SgRefus("Projet hors de votre périmètre.")
         val = dict(trouve.get("_validation") or {})
@@ -2571,9 +3739,10 @@ def sg_valider(ctx, c, k, ident, decision, motif, who):
 
 
 def sg_couts(ctx, c):
-    """coût du temps par projet et par phase (taux internes appliqués ici : ils ne quittent pas le serveur) — profils « finances »"""
-    if ctx is not None and not sg_niv(ctx, "finances", "projets"):
-        raise SgRefus("Finances : non permis pour votre profil.")
+    """coût du temps par projet et par phase (taux internes appliqués aux heures) : administrateur seulement (10.12.2026) — avec les heures
+    que le chef de projet reçoit, ces coûts donnaient le taux de chaque collègue"""
+    if not sg_salaires(ctx):
+        raise SgRefus("Coût de revient : réservé à l'administrateur.", True)
     taux = {}
     for _, r in _sg_lignes(c, "staffrate"):
         if r.get("VALIDFROM"):
@@ -2591,11 +3760,10 @@ def sg_couts(ctx, c):
             else:
                 break
         return r
-    voir = None if ctx is None else ctx["voir"]
     out = {}
     for _, r in _sg_lignes(c, "timelog"):
         p = _sg_s(r.get("PROJECT_ID"))
-        if not p or (voir is not None and p not in voir):
+        if not p:
             continue
         try:
             d = "%04d-%02d-%02d" % (int(r.get("TIMEYEAR")), int(r.get("TIMEMONTH")) + 1, int(r.get("TIMEDAY")))
@@ -2649,7 +3817,7 @@ def ip_client(h):
     if relais_local(h):
         xff = [x.strip() for x in (h.headers.get("X-Forwarded-For") or "").split(",") if x.strip()]
         if xff:
-            return xff[-1]
+            return xff[-1][:64]
     return h.client_address[0]
 
 
@@ -2663,86 +3831,336 @@ def acces_ok(h):
     return lan_ok(ip_client(h))
 
 
-# ── Relais internet pour SUBGestion (20.10.2026) : GET /api/proxy?url=https://… → la ressource distante (Content-Type transmis).
-#    Sert au module « Parcelle & règlements » (cadastre RDPPF du canton, règlements communaux en PDF, lois) que le navigateur ne peut
-#    pas lire directement (pas de CORS). Session exigée quand l'ouverture de session est active (ch08_gate), réseau du bureau (acces_ok).
-#    Règles : GET et https seulement, aucune adresse locale ni privée (127/8, 10/8, 172.16/12, 192.168/16, 100.64/10, .local…),
-#    redirections suivies vers https seulement (6 au plus), 30 s, 30 Mo. Hôtes admis d'office : PROXY_HOTES ; tout autre hôte https
-#    public l'est aussi (liens trouvés dans un extrait RDPPF). ⚠ Même code dans fact_backup_server.py (/proxy) : modifier les deux ensemble.
-PROXY_MAX = 30 * 1024 * 1024
-PROXY_DELAI = 30
-PROXY_HOTES = ("api3.geo.admin.ch", "wms.geo.admin.ch", "data.geo.admin.ch", "www.rdppf.vd.ch", "rdppf.vd.ch", "prestations.vd.ch",
-               "www.geo.vd.ch", "www.fedlex.admin.ch")
-PROXY_UA = "SUBGestion/1.0 (relais du bureau ; +https://substances.ch)"
+# ── Hôtes et origines admis (anti « DNS rebinding », requêtes venues d'un autre site). Noms : DELTASUB_HOTES (liste séparée par
+#    des virgules, p. ex. « gestion.substances.ch,nas-substances.tail7f12b9.ts.net »), l'hôte de DELTASUB_URL et localhost ; base
+#    d'essai du Mac : aussi le nom de ce Mac. Adresses IP écrites telles quelles : seulement celles du réseau local, du VPN ou de la
+#    machine (une page d'un autre site ne peut pas se présenter sous une adresse IP). Tout autre en-tête Host : 421.
+def _hotes_noms():
+    n = {"localhost"}
+    n |= {x.strip().lower().rstrip(".") for x in re.split(r"[,\s]+", os.environ.get("DELTASUB_HOTES", "")) if x.strip()}
+    n = {(urlsplit("//" + x).hostname or "") for x in n} - {""}
+    if PUBLIC_URL and urlsplit(PUBLIC_URL).hostname:
+        n.add(urlsplit(PUBLIC_URL).hostname.lower())
+    if not MODE_BUREAU:
+        nom = (os.uname().nodename or "").lower().rstrip(".")
+        if nom:
+            n |= {nom, nom.split(".")[0], nom.split(".")[0] + ".local"}
+    return n
 
 
-class _SansRedirection(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None   # chaque redirection est contrôlée par proxy_lire (https, hôte public)
+HOTES_NOMS = _hotes_noms()
 
 
-def _hote_public(hote):
-    """False si l'hôte désigne la machine, le réseau local ou un réseau privé (ou ne se résout pas)."""
-    h = (hote or "").strip("[]").lower()
-    if not h or "." not in h or h.endswith((".local", ".localhost", ".internal", ".lan", ".home", ".arpa")):
-        return False
+def _hote_de(valeur):
+    """« nom:port » ou « [v6]:port » → (nom en minuscules, port ou None) ; None si illisible."""
     try:
-        infos = socket.getaddrinfo(h, 443, proto=socket.IPPROTO_TCP)
-    except OSError:
+        s = urlsplit("//" + (valeur or "").strip())
+        return (s.hostname or "").lower().rstrip("."), s.port
+    except ValueError:
+        return None
+
+
+def hote_admis(nom):
+    if not nom:
         return False
+    if nom in HOTES_NOMS:
+        return True
+    try:
+        return lan_ok(nom)
+    except ValueError:
+        return False
+
+
+def hote_requete(h):
+    """Hôte demandé par le poste : Host ; derrière un relais local, X-Forwarded-Host s'il est donné."""
+    v = (h.headers.get("X-Forwarded-Host") or "").split(",")[0].strip() if relais_local(h) else ""
+    return _hote_de(v or h.headers.get("Host") or "")
+
+
+def origine_ok(h, method):
+    """Requêtes qui écrivent (POST…) : Sec-Fetch-Site « same-origin » quand le navigateur l'envoie ; Origin, quand il est présent,
+    = un hôte admis et la même adresse que la requête, port compris (un autre service du NAS — même nom, autre port — reçoit le cookie
+    de session, mais il n'est pas la page). Derrière un relais local, l'adresse de la requête = X-Forwarded-Host, sinon Host
+    (hote_requete) ; relais qui réécrit Host sans donner X-Forwarded-Host : admis seulement si le navigateur a lui-même comparé les
+    adresses (Sec-Fetch-Site « same-origin »), donc jamais par une adresse http.
+    Base du bureau (contrat d'activation, « Origine ») : Origin exigé sur toute requête qui écrit, et Sec-Fetch-Site « same-origin »
+    exigé aussi dès que l'adresse de l'app est https (Origin en https, ou connexion en https : serveur TLS, relais local en https) ou
+    locale (localhost, 127.0.0.1, ::1, tout nom en « .localhost ») — un navigateur l'y envoie toujours ; il ne l'envoie jamais à une
+    adresse http du réseau local (serveur sans HTTPS configuré, proxy de DSM en http) : là, Origin seul. Connexion en https : Origin
+    en https exigé (l'app n'y a pas d'adresse http). Base d'essai (Mac) : sans ces en-têtes, admis.
+    GET des données : refusé s'il vient d'une page d'un autre site (Sec-Fetch-Site cross-site / same-site), sauf la page elle-même."""
+    sfs = (h.headers.get("Sec-Fetch-Site") or "").lower()
+    path = urlparse(h.path).path
+    if method == "GET":
+        return not (sfs in ("cross-site", "same-site") and path not in STATIC)
+    if sfs and sfs != "same-origin":
+        return False
+    o = h.headers.get("Origin")
+    if o is None:
+        return not MODE_BUREAU
+    try:
+        so = urlsplit(o)
+        on, op = (so.hostname or "").lower().rstrip("."), so.port or (443 if so.scheme == "https" else 80)
+    except ValueError:
+        return False
+    if so.scheme not in ("http", "https") or not hote_admis(on):
+        return False
+    sur = bool(getattr(h.server, "tls", False) or relais_https(h))   # connexion en https (serveur TLS, relais local en https)
+    if sur and so.scheme != "https":
+        return False   # l'app servie en https n'a pas d'adresse http : cette Origin n'est pas la page
+    if MODE_BUREAU and not sfs and (sur or so.scheme == "https" or on in ("localhost", "127.0.0.1", "::1") or on.endswith(".localhost")):
+        return False   # adresse sûre pour le navigateur (https, locale) : il y envoie toujours Sec-Fetch-Site
+    hr = hote_requete(h)
+    if not hr:
+        return False
+    hn, hp = hr
+    if (on, op) == (hn, hp or (443 if so.scheme == "https" else 80)):
+        return True
+    return relais_local(h) and not h.headers.get("X-Forwarded-Host") and sfs == "same-origin" and on in HOTES_NOMS
+
+
+# Route /api/proxy (SUBGestion ▸ Parcelle & règlements, 20.10.2026) : session exigée (ch08_gate), réseau du bureau (acces_ok),
+# appel fetch de l'app seulement ; voir la route.
+# ── relais commun : début ────────────────────────────────────────────────────────────────────────────────────────────
+#    Relais internet de SUBGestion (module Parcelle & règlements : cadastre RDPPF, règlements communaux en PDF, lois), pour les
+#    sites qui ne répondent pas au navigateur (pas de CORS). Texte IDENTIQUE dans fact_backup_server.py (route /proxy) et
+#    serveur_deltasub.py (route /api/proxy), d'un repère « relais commun » à l'autre : toute modification se fait en recopiant
+#    le bloc entier dans l'autre fichier. Ce qui est propre à chaque route (clé ou session, en-têtes de la réponse) reste dans la
+#    route ; les deux routes appellent proxy_navigation, proxy_lire, proxy_types et proxy_en_tete.
+#    Règles de proxy_lire : https sur le port 443 seulement, sans identifiants, sans caractère de contrôle (CR, LF…), 4096 signes
+#    au plus ; le nom est résolu UNE fois et toutes ses adresses doivent être publiques (ni locale, ni privée, ni 100.64/10, ni
+#    nom en .local…) ; la connexion ne se fait qu'à ces adresses-là (essayées l'une après l'autre, 8 s chacune), certificat
+#    contrôlé sur le nom ; redirections vers https seulement, chacune contrôlée de même (6 au plus) ; 30 s en tout ; 30 Mo au
+#    plus ; type d'origine rendu tel quel (proxy_types dit comment le servir).
+import http.client, ipaddress, re, socket, ssl, time, urllib.parse
+
+PROXY_MAX = 30 * 1024 * 1024        # octets
+PROXY_DELAI = 30                    # secondes pour tout le relais, redirections comprises
+PROXY_DELAI_CONNEXION = 8           # secondes par adresse : une adresse IPv6 sans route ne retient pas l'adresse IPv4
+PROXY_REDIRECTIONS = 6
+PROXY_URL_MAX = 4096
+PROXY_UA = "SUBGestion/1.0 (relais du bureau ; +https://substances.ch)"
+PROXY_NOMS_LOCAUX = (".local", ".localhost", ".internal", ".lan", ".home", ".arpa")
+PROXY_RESEAUX_REFUSES = (ipaddress.ip_network("100.64.0.0/10"),)   # partage d'adresses des opérateurs, Tailscale
+PROXY_DEST_PAGE = ("document", "iframe", "frame", "embed", "object", "fencedframe")
+PROXY_TYPES_SURS = {"application/pdf", "application/json", "application/geo+json", "application/vnd.geo+json", "text/plain", "text/csv",
+                    "image/png", "image/jpeg", "image/gif", "image/webp", "image/tiff", "application/zip", "application/octet-stream"}
+PROXY_TYPES_PDF = {"application/x-pdf", "application/acrobat", "application/vnd.pdf", "text/pdf", "text/x-pdf"}   # anciens noms du PDF
+_PROXY_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+_PROXY_SSL = ssl.create_default_context()
+
+
+def _proxy_refus(hote, raison="adresse locale, privée ou introuvable"):
+    return ValueError("Hôte refusé : %s (%s)." % (str(hote)[:120], raison))
+
+
+def _proxy_publique(a):
+    """True si l'adresse IP est publique, ainsi que l'adresse IPv4 qu'elle contient éventuellement (IPv6 : ::ffff:…, 6to4, Teredo,
+    NAT64)."""
+    liees = [a]
+    if a.version == 6:
+        liees += [x for x in (a.ipv4_mapped, a.sixtofour, (a.teredo or (None, None))[1]) if x is not None]
+        if a in _PROXY_NAT64:
+            liees.append(ipaddress.IPv4Address(int(a) & 0xFFFFFFFF))
+    for x in liees:
+        if (not x.is_global or x.is_private or x.is_loopback or x.is_link_local or x.is_multicast or x.is_reserved
+                or x.is_unspecified or any(x.version == n.version and x in n for n in PROXY_RESEAUX_REFUSES)):
+            return False
+    return True
+
+
+def proxy_adresses(hote):
+    """Résolution UNIQUE du nom → adresses IP (texte) ; ValueError si l'une d'elles n'est pas publique, ou si le nom est local ou
+    introuvable."""
+    h = (hote or "").strip("[]").rstrip(".").lower()
+    if not h or "." not in h or h.endswith(PROXY_NOMS_LOCAUX):
+        raise _proxy_refus(hote)
+    try:
+        infos = socket.getaddrinfo(h, 443, type=socket.SOCK_STREAM, proto=socket.IPPROTO_TCP)
+    except (OSError, UnicodeError):
+        raise _proxy_refus(hote)
+    ips = []
     for info in infos:
+        if info[0] not in (socket.AF_INET, socket.AF_INET6):
+            raise _proxy_refus(hote)
         try:
-            a = ipaddress.ip_address(info[4][0])
+            a = ipaddress.ip_address(str(info[4][0]).split("%")[0])
         except ValueError:
-            return False
-        if (a.is_private or a.is_loopback or a.is_link_local or a.is_multicast or a.is_reserved or a.is_unspecified
-                or a in ipaddress.ip_network("100.64.0.0/10")):
-            return False
-    return bool(infos)
+            raise _proxy_refus(hote)
+        if not _proxy_publique(a):
+            raise _proxy_refus(hote)
+        if str(a) not in ips:
+            ips.append(str(a))
+    if not ips:
+        raise _proxy_refus(hote, "introuvable")
+    return ips
+
+
+class _ProxyConnexion(http.client.HTTPSConnection):
+    """Connexion https aux SEULES adresses vérifiées par proxy_adresses (aucune autre résolution du nom), essayées l'une après
+    l'autre ; SNI et certificat contrôlés sur le nom demandé ; échéance commune à tout le relais."""
+
+    def __init__(self, hote, ips, echeance):
+        super().__init__(hote, 443, timeout=PROXY_DELAI, context=_PROXY_SSL)
+        self._ips, self._echeance = list(ips), echeance
+
+    def reste(self):
+        r = self._echeance - time.monotonic()
+        if r <= 0:
+            raise TimeoutError("Délai du relais dépassé (%d s)." % PROXY_DELAI)
+        return r
+
+    def connect(self):
+        derniere = None
+        for ip in self._ips:
+            try:
+                s = socket.create_connection((ip, 443), min(PROXY_DELAI_CONNEXION, self.reste()))
+            except OSError as e:
+                derniere = e
+                continue
+            try:
+                s.settimeout(self.reste())
+                self.sock = self._context.wrap_socket(s, server_hostname=self.host)
+            except Exception:
+                s.close()
+                raise
+            return
+        raise derniere or OSError("Hôte injoignable.")
+
+
+def proxy_navigation(en_tetes):
+    """True si la requête est une navigation (page, cadre, objet) : le relais ne répond qu'aux appels de l'app (fetch)."""
+    mode = (en_tetes.get("Sec-Fetch-Mode") or "").lower()
+    dest = (en_tetes.get("Sec-Fetch-Dest") or "").lower()
+    return mode == "navigate" or dest in PROXY_DEST_PAGE
 
 
 def proxy_lire(url):
-    """→ (code, content_type, octets, url_finale). ValueError = refus (adresse), OSError / autres = réseau."""
-    ouvre = urllib.request.build_opener(_SansRedirection)
-    for _ in range(6):
-        u = urlsplit(url)
-        if u.scheme != "https" or not u.netloc:
-            raise ValueError("Seules les adresses https:// sont relayées.")
-        if u.username or u.password:
+    """→ (code, type d'origine, octets, adresse finale). ValueError = refus (adresse, redirection, taille) ; autre exception =
+    réseau (hôte injoignable, délai, certificat)."""
+    echeance = time.monotonic() + PROXY_DELAI
+    for n in range(PROXY_REDIRECTIONS + 1):
+        if not isinstance(url, str) or len(url) > PROXY_URL_MAX or any(ord(ch) < 32 or ord(ch) == 127 for ch in url):
+            raise ValueError("Adresse refusée (caractère de contrôle ou adresse trop longue).")
+        u = urllib.parse.urlsplit(url)
+        if u.scheme != "https" or not u.hostname:
+            raise ValueError("Redirection vers une adresse non https refusée." if n else "Seules les adresses https:// sont relayées.")
+        if u.username is not None or u.password is not None:
             raise ValueError("Adresse avec identifiants refusée.")
-        if not _hote_public(u.hostname):
-            raise ValueError("Hôte refusé : %s (adresse locale, privée ou introuvable)." % u.hostname)
-        req = urllib.request.Request(url, headers={"User-Agent": PROXY_UA, "Accept": "*/*", "Accept-Language": "fr-CH,fr;q=0.9,de;q=0.5"})
         try:
-            with ouvre.open(req, timeout=PROXY_DELAI) as r:
-                ctype = r.headers.get("Content-Type") or "application/octet-stream"
-                morceaux, total = [], 0
-                while True:
-                    bloc = r.read(1 << 18)
-                    if not bloc:
-                        break
-                    total += len(bloc)
-                    if total > PROXY_MAX:
-                        raise ValueError("Document trop volumineux (plus de %d Mo)." % (PROXY_MAX >> 20))
-                    morceaux.append(bloc)
-                return r.status, ctype, b"".join(morceaux), url
-        except urllib.error.HTTPError as e:
-            if e.code in (301, 302, 303, 307, 308) and e.headers.get("Location"):
-                url = urljoin(url, e.headers["Location"])
+            port = u.port
+        except ValueError:
+            raise ValueError("Port invalide.")
+        if port not in (None, 443):
+            raise ValueError("Seul le port 443 (https) est relayé.")
+        try:
+            hote = u.hostname.encode("idna").decode("ascii")
+        except UnicodeError:
+            raise ValueError("Nom d'hôte invalide.")
+        if not re.fullmatch(r"[a-z0-9.-]+", hote, re.A):
+            raise ValueError("Nom d'hôte invalide.")
+        ips = proxy_adresses(hote)
+        chemin = urllib.parse.quote(u.path or "/", safe="/%:@!$&'()*+,;=~-._")
+        if u.query:
+            chemin += "?" + urllib.parse.quote(u.query, safe="/%:@!$&'()*+,;=?~-._")
+        c = _ProxyConnexion(hote, ips, echeance)
+        try:
+            c.request("GET", chemin, headers={"User-Agent": PROXY_UA, "Accept": "*/*", "Accept-Encoding": "identity",
+                                              "Accept-Language": "fr-CH,fr;q=0.9,de;q=0.5", "Connection": "close"})
+            s = c.sock
+            s.settimeout(c.reste())
+            r = c.getresponse()
+            if r.status in (301, 302, 303, 307, 308) and r.getheader("Location"):
+                url = urllib.parse.urljoin(url, r.getheader("Location").strip())
                 continue
-            return e.code, e.headers.get("Content-Type") or "text/plain", b"", url
-    raise ValueError("Trop de redirections.")
+            ctype = r.getheader("Content-Type") or "application/octet-stream"
+            if r.status >= 400:
+                return r.status, ctype, b"", url
+            try:
+                annonce = int(r.getheader("Content-Length") or 0)
+            except ValueError:
+                annonce = 0
+            if annonce > PROXY_MAX:
+                raise ValueError("Document trop volumineux (plus de %d Mo)." % (PROXY_MAX >> 20))
+            morceaux, total = [], 0
+            while not r.isclosed():     # réponse lue en entier : http.client a déjà fermé la socket
+                s.settimeout(c.reste())
+                bloc = r.read(1 << 18)
+                if not bloc:
+                    break
+                total += len(bloc)
+                if total > PROXY_MAX:
+                    raise ValueError("Document trop volumineux (plus de %d Mo)." % (PROXY_MAX >> 20))
+                morceaux.append(bloc)
+            return r.status, ctype, b"".join(morceaux), url
+        finally:
+            c.close()
+    raise ValueError("Trop de redirections (plus de %d)." % PROXY_REDIRECTIONS)
+
+
+def proxy_types(ctype, corps=b""):
+    """(type servi, type d'origine nettoyé) : types sûrs gardés ; anciens noms du PDF (encore envoyés par des serveurs communaux)
+    et « application/octet-stream » qui commence par %PDF- servis en application/pdf (le module Parcelle & règlements reconnaît
+    un règlement à ce type) ; tout autre type (HTML, SVG, XML, scripts…) servi en text/plain, jamais interprété."""
+    m = re.fullmatch(r"\s*([\w.+-]+/[\w.+-]+)\s*(?:;\s*charset=\"?([\w-]{1,40})\"?)?.*", ctype or "", re.S | re.A)
+    base, cs = (m.group(1).lower(), m.group(2)) if m else ("application/octet-stream", None)
+    propre = base + ("; charset=" + cs if cs else "")
+    if base in PROXY_TYPES_PDF or (base == "application/octet-stream" and corps[:5] == b"%PDF-"):
+        return "application/pdf", propre
+    if base in PROXY_TYPES_SURS:
+        return propre, propre
+    return "text/plain; charset=" + (cs or "utf-8"), propre
+
+
+def proxy_en_tete(v, maxi=2000):
+    """Valeur d'en-tête sûre (ASCII imprimable, sans retour à la ligne), pour X-Relais-URL."""
+    return urllib.parse.quote(str(v or ""), safe=":/?#[]@!$&'()*+,;=%-._~ ")[:maxi]
+# ── relais commun : fin ──────────────────────────────────────────────────────────────────────────────────────────────
+
+
+CORPS_MAX = {"/api/commit": 32 << 20, "/api/kv": 32 << 20, "/api/valider": 1 << 16, "/api/sauvegarder": 1 << 16, "/api/import": 512 << 20}
+
+
+class CorpsTropGros(Exception):
+    pass
+
+
+BLOC_ENVOI = 1 << 18
+
+
+def ecrire_par_blocs(h, b):
+    """Corps de réponse envoyé par blocs de 256 Ko : le délai du socket (H.timeout, 30 s) porte sur chaque bloc et non sur tout
+    l'envoi (sendall et l'écriture TLS l'appliquent à la durée TOTALE d'un appel). Un poste lent (iPad, VPN, Wi-Fi chargé) reçoit
+    ainsi un relevé de plusieurs Mo ; seul un poste qui ne lit plus rien pendant 30 s est coupé."""
+    m = memoryview(b)
+    for k in range(0, len(m), BLOC_ENVOI):
+        h.wfile.write(m[k:k + BLOC_ENVOI])
+
+
+def lire_corps(h, maxi):
+    """Corps de la requête, refusé (CorpsTropGros → 413) au-delà de maxi octets annoncés ; lecture bornée par le délai du socket."""
+    try:
+        n = int(h.headers.get("Content-Length") or 0)
+    except ValueError:
+        raise ValueError("longueur invalide")
+    if n < 0:
+        raise ValueError("longueur invalide")
+    if n > maxi:
+        raise CorpsTropGros("Requête trop volumineuse (%d Mo au plus)." % max(1, maxi >> 20))
+    return h.rfile.read(n) if n else b""
 
 
 class H(BaseHTTPRequestHandler):
     server_version = "SUBGestion/%d" % VERSION
     sys_version = ""
+    timeout = 30   # délai par lecture ou écriture : une connexion lente ou muette est fermée (ne bloque pas un fil sans fin)
 
     def log_message(self, fmt, *args):
-        if "/api/changes" not in (self.path or ""):
-            sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
+        if "/api/changes" not in (getattr(self, "path", "") or ""):
+            sys.stderr.write("%s %s\n" % (ip_client(self) if hasattr(self, "headers") and self.headers else self.address_string(),
+                                          (fmt % args)[:500]))
 
-    def _send(self, code, body, ctype="application/json; charset=utf-8"):
+    def _send(self, code, body, ctype="application/json; charset=utf-8", entetes=None):
         b = body.encode("utf-8") if isinstance(body, str) else body
         gz = len(b) > 2048 and "gzip" in (self.headers.get("Accept-Encoding") or "")
         if gz:   # JSON compressé ~10× : chargement rapide des postes en Wi-Fi
@@ -2753,8 +4171,10 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(b)))
         self.send_header("Cache-Control", "no-store")
+        for k, v in (entetes or {}).items():
+            self.send_header(k, v)
         self.end_headers()
-        self.wfile.write(b)
+        ecrire_par_blocs(self, b)
 
     def _vers_https(self):
         """HTTPS actif : une requête reçue en clair est renvoyée vers l'adresse chiffrée (308 : méthode et corps conservés)."""
@@ -2775,148 +4195,222 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "same-origin")
         BaseHTTPRequestHandler.end_headers(self)
 
-    def do_GET(self):
-        if self._vers_https():
-            return
-        if not ch08_gate(self, "GET"):
-            return   # CH-08 lot 4 : session exigée quand l'ouverture de session est active (première instruction, § 4.20.1)
+    def _avant(self, method):
+        """Contrôles communs, dans l'ordre : hôte admis (421), réseau du bureau (403), renvoi vers HTTPS (308), origine (403),
+        session (ch08_gate). True = la requête suit son cours."""
+        hr = hote_requete(self)
+        if not hr or not hote_admis(hr[0]):
+            self.close_connection = True
+            self._send(421, js({"ok": False, "error": "hote", "msg": "Adresse du serveur non reconnue."}))
+            return False
         if not acces_ok(self):
-            return self._send(403, '{"error":"réseau du bureau uniquement"}')
+            self._send(403, js({"ok": False, "error": "réseau du bureau uniquement"}))
+            return False
+        if self._vers_https():
+            return False
+        if not origine_ok(self, method):
+            self.close_connection = True
+            self._send(403, js({"ok": False, "error": "origine", "msg": "Requête refusée : elle ne vient pas de l'app."}))
+            return False
+        return ch08_gate(self, method)
+
+    def do_GET(self):
+        if not self._avant("GET"):
+            return
         u = urlparse(self.path); q = parse_qs(u.query)
         c = db()
         try:
             if u.path == "/api/ping":
                 imp = c.execute("SELECT value FROM meta WHERE name='import_deltaproject'").fetchone()
                 imp = json.loads(imp[0]) if imp else None
-                if imp and PAGE != "DeltaSub.html":
+                if imp and MODE_BUREAU:
                     imp = {"le": imp.get("le")}   # NAS : pas de chemin de dossier
-                return self._send(200, js({"ok": True, "seq": cur_seq(c), "version": VERSION,
-                                           "import": imp, "aide": os.path.isfile(MANUEL_FR), "auth": ch08_auth_on(c),
-                                           "bureau": True, "page": PAGE}))
-            if u.path == "/api/proxy":   # relais internet (SUBGestion ▸ Parcelle & règlements, 20.10.2026) : voir proxy_lire
+                return self._send(200, js({"ok": True, "seq": cur_seq(c), "version": VERSION, "import": imp, "aide": False,
+                                           "auth": ch08_auth_on(c), "bureau": True, "page": PAGE}))
+            if u.path == "/api/proxy":   # relais internet (bloc « relais commun ») : jamais servi comme page, même règles que /proxy
+                if proxy_navigation(self.headers):
+                    return self._send(403, js({"ok": False, "error": "Relais réservé aux appels de l'app."}))
                 url = ((q.get("url") or [""])[0]).strip()
                 try:
                     code, ctype, corps, fin = proxy_lire(url)
                 except ValueError as e:
-                    return self._send(400, js({"ok": False, "error": str(e)}))
+                    return self._send(400, js({"ok": False, "error": str(e)[:300]}))
                 except Exception as e:
-                    return self._send(502, js({"ok": False, "error": "Hôte injoignable : %s" % (str(e)[:160] or e.__class__.__name__)}))
+                    print("Relais : %r" % e, file=sys.stderr)
+                    return self._send(502, js({"ok": False, "error": "Hôte injoignable."}))
                 if code >= 400:
                     return self._send(502, js({"ok": False, "error": "Réponse %d de %s" % (code, urlsplit(fin).hostname or "l'hôte")}))
+                servi, origine = proxy_types(ctype, corps)
                 self.send_response(200)
-                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Type", servi)
+                self.send_header("X-Relais-Type", origine)
+                self.send_header("X-Relais-URL", proxy_en_tete(fin))
                 self.send_header("Content-Length", str(len(corps)))
                 self.send_header("Cache-Control", "no-store")
-                self.send_header("X-Relais-URL", fin)
+                self.send_header("Content-Disposition", "attachment")
+                self.send_header("Content-Security-Policy", "sandbox; default-src 'none'")
+                self.send_header("Cross-Origin-Resource-Policy", "same-origin")
                 self.end_headers()
-                self.wfile.write(corps)
+                ecrire_par_blocs(self, corps)
                 return
+            ctx = sg_contexte(self, c)
             if u.path == "/api/snapshot":
                 tabs = [x for x in (q.get("t") or [""])[0].split(",") if x]
                 excl = [x for x in (q.get("x") or [""])[0].split(",") if x]
-                return self._send(200, dump_json(c, None, tabs or None, excl or None, sg_filtre_dump(sg_contexte(self, c), c)))
+                return self._send(200, dump_json(c, None, tabs or None, excl or None, sg_filtre_dump(ctx, c)))
             if u.path == "/api/changes":
-                return self._send(200, dump_json(c, int((q.get("since") or ["0"])[0]), garder=sg_filtre_dump(sg_contexte(self, c), c)))
-            if u.path == "/api/couts":   # profils d'accès : coût du temps agrégé (taux internes gardés sur le serveur)
                 try:
-                    return self._send(200, js({"ok": True, "projets": sg_couts(sg_contexte(self, c), c)}))
+                    since = int((q.get("since") or ["0"])[0])
+                except ValueError:
+                    return self._send(400, js({"ok": False, "error": "since invalide"}))
+                return self._send(200, dump_json(c, since, garder=sg_filtre_dump(ctx, c)))
+            if u.path == "/api/couts":   # coût du temps agrégé par projet et par phase : administrateur seulement
+                try:
+                    return self._send(200, js({"ok": True, "projets": sg_couts(ctx, c)}))
                 except SgRefus as e:
                     return self._send(403, js({"ok": False, "error": "droits", "msg": str(e)}))
             if u.path == "/api/ids":
-                return self._send(200, js(new_ids(c, (q.get("t") or [""])[0], int((q.get("n") or ["1"])[0]))))
+                try:
+                    return self._send(200, js(new_ids(c, (q.get("t") or [""])[0], int((q.get("n") or ["1"])[0]))))
+                except ValueError as e:
+                    return self._send(400, js({"ok": False, "error": str(e)[:200]}))
             if u.path == "/fichiers/lire":   # contenu d'un fichier joint de SUBGestion (même dépôt que CH-03)
-                sha = ((q.get("sha") or [""])[0]).lower()
-                f = os.path.join(CH03_OBJETS, sha[:2], sha) if re.fullmatch(r"[0-9a-f]{64}", sha) else None
-                if not f or not os.path.isfile(f):
+                sha = sha_valide((q.get("sha") or [""])[0])
+                f = _ch03_objet(sha) if sha else None
+                if not f or not os.path.isfile(f) or not sg_sha_permis(ctx, c, sha):   # hors périmètre : même réponse qu'absent
                     return self._send(404, '{"ok":false,"error":"Fichier absent du dépôt."}')
                 with open(f, "rb") as fh:
-                    return self._send(200, fh.read(), "application/octet-stream")
+                    return self._send(200, fh.read(), "application/octet-stream", {"Content-Disposition": "attachment"})
             if u.path == "/api/kv":   # données Facturation partagées (NAS)
-                d = kv_since(c, int((q.get("since") or ["0"])[0]))
-                d["items"] = sg_kv_lire(sg_contexte(self, c), c, d["items"])
+                try:
+                    since = int((q.get("since") or ["0"])[0])
+                except ValueError:
+                    return self._send(400, js({"ok": False, "error": "since invalide"}))
+                d = kv_since(c, since)
+                d["items"] = sg_kv_lire(ctx, c, d["items"])
                 return self._send(200, js(d))
             if u.path == "/api/export":   # sauvegarde complète téléchargée (.json.gz)
                 if not nas_admin(self, c):
                     return self._send(403, js({"ok": False, "error": "Réservé aux administrateurs."}))
+                s = getattr(self, "ch08_user", None)
+                journal(self, "export_base", (s or {}).get("userid", ""))
                 b = gzip.compress(base_export(c).encode("utf-8"), 6)
                 self.send_response(200)
                 self.send_header("Content-Type", "application/gzip")
                 self.send_header("Content-Disposition", 'attachment; filename="base_bureau_%s.json.gz"' % datetime.datetime.now().strftime("%Y%m%d_%H%M"))
                 self.send_header("Content-Length", str(len(b)))
+                self.send_header("Cache-Control", "no-store")
                 self.end_headers()
-                self.wfile.write(b)
+                ecrire_par_blocs(self, b)
                 return
-            if u.path == "/aide/manual_fr.pdf":
-                return _ch08_manual(self)   # CH-08
             if u.path in ("/api/file", "/api/pdf"):   # CH-03 : fichiers du dépôt, moteurs PDF
+                v = lambda k: (q.get(k) or [None])[0]
+                if u.path == "/api/file" and ctx is not None:
+                    if v("version") is not None:   # séquence d'un fichier : seulement s'il est visible (sinon comme jamais écrit)
+                        r = ch03_seq(v("version"))
+                        SG_IDX.construire(c)
+                        vis = r["seq"] and not r["supprime"] and sg_garder(ctx, c, "depotfichier", str(v("version")))
+                        return self._send(200, js({"ok": True, "seq": r["seq"] if vis else 0, "supprime": False}))
+                    if v("sha") is not None and v("apercu") is None and v("ref") is None:
+                        sha = sha_valide(v("sha"))
+                        if sha and not sg_sha_permis(ctx, c, sha):
+                            return self._send(404, js({"ok": False, "error": CH03_MSG["absent"]}))
                 return ch03_get(self, u, q)
             f = STATIC.get(u.path)
             if f and os.path.exists(os.path.join(APP_DIR, f)):
                 with open(os.path.join(APP_DIR, f), "rb") as fh:
-                    return self._send(200, fh.read(), "text/html; charset=utf-8")
+                    return self._send(200, fh.read(), "text/html; charset=utf-8",
+                                      {"Content-Security-Policy": APP_CSP, "X-Frame-Options": "SAMEORIGIN"})
             self._send(404, '{"error":"introuvable"}')
         finally:
             c.close()
 
     def do_POST(self):
-        if self._vers_https():
+        if not self._avant("POST"):
             return
-        if not ch08_gate(self, "POST"):
-            return   # CH-08 lot 4 : session exigée quand l'ouverture de session est active (première instruction, § 4.20.1)
-        if not acces_ok(self):
-            return self._send(403, '{"error":"réseau du bureau uniquement"}')
-        if urlparse(self.path).path == "/api/modeles/zip":
-            return ch10_modeles_zip(self)   # CH-10 lot 2
-        if urlparse(self.path).path in CH03_POST:   # CH-03 : dépôt, génération, fusion, superposition
-            return ch03_post(self, urlparse(self.path).path)
-        if urlparse(self.path).path == "/fichiers/ranger":
+        chemin = urlparse(self.path).path
+        if chemin == "/api/modeles/zip":
+            return ch10_modeles_zip(self)   # CH-10 lot 2 (base d'essai du Mac seulement)
+        if chemin in CH03_POST:   # CH-03 : dépôt, génération, fusion, superposition
+            if chemin == "/api/file":
+                c = db()
+                try:
+                    ctx = sg_contexte(self, c)
+                finally:
+                    c.close()
+                if not sg_depot_ok(ctx):
+                    self._send(403, js({"ok": False, "error": "Dépôt de fichiers non permis pour votre profil."}))
+                    return _ch03_vider(self)
+            return ch03_post(self, chemin)
+        if chemin == "/fichiers/ranger":
             return self._nas_ranger(urlparse(self.path))
-        if urlparse(self.path).path in ("/api/kv", "/api/import", "/api/valider", "/api/sauvegarder"):
+        if chemin in ("/api/kv", "/api/import", "/api/valider", "/api/sauvegarder"):
             return self._nas_post(urlparse(self.path))
-        if urlparse(self.path).path != "/api/commit":
+        if chemin != "/api/commit":
             return self._send(404, '{"error":"introuvable"}')
         c = db()
         try:
-            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode("utf-8"))
-            who = ch08_who(self, c, body)   # CH-08 : session ou identité déclarée ; règles du § 4.20.3 ; None = 403 déjà envoyé
+            body = json.loads(lire_corps(self, CORPS_MAX["/api/commit"]).decode("utf-8") or "{}")
+            if not isinstance(body, dict) or not isinstance(body.get("ops") or [], list):
+                raise ValueError("requête invalide")
+            ops = [op for op in (body.get("ops") or []) if isinstance(op, dict)]
+            who = ch08_who(self, c, body)   # CH-08 : session (base d'essai sans mot de passe : identité déclarée) ; None = 403 déjà envoyé
             if who is None:
                 return
-            m = sg_refus_ecriture(sg_contexte(self, c), c, body.get("ops") or []) or sg_refus_fige(c, body.get("ops") or [])   # profils d'accès ; indices émis
+            ctx = sg_contexte(self, c)
+            m = sg_refus_ecriture(ctx, c, ops) or sg_refus_fige(c, ops) or sg_refus_valeurs(ops)   # profils d'accès ; indices émis ; adresses
             if m:
                 return self._send(403, js({"ok": False, "error": "droits", "msg": m}))
-            seq = commit(c, body.get("ops") or [], who)
-            ch08_after_commit(c, body.get("ops") or [])
+            seq = commit(c, ops, who, completer=lambda o: sg_completer(ctx, c, o))   # champs personnels cachés : gardés
+            ch08_after_commit(c, ops)
             self._send(200, js({"ok": True, "seq": seq}))
-        except Conflict as e:
-            self._send(409, js({"ok": False, "conflicts": e.items}))
+        except Conflict as e:   # version du serveur telle que ce profil peut la voir
+            ctx = sg_contexte(self, c)
+            items = [dict(it, val=sg_valeur_vue(ctx, c, it["t"], it["id"], it.get("val"))) for it in e.items]
+            self._send(409, js({"ok": False, "conflicts": items}))
+        except CorpsTropGros as e:
+            self._send(413, js({"ok": False, "error": str(e)}))
+            _ch03_vider(self)
+        except (ValueError, KeyError, TypeError) as e:
+            self._send(400, js({"ok": False, "error": str(e)[:200]}))
         except Exception as e:
-            self._send(400, js({"ok": False, "error": str(e)}))
+            print("Erreur /api/commit : %r" % e, file=sys.stderr)
+            self._send(500, js({"ok": False, "error": "Erreur du serveur."}))
         finally:
             c.close()
 
 
 def _nas_post(self, u):
-    """POST /api/kv {k, v, base} → {ok, ver} | 409 {conflit} ; POST /api/import[?remplacer=1] (corps .json.gz ou .json) → {ok, n} ;
-    POST /api/sauvegarder {motif} → {ok, nom} (administrateur : copie de la base « avant_<motif>_<date>.sqlite » dans les sauvegardes)."""
+    """POST /api/kv {k, v, base} → {ok, ver} | 409 {conflit} ; POST /api/import[?remplacer=1] (corps .json.gz ou .json, administrateur)
+    → {ok, n, copie} ; POST /api/valider {k, id, decision, motif} ; POST /api/sauvegarder {motif} → {ok, nom} (administrateur : copie
+    « avant_<motif>_<date>.sqlite » dans les sauvegardes ; une seule par motif toutes les 5 minutes). Droits contrôlés AVANT la
+    lecture du corps ; corps plafonnés (CORPS_MAX)."""
     c = db()
     try:
-        raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         s = getattr(self, "ch08_user", None)
         if ch08_auth_on(c) and not s:
             return self._send(401, js({"ok": False, "error": "session"}))
         who = str(s["user"].get("USERID") or s["userid"]) if s else ip_client(self)
+        ctx = sg_contexte(self, c)
         if u.path == "/api/import" and not nas_admin(self, c):
+            self._send(403, js({"ok": False, "error": "Réservé aux administrateurs."}))
+            return _ch03_vider(self)
+        if u.path == "/api/sauvegarder" and ctx is not None:   # profil administrateur (la copie reste sur le serveur)
             return self._send(403, js({"ok": False, "error": "Réservé aux administrateurs."}))
+        raw = lire_corps(self, CORPS_MAX[u.path])
         if u.path == "/api/sauvegarder":   # copie immédiate de la base avant une opération de masse (07.10.2026) ; hors rotation des 48
-            if sg_contexte(self, c) is not None:   # profil administrateur (la copie reste sur le serveur : pas de droit « utilisateurs » requis)
-                return self._send(403, js({"ok": False, "error": "Réservé aux administrateurs."}))
             motif = re.sub(r"[^a-z0-9]+", "_", str((json.loads(raw.decode("utf-8") or "{}") or {}).get("motif") or "manuelle").lower()).strip("_")[:30] or "manuelle"
             os.makedirs(BACKUP_DIR, exist_ok=True)
-            nom = "avant_%s_%s.sqlite" % (motif, datetime.datetime.now().strftime("%Y%m%d_%H%M%S"))
-            dst = sqlite3.connect(os.path.join(BACKUP_DIR, nom)); c.backup(dst); dst.close()
-            print("Sauvegarde immédiate : %s (%s)" % (nom, who), file=sys.stderr)
+            recentes = [x for x in os.listdir(BACKUP_DIR) if x.startswith("avant_%s_" % motif) and x.endswith(".sqlite")
+                        and time.time() - os.path.getmtime(os.path.join(BACKUP_DIR, x)) < SAUV_INTERVALLE]
+            if recentes:
+                return self._send(200, js({"ok": True, "nom": max(recentes), "recente": True}))
+            try:
+                nom = sauvegarde_avant(c, motif)
+            except OSError as e:
+                return self._send(507, js({"ok": False, "error": "Copie impossible : %s" % e}))
+            journal(self, "copie_base", who, nom)
             return self._send(200, js({"ok": True, "nom": nom}))
-        ctx = sg_contexte(self, c)
         if u.path == "/api/valider":   # contrats / factures « à valider » : décision de l'administrateur
             body = json.loads(raw.decode("utf-8"))
             ver = sg_valider(ctx, c, str(body.get("k") or ""), str(body.get("id") or ""), str(body.get("decision") or ""), body.get("motif"), who)
@@ -2925,24 +4419,34 @@ def _nas_post(self, u):
             body = json.loads(raw.decode("utf-8"))
             k, v = str(body.get("k") or ""), body.get("v")
             v = None if v is None else str(v)
-            v2 = sg_kv_ecrire(ctx, c, k, v, str(body.get("who") or who) if ctx is None else who)   # profils d'accès : fusion, « à valider »
-            ver = kv_put(c, k, v2, body.get("base"), str(body.get("who") or who))
+            auteur = who if ch08_auth_on(c) else str(body.get("who") or who)   # avec mot de passe : l'auteur est celui de la session
+            v2 = sg_kv_ecrire(ctx, c, k, v, auteur)   # profils d'accès : fusion, « à valider »
+            ver = kv_put(c, k, v2, body.get("base"), auteur)
             vue = sg_kv_lire(ctx, c, {k: {"v": v2, "ver": ver}}).get(k, {}).get("v")
             return self._send(200, js({"ok": True, "ver": ver, "v": vue} if vue != v else {"ok": True, "ver": ver}))
         if raw[:2] == b"\x1f\x8b":
             raw = gzip.decompress(raw)
-        n = base_import(c, json.loads(raw.decode("utf-8")), (parse_qs(u.query).get("remplacer") or ["0"])[0] == "1")
-        print("Base importée : %d enregistrements (%s)" % (n, who), file=sys.stderr)
-        return self._send(200, js({"ok": True, "n": n}))
+        n, copie = base_import(c, json.loads(raw.decode("utf-8")), (parse_qs(u.query).get("remplacer") or ["0"])[0] == "1")
+        journal(self, "import_base", who, "%d enregistrements%s" % (n, " ; copie " + copie if copie else ""))
+        return self._send(200, js({"ok": True, "n": n, "copie": copie}))
     except SgRefus as e:
-        return self._send(403, js({"ok": False, "error": "droits", "msg": str(e), "lecture_seule": True}))
+        return self._send(403, sg_refus_json(e))
     except Conflict as e:
         it = e.items[0]
         if "k" in it:   # version du serveur réduite au périmètre du poste
             it = dict(it, v=sg_kv_lire(sg_contexte(self, c), c, {it["k"]: {"v": it["v"], "ver": it["ver"]}}).get(it["k"], {}).get("v"))
         return self._send(409, js({"ok": False, "conflit": it}))
-    except Exception as e:
+    except CorpsTropGros as e:
+        self._send(413, js({"ok": False, "error": str(e)}))
+        return _ch03_vider(self)
+    except OSError as e:
+        print("Erreur %s : %r" % (u.path, e), file=sys.stderr)
+        return self._send(507, js({"ok": False, "error": "Opération impossible : copie de sécurité ou disque (%s)." % (e.strerror or e)}))
+    except (ValueError, KeyError, TypeError) as e:
         return self._send(400, js({"ok": False, "error": str(e)[:300]}))
+    except Exception as e:
+        print("Erreur %s : %r" % (u.path, e), file=sys.stderr)
+        return self._send(500, js({"ok": False, "error": "Erreur du serveur."}))
     finally:
         c.close()
 
@@ -2951,33 +4455,111 @@ H._nas_post = _nas_post
 
 
 def _nas_ranger(self, u):
-    """POST /fichiers/ranger?sha=… (corps = contenu) : rangé par empreinte dans le dépôt CH-03 (fichiers/objets/<2>/<sha>)."""
-    n = int(self.headers.get("Content-Length") or 0)
-    if n > CH03_MAX:
-        return self._send(413, js({"ok": False, "error": "Fichier trop volumineux (25 Mo au plus)."}))
-    data = self.rfile.read(n)
-    sha = hashlib.sha256(data).hexdigest()
-    if ((parse_qs(u.query).get("sha") or [sha])[0]).lower() != sha:
-        return self._send(400, js({"ok": False, "error": "Empreinte incorrecte."}))
-    d = os.path.join(CH03_OBJETS, sha[:2]); os.makedirs(d, exist_ok=True)
-    f = os.path.join(d, sha)
-    if not os.path.exists(f):
-        with open(f + ".tmp", "wb") as fh:
-            fh.write(data)
-        os.replace(f + ".tmp", f)
-    return self._send(200, js({"ok": True, "sha": sha, "taille": len(data)}))
+    """POST /fichiers/ranger?sha=… (corps = contenu) : rangé par empreinte dans le dépôt CH-03 (fichiers/objets/<2>/<sha>).
+    Droit « documents : dépôt » ; espace libre contrôlé ; auteur noté (il peut relire ce qu'il a déposé avant d'enregistrer la fiche)."""
+    c = db()
+    try:
+        ctx = sg_contexte(self, c)
+        if not sg_depot_ok(ctx):
+            self._send(403, js({"ok": False, "error": "Dépôt de fichiers non permis pour votre profil."}))
+            return _ch03_vider(self)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if n < 0 or n > CH03_MAX:
+            self._send(413, js({"ok": False, "error": "Fichier trop volumineux (25 Mo au plus)."}))
+            return _ch03_vider(self)
+        try:
+            _ch03_libre()
+        except CH03_Erreur as e:
+            self._send(e.code, js({"ok": False, "error": str(e)}))
+            return _ch03_vider(self)
+        data = self.rfile.read(n)
+        sha = hashlib.sha256(data).hexdigest()
+        if ((parse_qs(u.query).get("sha") or [sha])[0]).lower() != sha:
+            return self._send(400, js({"ok": False, "error": "Empreinte incorrecte."}))
+        f = _ch03_objet(sha)
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        if not os.path.exists(f):
+            tmp = f + ".%s.tmp" % secrets.token_hex(6)
+            with open(tmp, "wb") as fh:
+                fh.write(data)
+            os.replace(tmp, f)
+        depot_auteur(c, sha, getattr(self, "ch08_user", None))
+        return self._send(200, js({"ok": True, "sha": sha, "taille": len(data)}))
+    finally:
+        c.close()
 
 
 H._nas_ranger = _nas_ranger
 
 
-class ServeurTLS(ThreadingHTTPServer):
+def depot_auteur(c, sha, s):
+    """note qui a déposé ce contenu (lecture permise à son auteur avant que la fiche du fichier soit enregistrée)"""
+    sha = sha_valide(sha)
+    if not s or not sha:
+        return
+    with _wlock:
+        c.execute("INSERT INTO depot_auteur VALUES(?,?,?) ON CONFLICT(sha, appuser_id) DO UPDATE SET ts=excluded.ts",
+                  (sha, str(s["user"].get("ID")), time.time()))
+        c.commit()
+
+
+class ServeurBorne(ThreadingHTTPServer):
+    """Nombre de connexions simultanées borné (128 en tout, 24 par adresse hors relais local) : au-delà, la connexion est fermée
+    aussitôt (une avalanche de connexions lentes n'épuise ni les fils ni la mémoire)."""
+    daemon_threads = True
+    places_max, places_ip = 128, 24
+
+    def __init__(self, *a, **k):
+        self._places = threading.BoundedSemaphore(self.places_max)
+        self._par_ip, self._par_ip_lock = {}, threading.Lock()
+        ThreadingHTTPServer.__init__(self, *a, **k)
+
+    def process_request(self, request, client_address):
+        ip = client_address[0] if client_address else ""
+        local = ip in ("127.0.0.1", "::1")
+        with self._par_ip_lock:
+            if not local and self._par_ip.get(ip, 0) >= self.places_ip:
+                self.shutdown_request(request)
+                return
+            if not self._places.acquire(blocking=False):
+                self.shutdown_request(request)
+                return
+            if not local:
+                self._par_ip[ip] = self._par_ip.get(ip, 0) + 1
+        try:
+            ThreadingHTTPServer.process_request(self, request, client_address)
+        except Exception:
+            self._liberer(ip, local)
+            raise
+
+    def _liberer(self, ip, local):
+        with self._par_ip_lock:
+            if not local:
+                n = self._par_ip.get(ip, 1) - 1
+                if n > 0:
+                    self._par_ip[ip] = n
+                else:
+                    self._par_ip.pop(ip, None)
+        self._places.release()
+
+    def process_request_thread(self, request, client_address):
+        ip = client_address[0] if client_address else ""
+        try:
+            ThreadingHTTPServer.process_request_thread(self, request, client_address)
+        finally:
+            self._liberer(ip, ip in ("127.0.0.1", "::1"))
+
+
+class ServeurTLS(ServeurBorne):
     """HTTPS : la négociation TLS se fait dans le fil de la requête (un poste lent ne bloque pas les autres)."""
     tls = True
 
     def __init__(self, adresse, handler, ctx):
         self.ctx = ctx
-        ThreadingHTTPServer.__init__(self, adresse, handler)
+        ServeurBorne.__init__(self, adresse, handler)
 
     def finish_request(self, request, client_address):
         request.settimeout(30)
@@ -2985,8 +4567,7 @@ class ServeurTLS(ThreadingHTTPServer):
             request = self.ctx.wrap_socket(request, server_side=True)
         except (ssl.SSLError, OSError):
             return
-        request.settimeout(None)
-        ThreadingHTTPServer.finish_request(self, request, client_address)
+        ServeurBorne.finish_request(self, request, client_address)   # délai de 30 s par opération reposé par le gestionnaire (H.timeout)
 
 
 def tls_boucle():
@@ -3006,7 +4587,7 @@ def tls_boucle():
                     print("HTTPS actif : %s (port %d)" % (PUBLIC_URL or "https://…", TLS_PORT), file=sys.stderr)
                 time.sleep(6 * 3600)
                 continue
-            print("HTTPS : certificat attendu (%s)" % TLS_CERT, file=sys.stderr)
+            print("HTTPS : certificat attendu (%s) ; d'ici là, connexion seulement par le VPN (relais local)." % TLS_CERT, file=sys.stderr)
         except Exception as e:
             print("HTTPS impossible :", e, file=sys.stderr)
         time.sleep(60)
@@ -3014,25 +4595,39 @@ def tls_boucle():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--importer-deltaproject", metavar="DOSSIER_EXTRACTION")
+    ap.add_argument("--importer-deltaproject", metavar="DOSSIER_EXTRACTION", help="reprise d'une extraction (Mac seulement)")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--port", type=int, default=PORT)
-    ap.add_argument("--desactiver-authentification", action="store_true",
-                    help="CH-08 : revenir au mode sans mot de passe (« Qui utilise ce poste ? ») ; secours")
+    ap.add_argument("--importer-base", metavar="FICHIER",
+                    help="importer une base exportée par SUBGestion (.json.gz ou .json) ; base non vide : ajouter --remplacer")
+    ap.add_argument("--remplacer", action="store_true", help="avec --importer-base : remplacer la base (copie de sécurité faite avant)")
     ap.add_argument("--mot-de-passe", metavar="USERID",
-                    help="CH-08 : définir le mot de passe d'un compte (demandé deux fois) ; ses sessions sont fermées")
+                    help="définir le mot de passe d'un compte (demandé deux fois) ; ses sessions sont fermées (secours, accès au NAS requis)")
+    ap.add_argument("--administrateur", action="store_true",
+                    help="avec --mot-de-passe : donner à ce compte le profil administrateur (premier administrateur d'une base)")
     a = ap.parse_args()
+    if a.administrateur and not a.mot_de_passe:
+        ap.error("--administrateur s'emploie avec --mot-de-passe USERID")
+    if a.remplacer and not a.importer_base:
+        ap.error("--remplacer s'emploie avec --importer-base FICHIER")
     c = init_db()
-    if a.desactiver_authentification or a.mot_de_passe:
-        return ch08_cli(c, a)   # CH-08 lot 4 : commandes locales du Mac Studio (§ 4.20.4)
+    if a.importer_base or a.mot_de_passe:
+        return ch08_cli(c, a)   # commandes locales (terminal du conteneur sur le NAS, ou Mac)
     if a.importer_deltaproject:
         return import_deltaproject(c, a.importer_deltaproject, a.force)
+    if MODE_BUREAU:
+        adm = [u for i, u in _sg_lignes(c, "appuser") if ch08_actif(u) and ch08_pw(c, i, u.get("USERID"))
+               and sg_profil_de(c, dict(u, ID=u.get("ID", i))) in ("admin", "concepteur")]
+        if not adm:
+            print("⚠ Aucun administrateur ne peut se connecter. Dans le terminal du conteneur : python3 /app/serveur_deltasub.py "
+                  "--mot-de-passe <NOM_D_UTILISATEUR> --administrateur  (base vide : d'abord --importer-base <fichier>).", file=sys.stderr)
+        print("Hôtes admis : %s, adresses IP du réseau local et du VPN." % ", ".join(sorted(HOTES_NOMS)), file=sys.stderr)
     c.close()
     threading.Thread(target=backup_loop, daemon=True).start()
     if TLS_CERT and TLS_KEY:
-        threading.Thread(target=tls_boucle, daemon=True).start()   # HTTPS dès que le certificat est là ; d'ici là, HTTP normal
-    srv = ThreadingHTTPServer(("0.0.0.0", a.port), H)
-    print("DeltaSub — http://%s.local:%d/   (base : %s)" % (os.uname().nodename.split(".")[0], a.port, DB_PATH))
+        threading.Thread(target=tls_boucle, daemon=True).start()   # HTTPS dès que le certificat est là
+    srv = ServeurBorne(("0.0.0.0", a.port), H)
+    print("SUBGestion — http://%s.local:%d/   (base : %s)" % (os.uname().nodename.split(".")[0], a.port, DB_PATH))
     print(ch03_info())   # CH-03
     srv.serve_forever()
 

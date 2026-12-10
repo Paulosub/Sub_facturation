@@ -19,12 +19,12 @@
      leur nombre reste dans les chiffres de la page.
    - Projets : ceux que l'utilisateur voit (sgProjetsVisibles), sans les projets internes ; « En cours » (états 1, 2, 3) ou « Tous » (choix gardé sur le poste).
    - Position : parcelle de Faisabilité (sgfaisa ▸ PARCELLE E / N) ; sinon adresse du projet du contrat d'honoraires (padr, ploc), adresse d'affaire
-     (CONTACT1_ID), adresse écrite dans la désignation (« Immeuble | Meillerie 6 | Lausanne »), enfin la localité — cherchées par le géoportail fédéral
+     (CONTACT1_ID), adresse écrite dans la désignation (« Immeuble | Rue Exemple 6 | Lausanne »), enfin la localité — cherchées par le géoportail fédéral
      (sgFzChercherAdresse, comme Faisabilité) et gardées sur le poste (localStorage « sg3_carte_geo » : une adresse trouvée n'est plus redemandée, une
      adresse introuvable l'est après 7 jours, une erreur de réseau n'est pas gardée). Affaire d'essai 99TST (commune fictive) : position fictive à Lausanne.
    - Couleur d'une épingle = avancement (phase actuelle, sgPhaseActuelle) ; épingles proches regroupées (chiffre : un clic agrandit la carte).
    - Un clic sur un projet : résumé à droite de la carte — chiffres (heures saisies / prévues, ces 30 jours, dernière saisie, prochaine échéance du planning,
-     permis, facturé si sgMargeVisible), planning (sgplanning du projet et du chantier), heures par phase, équipe ; Page du projet, Tableau de bord,
+     permis, facturé si sgMontantsVisibles), planning (sgplanning du projet et du chantier), heures par phase, équipe ; Page du projet, Tableau de bord,
      « Ouvrir la fenêtre » (onglets Vue d'ensemble, Planning, Heures, Équipe, Facturation).
    RIEN n'est écrit dans la base. Rien dans le Cockpit (nx-home) tant que Paulo ne le demande pas : sgCarteZone(el) se pose dans n'importe quelle page.
    Les cinq fonds graphiques essayés le 21.11.2026 (Paulo, affiche de Barcelone à l'appui : « le but c'est de ne pas reproduire une carte standard, mais
@@ -210,14 +210,27 @@ function info(p){ if(INF.has(p.ID)) return INF.get(p.ID);
   const equipe=Object.entries(bySt).map(([id,h])=>({s:DS.get('staff',id),h})).filter(x=>x.h>0).sort((a,b)=>b.h-a.h);
   const I={p,htot,h30,last,phases,hprev,pa,cl,L,debut:dates[0]||null,finPrev:dates[dates.length-1]||null,proch,permis,equipe,byM,mo:moNoms(p)};
   INF.set(p.ID,I); return I; }
-function finances(p){ const D=ST.D; if(!D||typeof sgRenta!=='function'||typeof sgMargeVisible!=='function'||!sgMargeVisible()) return null;
+function finances(p){ const D=ST.D; if(!D||typeof sgRenta!=='function'||typeof sgMontantsVisibles!=='function'||!sgMontantsVisibles()) return null;
   try{ const R=sgRenta(p,D); return R&&(R.contratTTC||R.factTTC)?R:null; }catch(_){ return null; } }
 
 /* ── 4. positions des projets ── */
 const GK='sg3_carte_geo', JOUR=864e5; let GC=nxLS.get(GK,{}); if(!GC||typeof GC!=='object') GC={};
 let tGC=0; const gcSave=()=>{ clearTimeout(tGC); tGC=setTimeout(()=>nxLS.set(GK,GC),600); };
+/* envoi des adresses au service cartographique fédéral : seulement après l'accord explicite de l'utilisateur, demandé une fois sur ce poste (09.12.2026) ;
+   refus : seules les positions déjà connues (parcelles de Faisabilité, adresses déjà localisées) sont affichées pendant la séance */
+let GEO_OK=nxLS.get('sg3_carte_geo_ok',false)?true:null, GEO_Q=null;
+const geoAccord=()=>{ if(GEO_OK!==null) return Promise.resolve(GEO_OK); if(GEO_Q) return GEO_Q;
+  /* fenêtre du moteur (dialog) : la réponse est donnée par un bouton ; fermée autrement (Échap), elle vaut « Annuler » — sinon la promesse ne se résolvait
+     jamais et toutes les recherches d'adresse de la séance restaient suspendues (09.12.2026) */
+  const msg='Placer les projets sur la carte ?\n\nLes adresses des projets pas encore localisés seront envoyées au service cartographique de la Confédération (geo.admin.ch). Les positions trouvées sont gardées sur ce poste : chaque adresse n’est envoyée qu’une fois.';
+  const q=typeof dialog!=='function'?Promise.resolve(false):new Promise(res=>{ let fini=false; const fin=v=>{ if(fini) return; fini=true; clearInterval(iv); res(v); };
+    const d=dialog({title:'Confirmation',body:h('div',{style:{whiteSpace:'pre-line',maxWidth:'460px'}},msg),
+      buttons:[{t:'Annuler',fn:()=>fin(false)},{t:'Localiser',pri:true,fn:()=>fin(true)}]});
+    const bd=d&&d.bd, iv=setInterval(()=>{ if(!bd||!bd.isConnected) fin(false); },400); });
+  return GEO_Q=q.then(ok=>{ GEO_OK=!!ok; GEO_Q=null; if(ok) nxLS.set('sg3_carte_geo_ok',true); return GEO_OK; }); };
 async function chercher(q){ q=String(q||'').replace(/\s+/g,' ').trim(); if(q.length<3) return null;
   const c=GC[q]; if(c&&c.E) return c; if(c&&Date.now()-(+c.t||0)<7*JOUR) return null;   /* introuvable il y a moins de 7 jours : pas redemandé */
+  if(!(await geoAccord())) return null;
   let r=null; try{ const R=await sgFzChercherAdresse(q); if(R&&R[0]&&R[0].E&&R[0].N) r={E:+R[0].E,N:+R[0].N,lab:String(R[0].label||'').replace(/<[^>]+>/g,''),t:Date.now()}; }
   catch(_){ return null; }   /* erreur de réseau : rien n'est gardé, nouvel essai à la prochaine ouverture */
   GC[q]=r||{t:Date.now()}; gcSave(); return r; }
@@ -415,7 +428,7 @@ function heuresMois(I){ const m0=AUJ.getFullYear()*12+AUJ.getMonth(), V=[]; for(
 function equipe(I,o){ o=o||{}; const L=I.equipe.slice(0,o.max||6); if(!L.length) return '<div class="sgcarte-vide">Aucune heure saisie.</div>'; const M=L[0].h||1;
   return '<div class="sgcarte-eq">'+L.map(x=>'<span>'+E(x.s?staffName(x.s):'—')+'</span><span>'+HR(x.h)+' h</span><div class="tr"><b style="width:'+(x.h/M*100)+'%"></b></div>').join('')
     +(I.equipe.length>L.length?'<span style="color:var(--s-gris,#706F6F)">+ '+(I.equipe.length-L.length)+' autre'+(I.equipe.length-L.length>1?'s':'')+'</span><span></span>':'')+'</div>'; }
-function financesHtml(I){ const R=finances(I.p); if(!R) return '<div class="sgcarte-vide">'+(typeof sgMargeVisible==='function'&&!sgMargeVisible()?'Montants masqués pour votre profil ou finances verrouillées.':'Aucun contrat d’honoraires relié.')+'</div>';
+function financesHtml(I){ const R=finances(I.p); if(!R) return '<div class="sgcarte-vide">'+(typeof sgMontantsVisibles==='function'&&!sgMontantsVisibles()?'Montants masqués pour votre profil ou finances verrouillées.':'Aucun contrat d’honoraires relié.')+'</div>';
   const pf=R.contratTTC?Math.round(R.factTTC/R.contratTTC*100):0;
   return '<div class="sgcarte-kp">'+[['Honoraires TTC',N0(R.contratTTC)],['Facturé TTC',N0(R.factTTC)+'<small> · '+pf+' %</small>'],['Encaissé TTC',N0(R.encTTC)],['Reste à facturer TTC',N0(Math.max(0,R.contratTTC-R.factTTC))]]
     .map(([l,v])=>'<div><div class="l">'+E(l)+'</div><span class="v">'+v+'</span></div>').join('')+'</div>'; }

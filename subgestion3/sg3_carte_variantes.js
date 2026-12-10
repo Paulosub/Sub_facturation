@@ -72,7 +72,7 @@ function X(p){ if(XC.has(p.ID)) return XC.get(p.ID);
   const ms=Object.keys(I.byM).map(Number).filter(k=>I.byM[k]>0), k0=ms.length?Math.min(...ms):null, k1=ms.length?Math.max(...ms):null;
   const an=k0!=null?Math.floor(k0/12):(+String(p.PROJECTSTARTDATE||'').slice(0,4)||null);
   let av=null; try{ const A=DS.by('sgavancement','PROJECT_ID',p.ID).sort((a,b)=>String(b.DATE).localeCompare(String(a.DATE)))[0]; if(A&&A.GLOBAL_EFF!=null) av=Math.round(+A.GLOBAL_EFF); }catch(_){}
-  let R=null; try{ if(MK.D&&typeof sgMargeVisible==='function'&&sgMargeVisible()){ const r=sgRenta(p,MK.D); if(r&&(r.contratHT||r.factHT)) R=r; } }catch(_){}
+  let R=null; try{ if(MK.D&&typeof sgMontantsVisibles==='function'&&sgMontantsVisibles()){ const r=sgRenta(p,MK.D); if(r&&(r.contratHT||r.factHT)) R=r; } }catch(_){}
   const pa=I.pa, code=pa?String((pa.sp&&pa.sp.NUMBER)||(pa.ph&&pa.ph.NUMBER)||'').trim():'';
   const lib=typeof sgPhaseLib==='function'&&pa?sgPhaseLib(pa):'';
   const x={id:p.ID,p,I,v,E:v?v.E:null,N:v?v.N:null,li,km,dir,cat,genres,an,k0,k1,av,R,code,lib,cl:I.cl,ch:I.cl==='rea'&&enCours(p)};
@@ -544,7 +544,7 @@ function P2(z){
       if(k==='an'){ const y=+v; st.ans.has(y)?st.ans.delete(y):st.ans.add(y); } else if(k==='cat') st.cat=st.cat===v?null:v; else if(k==='gen') st.gen=st.gen===v?null:v; else if(k==='dst') st.dst=st.dst===+v?null:+v; else if(k==='com') st.com=st.com===v?null:v; else if(k==='ph') st.ph=st.ph===v?null:v;
       its=base.filter(filtre); st.cell=null;
       /* choix dans un relevé : la carte se cadre sur les projets retenus ; choix retiré : sur tous les projets affichés (24.11.2026, Paulo : « lorsque je
-         clique sur Lausanne par exemple, zoomer sur la zone », puis, pour la distance, « zoome sur la carte lorsque je sélectionne » — étendu aux années, au
+         clique sur [une commune] par exemple, zoomer sur la zone », puis, pour la distance, « zoome sur la carte lorsque je sélectionne » — étendu aux années, au
          type et au genre) */
       MK.sel=null; st.lot=null;
       const actif=k==='an'?st.ans.size>0:k==='cat'?!!st.cat:k==='gen'?!!st.gen:k==='dst'?st.dst!=null:k==='ph'?!!st.ph:!!st.com;

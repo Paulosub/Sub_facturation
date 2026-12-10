@@ -291,7 +291,7 @@ SGCKP.variantes[1]={
     /* tâches en retard des autres modules : celles déjà dans « mes tâches » ne sont pas répétées (il reste, pour l’administrateur, celles de l’équipe) */
     const cles={}; tRet.forEach(t=>{ const p=t.projet||{}, k=t.sujet+'|'+(p.id!=null&&p.id!==''?'p:'+p.id:''); cles[k]=(cles[k]||0)+1; });
     const BIL={fe:['facture échue','factures échues'],va:['contrat ou facture à valider','contrats et factures à valider'],vr:['refus à corriger','refus à corriger'],
-      cs:['contrat non signé','contrats non signés'],re:['projet en alerte de rentabilité','projets en alerte de rentabilité'],rg:['registre à réunir','registres à réunir'],ap:['commission à verser','commissions à verser']};
+      cs:['contrat non signé','contrats non signés'],re:sgSelonCout(['projet en alerte de rentabilité','projets en alerte de rentabilité'],['projet au-delà des heures du contrat','projets au-delà des heures du contrat']),rg:['registre à réunir','registres à réunir'],ap:['commission à verser','commissions à verser']};
     const ORD={fe:2,sv:3,vr:0,va:1,cs:2,re:3,ap:4,rg:5};
     (D.aTraiter||[]).forEach((g,gi)=>{ let items=(g.items||[]).slice();
       if(g.k==='hm'&&J.length) return;
@@ -943,7 +943,7 @@ SGCKP.variantes[3]={
     const mesIds=new Set(P.map(p=>'p:'+p.id)), actifs=P.filter(p=>(+p.h30||0)>0), h30=P.reduce((s,p)=>s+(+p.h30||0),0);
     let secAl='';
     if(reItems.length){ const tri=reItems.slice().sort((a,b)=>(+mesIds.has(String(b.ref))) - (+mesIds.has(String(a.ref)))), nMes=reItems.filter(x=>mesIds.has(String(x.ref))).length, NA=3;
-      secAl='<div class="k3-sec"><h5>'+I('coins')+'Alertes de rentabilité<span class="n o">'+reItems.length+'</span>'+(nMes?'<span class="x">dont '+nMes+' de mes projets</span>':'')+'</h5>'
+      secAl='<div class="k3-sec"><h5>'+I('coins')+sgSelonCout('Alertes de rentabilité','Heures du contrat dépassées')+'<span class="n o">'+reItems.length+'</span>'+(nMes?'<span class="x">dont '+nMes+' de mes projets</span>':'')+'</h5>'
         +tri.slice(0,NA).map(x=>'<button type="button" class="k3-b k3-row st-o"'+att(x,re)+' title="'+bulle(x.t,x.s)+'"><span class="t"><b>'+T(x.t)+'</b><span class="l2">'+T(x.s)+'</span></span></button>').join('')
         +plus(reItems.length-NA,re.go||'nx-renta')+'</div>'; }
     const derniere=p=>{ if(!p.derniere) return 'pas encore de saisie'; const r=rel(p.derniere); return 'dernière saisie '+(estDate(r)?'le ':'')+r; };
@@ -1461,7 +1461,7 @@ SGCKP.variantes[5]={
     const CFG={
       sv:{t:'Sauvegarde',ton:g=>/échec/i.test(g.t)?'r':'o',txt:g=>/échec/i.test(g.t)?'Échec':'À faire'},
       fe:{t:'Factures échues',ton:()=>'r',u:['facture échue','factures échues'],sub:'à relancer'},
-      re:{t:'Rentabilité',ton:()=>'o',u:['projet en alerte','projets en alerte'],sub:'coût, facturation ou budget à surveiller'},
+      re:{t:sgSelonCout('Rentabilité','Heures du contrat'),ton:()=>'o',u:['projet en alerte','projets en alerte'],sub:sgSelonCout('coût, facturation ou budget à surveiller','phases au-delà des heures prévues')},
       cs:{t:'Contrats non signés',ton:()=>'o',u:['contrat','contrats'],sub:'envoyés depuis plus de 30 jours'},
       ap:{t:'Commissions d’apport',u:['à verser','à verser']},
       rg:{t:'Registres en double',txt:()=>'À réunir'}
@@ -2770,7 +2770,7 @@ SGCKP.variantes[8]=(function(){
     const lignes=g=>(g.items||[]).filter(Boolean).map(x=>({t:x.t||'',s:x.s||'',go:x.ref?null:(x.go||g.go),arg:x.ref?null:x.arg,ref:x.ref||null}));
     const CFG={
       fe:{t:'Factures échues',ton:'r',u:['facture à relancer','factures à relancer']},
-      re:{t:'Alertes de rentabilité',ton:'o',u:['projet','projets'],s:'coût, facturation ou budget à surveiller'},
+      re:{t:sgSelonCout('Alertes de rentabilité','Heures du contrat dépassées'),ton:'o',u:['projet','projets'],s:sgSelonCout('coût, facturation ou budget à surveiller','phases au-delà des heures prévues')},
       cs:{t:'Contrats non signés',ton:'o',u:['contrat','contrats'],s:'envoyés depuis plus de 30 jours'},
       vp:{t:'En attente de validation',ton:'',u:['document','documents'],s:'envoyés à l’administrateur'},
       ap:{t:'Commissions d’apport',ton:'',u:['à verser','à verser']},
@@ -2872,8 +2872,8 @@ SGCKP.variantes[8]=(function(){
    l’état du projet, mes heures 30 jours, dernière saisie, puis SOUS le projet ses éléments (mes tâches avec délai, tâches en retard de l’équipe,
    alertes de rentabilité, refus, à valider, factures échues, contrats non signés, commissions) ; les projets sans rien à signaler en liste courte
    (« Autres projets en cours ») ; enfin le suivi selon le profil et la carte des projets.
-   Projet d’un élément : référence « p:<id> », sinon numéro de projet connu trouvé dans le texte (« 99TST · … », « Contrat 23COL · … »,
-   « FA26.08_22SEG.AC09 »). Les tâches en retard déjà dans « mes tâches » ne sont pas répétées. Classes préfixées « k9- ». */
+   Projet d’un élément : référence « p:<id> », sinon numéro de projet connu trouvé dans le texte (« 99TST · … », « Contrat 99TST · … »,
+   « FA26.08_99TST.AC09 »). Les tâches en retard déjà dans « mes tâches » ne sont pas répétées. Classes préfixées « k9- ». */
 SGCKP.variantes[9]={
   titre:'Par projet',
   sous:'Tout est rangé par projet : une fiche par projet qui demande quelque chose, ses tâches, alertes et refus dessous ; mon temps et le hors-projet en tête.',
@@ -3115,10 +3115,10 @@ SGCKP.variantes[9]={
 
     /* ── points « À traiter » : rattachés à leur projet, sinon hors projet ── */
     const cles={}; T.forEach(t=>{ const p=t.projet||{}, k=String(t.sujet||'(sans objet)')+'|'+(p.id!=null&&p.id!==''?'p:'+p.id:''); cles[k]=(cles[k]||0)+1; });
-    const LAB={tr:['Tâche en retard (équipe)',0],re:['Rentabilité',1],vr:['Refusé par l’administrateur',1],va:['À valider',2],fe:['Facture échue',0],cs:['Contrat non signé',1],ap:['Commission d’apport',2]};
+    const LAB={tr:['Tâche en retard (équipe)',0],re:[sgSelonCout('Rentabilité','Heures du contrat'),1],vr:['Refusé par l’administrateur',1],va:['À valider',2],fe:['Facture échue',0],cs:['Contrat non signé',1],ap:['Commission d’apport',2]};
     const SANS={sv:1,rg:1};
     const elDe=(g,x,f)=>{ const L=LAB[g.k]||[g.t||'À traiter',2]; let t=String(x.t||''), s=String(x.s||''), d='';
-      if(g.k==='re'){ t=s||'Alerte de rentabilité'; s=''; }
+      if(g.k==='re'){ t=s||sgSelonCout('Alerte de rentabilité','Heures du contrat dépassées'); s=''; }
       else if(g.k==='tr'){ const iso=dIso(s), n=iso?ecart(iso):NaN; s='';
         d=iso?'<em class="k9-r">'+E(O.dfr(iso))+'</em><small class="k9-r">'+(isNaN(n)||n>=0?'échéance':'en retard de '+duree(-n))+'</small>':''; }
       else if(g.k==='ap'){ const i=s.indexOf(' — '); s=i>=0?s.slice(i+3):sansP(s,f); }
@@ -3503,7 +3503,7 @@ SGCKP.variantes[10]={
       vr:{ord:6,u:['document','documents'],etat:'r',titre:'Corriger les documents refusés',bt:'Corriger',s:g=>g.items.length===1?'Renvoyé par l’administrateur, avec son motif : à corriger puis à renvoyer':'Renvoyés par l’administrateur, avec leur motif : à corriger puis à renvoyer'},
       fe:{ord:7,u:['facture','factures'],etat:'r',titre:'Relancer les factures échues',bt:'Relancer',s:g=>{ const v=totalCHF(g); return v?'Total à relancer : '+chf(v)+'\u00A0CHF':'Échéance de paiement dépassée'; }},
       va:{ord:8,u:['document','documents'],etat:'o',titre:'Valider les contrats et factures',bt:'Valider',s:()=>'Le PDF définitif n’est disponible qu’une fois validés'},
-      re:{ord:9,u:['projet','projets'],etat:'o',titre:'Examiner les projets en alerte de rentabilité',bt:'Examiner',s:()=>'Coût au-delà des honoraires, facturation en retard ou phases hors budget'},
+      re:{ord:9,u:['projet','projets'],etat:'o',titre:sgSelonCout('Examiner les projets en alerte de rentabilité','Examiner les projets au-delà des heures du contrat'),bt:'Examiner',s:()=>sgSelonCout('Coût au-delà des honoraires, facturation en retard ou phases hors budget','Phases au-delà des heures prévues')},
       cs:{ord:10,u:['contrat','contrats'],etat:'o',titre:'Relancer les contrats non signés',bt:'Relancer',s:()=>'Envoyés depuis plus de trente jours, toujours sans signature'},
       tr:{ord:11,u:['tâche','tâches'],etat:'o',titre:'Relancer l’équipe sur les tâches en retard',bt:'Voir',s:()=>'Tâches de l’équipe dont l’échéance est passée'},
       ap:{ord:12,u:['commission','commissions'],etat:'n',titre:'Verser les commissions d’apport',bt:'Verser',s:()=>'Exigibles au décompte final'},
@@ -3590,7 +3590,7 @@ SGCKP.variantes[10]={
       fe:g=>{ const v=totalCHF(g), n=g.items.length; return (n===1?b('Une facture')+' échue est à relancer':b(E(n+' factures'))+' échues sont à relancer')+(v?', pour '+b(E(chf(v)+'\u00A0CHF')):'')+'.'; },
       va:g=>g.items.length===1?b('Un contrat ou une facture')+' attend votre validation.':b(E(g.items.length+' contrats ou factures'))+' attendent votre validation.',
       re:g=>{ const it=g.items, pr=it.slice(0,2).map(x=>{ const num=String(x.t||'').split(' · ')[0]; return x.ref?lien(' data-ref="'+E(x.ref)+'"',b(E(num)),x.t):b(E(num)); });
-        return it.length===1?'Le projet '+pr[0]+' est en alerte de rentabilité.':b(E(it.length+' projets'))+' sont en alerte de rentabilité, dont '+liste(pr)+'.'; },
+        return it.length===1?'Le projet '+pr[0]+sgSelonCout(' est en alerte de rentabilité.',' dépasse les heures de son contrat.'):b(E(it.length+' projets'))+sgSelonCout(' sont en alerte de rentabilité, dont ',' dépassent les heures de leur contrat, dont ')+liste(pr)+'.'; },
       cs:g=>g.items.length===1?b('Un contrat')+' envoyé n’est toujours pas signé après trente jours.':b(E(g.items.length+' contrats'))+' envoyés ne sont toujours pas signés après trente jours.',
       tr:()=>trAutres.length===1?'Dans l’équipe, '+b('une tâche')+' est en retard.':'Dans l’équipe, '+b(E(trAutres.length+' tâches'))+' sont en retard.',
       ap:g=>g.items.length===1?b('Une commission d’apport')+' est à verser.':b(E(g.items.length+' commissions d’apport'))+' sont à verser.',

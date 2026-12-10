@@ -361,7 +361,7 @@ const BESOIN=['costestimate','costestimatedocument','project'];
 const ouvrir=d=>ch02dOpen(d,VIEW&&VIEW.id!=='devis'?{view:VIEW.id,arg:VIEW.arg}:null);
 const nouveau=q=>ch02dEditDoc(q,null,x=>{ if(x) ouvrir(x); });
 /* colonnes de l'export de la liste : mêmes colonnes que le tableau */
-const colsListe=G=>[...(G?[{k:'pn',t:'N° d’affaire',f:d=>E(prj(d).NUMBER||'')}]:[]),{k:'VERSION',t:'Version'},{k:'VERSIONNUMBER',t:'N° de version'},{k:'st',t:'Statut',f:d=>E(DV_STATE[d.STATECODE]||'')},{k:'NOTE',t:'Note'},{k:'tot',t:'Total TTC',f:d=>{ const v=ch02dTot(d.ID); return v==null?'':E(num2(v)); }},{k:'dt',t:'Modifié',f:d=>E(dfr(d.CHANGEDDATE))},{k:'USERID',t:'Par'}];
+const colsListe=G=>[...(G?[{k:'pn',t:'N° d’affaire',f:d=>E(prj(d).NUMBER||'')}]:[]),{k:'VERSION',t:'Version'},{k:'VERSIONNUMBER',t:'N° de version'},{k:'st',t:'Statut',f:d=>E(DV_STATE[d.STATECODE]||'')},{k:'NOTE',t:'Note'},{k:'tot',t:'Total TTC',f:d=>{ const v=ch02dTot(d.ID); return v==null?'':E(num2(v)); }},{k:'dt',t:'Modifié',f:d=>E(dfrT(d.CHANGEDDATE))},{k:'USERID',t:'Par'}];
 /* colonnes de la liste (bloc 57, catalogues « devis » / « devisg », 15.11.2026) : en-tête du devis (champs de l'ancien logiciel) et total calculé */
 const catDevis=()=>{ if(SGTAB.def.devis) return; const C=sgtabColsDoc({statut:d=>DV_STATE[d.STATECODE]||'',
     tags:d=>(+d.ISAPPLYSUBPROJECTS?'<span class="sgde-tag">subdivisions</span>':'')+(+d.ISMARKEDASDELETED?'<span class="sgde-tag">supprimé</span>':'')});
@@ -370,7 +370,7 @@ const catDevis=()=>{ if(SGTAB.def.devis) return; const C=sgtabColsDoc({statut:d=
   sgtabDef('devis',{titre:'Devis généraux',std:['version','num','statut','note','ttc','modifie','par'],cat:C});
   sgtabDef('devisg',{titre:'Devis généraux · tous les projets',std:['projet','version','num','statut','note','ttc','modifie','par'],cat:C}); };
 const DEVI={
-  rendre(I){ cssD(); catDevis(); const p=I.p, u=I.u, G=!!p.GLOBAL, tous=(G?DS.all('costestimatedocument'):DS.by('costestimatedocument','PROJECT_ID',p.ID)).filter(d=>!G||!u.mine||d.USERID===ME.id), vivant=tous.filter(d=>!+d.ISMARKEDASDELETED), base=u.supp?tous:vivant, parSt=[...new Set(base.map(d=>+d.STATECODE||0))].sort(), ec=ecrit();
+  rendre(I){ cssD(); catDevis(); const p=I.p, u=I.u, G=!!p.GLOBAL, tous=(G?sgDocsPermis(DS.all('costestimatedocument')):DS.by('costestimatedocument','PROJECT_ID',p.ID)).filter(d=>!G||!u.mine||d.USERID===ME.id), vivant=tous.filter(d=>!+d.ISMARKEDASDELETED), base=u.supp?tous:vivant, parSt=[...new Set(base.map(d=>+d.STATECODE||0))].sort(), ec=ecrit();
     if(u.statut!=null&&!parSt.includes(u.statut)) u.statut=null;   /* statut disparu de la liste : ses boutons aussi, le filtre ne reste pas actif */
     const st=u.statut??null;
     const R=base.filter(d=>(st==null||+d.STATECODE===st)&&trouve(u.q,d.VERSION,d.NOTE,d.USERID,d.VERSIONNUMBER,DV_STATE[d.STATECODE],G?prj(d).NUMBER:'',G?prj(d).TITLE:'')).sort((a,b)=>cmp(b.CHANGEDDATE,a.CHANGEDDATE)||(+b.ID-+a.ID)); I.R=R;
@@ -505,8 +505,8 @@ const honOk=()=>{ try{ return !!((sgAdmin()||sgDroit('contrats','lecture'))&&!sg
 const honPeut=p=>{ try{ return !!(p&&(sgAdmin()||sgDroit('projets_modifier','tous')||(sgDroit('projets_modifier','siens')&&sgMesProjets().has(String(p.ID))))); }catch(_){ return false; } };
 const honPh=(c,src)=>{ const o=src.phases||c.phases||{}, k=Object.keys(o).filter(x=>(parseFloat(o[x])||0)>0); return {p:k.reduce((t,x)=>t+(parseFloat(o[x])||0),0),k}; };
 /* montants pour 100 % des prestations (relecture du 07.11.2026 : extrapoler chaque contrat puis additionner doublait les honoraires d'un mandat partagé entre plusieurs contrats,
-   p. ex. 17QUE : 431–433 et 441–453) : contrats aux phases SIA toutes distinctes = un seul mandat → somme ÷ somme des % ; une phase commune à deux contrats = mandats distincts
-   (p. ex. 20MMA, trois contrats aux mêmes phases) → chaque contrat ramené à 100 % comme dans Facturation ; contrat sans phase (faisabilité, expertise) : tel quel. Arrondi au franc
+   p. ex. [affaire C] : 431–433 et 441–453) : contrats aux phases SIA toutes distinctes = un seul mandat → somme ÷ somme des % ; une phase commune à deux contrats = mandats distincts
+   (p. ex. [affaire E], trois contrats aux mêmes phases) → chaque contrat ramené à 100 % comme dans Facturation ; contrat sans phase (faisabilité, expertise) : tel quel. Arrondi au franc
    s'il y a extrapolation, sinon au centime. */
 const honExtra=L=>{ const av=L.filter(x=>x.p>0.01), sans=L.filter(x=>!(x.p>0.01)), vus=new Set(); let mt=sans.reduce((t,x)=>t+x.mt,0), mh=sans.reduce((t,x)=>t+x.mh,0), ext=false, recoup=false;
   av.forEach(x=>x.k.forEach(k=>{ if(vus.has(k)) recoup=true; vus.add(k); }));
@@ -639,7 +639,7 @@ function remType(pid){ let t=8.1; try{ const v=+ch02aVat(); if(isFinite(v)&&v>0)
 const nomAffaire=p=>String((p||{}).TITLE||(p||{}).DESCRIPTION||'').trim();
 const normTxt=v=>String(v||'').normalize('NFC').replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim().toLowerCase();
 /* trait sous le titre du projet (Paulo, 07.11.2026 : « ajouter un trait sous le titre du projet ») : automatique comme le nom — filet dans la page, ligne de tirets dans le PDF
-   (celle du modèle 24PRC) ; une ligne de tirets saisie juste après le nom est retirée du texte modifiable */
+   (celle du modèle [affaire F]) ; une ligne de tirets saisie juste après le nom est retirée du texte modifiable */
 const TRAIT='-----------------------------------------------------------', RX_TRAIT=/^[\s\-–—_]*[-–—_]{3,}[\s\-–—_]*$/;
 const sansTrait=L=>{ const f=L[0]; if(!f||String(f.nom||'').trim()) return L; const lg=String(f.texte||'').split('\n'); if(!RX_TRAIT.test(lg[0]||'')) return L;
   return lg.length>1?[{nom:'',texte:lg.slice(1).join('\n')},...L.slice(1)]:L.slice(1); };
@@ -728,7 +728,7 @@ function parPage(X,par,force){ if(!par) return; const act=document.activeElement
     +sec(P.disp,'',ligne('Pourcentage','<label class="sgde-pr"><input type="radio" name="sgde-pct" data-k="pourcentageSur" value="groupe"'+(v.pourcentageSur!=='total'?' checked':'')+dis+'> '+E(P.procGrp)+'</label>'
         +'<label class="sgde-pr"><input type="radio" name="sgde-pct" data-k="pourcentageSur" value="total"'+(v.pourcentageSur==='total'?' checked':'')+dis+'> '+E(P.procTot)+'</label>','Colonne « % » du devis et des documents.')
       +ligne(P.round,'<label class="sgde-pr"><input type="checkbox" data-k="arrondi5ct"'+(v.arrondi5ct?' checked':'')+dis+'> Arrondir les montants des lignes</label>'));   /* phrase d'aide retirée (Paulo, 07.11.2026 : « supprimer ») */
-  /* « Information » (Paulo, 07.11.2026 : « voici ce que je souhaiterais écrire dans Information », page Information du devis général 24PRC) : remarques préliminaires du devis
+  /* « Information » (Paulo, 07.11.2026 : « voici ce que je souhaiterais écrire dans Information », page Information du devis général [affaire F]) : remarques préliminaires du devis
      (E.remarques {nom, texte}, mêmes données que Fonctions ▸ Remarques préliminaires), une ligne par remarque — libellé à gauche, texte à droite, graphisme de la page —,
      puis les ouvrages ajoutés d'office par le PDF (lecture seule). Remplace le texte libre 1 (« Commentaire », valeurs des textes libres gardées dans le devis). */
   const RA=remAuto(X.E,X.p), G0=remGroupes(RA.rest), A0=RA.auto?(G0.length&&!G0[0][0].trim()?G0.shift()[1]:''):null, RM=G0, OV=(()=>{ try{ return dgOuvInfo(X); }catch(_){ return []; } })();
@@ -858,7 +858,7 @@ function habiller(m,X){ cssD();
       const sub=(eH==='manuel'||eH==='retire')&&peut?(eH==='manuel'?lien('La position 291 ne correspond pas au contrat signé ('+num2(K.tot)+' CHF TTC)'):lien('Position 291 retirée du devis : la reprendre au montant du contrat signé ('+num2(K.tot)+' CHF TTC)'))
         :(avec?(K.signe?'contrat signé':'contrat non signé')+pc:ok&&!K?(X._honCh==='echec'?'contrats non disponibles':'lecture des contrats…'):'chapitres d’honoraires du devis')+etat;   /* « CHF » retiré des chiffres (Paulo, 07.11.2026) */
       return kpi('Honoraires HT',num2(avec?K.m100ht:hh),sub,'','Montant HT pour 100 % des prestations : contrats d’honoraires de l’affaire (signés ou non), extrapolés si le contrat ne couvre qu’une partie des phases ; sans contrat : chapitres d’honoraires du devis (09, 19, 29, 39, 49, 99). La position 291 suit d’office le contrat signé, sauf devis validé ou annulé et montant modifié ou retiré à la main.'+(eH==='valide'?' Ce devis est validé : la position 291 ne suit plus le contrat.':eH==='annule'?' Ce devis est annulé : la position 291 ne suit plus le contrat.':'')); };
-    hd.innerHTML=tete(p.NUMBER||'','Devis général'+(et?' · '+et:''),d.VERSION||'(sans titre)',[p.TITLE,mo?'Maître de l’ouvrage : '+mo:'',d.VERSIONNUMBER!=null?'version '+d.VERSIONNUMBER:'',d.CHANGEDDATE?'modifié le '+dfr(d.CHANGEDDATE)+(d.USERID?' par '+d.USERID:''):''].filter(Boolean).join(' · '),'<button class="nx-btn" data-a="liste" title="Retour à la page des devis du projet">‹ Devis du projet</button>');
+    hd.innerHTML=tete(p.NUMBER||'','Devis général'+(et?' · '+et:''),d.VERSION||'(sans titre)',[p.TITLE,mo?'Maître de l’ouvrage : '+mo:'',d.VERSIONNUMBER!=null?'version '+d.VERSIONNUMBER:'',d.CHANGEDDATE?'modifié le '+dfrT(d.CHANGEDDATE)+(d.USERID?' par '+d.USERID:''):''].filter(Boolean).join(' · '),'<button class="nx-btn" data-a="liste" title="Retour à la page des devis du projet">‹ Devis du projet</button>');
     /* degré de précision du devis (Paulo, 07.11.2026 : « ajoute le degré de précision du devis devant le total TTC ») = « Marge d'approximation du DG » des Paramètres
        (E.reglages.marge) ; textes modèles « [...] » de l'ancien logiciel ignorés ; vide → « — » et lien « définir » (Paramètres) pour qui peut écrire */
     const mg=(()=>{ const m=String(((X.E||{}).reglages||{}).marge||'').trim(); return !m||/^\[.*\]/.test(m)?'':m.replace(/^±\s*/,'±').replace(/\s*%$/,' %'); })();
@@ -1265,7 +1265,7 @@ function habCalc(dlg,X){ const bd=dlg.querySelector('.bd'), body=bd&&bd.firstEle
   new MutationObserver(poser).observe(host,{childList:true}); poser(); }
 let SANS_CALC=false;   /* vrai pendant un ajout depuis la liste CFC : le moteur ouvrirait sa fenêtre de calcul (dvAdd → dvCalc) */
 const ca0=ch02aCalc; ch02aCalc=function(X){ if(SANS_CALC) return; const n0=document.querySelectorAll('.dlg').length, r=ca0.apply(this,arguments), L=document.querySelectorAll('.dlg'); if(L.length>n0&&X.sgde) try{ habCalc(L[L.length-1],X); }catch(e){ console.error(e); } return r; };
-/* ═══ DEVIS GÉNÉRAL EN PDF (bloc 46, 07.11.2026 ; Paulo : « voici à quoi devrait ressembler le DG pdf », 23JOG-DG_TRAVAIL_20260417.pdf de l'ancien logiciel) ═══
+/* ═══ DEVIS GÉNÉRAL EN PDF (bloc 46, 07.11.2026 ; Paulo : « voici à quoi devrait ressembler le DG pdf », [affaire D]-DG_TRAVAIL_20260417.pdf de l'ancien logiciel) ═══
    Imprimer ▸ Devis général (PDF) : le livret du moteur (ch02bBook : mêmes règles que l'ancien logiciel) avec la présentation de la référence — page de garde, Information
    (remarques préliminaires, s'il y en a), récapitulatif à 2 chiffres, document principal (colonnes à 4, 3, 2, 1 chiffres TTC et [%], commentaire en colonne, lignes de
    calcul « Quantité … Prix … », descriptif, une rangée sur deux grisée), total — mis en pages pour le papier des contrats en paysage (gabarits de pages fournis ici : tableau
@@ -1278,12 +1278,12 @@ const DG_PRESET={sgChiffres:true,includeKvCover:true,includeKvOneDigit:true,incl
   titleFontSize:10,posFontSize:9,detailFontSize:8,rowHeigth:15,titlePosBold:true,detailItalic:false,specialRound:false,coverKvEmptyPages:0,kvOneDigitEmptyPages:0,kvTwoDigitEmptyPages:0,infoKvEmptyPages:0,
   titleFontName:'',standardFontName:'',detailFontName:'',kagNumberColTitle:'CFC',kagTextColTitle:'Texte',commentColTitle:'Commentaire',value4ColTitle:'à 4 chiffres TTC',value3ColTitle:'à 3 chiffres TTC',
   value2ColTitle:'à 2 chiffres TTC',value1ColTitle:'à 1 chiffre TTC',devColTitle:'[%]',infoNameColTitle:'',infoDescColTitle:''};
-const DG_W=728, DG_RH=15, DG_HT=388, DG_HI=388, DG_X0T=85.04, DG_CFC=40.68, DG_WL=674.25, DG_WP=427.64, DG_WIL=730.94, DG_WIP=484.33, DG_HP=630;   /* « déplacer les numéros de CFC » (08.11.2026) : numéros CFC dans la marge à x 85.04 (comme les numéros de chapitre des contrats), texte à x 125.72 (2e colonne du pied) — colonne CFC de 40.68 pt */   /* (08.11.2026, Paulo) tableaux de x 125.72 (2e colonne du pied) jusqu'à 2 pt après la barre verticale du numéro de page (largeur − 84.6 : paysage 757.29, portrait 510.68), de sorte que la dernière colonne, alignée à droite avec 2 pt de retrait, finisse sur cette barre ; Information dès 28.35 jusqu'au même bord ; portrait : rangées de 122 à 752 pt */   /* Information : rangées dès 121 pt, sous un filet (modèle 24PRC) */   /* largeur du tableau (zone du papier en paysage : 28.35 → 756.85), hauteur des rangées ; hauteurs utiles (dès 122 et 108 pt du haut jusqu'au pied) */
+const DG_W=728, DG_RH=15, DG_HT=388, DG_HI=388, DG_X0T=85.04, DG_CFC=40.68, DG_WL=674.25, DG_WP=427.64, DG_WIL=730.94, DG_WIP=484.33, DG_HP=630;   /* « déplacer les numéros de CFC » (08.11.2026) : numéros CFC dans la marge à x 85.04 (comme les numéros de chapitre des contrats), texte à x 125.72 (2e colonne du pied) — colonne CFC de 40.68 pt */   /* (08.11.2026, Paulo) tableaux de x 125.72 (2e colonne du pied) jusqu'à 2 pt après la barre verticale du numéro de page (largeur − 84.6 : paysage 757.29, portrait 510.68), de sorte que la dernière colonne, alignée à droite avec 2 pt de retrait, finisse sur cette barre ; Information dès 28.35 jusqu'au même bord ; portrait : rangées de 122 à 752 pt */   /* Information : rangées dès 121 pt, sous un filet (modèle [affaire F]) */   /* largeur du tableau (zone du papier en paysage : 28.35 → 756.85), hauteur des rangées ; hauteurs utiles (dès 122 et 108 pt du haut jusqu'au pied) */
 let DG_COURS=null;
 /* montants partiels signalés d'après l'effet réel du filtre sur les parties du devis (ouvrage décoché, absent de la liste — filtre rapide d'un seul ouvrage —, facteur ≠ 1) (relecture du 08.11.2026) */
 const dgFiltreTexte=(E,F)=>{ const partiel=Array.isArray(F)&&F.length>0&&((E||{}).positions||[]).some(pt=>(pt.parts||[]).some(pa=>pa&&pa.ouv!=null&&pa.ouv!==''&&ch02cScale(F,ch02cTr(pa.ouv),ch02cTr(pa.lg))!==1)); return partiel?'Filtre : '+(ch02bFilterText(F)||'aucun ouvrage'):''; };
 function dgPdf(X){ if(DG_COURS){ toast('Le PDF est en cours de création…'); return DG_COURS; } DG_COURS=dgCreer(X).finally(()=>{ DG_COURS=null; }); return DG_COURS; }
-/* ventilation par ouvrage des positions totalisatrices (modèle 24PRC de l'ancien logiciel : 10, 101… montrent AP1, AP2… COM ; les positions à 1 chiffre, non) : le moteur ne la
+/* ventilation par ouvrage des positions totalisatrices (modèle [affaire F] de l'ancien logiciel : 10, 101… montrent AP1, AP2… COM ; les positions à 1 chiffre, non) : le moteur ne la
    calcule que pour les positions saisies (« la reprise ne garde pas leurs caches ») ; pendant la création du PDF, somme des ouvrages des sous-positions, dans l'ordre des
    ouvrages du devis, pourcentages comme la position */
 let DG_AGREGE=null;   /* pendant la création : { tot (pourcentages sur le total général), compact (« Assembler les descriptifs des ouvrages ») } */
@@ -1438,10 +1438,10 @@ function dgSpOuvrir(e,pe,car,cp,jh,existe,niv,M,geo){ dgSpFermer(); dgSpCss(); c
   DG_SP={m,marques,dehors,clav,vue,focus:document.activeElement};
   setTimeout(()=>{ if(DG_SP&&DG_SP.m===m){ document.addEventListener('mousedown',dehors,true); document.addEventListener('keydown',clav,true); window.addEventListener('resize',dgSpFermer); if(vue) vue.addEventListener('scroll',dgSpFermer,{passive:true}); } },0);
   its[0].focus({preventScroll:true}); }
-/* textes des positions : « - » final du 1er libellé = césure (ch01bDbl, createDoubleText de l'ancien logiciel : « con- duites » → « conduites », comme le modèle 24PRC) */
+/* textes des positions : « - » final du 1er libellé = césure (ch01bDbl : « con- duites » → « conduites », comme le modèle du bureau) */
 const dgTexte=p=>{ const a=String(p.texte||'').trim(), b=p.texte2==null?'':String(p.texte2); return a?(b?ch01bDbl(a,b):a):b.trim(); };
 /* « Quantités et prix » sans « Afficher les montants » (Paulo, 08.11.2026 : « je veux voir les quantités et les prix et commentaires du calcul sans avoir besoin de
-   sélectionner d'autre option ») : le moteur (KvBook.writeDetailLine) n'imprime la ligne « Quantité … Prix … » qu'avec les montants ; pour le devis général, elle
+   sélectionner d'autre option ») : le moteur n'imprime la ligne « Quantité … Prix … » qu'avec les montants ; pour le devis général, elle
    est construite comme avec les montants, puis le montant est retiré */
 /* hiérarchie « Filet de calcul » (variante E, choisie par Paulo le 08.11.2026 sur maquette, subgestion3/_backup_20261108_maquette_hierarchie/) : chaque rangée d'une ligne de calcul
    est repérée (cal : retrait derrière un filet vertical bleu nuit, montants en italique) ; la rangée « Quantité … Prix … » aussi (q : italique gris) ; le libellé reste en gris droit */
@@ -1468,7 +1468,7 @@ const DG_CALR=7;   /* retrait du calcul (pt) derrière le filet */
 { const w0=ch02bWrap; ch02bWrap=function(text){ if(!DG_ACTIF) return w0.apply(this,arguments);
     const P=String(text==null?'':text).replace(/\r\n?/g,'\n').split('\n'), fin=P.pop(), out=P.map(x=>x.trim()); if(fin.length>0) out.push(fin.trim()); return out; }; }
 /* « déplacer le descriptif sous le CFC » (Paulo, 08.11.2026) : dans le devis général, le descriptif d'une position suit directement sa rangée, avant son commentaire et ses
-   lignes de calcul (le moteur, KvBook.createDocumentPage, l'écrit après) ; descriptif d'un ouvrage (plusieurs ouvrages, sans « Assembler les descriptifs ») : sous la rangée de
+   lignes de calcul (le moteur l'écrit après) ; descriptif d'un ouvrage (plusieurs ouvrages, sans « Assembler les descriptifs ») : sous la rangée de
    l'ouvrage, avant ses lignes de calcul ; « Assembler les descriptifs » : sous la position. Seul l'ordre change (mêmes rangées, mêmes textes). */
 function dgDescEnTete(rows,o){ const out=[], R=rows||[], compact=!!(o.displaySubprojects&&o.compactDescription), plein=r=>((r&&r.c)||[]).some(v=>String(v==null?'':v).trim()); let aPos=-1, aSub=-1;
   for(let i=0;i<R.length;i++){ const r=R[i], s=r&&r.s, c0=String(((r&&r.c)||[])[0]==null?'':r.c[0]).trim();
@@ -1494,7 +1494,7 @@ async function dgOctets(X){ { await DS.need(['subproject','contact','projectmemb
     const tab=h=>({orientation:'paysage',elements:[{t:'tableau',champ:'constructionEstimateTable',l:DG_W,h}]});
     /* ouvrages : affichés dès que le devis en a (sinon les lignes de leurs parties manqueraient), jamais sinon (colonne OUV vide) ; devis vide : pas de document principal (un seul total) */
     const pres={nom:fav.nom||'',options:dgOptions(X),sautsDePage:sel.sauts};
-    const tabI=h=>({orientation:'paysage',elements:[{t:'tableau',champ:'constructionEstimateTable',l:298,h}]});   /* Information : textes coupés comme le modèle 24PRC (298 − 15 % = 254 pt, moins les 25 pt de ch02bWrap = 229 pt) ; dessin sur toute la largeur */
+    const tabI=h=>({orientation:'paysage',elements:[{t:'tableau',champ:'constructionEstimateTable',l:298,h}]});   /* Information : textes coupés comme le modèle [affaire F] (298 − 15 % = 254 pt, moins les 25 pt de ch02bWrap = 229 pt) ; dessin sur toute la largeur */
     const portrait=dgPortrait(E), HT=portrait?DG_HP:DG_HT, HI=portrait?DG_HP:DG_HI, WI=portrait?DG_WIP:DG_WIL;   /* format choisi dans les Réglages (portrait par défaut depuis le 09.11.2026) */
     const env={pages:{cover:{orientation:'paysage',elements:[]},page1:tab(HT),pageN:tab(HT),pageToc1:tabI(HI),pageTocN:tabI(HI)},sps:DS.by('subproject','PROJECT_ID',p.ID).slice().sort((a,b)=>cmp(a.SORTORDER,b.SORTORDER)),measure:meas};
     const agr=()=>pres.options.displaySubprojects?{tot:(E.reglages||{}).pourcentageSur==='total',compact:!!(pres.options.displayDescription&&pres.options.compactDescription)}:null;
@@ -1642,7 +1642,7 @@ async function dgOctets(X){ { await DS.need(['subproject','contact','projectmemb
         if(!vides.length||!C0[1]) return; const gain=vides.reduce((t,i)=>t+(+C0[i].w||0),0), ok=i=>!vides.includes(i);
         const cols2=C0.map(c=>Object.assign({},c)).filter((c,i)=>ok(i)); cols2[1].w=(+cols2[1].w||0)+gain;
         S.forEach(pg=>{ pg.rows=pg.rows.map(r=>Object.assign({},r,{c:Array.from(r.c||[]).filter((x,i)=>ok(i))})); pg.cols=cols2; }); }); }
-    /* Information (modèle 24PRC) : rangées refaites depuis les remarques et les ouvrages, coupées comme le moteur (ch02bIntro) — rangée vide avant chaque remarque nommée et avant la
+    /* Information (modèle [affaire F]) : rangées refaites depuis les remarques et les ouvrages, coupées comme le moteur (ch02bIntro) — rangée vide avant chaque remarque nommée et avant la
        liste des ouvrages (pas entre deux ouvrages ; une entrée sans nom continue la précédente, comme dans les données de l'ancien logiciel), lignes vides d'une remarque écrite en
        paragraphes gardées —, puis réparties sur les pages d'Information (23 rangées par page : règle du moteur rows > lpp − 3, comme le modèle ; pas de rangée vide en tête de page) */
     { const iI=pages.map((pg,i)=>pg.type===3||pg.type===4?i:-1).filter(i=>i>=0);
@@ -1705,8 +1705,8 @@ async function dgOctets(X){ { await DS.need(['subproject','contact','projectmemb
     return {oct,nom:titre.replace(/[\\/:*?"<>|]+/g,'-')+'.pdf'}; } }
 async function dgCreer(X){ try{ toast('Création du PDF…'); const r=await dgOctets(X); sgVisionneuse(new Blob([r.oct],{type:'application/pdf'}),r.nom); }
   catch(e){ console.error(e); toast('Le PDF du devis général n’a pas pu être créé : '+(e&&e.message||e),true); } }
-/* ── Documents ▸ Devis général = ce modèle (Paulo, 07.11.2026 : « modifier cette page par ce modèle », 24PRC-DG_TRAVAIL_20260216.pdf de l'ancien logiciel, même mise en pages que
-   le 23JOG) : « Ouvrir », la fenêtre (Imprimer, PDF, Partager, Réglages) et « Créer le PDF » montrent et enregistrent ce PDF au lieu du document portrait du modèle .dpdoc.
+/* ── Documents ▸ Devis général = ce modèle (Paulo, 07.11.2026 : « modifier cette page par ce modèle », [affaire F]-DG_TRAVAIL_20260216.pdf de l'ancien logiciel, même mise en pages que
+   le [affaire D]) : « Ouvrir », la fenêtre (Imprimer, PDF, Partager, Réglages) et « Créer le PDF » montrent et enregistrent ce PDF au lieu du document portrait du modèle .dpdoc.
    Le moteur garde ses chemins : ch02cRender rend, pour la ligne 0, une page repérée dont le PDF est déjà fait (SGIMP.memo, pdf = promesse de dgOctets), que la visionneuse et
    l'enregistrement (ch03aApi, bloc 31) servent tels quels. Honoraires et Devis descriptif : inchangés. ── */
 /* « Réglages » du devis général : les cases du menu de la ligne (mêmes libellés que le moteur) sur les options du livret de l'ancien logiciel (ch02b, libellés identiques dans sa
@@ -1874,7 +1874,7 @@ function hoRendu(X,rec){ const S=window.SGIMP, id=(++S.n).toString(36)+'h'+Date.
   return {title:(rec&&rec.doc&&rec.doc.nom)||'Honoraires',css:'/*sgimp:'+id+'*/',html:''}; }
 { const r1=ch02cRender; ch02cRender=function(X,i,rec){ if(+i===1&&X&&X.sgde&&rec&&rec.doc&&rec.doc.report&&window.SGIMP&&typeof SGDS!=='undefined') return hoRendu(X,rec); return r1.apply(this,arguments); }; }
 /* ═══ DEVIS DESCRIPTIF AU DESSIN DU DESCRIPTIF DU BUREAU (08.11.2026, Paulo : « voici à quoi doit ressembler le descriptif, reproduis celui-ci ici », modèle
-   17QUE_DESCRIPTIF_230619 ; « ajoute une option qui permet d'afficher les montants en lien avec le descriptif ») ═══
+   [affaire C]_DESCRIPTIF_230619 ; « ajoute une option qui permet d'afficher les montants en lien avec le descriptif ») ═══
    Ligne 2 de Documents : mêmes données et réglages que le modèle du moteur (ch02cJob → descTable : positions, descriptifs, ouvrages, options du document), dessinées par
    sgDsPdf (o.descDG, contenuDescDG de sg3_docsub.js) : page de garde variante 3 « Grand titre éditorial » (choisie par Paulo le 08.11.2026 : état —
    « PROVISOIRE » en rouge tant que le devis n'est pas validé, « ANNULÉ » s'il est annulé —, numéro et titre en grand bleu nuit, désignation, rubriques ouvrage, maître
@@ -1898,11 +1898,11 @@ function deGardeRub(p,X){ const un=Lx=>Lx.map(x=>String(x==null?'':x).trim()).fi
   const bur=typeof sgBureauAdresse==='function'?sgBureauAdresse():{nom:'Substances Architectes Sàrl',lignes:[]}, burNA={nom:bur.nom,adr:un(bur.lignes||[])};
   const m2=typeof svMember==='function'?svMember(p,2):null, c2=m2&&DS.get('contact',m2.CONTACT_ID), dtNA=c2&&!/^substances architectes/i.test(contactName(c2)||'')?deNomAdr(c2):burNA;
   const desc=String(p.DESCRIPTION||p.TITLE||'').trim(), Aa=(A&&A.affaire)||{lignes:[]}, c1o=Aa.src==='choisie'&&Aa.id!=null?DS.get('contact',Aa.id):null;
-  /* rue, bâtiment ou lieu-dit parfois saisis dans NAME1..3 (23COL : « Colombaire 49 ») : les lignes du nom ne sont retirées que si l'adresse a une rue ou une case postale */
+  /* rue, bâtiment ou lieu-dit parfois saisis dans NAME1..3 (p. ex. « Rue Exemple 49 ») : les lignes du nom ne sont retirées que si l'adresse a une rue ou une case postale */
   const ouvAdr0=c1o&&(String(c1o.STREET||'').trim()||String(c1o.POBOX||'').trim())?deNomAdr(c1o).adr:un((Aa.lignes||[]).filter(x=>!(typeof SG_SALUT!=='undefined'&&SG_SALUT.test(String(x).trim()))));
-  /* adresse déjà écrite dans la désignation (17QUE, ROC2-DE) : pas répétée dessous */
+  /* adresse déjà écrite dans la désignation (cas relevés sur deux affaires) : pas répétée dessous */
   const nrmA=s=>' '+String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim()+' ', dnA=nrmA(desc), dansA=x=>nrmA(x).trim()!==''&&dnA.includes(nrmA(x));
-  /* seules les parties déjà écrites sont retirées ; une localité compte comme écrite quand son nom, sans le NPA, figure dans la désignation (22GUS : « Chemin des Aveneyres 14 » → « 1806 St-Légier » reste) */
+  /* seules les parties déjà écrites sont retirées ; une localité compte comme écrite quand son nom, sans le NPA, figure dans la désignation (p. ex. « Chemin des Exemples 14 » → « 1000 Exempleville » reste) */
   const ouvP=String(ouvAdr0||'').split(', ').filter(Boolean), lieuDe=x=>String(x).replace(/^(?:[A-Z]{1,3}-)?\d{4,5}\s+/,''), ecritA=x=>dansA(x)||dansA(lieuDe(x));
   const ouvAdr=ouvP.length&&(ouvP.every(dansA)||dansA(ouvP[0]))?ouvP.filter(x=>!ecritA(x)).join(', '):ouvAdr0;
   const cmF=deMoFiltre(p,X), Am=(A&&A.mo)||{lignes:[]}, moNA=cmF?deNomAdr(cmF):Am.src==='contrat'?{nom:Am.nom||'',adr:un((Am.lignes||[]).slice(1))}

@@ -220,6 +220,9 @@ function sgVisionneuse(b,nom,o){ o=o||{}; sglpCss(); const t=String(b.type||'').
     e.stopPropagation(); e.preventDefault(); fermer(); };
   box.addEventListener('click',e=>{ const x=e.target.closest&&e.target.closest('[data-a]'); if(!x||!box.querySelector('.sglv-tete').contains(x)) return; const a=x.dataset.a;
     if(a==='fermer') fermer(); else if(a==='tel') telecharger(); else if(a==='imp') imprimer(); });
-  ov.append(box); document.body.append(ov); document.addEventListener('keydown',esc,true);
+  ov._sgFermer=fermer; ov.append(box); document.body.append(ov); document.addEventListener('keydown',esc,true);
   setTimeout(()=>{ try{ (L?L.vue:box).focus({preventScroll:true}); }catch(_){} },0);
   return {fermer,imprimer,telecharger,lecteur:L}; }
+/* changement d'écran (⌥← / ⌥→, menu, lien) : la visionneuse ouverte est fermée — elle ne reste plus par-dessus un écran sans rapport (09.12.2026) ;
+   un rafraîchissement du même écran (données changées) la laisse ouverte */
+if(typeof go==='function'){ const g0=go; go=function(v){ try{ if(!VIEW||String(v)!==String(VIEW.id)) document.querySelectorAll('.sg-visu').forEach(x=>{ if(x._sgFermer) x._sgFermer(); }); }catch(_){} return g0.apply(this,arguments); }; }

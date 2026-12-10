@@ -36,7 +36,7 @@ const ouvrir=d=>{ CCV.g.sel=String(d.PROJECT_ID); ccOpen(d.ID); };
 const supprimer=async d=>{ if(d&&await confirmDlg('Supprimer le contrôle des coûts « '+(d.VERSION||'(sans titre)')+' » ?','Supprimer')) DS.save('costcontroldocument',{...d,ISMARKEDASDELETED:1}); };
 /* colonnes de la copie et de l'export : celles du tableau */
 const colsListe=G=>[...(G?[{k:'pn',t:'N° d’affaire',f:d=>E(prj(d).NUMBER||'')}]:[]),{k:'VERSION',t:'Variante'},{k:'VERSIONNUMBER',t:'N°'},{k:'st',t:'Statut',f:d=>E(ETATS[d.STATECODE]||'')},{k:'NOTE',t:'Remarque'},
-  {k:'cp',t:'Coût probable TTC',f:d=>{ const g=totaux(d); return g?E(num(z(g.coutProbable))):''; }},{k:'ec',t:'État du coût TTC',f:d=>{ const g=totaux(d); return g?E(num(z(g.etatCout))):''; }},{k:'dt',t:'Modifié',f:d=>E(dfr(d.CHANGEDDATE))},{k:'USERID',t:'Par'}];
+  {k:'cp',t:'Coût probable TTC',f:d=>{ const g=totaux(d); return g?E(num(z(g.coutProbable))):''; }},{k:'ec',t:'État du coût TTC',f:d=>{ const g=totaux(d); return g?E(num(z(g.etatCout))):''; }},{k:'dt',t:'Modifié',f:d=>E(dfrT(d.CHANGEDDATE))},{k:'USERID',t:'Par'}];
 /* colonnes de la liste (bloc 57, catalogues « coco » / « cocog », 15.11.2026) : en-tête du contrôle des coûts (champs de l'ancien logiciel) et totaux calculés */
 const catCoco=()=>{ if(SGTAB.def.coco) return; const C=sgtabColsDoc({version:'Variante',note:'Remarque',statut:d=>ETATS[d.STATECODE]||''});
   Object.assign(C,{cp:{t:'Coût probable TTC',cat:'Montants',r:1,nw:1,v:d=>{ const g=totaux(d); return g?mt(g.coutProbable):'—'; }},
@@ -45,8 +45,8 @@ const catCoco=()=>{ if(SGTAB.def.coco) return; const C=sgtabColsDoc({version:'Va
   sgtabDef('cocog',{titre:'Contrôles des coûts · tous les projets',std:['projet','version','num','statut','note','cp','ec','modifie','par'],cat:C}); };
 const COCO={
   rendre(I){ cssC(); catCoco(); const p=I.p, u=I.u, G=!!p.GLOBAL, ec=ecrit();
-    const tous=(G?DS.all('costcontroldocument'):DS.by('costcontroldocument','PROJECT_ID',p.ID)).filter(d=>!+d.ISMARKEDASDELETED&&(!G||!u.mine||d.USERID===ME.id));
-    const vivant=G?DS.all('costcontroldocument').filter(d=>!+d.ISMARKEDASDELETED):tous, parSt=[...new Set(tous.map(d=>+d.STATECODE||0))].sort();
+    const tous=(G?sgDocsPermis(DS.all('costcontroldocument')):DS.by('costcontroldocument','PROJECT_ID',p.ID)).filter(d=>!+d.ISMARKEDASDELETED&&(!G||!u.mine||d.USERID===ME.id));
+    const vivant=G?sgDocsPermis(DS.all('costcontroldocument')).filter(d=>!+d.ISMARKEDASDELETED):tous, parSt=[...new Set(tous.map(d=>+d.STATECODE||0))].sort();
     if(u.statut!=null&&!parSt.includes(u.statut)) u.statut=null;   /* statut disparu : son filtre ne reste pas actif */
     const st=u.statut??null, recent=(a,b)=>cmp(b.CHANGEDDATE,a.CHANGEDDATE)||(+b.VERSIONNUMBER||0)-(+a.VERSIONNUMBER||0)||(+b.ID-+a.ID);
     const R=tous.filter(d=>(st==null||+d.STATECODE===st)&&trouve(u.q,d.VERSION,d.NOTE,d.USERID,d.VERSIONNUMBER,ETATS[d.STATECODE],G?prj(d).NUMBER:'',G?prj(d).TITLE:'')).sort(recent); I.R=R;
@@ -300,7 +300,7 @@ async function ouvrirListe(sec){ const L=LISTE_DOC[sec]||(sec==='CONTRÔLE DU CO
   try{ const r=ch01aRec(E,o.dossier); return r&&r.doc?await ch01aOpen(o):await ch01aNew(o); }catch(e){ console.error(e); toast('Document impossible à préparer : '+e.message,true); } }
 /* ═══ Colonnes des listes des écritures (11.11.2026, Paulo : « adapter la liste des éléments selon les éléments visibles dans le tableau paiement, ou adjudication, etc. ;
    dans affichage adapter également les colonnes possibles selon l'ancien logiciel, pour chaque type de tableau ») : Mutations, Adjudications, Paiements ont chacune leur
-   catalogue (colonnes de l'ancien logiciel pour ce type de liste, spec 4.2, 6.1, 7.3) ; « Présentation » de ces listes = Standard (colonnes d'origine) · Personnalisée ·
+   catalogue (colonnes d'origine pour ce type de liste) ; « Présentation » de ces listes = Standard (colonnes d'origine) · Personnalisée ·
    Affichage … (colonnes) (même fenêtre que le contrôle du coût, `ccAffichage` option `liste`, sans couleurs) ; choix enregistré dans le contrôle des coûts
    (C.listeColonnes = {mutations, adjudications, paiements} : clés des colonnes, dans l'ordre). Les colonnes d'origine du moteur gardent leur définition (tri, valeurs) ;
    `grid` enveloppé : seul le tableau de la liste (signature des colonnes d'origine) est modifié. */
@@ -484,7 +484,7 @@ function piedListe(sec,el,o){ const C=CCV.cur&&CCV.cur.C, t=el&&el.querySelector
      (registre daté et archive définitive, comme les autres PDF) ; colonnes Bon de paiement PDF (date du dernier), Validé le, Commentaire. */
 const ctxE=sec=>{ const K=CCV.cur||{}; return {C:K.C,p:K.p,doc:K.doc,id:K.id,sec:sec||CCV.sec,touch:K.touch||(()=>{})}; };
 const peutDepot=()=>{ const E=ctxE(); return !!E.C&&!(typeof ch03dLecture==='function'&&ch03dLecture(E))&&(typeof sgDroit!=='function'||sgDroit('documents','depot')); };
-const jourF=v=>v?dfr(String(v).slice(0,10)):'';
+const jourF=v=>v?dfrT(String(v).slice(0,10)):'';
 const propreNom=t=>String(t||'').replace(/["*\/:;<>?|\\]+/g,'-').replace(/\s+/g,' ').trim().slice(0,90);
 const pdfsDu=dos=>{ if(!dos||typeof ch03aDos!=='function') return []; try{ return DS.by(CH03A_T,'DOSSIER',ch03aDos(dos)).filter(r=>/\.pdf$/i.test(r.NOM||'')&&!['supprime','archive'].includes(r.ETAT_PDF||'')); }catch(_){ return []; } };
 const pdfRecent=L=>{ const V=L.filter(r=>r.ETAT_PDF==='valide').sort((a,b)=>String(b.VALIDE_LE||'').localeCompare(String(a.VALIDE_LE||''))); return V[0]||L.slice().sort((a,b)=>String(b.MODIFIED||'').localeCompare(String(a.MODIFIED||'')))[0]||null; };
@@ -503,6 +503,10 @@ const ftSous=r=>{ const m=/\/coco(?:\/(.*))?$/.exec(String(r.DOSSIER||'')); retu
 const ftGarde=r=>{ const s=ftSous(r); if(s==null) return false; const a=s.split('/')[0]; return (a==='documents'||a==='entrepreneurInvoices')&&String(r.EXT||'').toLowerCase()!=='dpdoc'; };
 const ftType=r=>{ const t=String(r.TYPE_DOC||'').trim(); if(t) return t; const P=(ftSous(r)||'').split('/'); if(P[0]==='entrepreneurInvoices') return 'Factures d’entreprise'; if(P[0]==='documents'&&P[1]) return P.slice(1).join(' › ');
   const n=String(r.NOM||''); if(/^(jpe?g|png|heic|heif|gif|webp|tiff?)$/i.test(String(r.EXT||''))&&!/plan/i.test(n)) return 'Photos'; const m=FT_MOTS.find(x=>x[1].test(n)); return m?m[0]:'Autres documents'; };
+/* fichier qui porte en principe un compte bancaire (bons et ordres de paiement, factures d'entreprise) : jamais servi au collaborateur. Une image est aussi jugée à son nom.
+   ⚠ JUMELLE de _sg_fichier_bancaire (serveur_deltasub.py), avec FT_MOTS : les modifier ensemble ; lue par l'essai d'un profil (sg3_essai.js) */
+SGCC.fichierBancaire=r=>{ const s=ftSous(r); if(s==null) return false; const P=s.split('/'); if(['payments','paymentorder','entrepreneurInvoices'].includes(P[0])) return true; if(P[0]!=='documents') return false;
+  const m=FT_MOTS.find(x=>x[1].test(String(r.NOM||''))); return ['Factures d’entreprise','Bons et ordres de paiement'].includes(String(r.TYPE_DOC||'').trim()||P[1]||(m?m[0]:'')); };
 const ftRang=t=>{ const i=FT_TYPES.indexOf(t); return i<0?FT_TYPES.length-1.5:i; };   /* types libres (sous-dossiers) : juste avant « Autres documents » */
 const FT_AIDE='Fichiers reçus de l’extérieur (garanties, factures d’entreprise, contrats signés, courriers…) : déposez-les ici ou cliquez sur « Ajouter … ». Les documents et les PDF créés dans l’app sont dans leur rubrique.';
 function ftAppliquer(o){ const C=(CCV.cur||{}).C||{};
@@ -699,7 +703,7 @@ function cpEnregistrer(){ const K=CCV.cur||{}; if(!K.C||!K.pres) return; const c
   setTimeout(()=>{ inp.focus(); inp.select(); },0); }
 function cpGerer(){ const K=CCV.cur||{}, C=K.C; if(!C) return; const M=cpL(C).filter(x=>!cpTravail(x)&&!cpCache(x)).map(x=>({x,nom:x.nom||'',sup:false})), box=h('div',{style:{width:'520px',maxWidth:'80vw'}});
   const draw=()=>{ box.innerHTML=''; const V=M.filter(m=>!m.sup); if(!V.length){ box.append(h('div',{style:{color:'#888'}},'Aucune présentation enregistrée.')); return; }
-    V.forEach(m=>{ const fixe=m.x.nom==='Standard', inp=h('input',{class:'inp',value:m.nom,style:{flex:'1'},disabled:fixe||null,title:fixe?'Présentation « Standard » du document (ancien logiciel) : nom fixe':''}); inp.oninput=()=>{ m.nom=inp.value; };
+    V.forEach(m=>{ const fixe=m.x.nom==='Standard', inp=h('input',{class:'inp',value:m.nom,style:{flex:'1'},disabled:fixe||null,title:fixe?'Présentation « Standard » du document : nom fixe':''}); inp.oninput=()=>{ m.nom=inp.value; };
       box.append(h('div',{style:{display:'flex',gap:'8px',alignItems:'center',padding:'4px 0',borderBottom:'1px solid #e3e3e0'}},inp,h('span',{style:{fontSize:'12px',color:'#888',whiteSpace:'nowrap'}},(fixe?'du document · ':'')+(m.x.colonnes||[]).length+' colonnes'),
         h('button',{type:'button',class:'btn',title:'Supprimer la présentation',onclick:()=>{ m.sup=true; draw(); }},'✕'))); }); };
   draw();
@@ -825,7 +829,7 @@ function habillerEd(m,id){ cssC(); cssE();
   /* bandeau et chiffres, à chaque dessin du moteur */
   hd.onclick=e=>{ if(e.target.closest('[data-a="liste"]')) fermer(); };
   const entete=()=>{ const d=doc(), p=DS.get('project',d.PROJECT_ID)||{}, mo=moT(p), et=ETATS[d.STATECODE]||'', g=totaux(d)||{};
-    hd.innerHTML=tete(p.NUMBER||'','Contrôle des coûts'+(et?' · '+et:''),d.VERSION||'(sans titre)',[p.TITLE,mo?'Maître de l’ouvrage : '+mo:'',d.VERSIONNUMBER!=null&&d.VERSIONNUMBER!==''?'version '+d.VERSIONNUMBER:'',d.CHANGEDDATE?'modifié le '+dfr(d.CHANGEDDATE)+(d.USERID?' par '+d.USERID:''):''].filter(Boolean).join(' · '),
+    hd.innerHTML=tete(p.NUMBER||'','Contrôle des coûts'+(et?' · '+et:''),d.VERSION||'(sans titre)',[p.TITLE,mo?'Maître de l’ouvrage : '+mo:'',d.VERSIONNUMBER!=null&&d.VERSIONNUMBER!==''?'version '+d.VERSIONNUMBER:'',d.CHANGEDDATE?'modifié le '+dfrT(d.CHANGEDDATE)+(d.USERID?' par '+d.USERID:''):''].filter(Boolean).join(' · '),
       '<button class="nx-btn" data-a="liste" title="Retour aux contrôles des coûts du projet">‹ Contrôles du projet</button>');
     const v=k=>+g[k]||0;
     kp.innerHTML=kpi('Devis général TTC',mt(v('dg')),'','','Devis général attribué au contrôle des coûts, TVA comprise (Paramètres ▸ Attribuer le devis général validé)')

@@ -190,7 +190,7 @@ const css=()=>{ if(!document.getElementById('sgsv-css')){ const s=document.creat
 /* ── outils communs ── */
 const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const IC=n=>{ try{ return nxSvg(n)||''; }catch(_){ return ''; } };
-const dmy=d=>d?dfr(d):'';
+const dmy=d=>d?dfrT(d):'';
 const inis=n=>String(n||'').trim().split(/\s+/).map(w=>w[0]||'').join('').slice(0,3).toUpperCase();
 const peut=p=>{ try{ return !!(sgAdmin()||sgDroit('projets_modifier','tous')||(sgDroit('projets_modifier','siens')&&sgMesProjets().has(String(p.ID)))); }catch(_){ return false; } };
 const moT=p=>typeof projMO==='function'?projMO(p):'';
@@ -617,7 +617,7 @@ const fmt=n=>num(n);
 /* colonnes de la liste des frais (bloc 57, catalogue « frais », 15.11.2026) : champs d'une écriture de frais (ancien logiciel) ; total sous le montant */
 const catFrais=()=>{ if(SGTAB.def.frais) return; const st=r=>staffName(DS.get('staff',r.STAFF_ID)), oui=v=>v?'Oui':'';
   sgtabDef('frais',{titre:'Frais du projet',std:['date','coll','grp','genre','desc','piece','qte','montant','phase','etat','fact'],cat:{
-    date:{t:'Date',cat:'Frais',nw:1,v:r=>dfr(diso(pcDate(r)))},coll:{t:'Collaborateur',cat:'Frais',nw:1,v:st},
+    date:{t:'Date',cat:'Frais',nw:1,v:r=>dfrT(diso(pcDate(r)))},coll:{t:'Collaborateur',cat:'Frais',nw:1,v:st},
     grp:{t:'Groupe de frais',cat:'Frais',v:r=>nomC('projectcostcategorygroup',r.COSTCATEGORYGROUP_ID)},genre:{t:'Genre de frais',cat:'Frais',v:r=>nomC('projectcostcategory',r.COSTCATEGORY_ID)},
     desc:{t:'Désignation',cat:'Frais',w:160,v:r=>r.DESCRIPTION||''},piece:{t:'N° pièce',cat:'Frais',nw:1,v:r=>r.DOCUMENTNUMBER||''},
     phase:{t:'Phase',cat:'Projet',v:r=>nomC('projectphase',r.PHASE_ID)},sphase:{t:'Phase partielle',cat:'Projet',v:r=>nomC('projectsubphase',r.SUBPHASE_ID)},
@@ -628,7 +628,7 @@ const catFrais=()=>{ if(SGTAB.def.frais) return; const st=r=>staffName(DS.get('s
     tva:{t:'TVA %',cat:'Montants',r:1,nw:1,v:r=>r.VATRATE==null||r.VATRATE===''?'':String(r.VATRATE)},
     devise:{t:'Monnaie étrangère',cat:'Montants',nw:1,v:r=>r.FOREIGNCURRENCYCODE?r.FOREIGNCURRENCYCODE+(r.FOREIGNCURRENCYRATE?' · cours '+r.FOREIGNCURRENCYRATE:''):''},
     etat:{t:'État',cat:'Facturation',nw:1,v:r=>etatF(r)},fact:{t:'Facturable',cat:'Facturation',c:1,v:r=>r.ISCHARGEABLE?'✓':''},
-    facture:{t:'Facturé',cat:'Facturation',nw:1,v:r=>oui(r.ISCHARGED)},factle:{t:'Facturé le',cat:'Facturation',nw:1,v:r=>dfr(r.CHARGEDDATE)},
+    facture:{t:'Facturé',cat:'Facturation',nw:1,v:r=>oui(r.ISCHARGED)},factle:{t:'Facturé le',cat:'Facturation',nw:1,v:r=>dfrT(r.CHARGEDDATE)},
     remb:{t:'Remboursable',cat:'Remboursement',nw:1,v:r=>oui(r.ISREFUNDABLE)},rembo:{t:'Remboursé',cat:'Remboursement',nw:1,v:r=>oui(r.ISREFUNDED)}}}); };
 const FRAIS={
   rendre(I){ catFrais(); const p=I.p, u=I.u, tous=DS.by('projectcost','PROJECT_ID',p.ID), A=[...new Set(tous.map(moisAn).filter(y=>/^\d{4}$/.test(y)))].sort().reverse(), s0=String(nxLS.get('sg3_frais_an','')||''), y=A.length>1&&A.includes(s0)?s0:'';

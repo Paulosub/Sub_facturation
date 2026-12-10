@@ -32,7 +32,7 @@
    aussi en revenant sur le projet pendant la session).
    Droits : modification = administrateur, « Projets modifiables : tous », ou « ses projets » pour un projet attribué (sgMesProjets) ; sinon
    lecture seule. Honoraires HT de l'en-tête : administrateur et chef de projet, finances non verrouillées (règle de « Phases contrat »).
-   Archives ▸ Honoraires (ancien) ▸ Avancement des prestations (vue « anc-avancement ») garde l'écran d'origine (imDomain du moteur).
+   Sans projet, le domaine d'origine du moteur (imDomain) ; l'écran d'Archives qui le montrait est retiré (09.12.2026).
    Le serveur du bureau rattache « sgavancement » au projet par PROJECT_ID (droits d'écriture du projet) ; collection propre à l'app, gardée par
    les reprises ; « projectimplementation » est protégée (PROTECTED). Débogage : window.SGAV. Styles : <style id="sgav-css">, classes sgav-*. */
 (function(){
@@ -889,11 +889,10 @@ function ouvrir(C,p){ css();
     rafraichir(u,{refocus:reprise});   /* glisser en cours : attendu (rafraichir) */
     if(r.tard) r.tard.then(okFx=>{ u.fx=okFx?'ok':'echec'; if(SGAV.cur===u&&u.box.isConnected) rafraichir(u); }); }); }
 
-/* remplacement de l'écran du moteur ; Archives ▸ Honoraires (ancien) garde l'écran d'origine */
+/* remplacement de l'écran du moteur ; sans projet : domaine d'origine */
 const im0=imDomain;
 imDomain=function(C,top,pane,p){
-  let vid=''; try{ vid=typeof VIEW!=='undefined'&&VIEW?String(VIEW.id||''):''; }catch(_){}
-  if(vid==='anc-avancement'||!p) return im0.apply(this,arguments);
+  if(!p) return im0.apply(this,arguments);
   try{ ouvrir(C,p); }
   catch(e){ console.error(e); const d=document.createElement('p'); d.className='sgav-err'; d.textContent='Avancement des prestations : erreur — '+String(e&&e.message||e); C.append(d); } };
 

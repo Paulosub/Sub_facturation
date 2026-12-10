@@ -15,6 +15,34 @@ const SGDB={ db:null,
   async cles(st){ const d=await this.open(); return new Promise((res,rej)=>{ const q=d.transaction(st).objectStore(st).getAllKeys(); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); }
 };
 const SG_SRV='http://127.0.0.1:7788';
+/* Serveur de sauvegarde du Mac (09.12.2026, contrat commun) : toute requête porte « X-SG-Cle » (sauf GET /ping) ; la clé est obtenue par
+   POST /appairer (fenêtre d'autorisation sur le Mac), gardée dans localStorage « sg_cle_7788 » (la même que le cadre Facturation : même origine).
+   Sur 401 {erreur:'cle'} : un seul appairage pour toute la page, puis un seul nouvel essai. o.auto : appel automatique (sauvegarde planifiée,
+   état de l'écran) — jamais de nouvelle demande d'autorisation après un refus dans cette page. Échec de l'appairage : la réponse de /appairer
+   est rendue (son « error » dit quoi faire). Seule fonction de la coquille qui appelle 127.0.0.1:7788 avec une clé ; seul autre appel : GET /ping
+   (sans clé) de sgSrv. */
+let _sgMacAppairage=null, _sgMacRefus=null;
+async function sgMac(chemin,init,o){ init=init||{}; o=o||{};
+  const essai=()=>{ const hd=new Headers(init.headers||{}); let c=null; try{ c=localStorage.getItem('sg_cle_7788'); }catch(_){}
+    if(c&&chemin!=='/ping') hd.set('X-SG-Cle',c); return fetch(SG_SRV+chemin,Object.assign({},init,{headers:hd,cache:'no-store'})); };
+  let r=await essai();   // erreur réseau (serveur absent, origine refusée) : laissée remonter
+  if(r.status===401){ let j={}; try{ j=await r.clone().json(); }catch(_){}
+    if(j.erreur==='cle'){
+      if(o.auto&&_sgMacRefus) return new Response(JSON.stringify(_sgMacRefus.j),{status:_sgMacRefus.status,headers:{'Content-Type':'application/json'}});
+      if(!_sgMacAppairage) _sgMacAppairage=(async()=>{ try{
+          const a=await fetch(SG_SRV+'/appairer',{method:'POST',cache:'no-store'}), ja=await a.json().catch(()=>({}));
+          if(a.ok&&ja.cle){ try{ localStorage.setItem('sg_cle_7788',ja.cle); }catch(_){} _sgMacRefus=null; return true; }
+          if(ja.erreur==='occupe'){ let avant=null; try{ avant=localStorage.getItem('sg_cle_7788'); }catch(_){}   // autre page de la même origine en train de s'appairer
+            for(let i=0;i<150;i++){ await new Promise(res=>setTimeout(res,1000)); let c=null; try{ c=localStorage.getItem('sg_cle_7788'); }catch(_){} if(c&&c!==avant) return true; } }
+          const rep={status:a.status,j:ja}; if(ja.erreur==='refuse'||ja.erreur==='attendre'||ja.erreur==='fenetre') _sgMacRefus=rep; return rep; }
+        finally{ setTimeout(()=>{ _sgMacAppairage=null; },0); } })();
+      const rep=await _sgMacAppairage;
+      if(rep===true) r=await essai();
+      else if(rep&&rep.j&&rep.j.erreur) r=new Response(JSON.stringify(rep.j),{status:rep.status,headers:{'Content-Type':'application/json'}}); } }
+  return r; }
+/* message d'une réponse refusée du serveur du Mac (texte français du serveur, sinon code) */
+async function sgMacErreur(r,def){ let j={}; try{ j=await r.clone().json(); }catch(_){} return j.error||def||('Serveur de sauvegarde : réponse '+r.status); }
+window.sgMac=sgMac;
 const sgHorodatage=(d=new Date())=>{ const z=n=>String(n).padStart(2,'0'); return d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'_'+z(d.getHours())+z(d.getMinutes()); };
 const sgDepuis=t=>{ if(!t) return 'jamais'; const m=Math.round((Date.now()-t)/60000); return m<1?'à l’instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':'il y a '+Math.round(m/1440)+' j'; };
 
@@ -26,8 +54,12 @@ const sgDepuis=t=>{ if(!t) return 'jamais'; const m=Math.round((Date.now()-t)/60
    sgSauvEchec) en rouge au pied du menu (clic : Réglages ▸ Données) et dans À traiter ; nouvel essai toutes les 5 min tant que
    l'échec dure, et dès que Chrome rend l'accès au dossier choisi ; destination vérifiée avant de préparer la copie. */
 const SAUV={etat:nxLS.get('sg3_sauvegarde',{}), t:null, enCours:false, srv:null};
-async function sgSrv(force){ if(SAUV.srv&&!force&&Date.now()-SAUV.srv.t<60000) return SAUV.srv.ok;
-  try{ const r=await fetch(SG_SRV+'/ping',{cache:'no-store'}); const d=await r.json(); SAUV.srv={ok:!!(d.ok&&d.gestion),pdf:!!d.pdf,t:Date.now(),d}; }
+/* serveur joignable et autorisé : GET /ping (sans clé) puis GET /info (avec clé : dossiers, création de PDF) ; o.auto : appel automatique (voir sgMac).
+   SAUV.srv.err = message à afficher quand le serveur répond mais refuse (autorisation refusée sur le Mac, attente…) */
+async function sgSrv(force,o){ if(SAUV.srv&&!force&&Date.now()-SAUV.srv.t<60000) return SAUV.srv.ok;
+  try{ const p=await fetch(SG_SRV+'/ping',{cache:'no-store'}); if(!p.ok) throw new Error('ping');
+    const r=await sgMac('/info',{},o); if(!r.ok){ SAUV.srv={ok:false,t:Date.now(),present:true,err:await sgMacErreur(r,'Serveur de sauvegarde présent, mais cette page n’est pas autorisée.')}; return false; }
+    const d=await r.json(); SAUV.srv={ok:!!(d.ok&&d.gestion),pdf:!!d.pdf,t:Date.now(),d,present:true}; }
   catch(_){ SAUV.srv={ok:false,t:Date.now()}; }
   return SAUV.srv.ok; }
 async function sgBaseBlob(){ const parts=['{"format":"deltasub-base","version":1,"source":"SUBGestion (sauvegarde)","exported":'+JSON.stringify(new Date().toISOString().slice(0,19))+',"seq":'+DS.seq+',"ids":'+JSON.stringify(DS.ids)+',"tables":{'];
@@ -41,11 +73,11 @@ async function sgSauver(manuel){
   if(SAUV.enCours) return false; SAUV.enCours=true; sgSauvAff('en cours');
   try{ const nom='deltasub_base_'+sgHorodatage()+'.json.gz'; let etat=null;
     /* destination cherchée AVANT de préparer la copie (21.10.2026) : sans destination, un essai automatique ne coûte qu'un appel */
-    const srv=await sgSrv(true), hd=srv?null:await sgDossierSauv(), dir=!!hd&&(await hd.queryPermission({mode:'readwrite'}))==='granted';
-    if(!srv&&!dir&&!manuel){ SAUV.etat=Object.assign({},SAUV.etat,{erreur:'Aucune destination : lancez le serveur de sauvegarde ou choisissez un dossier.',essai:Date.now()}); nxLS.set('sg3_sauvegarde',SAUV.etat); return false; }
+    const srv=await sgSrv(true,{auto:!manuel}), hd=srv?null:await sgDossierSauv(), dir=!!hd&&(await hd.queryPermission({mode:'readwrite'}))==='granted';
+    if(!srv&&!dir&&!manuel){ SAUV.etat=Object.assign({},SAUV.etat,{erreur:(SAUV.srv&&SAUV.srv.err)||'Aucune destination : lancez le serveur de sauvegarde ou choisissez un dossier.',essai:Date.now()}); nxLS.set('sg3_sauvegarde',SAUV.etat); return false; }
     const {gz,n}=await sgBaseBlob();
-    if(srv){ const r=await fetch(SG_SRV+'/gestion/sauver',{method:'POST',headers:{'Content-Type':'application/gzip'},body:gz}), d=await r.json();
-      if(!d.ok) throw new Error(d.error||'refus du serveur');
+    if(srv){ const r=await sgMac('/gestion/sauver',{method:'POST',headers:{'Content-Type':'application/gzip'},body:gz},{auto:!manuel}), d=await r.json().catch(()=>({}));
+      if(!r.ok||!d.ok) throw new Error(d.error||'refus du serveur');
       etat={ou:'serveur',lieu:d.dossier,nom:d.nom}; }
     else if(dir){
       const fh=await hd.getFileHandle(nom,{create:true}), w=await fh.createWritable(); await w.write(gz); await w.close();
@@ -66,6 +98,8 @@ const sgSauvEchec=()=>!(typeof dsEstBureau==='function'&&dsEstBureau())&&!!SAUV.
 function sgSauvPlanifier(){ clearTimeout(SAUV.t); SAUV.t=setTimeout(()=>{ if(!sgSauvAJour()) sgSauver(false); },120000); sgSauvAff(); }
 function sgSauvAff(enCours){ const f=document.querySelector('#nx-who .who span'); if(!f) return;
   if(typeof dsEstBureau==='function'&&dsEstBureau()){ f.textContent='Base du bureau (NAS)'; f.className=''; f.title='Sauvegardes faites par le serveur du bureau (toutes les heures) et par Hyper Backup.'; return; }
+  let adm=true; try{ adm=sgAdmin(); }catch(_){}
+  if(!adm){ f.textContent='Base de ce navigateur'; f.className=''; f.title=''; f.onclick=null; const w0=document.getElementById('nx-who'); if(w0) w0.classList.remove('sg-echec'); return; }   // état de la sauvegarde : administrateur seulement (09.12.2026)
   const e=SAUV.etat, vieux=!e.quand||Date.now()-e.quand>48*3600e3, ko=!enCours&&sgSauvEchec();
   f.textContent=enCours?'Sauvegarde…':ko?'Sauvegarde en échec':(e.quand?(sgSauvAJour()?'Sauvegardée ':'Modifiée · sauvée ')+sgDepuis(e.quand):'Jamais sauvegardée');
   f.className=ko?'echec':vieux?'alerte':'';
@@ -89,15 +123,17 @@ DS.on(ts=>{ if(ts.some(t=>t!=='sg_meta')) sgSauvPlanifier(); });
 setInterval(()=>{ if(NX.booted&&!sgSauvAJour()&&(!SAUV.etat.quand||Date.now()-SAUV.etat.quand>30*60e3||SAUV.etat.erreur)) sgSauver(false); },5*60e3);
 setInterval(()=>sgSauvAff(),60e3);
 function sgSauvDemarrage(){ if(!SAUV.etat.quand||Date.now()-SAUV.etat.quand>12*3600e3||!sgSauvAJour()) setTimeout(()=>sgSauver(false),20000); }
-async function sgRestaurer(nom){ sgConfirm('Restaurer la sauvegarde « '+nom+' » ?\n\nLa base de gestion de ce navigateur sera REMPLACÉE par cette sauvegarde (la base actuelle est d’abord sauvegardée).',async()=>{
-  try{ await sgSauver(false); const r=await fetch(SG_SRV+'/gestion/lire?nom='+encodeURIComponent(nom)); if(!r.ok) throw new Error('lecture impossible');
+async function sgRestaurer(nom){ if(sgEssaiRefus('restaurer')) return; sgConfirm('Restaurer la sauvegarde « '+nom+' » ?\n\nLa base de gestion de ce navigateur sera REMPLACÉE par cette sauvegarde (la base actuelle est d’abord sauvegardée).',async()=>{
+  try{ for(let i=0;i<400&&SAUV.enCours;i++) await new Promise(res=>setTimeout(res,300));   // sauvegarde automatique en cours : attendre sa fin
+    if(!(await sgSauver(true))){ toast('✗ Copie de sécurité de la base actuelle impossible : restauration annulée.',true); return; }
+    const r=await sgMac('/gestion/lire?nom='+encodeURIComponent(nom)); if(!r.ok) throw new Error(await sgMacErreur(r,'lecture impossible'));
     const n=await lbImport(new File([await r.blob()],nom)); toast(n+' enregistrements restaurés.'); setTimeout(()=>location.reload(),600); }
   catch(e){ toast('✗ Restauration impossible : '+(e.message||e),true); } },{title:'Restaurer une sauvegarde',yesText:'Restaurer',yesColor:'#bd1e42'}); }
 
 /* ═══ 2. UN SEUL REGISTRE PAR DONNÉE ═════════════════════════════════════════════════════════════════════
    Adresses : l'Annuaire est la référence ; le carnet de Facturation (PV, calcul, devis) en est le reflet (+ ses fiches pas
    encore reprises). Heures : la Feuille d’heures est la référence ; « Réunir les registres » y reprend les heures saisies
-   dans Facturation. Contrats ↔ affaires : lien par le code d'affaire (exact, puis préfixe « 23KAU.CV » → 23KAU), sinon lien
+   dans Facturation. Contrats ↔ affaires : lien par le code d'affaire (exact, puis préfixe « 99TST.CV » → 99TST), sinon lien
    manuel (sg3_liens), sans jamais modifier le contrat (son code est imprimé sur les documents). */
 const SG_TYPES_ADR=['soc','pers','fam','com','ass'];
 const sgCle=s=>nxNorm(s).replace(/[^a-z0-9]+/g,' ').trim();
@@ -207,10 +243,10 @@ VIEWS['nx-data']={ render(m){ const li=DS.linfo||{}, n=t=>DS.all(t).length, cmds
     +nxCard('c6','Sauvegardes disponibles','<div class="b flush" id="sg-sv-liste"><div class="nx-empty">Recherche du serveur de sauvegarde…</div></div>')
     +nxCard('c6','Export / import manuel','<div class="b"><p style="margin:0;font-weight:300">« Exporter » : fichier <b>.json.gz</b> de toute la base (pour une autre machine). « Importer » <b>remplace</b> la base de ce navigateur.</p></div>')
     +nxCard('c6','Facturation et registres','<div class="b"><p style="margin:0;font-weight:300">Contrats, factures et registres Facturation : sauvegarde automatique propre (Fonctions ▸ Sauvegarde Facturation) ; registres en double : Fonctions ▸ Réunir les registres.</p></div>')
-    +nxCard('c6','Fichiers joints','<div class="b"><p style="margin:0;font-weight:300">Les fichiers joints sont gardés dans ce navigateur, avec une copie sur le serveur de sauvegarde. Ceux de l’ancien dépôt DeltaSub sont lus au besoin sur le serveur ; Fonctions ▸ « Rapatrier les fichiers joints » les copie tous ici.</p></div>')
-    +nxCard('c6','Origine de la base','<div class="b"><dl class="nx-dl"><dt>Source</dt><dd>'+nxE(li.source||'—')+'</dd><dt>Importée le</dt><dd>'+nxE(li.imported?dfr(li.imported.slice(0,10))+' '+li.imported.slice(11,16):'—')+'</dd><dt>Version</dt><dd>'+nxE(String(DS.seq))+'</dd></dl></div>')+'</div></div></div>');
+    +nxCard('c6','Fichiers joints','<div class="b"><p style="margin:0;font-weight:300">Les fichiers joints sont gardés dans ce navigateur, avec une copie sur le serveur de sauvegarde. Ceux qui ne sont pas encore ici sont lus au besoin sur le serveur ; Fonctions ▸ « Rapatrier les fichiers joints » les copie tous ici.</p></div>')
+    +nxCard('c6','Origine de la base','<div class="b"><dl class="nx-dl"><dt>Source</dt><dd>'+nxE(li.source||'—')+'</dd><dt>Importée le</dt><dd>'+nxE(li.imported?dfrT(li.imported.slice(0,10))+' '+li.imported.slice(11,16):'—')+'</dd><dt>Version</dt><dd>'+nxE(String(DS.seq))+'</dd></dl></div>')+'</div></div></div>');
   Object.assign(pg._fn,{now:()=>sgSauver(true).then(()=>go('nx-data')),dir:()=>sgChoisirDossier(),exp:()=>lbExport(),imp:()=>lbImportDlg(false),rap:()=>sgRapatrier(),fonctions:b=>sgMenuSous(b,fon)});
-  (async()=>{ const srv=await sgSrv(true), hd=await sgDossierSauv(), et=document.getElementById('sg-sv-etat'), de=document.getElementById('sg-sv-dest'), li2=document.getElementById('sg-sv-liste'); if(!et) return;
+  (async()=>{ const srv=await sgSrv(true,{auto:true}), hd=await sgDossierSauv(), et=document.getElementById('sg-sv-etat'), de=document.getElementById('sg-sv-dest'), li2=document.getElementById('sg-sv-liste'); if(!et) return;
     /* état selon la destination RÉELLE (21.10.2026) : serveur joignable, ou dossier choisi ET autorisé ; avant, « prochaine
        automatiquement » s'affichait même sans aucune destination */
     const perm=hd?await hd.queryPermission({mode:'readwrite'}).catch(()=>'denied'):null, dest=srv||perm==='granted', ko=sgSauvEchec(), aj=sgSauvAJour();
@@ -219,10 +255,11 @@ VIEWS['nx-data']={ render(m){ const li=DS.linfo||{}, n=t=>DS.all(t).length, cmds
       :ko?'Échec de la dernière sauvegarde (voir « Dernier incident ») : nouvel essai automatique dans 5 minutes au plus'
       :e.quand?'Modifications depuis la dernière sauvegarde (la prochaine se fera automatiquement)':'Aucune sauvegarde : la première se fera automatiquement';
     if(!aj&&(!dest||ko)) et.style.color='var(--s-rouge)';
-    de.textContent=srv?'Serveur de sauvegarde — '+SAUV.srv.d.gestion:hd?'Dossier « '+hd.name+' » (Chrome)'+(perm==='granted'?'':' — accès à autoriser de nouveau : Fonctions ▸ « Choisir un dossier de sauvegarde »'):'Aucune : lancez le serveur de sauvegarde (Mac Studio) ou choisissez un dossier';
+    de.textContent=srv?'Serveur de sauvegarde — '+(SAUV.srv.d.gestion||''):SAUV.srv&&SAUV.srv.present&&SAUV.srv.err?SAUV.srv.err:hd?'Dossier « '+hd.name+' » (Chrome)'+(perm==='granted'?'':' — accès à autoriser de nouveau : Fonctions ▸ « Choisir un dossier de sauvegarde »'):'Aucune : lancez le serveur de sauvegarde (Mac Studio) ou choisissez un dossier';
     if(!dest) de.style.color='var(--s-rouge)';
-    if(!srv){ li2.innerHTML='<div class="nx-empty">Serveur de sauvegarde injoignable : les sauvegardes du dossier choisi s’ouvrent depuis le Finder (Importer).</div>'; return; }
-    try{ const d=await (await fetch(SG_SRV+'/gestion/liste')).json();
+    if(!srv){ li2.innerHTML='<div class="nx-empty">'+(SAUV.srv&&SAUV.srv.present?nxE(SAUV.srv.err||'Serveur de sauvegarde : page non autorisée.')+' <button class="nx-btn" style="height:28px" id="sg-sv-autoriser">Autoriser cette page</button>':'Serveur de sauvegarde injoignable : les sauvegardes du dossier choisi s’ouvrent depuis le Finder (Importer).')+'</div>';
+      const ba=document.getElementById('sg-sv-autoriser'); if(ba) ba.onclick=async()=>{ ba.disabled=true; _sgMacRefus=null; await sgSrv(true); go('nx-data'); }; return; }
+    try{ const d=await (await sgMac('/gestion/liste',{},{auto:true})).json();
       li2.innerHTML=(d.fichiers||[]).length?'<table class="nx-tbl"><tr><th>Sauvegarde</th><th class="r">Taille</th><th></th></tr>'+d.fichiers.slice(0,15).map(f=>'<tr><td>'+nxE(new Date(f.mtime*1000).toLocaleString('fr-CH'))+'</td><td class="r">'+(f.taille/1e6).toFixed(1)+' Mo</td><td class="r"><button class="nx-btn" style="height:28px" data-nom="'+nxE(f.nom)+'">Restaurer</button></td></tr>').join('')+'</table>':'<div class="nx-empty">Aucune sauvegarde sur le serveur.</div>';
       li2.querySelectorAll('[data-nom]').forEach(b=>b.onclick=()=>sgRestaurer(b.dataset.nom)); }
     catch(_){ li2.innerHTML='<div class="nx-empty">Liste indisponible.</div>'; } })(); } };
@@ -239,12 +276,13 @@ DS.on(ts=>{ if(!FX.ready) return; if(hit(ts,'contactowner','contact','contact_pr
    du membre à la date), facturé (HT, hors frais), encaissé (TTC, factures payées), marge = facturé − coût.
    Alertes : rouge = coût au-delà des honoraires ; orange = coût ≥ 80 % des honoraires, ou facturation en retard de plus de
    25 points sur la consommation, ou phase hors budget. */
-/* affaires internes : case « interne » de Deltaproject, ou affaire du bureau / affaire modèle (non cochées dans la base) */
+/* affaires internes : case « interne », ou affaire du bureau / affaire modèle (non cochées dans la base). ⚠ JUMELLE de _sg_interne (serveur_deltasub.py) : les modifier ensemble */
 const sgInterne=p=>!!(+p.ISINTERNAL||/^(SUBSTANCES|SUB)$/.test(p.NUMBER||'')||/^affaire (bureau|mod[eè]le)$/i.test((p.TITLE||'').trim()));
 function sgTaux(){ const m={}; DS.all('staffrate').filter(r=>r.VALIDFROM).sort((a,b)=>cmp(a.VALIDFROM,b.VALIDFROM)).forEach(r=>(m[r.STAFF_ID]=m[r.STAFF_ID]||[]).push([r.VALIDFROM,+r.RATE||0]));
   return (sid,d)=>{ const a=m[sid]; if(!a) return 0; const k=diso(d); let r=a[0][1]; for(const [f,v] of a){ if(f<=k) r=v; else break; } return r; }; }
-function sgRenta(p,D,taux){ taux=taux||sgTaux(); const logs=DS.by('timelog','PROJECT_ID',p.ID); let h=0,hc=0,cout=0; const byPh={};
-  logs.forEach(r=>{ const v=+r.TIMEPERIOD||0; h+=v; if(+r.ISCHARGEABLE) hc+=v; cout+=v*taux(r.STAFF_ID,tlDate(r)); if(r.PHASE_ID!=null) byPh[r.PHASE_ID]=(byPh[r.PHASE_ID]||0)+v; });
+/* sans droit aux montants liés aux salaires (sgSalairesVisibles) : cout, marge, reste et conso valent null, aucune alerte tirée du coût (10.12.2026) */
+function sgRenta(p,D,taux){ const sal=sgSalairesVisibles(); taux=taux||sgTaux(); const logs=DS.by('timelog','PROJECT_ID',p.ID); let h=0,hc=0,cout=sal?0:null; const byPh={};
+  logs.forEach(r=>{ const v=+r.TIMEPERIOD||0; h+=v; if(+r.ISCHARGEABLE) hc+=v; if(sal) cout+=v*taux(r.STAFF_ID,tlDate(r)); if(r.PHASE_ID!=null) byPh[r.PHASE_ID]=(byPh[r.PHASE_ID]||0)+v; });
   const cs=D?sgContratsDuProjet(p,D).filter(c=>!c.annule):[], ids=new Set(cs.map(c=>c.id)), tva=c=>(+c.tva||8.1)/100;
   let contratHT=cs.reduce((s,c)=>s+(+c.hht||(+c.httc||0)/(1+tva(c))),0), src='Facturation';
   let contratTTC=cs.reduce((s,c)=>s+(+c.httc||(+c.hht||0)*(1+tva(c))),0);   // TTC (19.10.2026, Contrats & factures)
@@ -253,13 +291,13 @@ function sgRenta(p,D,taux){ taux=taux||sgTaux(); const logs=DS.by('timelog','PRO
   const tvaF=f=>tva(cs.find(c=>c.id===f.contrat_id)||{}), ttc=f=>+f._ttc||+f.ttc||0;
   const factHT=fs.reduce((s,f)=>s+ttc(f)/(1+tvaF(f)),0), factTTC=fs.reduce((s,f)=>s+ttc(f),0), encTTC=fs.filter(f=>!fxUnpaid(f)).reduce((s,f)=>s+ttc(f),0);
   const ph=DS.by('projectphase','PROJECT_ID',p.ID), hors=ph.filter(f=>+f.TIMEBUDGET>0&&(byPh[f.ID]||0)>+f.TIMEBUDGET);
-  const conso=contratHT?cout/contratHT:null, fact=contratHT?factHT/contratHT:null; const al=[];
-  if(contratHT&&cout>contratHT) al.push(['r','Coût au-delà des honoraires']);
-  else if(contratHT&&conso>=0.8) al.push(['o','Coût à '+Math.round(conso*100)+' % des honoraires']);
-  if(contratHT&&conso-fact>0.25) al.push(['o','Facturation en retard ('+Math.round(fact*100)+' % facturé / '+Math.round(conso*100)+' % consommé)']);
+  const conso=sal&&contratHT?cout/contratHT:null, fact=contratHT?factHT/contratHT:null; const al=[];
+  if(conso!=null&&cout>contratHT) al.push(['r','Coût au-delà des honoraires']);
+  else if(conso!=null&&conso>=0.8) al.push(['o','Coût à '+Math.round(conso*100)+' % des honoraires']);
+  if(conso!=null&&conso-fact>0.25) al.push(['o','Facturation en retard ('+Math.round(fact*100)+' % facturé / '+Math.round(conso*100)+' % consommé)']);
   if(hors.length) al.push(['o',hors.length+' phase'+(hors.length>1?'s':'')+' hors budget']);
   if(!contratHT&&h>40&&+p.PROJECTSTATECODE===2&&!sgInterne(p)) al.push(['g','Pas de contrat relié ('+nxH(h)+' h saisies)']);
-  return {p,h,hc,cout,contratHT,contratTTC,src,factHT,factTTC,encTTC,marge:factHT-cout,reste:contratHT-cout,conso,fact,cs,fs,byPh,hors,al,niv:al.some(a=>a[0]==='r')?3:al.some(a=>a[0]==='o')?2:al.length?1:0}; }
+  return {p,h,hc,cout,contratHT,contratTTC,src,factHT,factTTC,encTTC,marge:sal?factHT-cout:null,reste:sal?contratHT-cout:null,conso,fact,cs,fs,byPh,hors,al,niv:al.some(a=>a[0]==='r')?3:al.some(a=>a[0]==='o')?2:al.length?1:0}; }
 const sgPct=v=>v==null?'—':Math.round(v*100)+' %';
 /* ═══ Phase actuelle, graphique des phases, marge bénéficiaire (19.10.2026) ═══
    Phase actuelle = phase (groupe 0 à 8 de la base : 1 Relevé, 2 Faisabilité, 3 Étude du projet, 4 Appel d'offres, 5 Réalisation…) qui
@@ -295,9 +333,9 @@ const sgPhaseLib=(pa,court)=>pa?nm(pa.ph)+(!court&&pa.sp?' — '+nm(pa.sp):''):'
 /* projet terminé ou archivé (états 4 et 5) : « Terminé » à la place de la phase actuelle, et plus de phase « en cours » surlignée (23.10.2026,
    demande de Paulo) — tableau de bord, page du projet, Mes projets, Affaires ▸ Gestion (liste et fiche) */
 const sgTermine=p=>!!p&&(+p.PROJECTSTATECODE===4||+p.PROJECTSTATECODE===5), sgEtatLib=p=>'État du projet : '+((typeof PSTATE!=='undefined'&&PSTATE[p.PROJECTSTATECODE])||'');   // sans le numéro de la phase (19.10.2026)
-/* marge bénéficiaire : administrateur et chef de projet (droit « finances »), pas quand les finances sont verrouillées */
-const sgMargeVisible=()=>SG_ACC.profil!=='collab'&&!sgFinVerrou()&&(sgAdmin()||sgDroit('finances','projets'));
-const sgMargePct=x=>x&&x.factHT>0?Math.round(x.marge/x.factHT*100)+' % du facturé HT':'aucune facture';
+/* montants d'un projet (honoraires, facturé, encaissé) sur les cartes : administrateur, et chef de projet avec le droit « finances » ; pas quand les
+   finances sont verrouillées. Coût de revient et marge : sgSalairesVisibles (administrateur seulement, 10.12.2026) */
+const sgMontantsVisibles=()=>SG_ACC.profil!=='collab'&&!sgFinVerrou()&&(sgAdmin()||sgDroit('finances','projets'));
 /* Vue d'ensemble du projet, graphisme revu (20.10.2026) : heures arrondies à l'heure (détail au dixième dans les infobulles), échelles
    graduées (sgEchelle : pas de 1, 2, 2,5 ou 5 × 10ⁿ), libellés de phase propres (sgPhNom : soulignés retirés, MAJUSCULES → minuscules) */
 const sgHr=v=>nxH(v);   // deux décimales partout (04.12.2026 ; avant : heures entières, moins d'une heure au dixième)
@@ -369,7 +407,7 @@ VIEWS['nx-renta']={ render(m){ const pg0=nxPage(m,'<div class="nx-empty">Calcul 
     /* Imprimer : la liste avec les colonnes de la présentation, au graphisme des documents (page de garde, tableau bleu nuit, total) */
     pg0._fn.imp=()=>sgtabImprimer('renta',L,null,{titre:'Rentabilité des projets',lb:'Finances · Documents',type:'Finances',sous:tous?'projets en cours et terminés':'projets en cours',total:{lib:'Total'},
       meta:[['Projets',tous?'En cours et terminés':'En cours'],['Projets suivis',String(L.length)],['Projets en alerte',String(nAl)],['Total honoraires',nxCHF(T.c)+' CHF HT'],['Total coût de revient',nxCHF(T.k)+' CHF'],['Total facturé',nxCHF(T.f)+' CHF HT'],['Total marge',nxCHF(T.f-T.k)+' CHF']]});
-    pg0._fn.csv=()=>{ const q=v=>'"'+String(v).replace(/"/g,'""')+'"', rows=[['Projet','Titre','Honoraires HT','Coût de revient','Consommé %','Facturé HT','Facturé %','Encaissé TTC','Marge','Heures','Alertes']]
+    pg0._fn.csv=()=>{ const q=v=>'"'+sgCsvSur(v).replace(/"/g,'""')+'"', rows=[['Projet','Titre','Honoraires HT','Coût de revient','Consommé %','Facturé HT','Facturé %','Encaissé TTC','Marge','Heures','Alertes']]
         .concat(L.map(x=>[x.p.NUMBER,x.p.TITLE,Math.round(x.contratHT),Math.round(x.cout),x.conso==null?'':Math.round(x.conso*100),Math.round(x.factHT),x.fact==null?'':Math.round(x.fact*100),Math.round(x.encTTC),Math.round(x.marge),Math.round(x.h*10)/10,x.al.map(a=>a[1]).join(' ; ')]));
       const a=h('a',{href:URL.createObjectURL(new Blob(['﻿'+rows.map(r=>r.map(q).join(';')).join('\n')],{type:'text/csv'})),download:'rentabilite_'+sgHorodatage()+'.csv'}); document.body.append(a); a.click(); setTimeout(()=>a.remove(),1000); };
   }); },
@@ -523,7 +561,7 @@ VIEWS['nx-projet']={
       facturer:()=>fxEnsure().then(()=>{ const cs=sgContratsDuProjet(p,fxData()); if(cs.length===1) go('fx-saisie','nf:'+cs[0].id); else if(cs.length>1) popMenu(pg.querySelector('[data-fn=facturer]'),cs.map(c=>({t:'Contrat '+(c.affaire||'')+' — '+(c.nom||c.projet||''),fn:()=>go('fx-saisie','nf:'+c.id)}))); else sgConfirm('Aucun contrat d’honoraires n’est relié à '+p.NUMBER+'.\nCréer un contrat pour ce projet ?',()=>go('fx-calchono','newaff:'+p.NUMBER),{title:'Facturer',yesText:'Nouveau contrat'}); }),
       pv:()=>go('fx-pv-chantier','pv:'+p.NUMBER),
       more:b=>popMenu(b,[{t:'Domaines du projet',fn:()=>go('nx-pdom',String(p.ID))},{t:'Intervenants …',fn:()=>cfgMembers(p)},{t:'Phases …',fn:()=>cfgPhases(p)},{t:'Activités …',fn:()=>cfgActivities(p)},{t:'Tarifs de facturation …',fn:()=>cfgRates(p)},{t:'Subdivisions …',fn:()=>cfgSubprojects(p)},'-',
-        {t:'Contrôle des coûts',fn:()=>go('coco',{project:p.ID})},{t:'Rentabilité des projets',fn:()=>go('nx-renta')}])});
+        {t:'Contrôle des coûts',fn:()=>go('coco',{project:p.ID})},...(sgVueOk('nx-renta')?[{t:'Rentabilité des projets',fn:()=>go('nx-renta')}]:[])])});
     sgOnglet(p,ong,pg);
     },
   refresh(ts){ if(hit(ts,'project','projectmember','projectphase','projectsubphase','timelog','projectcost','projectcontract','projectnote','projecttask','depotfichier')) go('nx-projet',VIEW.arg); }
@@ -539,7 +577,7 @@ function sgContratInfo(c){ const V=Array.isArray(c.versions)&&c.versions.length?
   return {avenant:av, v:n, versions:V.length, nature:av?'Avenant':'Contrat', nTitre:V.length>1?'Version '+n+' sur '+V.length+(av?' — version créée après la signature':''):'',
     remu:R[t||'relatif'], rTitre:t?'':'Mode de rémunération non enregistré dans ce contrat : forfait relatif, le mode par défaut de Facturation',
     date:c.date||last.date||'', dTitre:!c.date&&last.date?'Date de la version '+n:'',
-    etat:c.annule?'Annulé':c.termine?'Terminé':c.signe?'Signé'+(signeLe?' le '+dfr(signeLe):''):c.envoye?'Envoyé':'Brouillon',   // états de Facturation (20.10.2026)
+    etat:c.annule?'Annulé':c.termine?'Terminé':c.signe?'Signé'+(signeLe?' le '+dfrT(signeLe):''):c.envoye?'Envoyé':'Brouillon',   // états de Facturation (20.10.2026)
     cl:c.annule?'':c.termine||c.signe?'s2':c.envoye?'s3':'', signeLe, com:String(last.comment||'').trim(),   // com : commentaire de la dernière version (20.10.2026)
     ...(()=>{ /* tarif horaire moyen brut (chapitre « Tarifs horaires » du calcul d'honoraires, ch_tarif_moyen, commun aux parties) et rabais % du contrat
                  (c.rabais) ; tarif avec rabais en infobulle (21.10.2026) — contrats de l'ancien formulaire : tarif non enregistré */
@@ -586,7 +624,7 @@ function sgFactKpis(x,ah,an){ const ttc=f=>+f._ttc||+f.ttc||0, auj=today();   //
   const delai=pay.length?pay.reduce((s0,f)=>s0+Math.max(0,jours(f.date,f.date_paiement)),0)/pay.length:null, T=x.contratTTC, sum=L=>L.reduce((s0,f)=>s0+ttc(f),0);
   const pc=(a,b)=>b?Math.round(a/b*100)+' %':'—', retard=x.conso!=null&&x.fact!=null&&x.conso-x.fact>0.25;
   const jauge=(()=>{ if(x.conso==null||x.fact==null) return ''; const m=Math.max(1,x.conso,x.fact); return '<div class="sg-kg"><i class="ef" style="width:'+(x.fact/m*100).toFixed(1)+'%"></i><i class="mk'+(retard?' r':'')+'" style="left:'+(x.conso/m*100).toFixed(1)+'%"></i></div>'; })();
-  return '<div class="nx-kpis sg-fkpis">'
+  return '<div class="nx-kpis sg-fkpis'+(sgSalairesVisibles()?'':' sg-f4')+'">'
     +nxKpi('receipt','Facturé'+A+' (TTC)',nxCHF(fT)+'<small>CHF</small>',pc(fT,T)+' des honoraires',T?fT/T*100:null,null,1)
     +nxKpi('wallet','Encaissé'+A+' (TTC)',nxCHF(eT)+'<small>CHF</small>',pc(eT,fT)+' du facturé',fT?eT/fT*100:null)
     +nxKpi('coins','Solde à facturer (TTC)',T?nxCHF(T-x.factTTC)+'<small>CHF</small>':'—',T?pc(T-x.factTTC,T)+' des honoraires':'aucun contrat relié',T?Math.max(0,(T-x.factTTC)/T*100):null)
@@ -595,7 +633,7 @@ function sgFactKpis(x,ah,an){ const ttc=f=>+f._ttc||+f.ttc||0, auj=today();   //
       .replace('<div class="nx-kpi','<div title="'+nxE(ah?nxH(ah.h)+' h facturables au tarif du contrat ('+(ah.tarifs||'—')+') = '+nxCHF(ah.ht)+' CHF HT, '+nxCHF(ah.ttc)+' CHF TTC ; facturé '+nxCHF(x.factTTC||0)+' CHF TTC'
           +(ah.dep>0.05?' — '+nxH(ah.dep)+' h au-delà des heures du contrat (forfait) non comptées':'')+(ah.sans>0.05?' — '+nxH(ah.sans)+' h d’un contrat sans tarif horaire non comptées':'')
           :'Le contrat de Facturation relié n’a pas de tarif horaire enregistré (ancien formulaire) : montant impossible à calculer.')+'" class="nx-kpi'))
-    +nxKpi('trend','Facturé / consommé',x.fact!=null?Math.round(x.fact*100)+'<small>%</small> / '+Math.round(x.conso*100)+'<small>%</small>':'—',x.fact!=null?'consommé = coût de revient ÷ honoraires HT':'aucun contrat relié').replace(/<\/div>$/,jauge+'</div>')
+    +(!sgSalairesVisibles()?'':nxKpi('trend','Facturé / consommé',x.fact!=null?Math.round(x.fact*100)+'<small>%</small> / '+Math.round(x.conso*100)+'<small>%</small>':'—',x.fact!=null?'consommé = coût de revient ÷ honoraires HT':'aucun contrat relié').replace(/<\/div>$/,jauge+'</div>'))   /* part consommée par le coût de revient : administrateur seulement (10.12.2026) */
     +nxKpi('receipt','Ouvert'+A+' (TTC)',nxCHF(sum(ouv))+'<small>CHF</small>',ouv.length?ouv.length+' facture'+(ouv.length>1?'s':'')+' non payée'+(ouv.length>1?'s':''):'tout est payé')
     +nxKpi('clock','Échu'+A+' (TTC)','<span'+(ech.length?' class="sg-neg"':'')+'>'+nxCHF(sum(ech))+'</span><small>CHF</small>',ech.length?ech.length+' facture'+(ech.length>1?'s':'')+' à échéance dépassée':'aucune échéance dépassée')
     +nxKpi('cal','Dernière facture'+A,der?dfr(der.date):'—',der?(der.num||'')+(der.type?' · '+der.type:''):'aucune facture').replace('<div class="v">','<div class="v dt">')
@@ -610,7 +648,7 @@ function sgVoirContrat(w,id){ const c=((fxData()||{}).c||[]).find(x=>x.id===id);
   const ci=sgContratInfo(c), etat=ci.nature+' — '+ci.etat.toLowerCase()+(sv&&n>sv?' ; la version '+sv+' est signée':'');
   w.openContratPdf(id,i);
   const sel=w.document.getElementById('offre-version'); if(sel){ sel.style.display='none'; sel.innerHTML=''; }
-  const cm=w.document.getElementById('offre-version-comment'); if(cm) cm.textContent=etat+(V.length>1?' · version '+n+(v.date?' du '+dfr(v.date):''):'');
+  const cm=w.document.getElementById('offre-version-comment'); if(cm) cm.textContent=etat+(V.length>1?' · version '+n+(v.date?' du '+dfrT(v.date):''):'');
   if(!w._sgCloseOffre){ w._sgCloseOffre=w.closeOffre; w.closeOffre=function(){ const r=w._sgCloseOffre.apply(this,arguments); if(w._sgRetour){ w._sgRetour=false; if(VIEW&&VIEW.id==='fx-contrats') nxHist(-1); } return r; }; }
   w._sgRetour=NX.pos>0; }
 /* icônes de l'onglet Heures (20.10.2026) : phases = escalier, collaborateur × phase = grille */
@@ -628,12 +666,12 @@ function sgOnglet(p,k,pg,cible){ const box=cible||pg.querySelector('#sg-onglet')
     set('<div class="nx-empty">Recherche dans la facturation…</div>');
     fxEnsure().catch(()=>null).then(()=>{ const D=fxData(), x=sgRenta(p,D,taux); if(!box.isConnected) return;
       const ret=x.al.filter(a=>/^Facturation en retard/.test(a[1]));
-      /* colonne « Contrat » (20.10.2026) : seulement si les factures relèvent de plusieurs contrats (p. ex. 17QUE : projet et enquête / réalisation) ;
+      /* colonne « Contrat » (20.10.2026) : seulement si les factures relèvent de plusieurs contrats (p. ex. [affaire C] : projet et enquête / réalisation) ;
          libellé = phases SIA du contrat (sgContratPhLib), sinon son code ; même libellé pour deux contrats → année du contrat ajoutée */
       const cIds=[...new Set(x.fs.map(f=>String(f.contrat_id||'')))].filter(Boolean), colC=cIds.length>1, cById=new Map(x.cs.map(c=>[String(c.id),c]));
       const libs=new Map(cIds.map(id=>{ const c=cById.get(id); return [id,(c&&sgContratPhLib(c))||id]; })), vus={}; [...libs.values()].forEach(l=>{ vus[l]=(vus[l]||0)+1; });
       cIds.forEach(id=>{ const c=cById.get(id), l=libs.get(id); if(vus[l]>1&&c&&c.date) libs.set(id,l+' · '+String(c.date).slice(0,4)); });
-      const libC=f=>{ const id=String(f.contrat_id||''), c=cById.get(id); return '<td title="'+nxE(c?'Contrat '+c.id+(c.date?' du '+dfr(c.date):'')+(c.projet?' — '+c.projet:''):'')+'">'+nxE(libs.get(id)||id)+'</td>'; };
+      const libC=f=>{ const id=String(f.contrat_id||''), c=cById.get(id); return '<td title="'+nxE(c?'Contrat '+c.id+(c.date?' du '+dfrT(c.date):'')+(c.projet?' — '+c.projet:''):'')+'">'+nxE(libs.get(id)||id)+'</td>'; };
       /* Factures par année (20.10.2026) : « Toutes » puis les années des factures, de la plus récente (même présentation que les années de l'onglet
          Heures, .sg-an) ; une année choisie : tableau « Factures · 2025 » et tuiles des factures de cette année (voir sgFactKpis) ; choix gardé
          (sg3_fact_an), « Toutes » si le projet n'a pas de facture cette année-là ; sans choix si toutes les factures sont de la même année */
@@ -728,9 +766,11 @@ function sgOnglet(p,k,pg,cible){ const box=cible||pg.querySelector('#sg-onglet')
   if(k==='phases'){ const ph=DS.by('projectphase','PROJECT_ID',p.ID).sort((a,b)=>cmp(a.NUMBER,b.NUMBER)), bySP={}, bySPC={}, byPhC={}, byPh={};
     logs.forEach(r=>{ const v=+r.TIMEPERIOD||0, c=v*taux(r.STAFF_ID,tlDate(r)); if(r.SUBPHASE_ID!=null){ bySP[r.SUBPHASE_ID]=(bySP[r.SUBPHASE_ID]||0)+v; bySPC[r.SUBPHASE_ID]=(bySPC[r.SUBPHASE_ID]||0)+c; }
       if(r.PHASE_ID!=null){ byPh[r.PHASE_ID]=(byPh[r.PHASE_ID]||0)+v; byPhC[r.PHASE_ID]=(byPhC[r.PHASE_ID]||0)+c; } });
-    const tauxOk=DS.all('staffrate').length>0; if(SG_COUTS&&!tauxOk) Object.assign(byPhC,(SG_COUTS[p.ID]||{}).phases||{});
+    const tauxOk=DS.all('staffrate').length>0;
     const sansL=logs.filter(r=>r.PHASE_ID==null), sans=sansL.reduce((s0,r)=>s0+(+r.TIMEPERIOD||0),0), sansC=sansL.reduce((s0,r)=>s0+(+r.TIMEPERIOD||0)*taux(r.STAFF_ID,tlDate(r)),0);
-    const fin=(sgAdmin()||SG_ACC.profil==='cdp')&&!sgFinVerrou(), pa=sgTermine(p)?null:sgPhaseActuelle(p); pg._fn.ph=()=>cfgPhases(p);   // montants, marge bénéficiaire, coût de revient moyen, gain / perte par heure : administrateur et chef de projet seulement (20.10.2026) ; finances verrouillées : heures seulement
+    /* sal (10.12.2026, Paulo) : coût de revient, marge, coût / h et comparaison — administrateur seulement ; le chef de projet garde les heures, le contrat HT
+       et les honoraires / h (contrat ÷ heures) */
+    const fin=(sgAdmin()||SG_ACC.profil==='cdp')&&!sgFinVerrou(), sal=fin&&sgSalairesVisibles(), pa=sgTermine(p)?null:sgPhaseActuelle(p); pg._fn.ph=()=>cfgPhases(p);   // montants, marge bénéficiaire, coût de revient moyen, gain / perte par heure : administrateur et chef de projet seulement (20.10.2026) ; finances verrouillées : heures seulement
     if(!ph.length){ set('<div class="nx-empty">Aucune phase configurée. <a href="#" data-fn="ph">Configurer les phases</a></div>'); return; }
     const hT=v=>v?nxH(v)+' h':'—', ec=(hp,hs)=>hp?'<span style="'+(hs>hp?'color:var(--s-rouge)':'')+'">'+(hs>hp?'+':'')+nxH(hs-hp)+' h</span>':'';
     const dessiner=C=>{
@@ -754,17 +794,18 @@ function sgOnglet(p,k,pg,cible){ const box=cible||pg.querySelector('#sg-onglet')
       const ligne=o=>{ const t=tx(o), m=marge(o);
         return '<tr class="'+(o.sub?'sub':'')+(o.cur?' cur':'')+(o.tot?' tot':'')+'"><td title="'+nxE(o.lib)+'">'+(o.sub||o.gris?'<span>':'<b>')+nxE(o.lib)+(o.sub||o.gris?'</span>':'</b>')+(o.cur?'<i class="sg-pg-cur">en cours</i>':'')+'</td>'
           +'<td class="r">'+hT(o.hp)+'</td><td class="r">'+(o.hs||!o.sub?nxH(o.hs)+' h':'')+'</td><td class="r">'+ec(o.hp,o.hs)+'</td>'
-          +(fin?'<td class="r" title="'+(o.ctrT?nxE('TTC : '+nxCHF(o.ctrT)+' CHF'):'')+'">'+(o.ctr?nxCHF(o.ctr):(o.sub?'':'—'))+'</td><td class="r">'+(o.cout==null?'—':o.hs||o.cout?nxCHF(o.cout):(o.sub?'':'0'))+'</td>'
-            +'<td class="r">'+(m==null||(o.sub&&!o.hs&&!o.ctr)?'':sig(m))+'</td><td class="r">'+(t.o==null?'':num(t.o,0))+'</td><td class="r">'+(t.c==null?'':num(t.c,0))+'</td><td>'+comp(o)+'</td>'
+          +(fin?'<td class="r" title="'+(o.ctrT?nxE('TTC : '+nxCHF(o.ctrT)+' CHF'):'')+'">'+(o.ctr?nxCHF(o.ctr):(o.sub?'':'—'))+'</td>'
+            +(sal?'<td class="r">'+(o.cout==null?'—':o.hs||o.cout?nxCHF(o.cout):(o.sub?'':'0'))+'</td><td class="r">'+(m==null||(o.sub&&!o.hs&&!o.ctr)?'':sig(m))+'</td>':'')
+            +'<td class="r">'+(t.o==null?'':num(t.o,0))+'</td>'+(sal?'<td class="r">'+(t.c==null?'':num(t.c,0))+'</td><td>'+comp(o)+'</td>':'')
             :'<td style="width:110px">'+(o.hp?sgBarre(o.hs/o.hp,o.hs>o.hp?'var(--s-rouge)':null):'')+'</td>')+'</tr>'; };
       const tete='<tr><th>Phase</th><th class="r">Heures<br>contrat</th><th class="r">Heures<br>saisies</th><th class="r">Écart</th>'   /* en-têtes sur deux lignes (19.10.2026) */
-        +(fin?'<th class="r" title="Montant HT du contrat d’honoraires (Facturation) réparti selon les % des phases SIA ; TTC en infobulle">Contrat<br>HT</th><th class="r" title="Heures saisies × taux interne de chaque collaborateur à la date">Coût de<br>revient</th>'
-          +'<th class="r" title="Contrat HT − coût de revient : gain (vert) ou perte (rouge)">Marge<br>bénéficiaire</th><th class="r" title="Contrat HT ÷ heures saisies : ce que le client paie pour chaque heure passée">Honoraires<br>/ h</th>'
-          +'<th class="r" title="Coût de revient ÷ heures saisies : ce que chaque heure coûte au bureau (collaborateurs qui y ont travaillé)">Coût de revient<br>/ h</th><th style="min-width:260px">Comparaison</th>':'<th></th>')+'</tr>';
-      const leg=fin?'<div class="sg-db-leg"><span><i class="po"></i>Honoraires / h (contrat HT ÷ heures saisies)</span><span><i class="pc"></i>Coût de revient / h (coût de revient ÷ heures saisies)</span>'
+        +(fin?'<th class="r" title="Montant HT du contrat d’honoraires (Facturation) réparti selon les % des phases SIA ; TTC en infobulle">Contrat<br>HT</th>'+(sal?'<th class="r" title="Heures saisies × taux interne de chaque collaborateur à la date">Coût de<br>revient</th>'
+          +'<th class="r" title="Contrat HT − coût de revient : gain (vert) ou perte (rouge)">Marge<br>bénéficiaire</th>':'')+'<th class="r" title="Contrat HT ÷ heures saisies : ce que le client paie pour chaque heure passée">Honoraires<br>/ h</th>'
+          +(sal?'<th class="r" title="Coût de revient ÷ heures saisies : ce que chaque heure coûte au bureau (collaborateurs qui y ont travaillé)">Coût de revient<br>/ h</th><th style="min-width:260px">Comparaison</th>':''):'<th></th>')+'</tr>';
+      const leg=sal?'<div class="sg-db-leg"><span><i class="po"></i>Honoraires / h (contrat HT ÷ heures saisies)</span><span><i class="pc"></i>Coût de revient / h (coût de revient ÷ heures saisies)</span>'
         +'<span><i class="ln g"></i>Gain par heure</span><span><i class="ln r"></i>Perte par heure</span>'+'</div>':'';   /* « Coût de revient moyen des collaborateurs du projet » retiré de la légende (19.10.2026) : infobulle de la comparaison */
       /* note sous le tableau retirée (19.10.2026) : seul l'avertissement « aucun contrat relié » reste ; légende tout en bas de la page */
-      const note=fin&&!(C&&C.n)?'<div class="sg-ctr-note">Aucun contrat d’honoraires relié à ce projet dans Facturation : marge et honoraires / h calculés sans honoraires.</div>':'';
+      const note=fin&&!(C&&C.n)?'<div class="sg-ctr-note">Aucun contrat d’honoraires relié à ce projet dans Facturation'+(sal?' : marge et honoraires / h calculés sans honoraires':'')+'.</div>':'';
       /* chiffres clés sous le titre (19.10.2026), des heures vers l'argent : écart des heures, phases hors budget (même règle que l'en-tête :
          phase avec heures au contrat et plus d'heures saisies), marge bénéficiaire, coût de revient moyen, gain (ou perte) par heure */
       const phL=L.filter(o=>!o.sub&&!o.gris), phB=phL.filter(o=>o.hp>0), hors=phB.filter(o=>o.hs>o.hp), dep=hors.reduce((a,o)=>a+(o.hs-o.hp),0);
@@ -774,13 +815,13 @@ function sgOnglet(p,k,pg,cible){ const box=cible||pg.querySelector('#sg-onglet')
       const kp='<div class="sg-phks">'
         +kpi('Écart des heures',tot.hp?(ecH>0?'+':'')+nxH(ecH)+'<small>h</small>':'—',tot.hp?nxH(tot.hs)+' h saisies sur '+nxH(tot.hp)+' h au contrat ('+Math.round(tot.hs/tot.hp*100)+' %)':'aucune heure prévue au contrat',tot.hp&&ecH>0?'neg':'')
         +kpi('Phases hors budget',String(hors.length)/* « sur n » retiré (20.10.2026), gardé dans l'infobulle */,(hors.length?'+'+nxH(dep)+' h au-delà : '+hors.map(o=>o.lib.replace(/^[^·]*· /,'')).join(', '):'aucune phase au-delà des heures prévues')+' — sur '+phB.length+' phase'+(phB.length>1?'s':'')+' avec heures prévues',hors.length?'neg':(phB.length?'pos':''))
-        +(fin?kpi('Marge bénéficiaire',aC&&mT!=null?(mT>0?'+':'')+nxCHF(mT)+'<small>CHF</small>':'—',aC?(tot.ctr?Math.round(mT/tot.ctr*100)+' % du contrat HT ('+nxCHF(tot.ctr)+' CHF)':'')+(pa?' · provisoire, phase en cours':''):'aucun contrat d’honoraires relié',aC&&mT!=null?(mT<0?'neg':'pos'):'','Contrat HT − coût de revient')
+        +(sal?kpi('Marge bénéficiaire',aC&&mT!=null?(mT>0?'+':'')+nxCHF(mT)+'<small>CHF</small>':'—',aC?(tot.ctr?Math.round(mT/tot.ctr*100)+' % du contrat HT ('+nxCHF(tot.ctr)+' CHF)':'')+(pa?' · provisoire, phase en cours':''):'aucun contrat d’honoraires relié',aC&&mT!=null?(mT<0?'neg':'pos'):'','Contrat HT − coût de revient')
           +kpi('Coût de revient moyen',moy?num(moy,0)+'<small>CHF/h</small>':'—',tot.hs?'par heure saisie ('+nxH(tot.hs)+' h, '+nxCHF(tot.cout)+' CHF)':'','','Coût de revient ÷ heures saisies, collaborateurs du projet')
           +kpi(gph!=null&&gph<0?'Perte par heure':'Gain par heure',gph==null?'—':(gph>=0?'+':'')+num(Math.round(tT.o)-Math.round(tT.c),0)+'<small>CHF/h</small>',gph==null?'':'honoraires '+num(tT.o,0)+' CHF/h − coût de revient '+num(tT.c,0)+' CHF/h',gph==null?'':gph<0?'neg':'pos','Honoraires / h − coût de revient / h')
           :'')+'</div>';
       set(nxCard('c12','Phases contrat',kp+'<div class="b flush" style="overflow:auto"><table class="nx-tbl sg-phc">'+tete+L.map(ligne).join('')+(fin?ligne(tot):'')+'</table>'+note+leg+'</div>')); };   /* lien « Configurer » de l'en-tête retiré (19.10.2026) */
     if(!fin){ dessiner(null); return; }
-    set('<div class="nx-empty">Calcul des marges…</div>');
+    set('<div class="nx-empty">Recherche dans la facturation…</div>');
     fxEnsure().catch(()=>null).then(()=>{ if(box.isConnected) dessiner(sgContratParPhase(p)); }); return; }
   /* Intervenants (20.10.2026) : « Entreprises » (rôle 19) et « Directeur des travaux » (rôle 2) échangent leur place dans cet onglet ; Gérer les
      intervenants et Liste d'adresses en tuiles à icône, comme les onglets Heures et Contrat */
@@ -823,7 +864,7 @@ function sgOnglet(p,k,pg,cible){ const box=cible||pg.querySelector('#sg-onglet')
         const T=SG_TYPES_FICH.map(([k,l])=>[k,l]).concat(m[1]==='33'?SG_ENQUETE.map(([t,,sous])=>['Dossier d’enquête/'+sous,'Dossier d’enquête · '+t]):[]); if(!T.some(([k])=>k===m[2])) T.push([m[2],m[2]]);
         return '<select class="sg-phsel sg-fph" data-fid="'+nxE(f.ID)+'" data-rub="'+nxE(m[2])+'" title="Phase du fichier">'+sgPhasesFich(p,k==='chantier'?[41,51,52,53]:[31,32,33]).map(x=>'<option value="'+x.n+'"'+(String(x.n)===m[1]?' selected':'')+'>'+x.n+' '+nxE(x.lib)+'</option>').join('')+'</select>'
           +'<select class="sg-phsel sg-fty" data-fid="'+nxE(f.ID)+'" data-ph="'+nxE(m[1])+'" title="Type de document">'+T.map(([k,l])=>'<option value="'+nxE(k)+'"'+(k===m[2]?' selected':'')+'>'+nxE(l)+'</option>').join('')+'</select>'; };
-      const lf=(f,chemin)=>'<div class="nx-row" data-sha="'+nxE(f.ID)+'">'+nxSvg(f.EXT==='pdf'?'pdf':'doc')+'<div class="t"><b>'+nxE(f.NOM)+'</b><span>'+nxE([f.TAILLE?(f.TAILLE/1024).toFixed(0)+' Ko':'',f.PAGES?f.PAGES+' p.':'',f.MODIFIED?dfr(String(f.MODIFIED).slice(0,10)):''].filter(Boolean).join(' · '))+'</span></div>'+phSel(f,chemin)+'</div>';
+      const lf=(f,chemin)=>'<div class="nx-row" data-sha="'+nxE(f.ID)+'">'+nxSvg(f.EXT==='pdf'?'pdf':'doc')+'<div class="t"><b>'+nxE(f.NOM)+'</b><span>'+nxE([f.TAILLE?(f.TAILLE/1024).toFixed(0)+' Ko':'',f.PAGES?f.PAGES+' p.':'',f.MODIFIED?dfrT(String(f.MODIFIED).slice(0,10)):''].filter(Boolean).join(' · '))+'</span></div>'+phSel(f,chemin)+'</div>';
       const ajout=chemin=>chemin!=null&&depot?'<span class="a" data-fn="pajout" data-dos="'+nxE(chemin)+'" title="Ajouter des fichiers">'+nxSvg('plus')+'Ajouter</span>':'';
       const rub=(titre,ico,lignes,chemin)=>'<div class="sg-rub"><div class="sg-rub-h">'+(titre?nxSvg(ico)+'<b>'+nxE(titre)+'</b><span class="c">'+lignes.length+'</span>':'')+ajout(chemin)+'</div>'+(lignes.length?'<div class="sg-rub-l'+(titre?'':' nu')+'">'+lignes.join('')+'</div>':'')+'</div>';
       const rubF=(titre,ico,chemin)=>{ const L=fic(dos(chemin)); return {n:L.length,h:rub(titre,ico,L.map(f=>lf(f,chemin)),chemin)}; };
@@ -838,7 +879,7 @@ function sgOnglet(p,k,pg,cible){ const box=cible||pg.querySelector('#sg-onglet')
           .map(([t,titre,ico,dom,sans])=>({t,titre,ico,dom,sans,L:DS.by(t,'PROJECT_ID',p.ID).filter(d=>!+d.ISMARKEDASDELETED).sort((a,b)=>cmp(b.CHANGEDDATE,a.CHANGEDDATE))}));
         const phaseDe=(t,d)=>{ const r=DS.get('sgdocphase',t+':'+d.ID); return r&&r.PHASE!=null?String(r.PHASE):''; };
         const opts=(v,m)=>'<option value="">À classer</option>'+PH.filter(x=>!m.sans.includes(x.n)).map(x=>'<option value="'+x.n+'"'+(String(x.n)===v?' selected':'')+'>'+x.n+' '+nxE(x.lib)+'</option>').join('');
-        const ld=(m,d)=>'<div class="nx-row" data-edom="'+nxE(m.dom)+'">'+nxSvg(m.ico)+'<div class="t"><b>'+nxE(d.NOTE||d.VERSION||('Document '+d.ID))+'</b><span>'+nxE(['version '+(d.VERSIONNUMBER||d.VERSION||''),d.CHANGEDDATE?dfr(String(d.CHANGEDDATE).slice(0,10)):'',d.USERID].filter(Boolean).join(' · '))+'</span></div>'
+        const ld=(m,d)=>'<div class="nx-row" data-edom="'+nxE(m.dom)+'">'+nxSvg(m.ico)+'<div class="t"><b>'+nxE(d.NOTE||d.VERSION||('Document '+d.ID))+'</b><span>'+nxE(['version '+(d.VERSIONNUMBER||d.VERSION||''),d.CHANGEDDATE?dfrT(String(d.CHANGEDDATE).slice(0,10)):'',d.USERID].filter(Boolean).join(' · '))+'</span></div>'
           +(classer?'<select class="sg-phsel" data-k="'+nxE(m.t+':'+d.ID)+'" title="Phase du document">'+opts(phaseDe(m.t,d),m)+'</select>':'')+'</div>';
         const rubM=(m,ph)=>{ const L=m.L.filter(d=>phaseDe(m.t,d)===ph); return {n:L.length,h:rub(m.titre,m.ico,L.map(d=>ld(m,d)),null)}; };
         const aCl=k==='projet'?docsM.map(m=>rubM(m,'')).filter(x=>x.n):[]; if(aCl.length) html+=grp('acl','task','Estimations et devis à classer',aCl);
@@ -851,11 +892,11 @@ function sgOnglet(p,k,pg,cible){ const box=cible||pg.querySelector('#sg-onglet')
       if(k==='chantier'){   // Contrôles des coûts et PV de chantier (repris de l'ancien onglet Chantier, boutons en tuiles à icône)
         const C=DS.by('costcontroldocument','PROJECT_ID',p.ID).filter(d=>!+d.ISMARKEDASDELETED).sort((a,b)=>cmp(b.CHANGEDDATE,a.CHANGEDDATE));
         html+=grp('coco','coins','Contrôles des coûts',[{n:C.length,h:'<div class="sg-htls sg-iacts"><button data-edom="Contrôle des coûts" title="Ouvrir le contrôle des coûts">'+nxSvg('arrow')+'<span>Ouvrir</span></button></div>'
-          +(C.length?'<div class="sg-rub-l nu">'+C.map(d=>'<div class="nx-row" data-edom="Contrôle des coûts">'+nxSvg('doc')+'<div class="t"><b>'+nxE(d.NOTE||d.VERSION||('Document '+d.ID))+'</b><span>'+nxE(['version '+(d.VERSIONNUMBER||d.VERSION||''),d.CHANGEDDATE?dfr(String(d.CHANGEDDATE).slice(0,10)):'',d.USERID].filter(Boolean).join(' · '))+'</span></div></div>').join('')+'</div>':'<div class="nx-empty">Aucun document.</div>')}]);
+          +(C.length?'<div class="sg-rub-l nu">'+C.map(d=>'<div class="nx-row" data-edom="Contrôle des coûts">'+nxSvg('doc')+'<div class="t"><b>'+nxE(d.NOTE||d.VERSION||('Document '+d.ID))+'</b><span>'+nxE(['version '+(d.VERSIONNUMBER||d.VERSION||''),d.CHANGEDDATE?dfrT(String(d.CHANGEDDATE).slice(0,10)):'',d.USERID].filter(Boolean).join(' · '))+'</span></div></div>').join('')+'</div>':'<div class="nx-empty">Aucun document.</div>')}]);
         let pv={}; try{ pv=JSON.parse(FX.w.localStorage.getItem('sa_pv_data')||'{}'); }catch(_){}
         const pk=Object.keys(pv).find(c=>sgCle(c)===sgCle(p.NUMBER)), pvs=pk?(pv[pk].pvs||[]):[];
         html+=grp('pv','pv','PV de chantier',[{n:pvs.length,h:'<div class="sg-htls sg-iacts"><button data-go="fx-pv-chantier" data-arg="pv:'+nxE(pk||p.NUMBER)+'" title="Ouvrir les PV de chantier du projet">'+nxSvg('pv')+'<span>PV de chantier</span></button></div>'
-          +(pvs.length?'<div class="sg-rub-l nu">'+pvs.slice().sort((a,b)=>cmp(b.date,a.date)).map(x=>'<div class="nx-row" data-go="fx-pv-chantier" data-arg="pv:'+nxE(pk)+'">'+nxSvg('pv')+'<div class="t"><b>PV n° '+nxE(x.num)+'</b><span>'+nxE([x.date?dfr(x.date):'',x.statut].filter(Boolean).join(' · '))+'</span></div></div>').join('')+'</div>':'<div class="nx-empty">Aucun PV pour ce projet.</div>')}]);
+          +(pvs.length?'<div class="sg-rub-l nu">'+pvs.slice().sort((a,b)=>cmp(b.date,a.date)).map(x=>'<div class="nx-row" data-go="fx-pv-chantier" data-arg="pv:'+nxE(pk)+'">'+nxSvg('pv')+'<div class="t"><b>PV n° '+nxE(x.num)+'</b><span>'+nxE([x.date?dfrT(x.date):'',x.statut].filter(Boolean).join(' · '))+'</span></div></div>').join('')+'</div>':'<div class="nx-empty">Aucun PV pour ce projet.</div>')}]);
         /* fichiers du chantier hors phase (21.10.2026) : dossier « Chantier » (sans phase, Présentation) et fichiers des documents du moteur
            (contrôles des coûts, devis, calculs des coûts, soumissions), regroupés par dossier */
         let cdos=''; try{ cdos=ch03aDossier('document',p.ID,'Chantier').normalize('NFC'); }catch(_){}
@@ -892,8 +933,8 @@ function sgOnglet(p,k,pg,cible){ const box=cible||pg.querySelector('#sg-onglet')
           inp.click(); }}); }); return; }
   if(k==='notes'){ const notes=DS.by('projectnote','PROJECT_ID',p.ID).sort((a,b)=>cmp(b.CHANGEDDATE,a.CHANGEDDATE)), tasks=DS.by('projecttask','PROJECT_ID',p.ID).sort((a,b)=>cmp(!!a.DONEDATE,!!b.DONEDATE)||cmp(a.DEADLINE,b.DEADLINE));
     set('<div class="nx-grid">'+nxCard('c6','Notes',('<div class="b"><div style="display:flex;gap:8px"><input class="inp" id="sg-note-t" placeholder="Nouvelle note : objet…"><button class="nx-btn pri" data-fn="note">Ajouter</button></div><textarea class="inp" id="sg-note-c" placeholder="Contenu (facultatif)" style="margin-top:8px;min-height:60px"></textarea></div>')
-        +'<div class="b flush">'+(notes.length?notes.map(n=>'<div class="nx-row" style="cursor:default">'+nxSvg('doc')+'<div class="t"><b>'+nxE(n.SUBJECT||'Note')+'</b><span style="white-space:normal">'+nxE([n.OWNER,dfr(n.CHANGEDDATE),n.CONTENT].filter(Boolean).join(' · '))+'</span></div></div>').join(''):'<div class="nx-empty">Aucune note.</div>')+'</div>','<span class="a" data-fn="dom" data-dom="Notes">Toutes les notes</span>')
-      +nxCard('c6','Tâches','<div class="b flush">'+(tasks.length?tasks.map(t=>'<div class="nx-row" style="cursor:default">'+nxSvg(t.DONEDATE?'check':'task')+'<div class="t"><b'+(t.DONEDATE?' style="text-decoration:line-through;color:var(--s-gris)"':'')+'>'+nxE(t.SUBJECT||'')+'</b><span>'+nxE(t.DONEDATE?'Réglée le '+dfr(t.DONEDATE):t.DEADLINE?'Échéance '+dfr(t.DEADLINE):'')+'</span></div>'+(+t.ISURGENT&&!t.DONEDATE?'<span class="nx-tag urg">Urgent</span>':'')+'</div>').join(''):'<div class="nx-empty">Aucune tâche.</div>')+'</div>','<span class="a" data-fn="dom" data-dom="Tâches">Gérer les tâches</span>')+'</div>');
+        +'<div class="b flush">'+(notes.length?notes.map(n=>'<div class="nx-row" style="cursor:default">'+nxSvg('doc')+'<div class="t"><b>'+nxE(n.SUBJECT||'Note')+'</b><span style="white-space:normal">'+nxE([n.OWNER,dfrT(n.CHANGEDDATE),n.CONTENT].filter(Boolean).join(' · '))+'</span></div></div>').join(''):'<div class="nx-empty">Aucune note.</div>')+'</div>','<span class="a" data-fn="dom" data-dom="Notes">Toutes les notes</span>')
+      +nxCard('c6','Tâches','<div class="b flush">'+(tasks.length?tasks.map(t=>'<div class="nx-row" style="cursor:default">'+nxSvg(t.DONEDATE?'check':'task')+'<div class="t"><b'+(t.DONEDATE?' style="text-decoration:line-through;color:var(--s-gris)"':'')+'>'+nxE(t.SUBJECT||'')+'</b><span>'+nxE(t.DONEDATE?'Réglée le '+dfrT(t.DONEDATE):t.DEADLINE?'Échéance '+dfrT(t.DEADLINE):'')+'</span></div>'+(+t.ISURGENT&&!t.DONEDATE?'<span class="nx-tag urg">Urgent</span>':'')+'</div>').join(''):'<div class="nx-empty">Aucune tâche.</div>')+'</div>','<span class="a" data-fn="dom" data-dom="Tâches">Gérer les tâches</span>')+'</div>');
     pg._fn.dom=b=>sgOuvrirDomaine(p,b.dataset.dom);
     pg._fn.note=async()=>{ const t=box.querySelector('#sg-note-t'), c=box.querySelector('#sg-note-c'); if(!t.value.trim()){ toast('Indiquez l’objet de la note.',true); t.focus(); return; }
       await DS.save('projectnote',{ID:null,PROJECT_ID:p.ID,OWNER:ME.id,CHANGEDDATE:today(),SUBJECT:t.value.trim(),CONTENT:c.value.trim()||null}); toast('Note ajoutée.'); }; return; }
@@ -916,16 +957,17 @@ async function sgATraiter(){ const G=[], td=today(), me=nxMe(), now=new Date();
   else if(sgAdmin()&&!(typeof dsEstBureau==='function'&&dsEstBureau())&&(!e.quand||Date.now()-e.quand>48*3600e3)) G.push({k:'sv',t:'Sauvegarde',ico:'db',go:'nx-data',items:[{t:e.quand?'Dernière sauvegarde '+sgDepuis(e.quand):'Base jamais sauvegardée',s:e.erreur||'Sauvegarder maintenant ou choisir un dossier'}]});
   let D=null; try{ await fxEnsure(); D=fxData(); }catch(_){}
   if(D){ const ech=D.f.filter(f=>fxUnpaid(f)&&f.ech&&f.ech<td).sort((a,b)=>cmp(a.ech,b.ech));
-    if(ech.length&&sgDroit('factures','lecture')&&sgAdmin()) G.push({k:'fe',t:'Factures échues à relancer',ico:'receipt',go:'fx-factures',items:ech.map(f=>({t:(f.num||'(sans numéro)')+' · '+nxCHF((+f._ttc||0)+(+f._fttc||0))+' CHF',s:[fxClient(D,f),'échue le '+dfr(f.ech)].filter(Boolean).join(' · '),go:'fx-saisie',arg:'f:'+f.id}))});   /* administrateur seulement (05.12.2026, Paulo, essai « Chef de projet » : « supprimer pour chef de projet et collaborateur ») */
+    if(ech.length&&sgDroit('factures','lecture')&&sgAdmin()) G.push({k:'fe',t:'Factures échues à relancer',ico:'receipt',go:'fx-factures',items:ech.map(f=>({t:(f.num||'(sans numéro)')+' · '+nxCHF((+f._ttc||0)+(+f._fttc||0))+' CHF',s:[fxClient(D,f),'échue le '+dfrT(f.ech)].filter(Boolean).join(' · '),go:'fx-saisie',arg:'f:'+f.id}))});   /* administrateur seulement (05.12.2026, Paulo, essai « Chef de projet » : « supprimer pour chef de projet et collaborateur ») */
     const lim=diso(new Date(now.getFullYear(),now.getMonth(),now.getDate()-30)), ns=D.c.filter(c=>c.envoye&&!c.signe&&!c.annule&&!c.termine&&c.date&&c.date<lim);
-    if(ns.length&&sgDroit('contrats','lecture')&&sgAdmin()) G.push({k:'cs',t:'Contrats envoyés, non signés depuis 30 jours',ico:'contrat',go:'fx-contrats',items:ns.map(c=>({t:(c.affaire||'')+' · '+(c.projet||c.nom||''),s:'envoyé le '+dfr(c.date),go:'fx-calchono',arg:'c:'+c.id}))}); }   /* administrateur seulement (05.12.2026, même demande) */
+    if(ns.length&&sgDroit('contrats','lecture')&&sgAdmin()) G.push({k:'cs',t:'Contrats envoyés, non signés depuis 30 jours',ico:'contrat',go:'fx-contrats',items:ns.map(c=>({t:(c.affaire||'')+' · '+(c.projet||c.nom||''),s:'envoyé le '+dfrT(c.date),go:'fx-calchono',arg:'c:'+c.id}))}); }   /* administrateur seulement (05.12.2026, même demande) */
   if(me){ const mine=DS.by('timelog','STAFF_ID',me.ID), parJour={}; mine.forEach(r=>{ const k=tlKey(r); parJour[k]=(parJour[k]||0)+(+r.TIMEPERIOD||0); });
     const manq=[]; for(let i=1,n=0;n<10&&i<30;i++){ const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i); if(!d.getDay()||d.getDay()===6) continue; n++; if(!(parJour[dayKey(d)]>0)) manq.push(d); }
     if(manq.length&&mine.length) G.push({k:'hm',t:'Jours sans heures saisies',ico:'timer',go:'h-saisie',max:10,items:manq.map(d=>({t:nxCap(JOURS_L[d.getDay()])+' '+dfr(diso(d)),s:'Aucune heure saisie — ouvrir ma feuille d’heures',go:'h-saisie',arg:'jour:'+diso(d)}))}); }
-  const tr=DS.all('projecttask').filter(t=>!t.DONEDATE&&t.DEADLINE&&t.DEADLINE<td&&(sgAdmin()||(me&&String(t.STAFF_ID)===String(me.ID))));
-  if(tr.length) G.push({k:'tr',t:'Tâches en retard',ico:'task',go:'taches-encours',items:tr.map(t=>{ const p=DS.get('project',t.PROJECT_ID); return {t:t.SUBJECT||'(sans objet)',s:(p?p.NUMBER+' · ':'')+'échéance '+dfr(t.DEADLINE),ref:p?'p:'+p.ID:null}; })});
+  const tr=DS.all('projecttask').filter(t=>sgTacheOuverte(t)&&t.DEADLINE&&t.DEADLINE<td&&(sgAdmin()||(me&&String(t.STAFF_ID)===String(me.ID))));   /* tâches ouvertes (sgTacheOuverte, sg3.js) en retard */
+  if(tr.length) G.push({k:'tr',t:'Tâches en retard',ico:'task',go:'taches-encours',items:tr.map(t=>{ const p=DS.get('project',t.PROJECT_ID); return {t:t.SUBJECT||'(sans objet)',s:(p?p.NUMBER+' · ':'')+'échéance '+dfrT(t.DEADLINE),ref:p?'p:'+p.ID:null}; })});
   if(D&&sgDroit('finances','projets')){ const taux=sgTaux(), al=DS.all('project').filter(p=>+p.PROJECTSTATECODE===2&&!sgInterne(p)).map(p=>sgRenta(p,D,taux)).filter(x=>x.niv>=2).sort((a,b)=>b.niv-a.niv);
-    if(al.length) G.push({k:'re',t:'Projets en alerte de rentabilité',ico:'coins',go:'nx-renta',items:al.map(x=>({t:x.p.NUMBER+' · '+(x.p.TITLE||''),s:x.al.map(a=>a[1]).join(' · '),ref:'p:'+x.p.ID}))});
+    /* sans droit au coût de revient (chef de projet, 10.12.2026) : seules restent les phases au-delà des heures du contrat */
+    if(al.length) G.push({k:'re',t:sgSelonCout('Projets en alerte de rentabilité','Phases au-delà des heures du contrat'),ico:sgSelonCout('coins','timer'),go:sgSelonCout('nx-renta',undefined),items:al.map(x=>({t:x.p.NUMBER+' · '+(x.p.TITLE||''),s:x.al.map(a=>a[1]).join(' · '),ref:'p:'+x.p.ID}))});
   }
   if(D&&sgAdmin()){ const r=sgCarnetReste(sgCarnetOriginal()), hs=sgHeuresAReprendre().filter(x=>x.ok).length;
     if(r.ent.length||hs) G.push({k:'rg',t:'Registres en double à réunir',ico:'group',go:'nx-reunir',items:[{t:r.ent.length+' adresse(s) du carnet, '+hs+' saisie(s) de temps de Facturation',s:'Configuration ▸ Réunir les registres'}]}); }
@@ -935,16 +977,18 @@ async function sgATraiter(){ const G=[], td=today(), me=nxMe(), now=new Date();
 const sgSide0=sgSide; sgSide=function(){ sgSide0(); const a=document.querySelector('#nx-nav [data-go="nx-home"] .lb'); if(a&&SG_AT.n) a.insertAdjacentHTML('beforeend',' <i class="sg-badge">'+SG_AT.n+'</i>'); };
 /* « Jours sans heures saisies » sort de « À traiter » : carte à part à côté de « Mes tâches à exécuter » (06.12.2026, Paulo : « ajouter ici à côté de mes tâches ») —
    sgJoursSansHtml / sgHmMaj, posée par sg3_carte_variantes.js (#sg-hm) ; « À traiter » ne garde que les autres groupes et disparaît s'il n'en reste aucun */
-const sgAtGroupeHtml=g=>'<div class="sg-at-g"><div class="sg-at-t" data-go="'+g.go+'">'+nxSvg(g.ico)+'<b>'+nxE(g.t)+'</b><span class="nx-tag '+(g.k==='fe'||g.k==='re'||g.k==='sv'?'urg':'s3')+'">'+(g.n||g.items.length)+'</span></div>'
-    +g.items.slice(0,g.max||4).map(x=>'<div class="nx-row" '+(x.go?'data-go="'+x.go+'" data-arg="'+nxE(x.arg||'')+'"':x.ref?'data-ref="'+x.ref+'"':x.fn?'data-fn="'+x.fn+'"':'data-go="'+g.go+'"')+'><div class="t"><b>'+nxE(x.t)+'</b><span>'+nxE(x.s||'')+'</span></div></div>').join('')
-    +(g.items.length>(g.max||4)?'<div class="nx-row" data-go="'+g.go+'"><div class="t"><span>… et '+(g.items.length-(g.max||4))+' autre(s)</span></div></div>':'')+'</div>';
+/* lien vers un écran : seulement s'il est permis au profil (09.12.2026 : plus de lien qui mène à « écran non accessible ») */
+const sgGoAttr=(v,arg)=>v&&sgVueOk(String(v))?' data-go="'+v+'"'+(arg!=null?' data-arg="'+nxE(arg)+'"':''):'';
+const sgAtGroupeHtml=g=>'<div class="sg-at-g"><div class="sg-at-t"'+sgGoAttr(g.go)+'>'+nxSvg(g.ico)+'<b>'+nxE(g.t)+'</b><span class="nx-tag '+(g.k==='fe'||g.k==='re'||g.k==='sv'?'urg':'s3')+'">'+(g.n||g.items.length)+'</span></div>'
+    +g.items.slice(0,g.max||4).map(x=>'<div class="nx-row" '+(x.go?sgGoAttr(x.go,x.arg||''):x.ref?'data-ref="'+x.ref+'"':x.fn?'data-fn="'+x.fn+'"':sgGoAttr(g.go))+'><div class="t"><b>'+nxE(x.t)+'</b><span>'+nxE(x.s||'')+'</span></div></div>').join('')
+    +(g.items.length>(g.max||4)?'<div class="nx-row"'+sgGoAttr(g.go)+'><div class="t"><span>… et '+(g.items.length-(g.max||4))+' autre(s)</span></div></div>':'')+'</div>';
 function sgJoursSansHtml(A){ const g=((A&&A.groupes)||[]).find(x=>x.k==='hm'); if(!g) return '';
   return nxCard('c5','Jours sans heures saisies','<div class="b flush sg-at sg-hm">'+g.items.slice(0,g.max||10).map(x=>'<div class="nx-row" data-go="'+(x.go||g.go)+'" data-arg="'+nxE(x.arg||'')+'"><div class="t"><b>'+nxE(x.t)+'</b><span>'+nxE(x.s||'')+'</span></div></div>').join('')
     +(g.items.length>(g.max||10)?'<div class="nx-row" data-go="'+g.go+'"><div class="t"><span>… et '+(g.items.length-(g.max||10))+' autre(s)</span></div></div>':'')+'</div>','<span class="n">'+g.items.length+'</span><span class="a" data-go="h-saisie">Ma feuille d’heures</span>'); }
 function sgHmMaj(A){ const el=document.getElementById('sg-hm'); if(!el) return; el.style.display='contents'; el.innerHTML=sgJoursSansHtml(A); const g=el.parentElement, t=g&&[...g.children].find(c=>c!==el);
   if(t){ t.classList.remove('c5','c7','c12'); t.classList.add(el.firstElementChild?'c7':'c12'); } }
 function sgATraiterHtml(A){ const avecHm=!!document.getElementById('sg-hm'), G=avecHm?A.groupes.filter(g=>g.k!=='hm'):A.groupes, hm=A.groupes.find(g=>g.k==='hm'), n=A.n-(avecHm&&hm?hm.items.length:0);
-  if(!G.length) return avecHm&&A.groupes.length?'':nxCard('c12','À traiter aujourd’hui','<div class="nx-empty">Rien d’urgent : factures, contrats, heures, tâches, rentabilité et sauvegarde sont à jour.</div>');
+  if(!G.length) return avecHm&&A.groupes.length?'':nxCard('c12','À traiter aujourd’hui','<div class="nx-empty">'+(sgAdmin()?'Rien d’urgent : factures, contrats, heures, tâches, rentabilité et sauvegarde sont à jour.':'Rien d’urgent : heures, tâches et validations sont à jour.')+'</div>');
   return nxCard('c12','À traiter aujourd’hui','<div class="b flush sg-at">'+G.map(sgAtGroupeHtml).join('')+'</div>','<span class="n">'+n+'</span>'); }
 function sgAtMaj(A){ const at=document.getElementById('sg-at'); if(at&&at.isConnected){ at.innerHTML=sgATraiterHtml(A); at.style.display=at.innerHTML?'':'none'; } sgHmMaj(A); }
 { const r0=VIEWS['nx-home'].render; VIEWS['nx-home'].render=function(m){ r0.call(this,m); const pg=m.querySelector('.nx-page'), right=pg&&pg.querySelector('.sg-split>div:last-child'); if(!right) return;
@@ -983,17 +1027,19 @@ function sgPagesPdf(buf){ try{ const m=new TextDecoder('latin1').decode(buf).mat
 /* pages d'un PDF : lecture directe, sinon pdf-lib (PDF à flux d'objets compressés) */
 async function sgCompterPages(buf){ const n=sgPagesPdf(buf); if(n) return n;
   try{ const w=FX&&FX.w; if(w&&w.PDFLib) return (await w.PDFLib.PDFDocument.load(new w.Uint8Array(buf),{ignoreEncryption:true,updateMetadata:false})).getPageCount(); }catch(_){} return null; }
-async function sgFichierRanger(blob,nom){ const buf=await blob.arrayBuffer();
+/* essai des profils : aucun fichier déposé (ni navigateur, ni serveur du Mac, ni serveur du bureau), refusé AVANT l'envoi des octets (09.12.2026) */
+function sgEssaiFichier(){ if(!sgEssaiOn()) return; const x=new Error('Essai : rien n’est enregistré, le fichier n’est pas déposé. Quittez l’essai pour déposer.'); x.status=403; x.essai=true; throw x; }
+async function sgFichierRanger(blob,nom){ sgEssaiFichier(); const buf=await blob.arrayBuffer();
   if(buf.byteLength>CH03A_MAX){ const x=new Error(CH03A_MSG.gros); x.status=413; throw x; }
   const sha=await sgSha(buf); if(!(await SGDB.get('fichiers',sha).catch(()=>null))) await SGDB.put('fichiers',{sha,blob:new Blob([buf],{type:blob.type||sgMime(nom)}),taille:buf.byteLength,nom,ajoute:Date.now()});
-  sgSrv().then(ok=>{ if(ok) fetch(SG_SRV+'/fichiers/ranger?sha='+sha,{method:'POST',body:buf}).catch(()=>{}); });
+  sgSrv(false,{auto:true}).then(ok=>{ if(ok) sgMac('/fichiers/ranger?sha='+sha,{method:'POST',body:buf},{auto:true}).catch(()=>{}); });
   return {sha,taille:buf.byteLength,pages:(ch03aExt(nom)==='pdf'||blob.type==='application/pdf')?await sgCompterPages(buf):null}; }
 async function sgFichierLire(sha){ const r=await SGDB.get('fichiers',sha).catch(()=>null); if(r) return r.blob;
-  if(await sgSrv()){ const x=await fetch(SG_SRV+'/fichiers/lire?sha='+encodeURIComponent(sha)).catch(()=>null);
+  if(await sgSrv()){ const x=await sgMac('/fichiers/lire?sha='+encodeURIComponent(sha)).catch(()=>null);
     if(x&&x.ok){ const b=await x.blob(); await SGDB.put('fichiers',{sha,blob:b,taille:b.size,ajoute:Date.now()}).catch(()=>{}); return b; } }
   return null; }
-async function sgHtmlPdf(html){ if(!(await sgSrv(true))||!SAUV.srv.pdf){ const x=new Error('Pour créer un PDF, lancez le serveur de sauvegarde (fact_backup_server.py) sur ce Mac.'); x.status=503; throw x; }
-  const r=await fetch(SG_SRV+'/html2pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({html})});
+async function sgHtmlPdf(html){ if(!(await sgSrv(true))||!SAUV.srv.pdf){ const x=new Error((SAUV.srv&&SAUV.srv.present&&SAUV.srv.err)||'Pour créer un PDF, lancez le serveur de sauvegarde (fact_backup_server.py) sur ce Mac.'); x.status=503; throw x; }
+  const r=await sgMac('/html2pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({html})});
   if(!r.ok){ let m=''; try{ m=(await r.json()).error; }catch(_){} const x=new Error(m||'Création du PDF impossible.'); x.status=r.status; throw x; }
   return new Blob([await r.arrayBuffer()],{type:'application/pdf'}); }
 async function sgPdfLib(){ const w=await fxEnsure(); if(!w.PDFLib) throw new Error('Bibliothèque PDF non chargée dans le cadre Facturation : rechargez la page.'); return w; }
@@ -1003,7 +1049,7 @@ ch03aApi=async function(url,o){ o=o||{}; const u=new URL(url,'http://localhost')
   if(u.pathname==='/api/file'&&q.has('version')){   // R9 : version d'un nom supprimé — base du bureau : demandée au serveur (sinon 409 à la recréation du même nom)
     if(dsEstBureau()) try{ const r=await fetch('/api/file?version='+encodeURIComponent(q.get('version')),{cache:'no-store'}), d=await r.json(); if(r.ok&&d&&d.ok!==false) return d; }catch(_){}
     return {ok:true,supprime:false}; }
-  if(u.pathname==='/api/pdf'&&meth==='GET'){ await sgSrv(); return {ok:true,chrome:SAUV.srv&&SAUV.srv.pdf?'Chrome (serveur de sauvegarde)':null,outils:true}; }
+  if(u.pathname==='/api/pdf'&&meth==='GET'){ await sgSrv(false,{auto:true}); return {ok:true,chrome:SAUV.srv&&SAUV.srv.pdf?'Chrome (serveur de sauvegarde)':null,outils:true}; }
   if(u.pathname==='/api/pdf'&&meth==='POST'){ const {html,apercu}=corps(), pdf=await sgHtmlPdf(html), buf=await pdf.arrayBuffer();
     if(apercu){ const id='ap'+Date.now().toString(36); SG_APERCUS[id]=pdf; return {ok:true,apercu:id,taille:pdf.size,pages:await sgCompterPages(buf)}; }
     return Object.assign({ok:true},await sgFichierRanger(pdf,'document.pdf')); }
@@ -1019,10 +1065,12 @@ const sgUrl0=ch03aUrl;
 ch03aUrl=function(x,dl){ x=x||{}; if(x.ref!=null) return sgUrl0(x,dl); const e=encodeURIComponent, nom=e(String((x.NOM!=null?x.NOM:x.nom)||'').normalize('NFC'));
   return x.apercu!=null?'sgf:?apercu='+e(x.apercu)+'&nom='+nom+(dl?'&dl=1':''):'sgf:?sha='+e(x.SHA256||x.sha||'')+'&nom='+nom+(dl?'&dl=1':''); };
 const sgLien0=ch03aLien; ch03aLien=function(url){ if(String(url).startsWith('sgf:')) return sgOuvrirUrl(url,true); return sgLien0(url); };
-ch03aOnglet=function(){ return { aller(url){ if(String(url).startsWith('sgf:')){ sgOuvrirUrl(url,false); return true; } try{ window.open(url,'_blank'); }catch(_){} return true; }, fermer(){} }; };
+ch03aOnglet=function(){ return { aller(url){ if(String(url).startsWith('sgf:')){ sgOuvrirUrl(url,false); return true; }
+    if(!/^(https?:\/\/|blob:|\/(?!\/))/i.test(String(url||''))) return true;   // jamais javascript:, data:… (09.12.2026)
+    try{ window.open(url,'_blank','noopener'); }catch(_){} return true; }, fermer(){} }; };
 async function sgOuvrirUrl(url,telecharger){ const q=new URLSearchParams(String(url).slice(5).replace(/^\?/,'')), nom=q.get('nom')||'fichier';
   let b=q.get('apercu')?SG_APERCUS[q.get('apercu')]:await sgFichierLire(q.get('sha'));
-  if(!b){ sgAlert('« '+nom+' » n’est pas disponible dans ce navigateur.\n\nPour le récupérer, lancez le serveur de sauvegarde (il lit aussi l’ancien dépôt DeltaSub), puis réessayez.'); return; }
+  if(!b){ sgAlert(typeof dsEstBureau==='function'&&dsEstBureau()?'« '+nom+' » n’est pas disponible : fichier absent du serveur du bureau, ou réservé à un projet qui ne vous est pas attribué.':'« '+nom+' » n’est pas disponible dans ce navigateur.\n\nPour le récupérer, lancez le serveur de sauvegarde, puis réessayez.'); return; }
   if(!b.type||b.type==='application/octet-stream') b=new Blob([b],{type:sgMime(nom)});
   if(telecharger||q.get('dl')==='1'){ const a=h('a',{href:URL.createObjectURL(b),download:nom}); document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },3000); return; }
   sgVisionneuse(b,nom); }
@@ -1055,7 +1103,7 @@ function sgDerniere(sid,pid){ return DS.by('timelog','STAFF_ID',sid).filter(r=>!
 /* heure arrondie au quart d'heure (début : vers le bas, fin : vers le haut, au plus 23:59) */
 function sgQuart(d,haut){ let m=d.getHours()*60+d.getMinutes(); m=Math.min(1439,(haut?Math.ceil:Math.floor)(m/15)*15); return hm(Math.floor(m/60),m%60); }
 function sgSaisieRapide(pre){ pre=pre||{}; const me=nxMe(); if(!me){ toast('Aucun membre de l’équipe n’est lié à cet utilisateur.',true); return; }
-  const staffs=staffList(), sel=(opts,v)=>opts.map(([k,t])=>'<option value="'+nxE(k)+'"'+(String(k)===String(v)?' selected':'')+'>'+nxE(t)+'</option>').join('');
+  const staffs=ch08bMyStaffs(), sel=(opts,v)=>opts.map(([k,t])=>'<option value="'+nxE(k)+'"'+(String(k)===String(v)?' selected':'')+'>'+nxE(t)+'</option>').join('');
   const S=h('select',{class:'inp'}), P=h('select',{class:'inp'}), A=h('select',{class:'inp'}), F=h('select',{class:'inp'}), Dt=h('input',{class:'inp',type:'date'}), T1=h('input',{class:'inp',type:'time',step:900}),
     Du=h('input',{class:'inp',type:'number',step:'0.25',min:'0.25',placeholder:'h'}), T2=h('input',{class:'inp',type:'time',step:900}), De=h('input',{class:'inp',placeholder:'Ce qui a été fait (facultatif sauf exigence du projet)'});
   S.innerHTML=sel(staffs.map(s=>[s.ID,staffName(s)]),pre.staff||me.ID);
@@ -1113,9 +1161,9 @@ nxNewMenu=function(el){ popMenu(el,[
   {t:'Saisie de temps',fn:()=>sgSaisieRapide({})},{t:'Démarrer le minuteur …',fn:()=>sgMinuteurMenu(el)},'-',
   {t:'Projet',fn:()=>editProject()},{t:'Contact — société',fn:()=>editOwner(null,0)},{t:'Contact — personne',fn:()=>editOwner(null,1)},'-',
   {t:'Contrat d’honoraires',fn:()=>go('fx-calchono','new')},{t:'Facture ou acompte',fn:()=>go('fx-saisie','new')},{t:'Note de frais',fn:()=>go('frais')}]); };
-{ const i0=nxPalIndex; nxPalIndex=function(){ const it=i0(); [['Saisie de temps rapide','timer',()=>sgSaisieRapide({})],['Démarrer le minuteur','clock',()=>sgMinuteurMenu(document.getElementById('nx-new'))],
-    ['Sauvegarder la base maintenant','save',()=>sgSauver(true)],['Rentabilité des projets','coins',()=>go('nx-renta')],['Réunir les registres','group',()=>go('nx-reunir')]]
-    .forEach(([t,ico,run])=>it.push({g:'Commandes',t,ico,run,q:t,n:nxNorm(t)})); return it; }; }
+{ const i0=nxPalIndex; nxPalIndex=function(){ const it=i0(); [['Saisie de temps rapide','timer',()=>sgSaisieRapide({}),true],['Démarrer le minuteur','clock',()=>sgMinuteurMenu(document.getElementById('nx-new')),true],
+    ['Sauvegarder la base maintenant','save',()=>sgSauver(true),sgAdmin()],['Rentabilité des projets','coins',()=>go('nx-renta'),nxCan('nx-renta')],['Réunir les registres','group',()=>go('nx-reunir'),sgAdmin()&&sgVueOk('nx-reunir')]]
+    .forEach(([t,ico,run,ok])=>{ if(ok) it.push({g:'Commandes',t,ico,run,q:t,n:nxNorm(t)}); }); return it; }; }
 
 /* ═══ 8. LIBELLÉS ET ICÔNES HARMONISÉS ═════════════════════════════════════════════════════════════════════
    « Affaire » → « Projet » dans ce qui s'affiche à l'écran du moteur (colonnes, boutons, menus, titres de fenêtres), au
@@ -1155,9 +1203,9 @@ function sgEmoInstaller(w){ if(!w||w.__sgEmo||!w.document||!w.document.body) ret
    Code d'accès propre à ce poste : empreinte PBKDF2-SHA-256 salée (jamais le code lui-même) dans localStorage « sg3_acces ».
    Déverrouillage valable pour l'onglet du navigateur, reverrouillé après N minutes d'inactivité. C'est une protection de
    l'interface (collègue, visiteur) : les données du navigateur et les sauvegardes ne sont pas chiffrées. */
-const SG_ACC_DEF={doms:['facturation','finances','administration','reglages','admin','rh','ancien','ancienf'],delai:15};
+const SG_ACC_DEF={doms:['facturation','finances','administration','reglages','admin','rh'],delai:15};
 const sgAcces=()=>{ const s=nxLS.get('sg3_acces',{}), a=Object.assign({},SG_ACC_DEF,s); if(s.doms&&!s.rhVu&&!a.doms.includes('rh')) a.doms=[...a.doms,'rh'];   // « rh » (07.10.2026) : protégé aussi avec des réglages antérieurs, jusqu'au premier choix
-  if(s.doms&&!s.ancVu&&(a.doms.includes('facturation')||a.doms.includes('finances'))) ['ancien','ancienf'].forEach(k=>{ if(!a.doms.includes(k)) a.doms=[...a.doms,k]; });
+  a.doms=a.doms.filter(k=>k!=='ancien'&&k!=='ancienf');   // anciens chapitres provisoires retirés (09.12.2026)
   if(s.doms&&!s.adminVu&&a.doms.includes('reglages')&&!a.doms.includes('admin')) a.doms=[...a.doms,'admin'];
   if(s.doms&&!s.administrationVu&&!a.doms.includes('administration')) a.doms=[...a.doms,'administration'];   /* chapitre Administration (24.10.2026), comme rh */   /* chapitre Admin (24.10.2026) : ses écrans viennent de Réglages, protégé comme lui jusqu'au premier choix */   // chapitres provisoires « Honoraires (ancien) » et « Facturation (ancien) » (13.10.2026) : comme Facturation / Finances
   return a; };
@@ -1178,7 +1226,10 @@ const sgOuvertTs=()=>{ try{ return +sessionStorage.getItem('sg3_ouvert')||0; }ca
 function sgOuvert(){ const a=sgAcces(); if(!a.hash) return true; const t=sgOuvertTs(); return !!t&&(!+a.delai||Date.now()-t<a.delai*60e3); }
 function sgOuvrir(){ try{ sessionStorage.setItem('sg3_ouvert',String(Date.now())); }catch(_){} sgVerrouAff(); }
 function sgVerrouiller(){ try{ sessionStorage.removeItem('sg3_ouvert'); }catch(_){} sgVerrouAff(); if(VIEW&&sgProtege(sgDomDe(VIEW.id))) go('nx-home'); else if(VIEW&&/^nx-(home|projet)$/.test(VIEW.id)) go(VIEW.id,VIEW.arg); }
-const sgDomDe=v=>nxDomVue(v)||null;   // domaine de l'écran (nxDomVue : celui d'origine pour un écran rangé ailleurs dans le menu)
+/* domaine de l'écran (nxDomVue : celui d'origine pour un écran rangé ailleurs dans le menu) ; écrans d'heures rangés dans Administration (contrôle et
+   rapports des heures des collaborateurs) : protégés comme Administration (09.12.2026 — avant : domaine « temps », jamais protégé) */
+const sgChapMenu=v=>{ for(const d of SG_DOM) if((d.items||[]).some(it=>it.v===v)) return d.k; return null; };
+const sgDomDe=v=>{ const d=nxDomVue(v)||null; return d==='temps'&&sgChapMenu(v)==='administration'?'administration':d; };
 const sgProtege=d=>!!d&&!!sgAcces().hash&&sgAcces().doms.includes(d);
 const sgFinVerrou=()=>(!sgOuvert()&&(sgProtege('finances')||sgProtege('facturation')))||(typeof sgDroit==='function'&&!sgDroit('finances','projets')&&!sgDroit('factures','lecture'));
 let SG_ESSAIS={n:0,jusqua:0}, SG_DLG_ACC=null;
@@ -1219,7 +1270,7 @@ function sgCodeDlg(changer){ const I1=h('input',{class:'inp',type:'password',aut
     if(I1.value!==I2.value){ toast('Les deux saisies ne correspondent pas.',true); return false; }
     await sgCodeDefinir(I1.value); toast(changer?'Code d’accès changé.':'Code d’accès défini : '+sgAcces().doms.length+' domaine(s) protégé(s).'); go('nx-acces'); }}]}); }
 VIEWS['nx-acces']={ render(m){ const a=sgAcces(), doms=SG_DOM.filter(d=>d.k!=='accueil');
-  const pg=nxPage(m,'<div class="sg-split">'+sgTete('Réglages','Accès protégé','Un code d’accès à ce poste pour les parties sensibles : honoraires, factures, rentabilité, contrôle des heures, réglages, configuration. Reverrouillage automatique après une période sans activité.',
+  const pg=nxPage(m,'<div class="sg-split">'+sgTete('Réglages','Accès protégé','Un code d’accès à ce poste pour masquer les parties sensibles à un visiteur : honoraires, factures, rentabilité, contrôle des heures, réglages, configuration. Reverrouillage automatique après une période sans activité. C’est un confort d’interface, pas une protection des données : celles-ci sont protégées par l’ouverture de session et les droits du serveur du bureau.',
       '<div class="sg-figs"><div class="sg-fig"><div class="n">'+(a.hash?(sgOuvert()?'Ouvert':'Verrouillé'):'—')+'</div><div class="t">'+(a.hash?'code défini le '+dfr(diso(new Date(a.depuis||Date.now()))):'aucun code')+'</div></div></div>')
     +'<div><div class="nx-grid">'
     +nxCard('c6','Code d’accès','<div class="b"><p style="margin:0 0 14px;font-weight:300">'+(a.hash?'Un code protège les domaines cochés ci-contre.':'Aucun code : toute l’app est accessible sur ce poste.')+'</p><div style="display:flex;gap:8px;flex-wrap:wrap">'
@@ -1272,17 +1323,42 @@ document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElemen
       enregistrement (événement « storage » du cadre, setItem de la page), relevé toutes les 5 s ; deux postes qui modifient la même
       clé → fusion par élément (id / num / code) quand ils n'ont pas touché au même contrat / à la même facture, sinon avertissement ;
    2. fichiers joints rangés sur le serveur (/fichiers/ranger, /fichiers/lire) ; 3. sauvegardes : celles du serveur (pas de copie locale). */
-const SGKV={on:false,ver:{},base:{},fb:{},t:{},seq:0,applying:false,ready:null,bandeau:null,
+const SGKV={on:false,ver:{},base:{},fb:{},t:{},seq:0,applying:false,ready:null,bandeau:null,reel:new Set(),cadre:{},   /* reel : clés modifiées HORS essai, encore à envoyer */
   local:new Set(['sa_fact_draft','sa_calc_draft','sa_fsa','sa_backup','sa_autobackup','sa_apercu_opt','sa_ag_mode','sa_fh_opts','sa_dv_share_dest'])};
+let SG_FIN=false;   /* fin de session en cours : le cadre Facturation n'est plus recréé (il réécrirait ses clés après l'effacement) */
 const sgKvCle=k=>typeof k==='string'&&((/^sa_/.test(k)&&!/^sa_ui_state/.test(k)&&!SGKV.local.has(k))||k==='sg3_liens'||k==='sg3_heures_reprises');
+/* clés du cadre Facturation qu'il peut écrire pendant l'essai : clés locales (non partagées) et quatre marques techniques (sg3_essai.js) */
+const sgKvLibreEssai=k=>typeof k==='string'&&(!sgKvCle(k)||/^sa_(phases_pct_migrated|seed_ver|import_ok|last_tva)$/.test(k));
 const sgKvCadre=()=>!!(FX&&FX.ready&&document.getElementById('fx-frame'));
+/* essai des profils en cours (sg3_essai.js) : rien n'est enregistré, ni dans la base ni dans les données Facturation (09.12.2026) */
+const sgEssaiOn=()=>{ try{ return !!(SG_ACC&&SG_ACC.essai); }catch(_){ return false; } };
+/* refus d'une action pendant l'essai : message commun (« Quittez l’essai pour <action>. ») → vrai si refusée */
+function sgEssaiRefus(action){ if(!sgEssaiOn()) return false; toast('Essai : rien n’est enregistré. Quittez l’essai pour '+action+'.',true); return true; }
+/* cadre Facturation rechargé sur les données enregistrées ; s'il est posé dans la page du projet, la page reprend d'abord sa liste */
+function sgKvRecharger(){ try{ if(window.SGOF&&SGOF.etat()) SGOF.fermer(true); }catch(_){} sgFxReload(); }
+/* modification du cadre annulée (lecture seule, refus du serveur, essai) : valeur du serveur rétablie ; clés techniques (SG_KV_MUETTES) sans message
+   ni rechargement ; sinon message et cadre rechargé, au plus une fois toutes les 8 s (jamais de boucle si le cadre réécrit au démarrage) */
+let SG_KV_RECH=0;
+function sgKvAnnuler(k,sv,msg){ sgKvEcrire(k,sv===undefined?null:sv); SGKV.fb[k]=sv; if(SG_KV_MUETTES.test(k)) return; if(msg) toast(msg,true);
+  if(/^sa_/.test(k)&&sgKvCadre()&&Date.now()-SG_KV_RECH>8000){ SG_KV_RECH=Date.now(); sgKvRecharger(); } }
+/* identifiants en double dans une liste (id / num / code) : fusion par rang d'occurrence (sgKvFusion), refusée seulement si un doublon est ajouté ou retiré */
+function sgKvDoublons(txt){ let a; try{ a=JSON.parse(txt==null?'null':txt); }catch(_){ return []; } if(!Array.isArray(a)) return [];
+  const vu=new Set(), d=new Set(); a.forEach(o=>{ const c=o&&typeof o==='object'?(o.id??o.num??o.code??o.ID):undefined; if(c==null) return; const s=String(c); if(vu.has(s)) d.add(s); vu.add(s); }); return [...d]; }
 function sgKvEcrire(k,v){ SGKV.applying=true; try{ if(v==null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){ console.error(e); } finally{ SGKV.applying=false; } }
 /* fusion à trois : base (ce que le cadre a lu), mine (ce qu'il enregistre), theirs (version du serveur) ; null = fusion impossible */
 function sgKvFusion(base,mine,theirs){ let B,M,T; try{ B=JSON.parse(base==null?'null':base); M=JSON.parse(mine==null?'null':mine); T=JSON.parse(theirs==null?'null':theirs); }catch(_){ return null; }
   const s=x=>JSON.stringify(x===undefined?null:x), cle=o=>o&&typeof o==='object'?(o.id??o.num??o.code??o.ID):undefined;
   if(Array.isArray(M)&&Array.isArray(T)&&(B==null||Array.isArray(B))){ const b=B||[]; if([b,M,T].some(a=>a.some(o=>cle(o)==null))) return null;
-    const mb=new Map(b.map(o=>[String(cle(o)),o])), mm=new Map(M.map(o=>[String(cle(o)),o])), mt=new Map(T.map(o=>[String(cle(o)),o]));
-    const ordre=[...new Set([...T.map(o=>String(cle(o))),...M.map(o=>String(cle(o)))])], out=[];
+    /* identifiants en double (données anciennes : deux factures au même identifiant) : chaque élément est reconnu par son identifiant ET son rang parmi ses
+       homonymes (« id », « id#2 »…) — rien n'est perdu ni bloqué pour une modification ordinaire ; si le NOMBRE d'homonymes diffère entre les trois versions
+       (un doublon ajouté ou supprimé), les rangs ne se correspondent plus : fusion refusée (09.12.2026) */
+    const nb=a=>{ const n=new Map(); a.forEach(o=>{ const c=String(cle(o)); n.set(c,(n.get(c)||0)+1); }); return n; }, nB=nb(b), nM=nb(M), nT=nb(T);
+    const dbl=new Set([nB,nM,nT].flatMap(n=>[...n].filter(([,x])=>x>1).map(([c])=>c)));
+    if([...dbl].some(c=>(nB.get(c)||0)!==(nM.get(c)||0)||(nM.get(c)||0)!==(nT.get(c)||0))) return null;
+    const cles=a=>{ const r=new Map(); return a.map(o=>{ const c=String(cle(o)); if(!dbl.has(c)) return c; const i=(r.get(c)||0)+1; r.set(c,i); return i===1?c:c+'#'+i; }); };
+    const kB=cles(b), kM=cles(M), kT=cles(T);
+    const mb=new Map(b.map((o,i)=>[kB[i],o])), mm=new Map(M.map((o,i)=>[kM[i],o])), mt=new Map(T.map((o,i)=>[kT[i],o]));
+    const ordre=[...new Set([...kT,...kM])], out=[];
     for(const k of ordre){ const vb=mb.get(k), vm=mm.get(k), vt=mt.get(k), chM=s(vm)!==s(vb), chT=s(vt)!==s(vb);
       if(chM&&chT&&s(vm)!==s(vt)) return null; const v=chM?vm:vt; if(v!==undefined) out.push(v); }
     return JSON.stringify(out); }
@@ -1294,7 +1370,7 @@ function sgKvFusion(base,mine,theirs){ let B,M,T; try{ B=JSON.parse(base==null?'
 function sgKvBandeau(msg,err){ let b=SGKV.bandeau; if(!b){ b=SGKV.bandeau=h('div',{style:{position:'fixed',left:'50%',transform:'translateX(-50%)',bottom:'18px',zIndex:9000,background:'#003346',color:'#fff',
       padding:'10px 14px',display:'flex',gap:'12px',alignItems:'center',fontSize:'13px',maxWidth:'720px'}}); document.body.append(b); }
   b.style.background=err?'#BD1E42':'#003346'; b.innerHTML='';
-  b.append(h('span',{},msg),h('button',{class:'btn',style:{background:'#FFF266',color:'#1d1d1b',border:0},onclick:()=>{ b.remove(); SGKV.bandeau=null; sgFxReload(); }},'Actualiser'),
+  b.append(h('span',{},msg),h('button',{class:'btn',style:{background:'#FFF266',color:'#1d1d1b',border:0},onclick:()=>{ b.remove(); SGKV.bandeau=null; sgKvRecharger(); }},'Actualiser'),
     h('button',{class:'btn',style:{background:'transparent',color:'#fff',border:'1px solid #fff'},onclick:()=>{ b.remove(); SGKV.bandeau=null; }},'Plus tard')); }
 /* relevé : applique les valeurs du serveur ; first = relevé complet (au démarrage) */
 async function sgKvReleve(first){ const r=await fetch('/api/kv?since='+(first?0:SGKV.seq),{cache:'no-store'}); if(!r.ok) throw new Error('relevé '+r.status); const d=await r.json(), ch=[];
@@ -1304,46 +1380,121 @@ async function sgKvReleve(first){ const r=await fetch('/api/kv?since='+(first?0:
     if(!sgKvCadre()||!/^sa_/.test(k)) SGKV.fb[k]=it.v; }
   if(first) for(let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if(sgKvCle(k)&&!(k in d.items)){ if(sgAdmin()) sgKvPlan(k,0); else sgKvEcrire(k,null); } }   // clés de ce poste absentes du serveur : envoyées (administrateur) ou retirées (hors du profil)
   SGKV.seq=Math.max(SGKV.seq,d.seq); return ch; }
-function sgKvPlan(k,delai){ clearTimeout(SGKV.t[k]); SGKV.t[k]=setTimeout(()=>sgKvEnvoi(k).catch(e=>console.error(e)),delai==null?700:delai); }
+function sgKvPlan(k,delai){ if(!sgEssaiOn()) SGKV.reel.add(k); clearTimeout(SGKV.t[k]); SGKV.t[k]=setTimeout(()=>sgKvEnvoi(k).catch(e=>console.error(e)),delai==null?700:delai); }
 async function sgKvEnvoi(k,essai){ SGKV.t[k]=null; let v=localStorage.getItem(k); const sv=SGKV.base[k];
-  if(SGKV.ro&&SGKV.ro.has(k)){ if(v!==sv) sgKvEcrire(k,sv===undefined?null:sv); return; }   // lecture seule pour ce profil : valeur du serveur rétablie
-  if(v===sv){ SGKV.fb[k]=v; return; }
+  if(sgEssaiOn()&&!SGKV.reel.has(k)){ if(v!==sv) sgKvAnnuler(k,sv,null); return; }   // essai des profils : rien n'est envoyé, valeur du serveur rétablie ; une modification faite AVANT l'essai part normalement (09.12.2026)
+  if(SGKV.ro&&SGKV.ro.has(k)){ if(v!==sv) sgKvAnnuler(k,sv,'✗ « '+k.replace(/^sa_/,'')+' » : lecture seule pour votre profil — modification annulée.'); return; }   // lecture seule pour ce profil : valeur du serveur rétablie, signalée
+  if(v===sv){ SGKV.fb[k]=v; SGKV.reel.delete(k); return; }
   const fb=k in SGKV.fb?SGKV.fb[k]:sv; let fusion=false;
   if(k in SGKV.ver&&fb!==sv){ const m=sgKvFusion(fb,v,sv);   // le cadre travaillait sur une version dépassée
-    if(m==null){ SGKV.fb[k]=v; sgKvEcrire(k,sv); sgKvBandeau('Conflit : « '+k.replace(/^sa_/,'')+' » a été modifié en même temps sur un autre poste. Votre dernière modification n’a pas été enregistrée : actualisez puis refaites-la.',true); return; }
+    if(m==null){ const dbl=[...new Set([...sgKvDoublons(fb),...sgKvDoublons(v),...sgKvDoublons(sv)])];
+      SGKV.fb[k]=v; sgKvEcrire(k,sv);
+      sgKvBandeau(dbl.length?'Conflit : « '+k.replace(/^sa_/,'')+' » a été modifié en même temps sur un autre poste, et contient des identifiants en double ('+dbl.slice(0,3).join(', ')+'). Votre dernière modification n’a pas été enregistrée : actualisez puis refaites-la.'
+        :'Conflit : « '+k.replace(/^sa_/,'')+' » a été modifié en même temps sur un autre poste. Votre dernière modification n’a pas été enregistrée : actualisez puis refaites-la.',true); return; }
     fusion=m!==v; SGKV.fb[k]=v; v=m; }
   const r=await fetch('/api/kv',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({k,v,base:k in SGKV.ver?SGKV.ver[k]:null,who:DS.who()})}), d=await r.json().catch(()=>({}));
-  if(r.status===403&&d.lecture_seule){ SGKV.ro.add(k); sgKvEcrire(k,sv===undefined?null:sv); SGKV.fb[k]=sv;
-    if(!SG_KV_MUETTES.test(k)) toast('✗ '+(d.msg||'Modification non permise par votre profil.'),true); return; }
+  if(r.status===403&&(d.error==='droits'||d.lecture_seule)){
+    /* tout refus de droits : annulé, jamais renvoyé. PERMANENT (« permanent » du serveur ; repli sur le message) : lecture seule pour la
+       séance ; PONCTUEL (élément hors du périmètre, suppression réservée, identifiant en double…) : seule cette modification est annulée,
+       les suivantes restent envoyées (contrat de /api/kv, 10.12.2026) */
+    const perm=typeof d.permanent==='boolean'?d.permanent:/lecture seule|réservées à l[’']administrateur/i.test(d.msg||'');
+    if(perm) SGKV.ro.add(k);
+    sgKvAnnuler(k,sv,'✗ '+(d.msg||'Modification non permise par votre profil.')+' — modification annulée.'); return; }
+  if(r.ok&&d.ok) SGKV.reel.delete(k);
   if(r.ok&&d.ok&&d.v!=null&&d.v!==v){ SGKV.ver[k]=d.ver; SGKV.base[k]=d.v; SGKV.fb[k]=d.v; sgKvEcrire(k,d.v); NET.ok(); return; }   // le serveur a fusionné / marqué « à valider »
   if(r.ok&&d.ok){ SGKV.ver[k]=d.ver; SGKV.base[k]=v; if(!fusion) SGKV.fb[k]=localStorage.getItem(k)===v?v:SGKV.fb[k];
     if(fusion){ sgKvEcrire(k,v); if(sgKvCadre()) sgKvBandeau('Facturation : les modifications d’un autre poste ont été réunies aux vôtres. Actualisez pour les voir.'); }
     NET.ok(); return; }
-  if(r.status===409&&d.conflit&&!essai){ SGKV.ver[k]=d.conflit.ver; SGKV.base[k]=d.conflit.v; if(!fusion) SGKV.fb[k]=fb; return sgKvEnvoi(k,true); }
-  if(r.status===401){ ch08dExpired(d); return; }
+  if(r.status===409&&d.conflit&&!essai){ SGKV.ver[k]=d.conflit.ver; SGKV.base[k]=d.conflit.v; SGKV.fb[k]=fb; return sgKvEnvoi(k,true); }   // toujours la base d'origine du cadre (après une fusion aussi : sinon la version du serveur remplaçait la saisie)
+  if(r.status===401){ SGKV.fb[k]=fb; NET.fail('données Facturation non enregistrées'); ch08dExpired(d);   // session échue : renvoi dès la reconnexion (la clé reste « en attente » : le relevé ne l'écrase pas)
+    const att=()=>{ if(typeof CH08D==='object'&&CH08D.exp){ SGKV.t[k]=setTimeout(att,800); return; } sgKvPlan(k,0); }; SGKV.t[k]=setTimeout(att,800); return; }
   NET.fail('données Facturation non enregistrées'); toast('✗ Facturation : enregistrement sur le serveur du bureau impossible ('+(d.error||r.status)+'). Nouvel essai dans 30 s.',true); sgKvPlan(k,30000); }
 /* état de départ du cadre Facturation : ce qu'il lit en mémoire */
-const sgKvFbTout=()=>{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(sgKvCle(k)) SGKV.fb[k]=localStorage.getItem(k); } };
-window.addEventListener('storage',e=>{ if(SGKV.on&&e.storageArea===localStorage&&sgKvCle(e.key)) sgKvPlan(e.key); });   // écritures du cadre Facturation
+const sgKvFbTout=()=>{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(sgKvCle(k)&&!SGKV.t[k]&&!SGKV.reel.has(k)) SGKV.fb[k]=localStorage.getItem(k); } };   /* clé encore à envoyer : sa base reste celle d'avant la modification (sinon, cadre recréé — entrée dans l'essai… — la fusion prenait la version du serveur, 10.12.2026) */
+/* écriture du cadre Facturation de CET onglet, notée au moment même (enveloppe de son stockage posée à sa naissance, sg3_essai.js) : hors essai la clé est
+   « réelle » (envoyée même si l'essai commence avant l'événement « storage ») ; l'événement qui suit est reconnu comme venant de ce cadre (10.12.2026) */
+function sgKvCadreEcrit(k,change){ if(!sgKvCle(k)||!change) return; if(!sgEssaiOn()) SGKV.reel.add(k); SGKV.cadre[k]=(SGKV.cadre[k]||0)+1; }
+window.addEventListener('storage',e=>{ if(e.storageArea!==localStorage||!sgKvCle(e.key)) return;
+  const propre=SGKV.cadre[e.key]>0; if(propre) SGKV.cadre[e.key]--;
+  if(!SGKV.on||e.newValue===null) return;   // un effacement venu d'un autre onglet — déconnexion, poste changé de main — n'est jamais envoyé
+  if(sgEssaiOn()&&!sgKvLibreEssai(e.key)&&!propre) return;   // essai : écriture d'un AUTRE onglet (le cadre de celui-ci ne peut pas écrire ces clés), qui l'envoie lui-même — jamais annulée ici
+  sgKvPlan(e.key); });
 { const set0=Storage.prototype.setItem, rem0=Storage.prototype.removeItem;   // écritures de la page (sg3_liens…)
-  Storage.prototype.setItem=function(k,v){ set0.call(this,k,v); if(SGKV.on&&!SGKV.applying&&this===localStorage&&sgKvCle(k)) sgKvPlan(k); };
-  Storage.prototype.removeItem=function(k){ rem0.call(this,k); if(SGKV.on&&!SGKV.applying&&this===localStorage&&sgKvCle(k)) sgKvPlan(k); }; }
-{ const f0=fxEnsure; fxEnsure=function(){ if(FX.p||!dsEstBureau()) return f0.apply(this,arguments);
+  const refus=k=>!SGKV.applying&&sgEssaiOn()&&sgKvCle(k);   // essai des profils : données partagées jamais modifiées
+  Storage.prototype.setItem=function(k,v){ if(this===localStorage&&refus(k)) return; set0.call(this,k,v); if(SGKV.on&&!SGKV.applying&&this===localStorage&&sgKvCle(k)) sgKvPlan(k); };
+  Storage.prototype.removeItem=function(k){ if(this===localStorage&&refus(k)) return; rem0.call(this,k); if(SGKV.on&&!SGKV.applying&&this===localStorage&&sgKvCle(k)) sgKvPlan(k); }; }
+{ const f0=fxEnsure; fxEnsure=function(){ if(SG_FIN) return Promise.reject(new Error('session terminée'));
+    if(FX.p||!dsEstBureau()) return f0.apply(this,arguments);
     const p=(async()=>{ try{ await SGKV.ready; }catch(_){} sgKvFbTout(); FX.p=null; return f0(); })(); FX.p=p; p.catch(()=>{ FX.p=null; }); return p; }; }
 async function sgKvTic(){ if(!SGKV.on) return; try{ const ch=await sgKvReleve(false);
-    if(ch.some(k=>/^sa_/.test(k))&&FX.p){ if(VIEW&&/^fx-/.test(VIEW.id)) sgKvBandeau('Facturation : des modifications ont été faites sur un autre poste.'); else { FX.p=null; FX.ready=false; const f=document.getElementById('fx-frame'); if(f) f.remove(); } } }
+    if(ch.some(k=>/^sa_/.test(k))&&FX.p){ if((VIEW&&/^fx-/.test(VIEW.id))||(window.SGOF&&SGOF.etat())) sgKvBandeau('Facturation : des modifications ont été faites sur un autre poste.'); else { FX.p=null; FX.ready=false; const f=document.getElementById('fx-frame'); if(f) f.remove(); } } }
   catch(e){ NET.fail('serveur du bureau injoignable'); } }
 SGKV.ready=(async()=>{ for(let i=0;i<900&&!(typeof DS!=='undefined'&&DS.info);i++) await new Promise(r=>setTimeout(r,100));
   if(!dsEstBureau()) return; await sgAccPret(); sgKvPoste(); SGKV.on=true; await sgKvReleve(true); setInterval(sgKvTic,5000); })();
 SGKV.ready.catch(e=>{ console.error(e); toast('✗ Données Facturation du bureau illisibles : '+(e.message||e),true); });
 /* fichiers joints : sur le serveur du bureau (copie gardée dans ce navigateur) */
+/* 09.12.2026 (audit) : en mode bureau, plus aucune copie persistante des fichiers sur le poste (IndexedDB) ; chaque lecture passe par le serveur,
+   qui contrôle le droit sur le projet ; cache en mémoire de cet onglet seulement (200 Mo au plus), vidé à la déconnexion */
+const SG_FICH_MEM=new Map(); let SG_FICH_MEM_T=0;
+function sgFichMem(sha,b){ if(SG_FICH_MEM.has(sha)) SG_FICH_MEM_T-=SG_FICH_MEM.get(sha).size; SG_FICH_MEM.set(sha,b); SG_FICH_MEM_T+=b.size;
+  for(const [k,v] of SG_FICH_MEM){ if(SG_FICH_MEM_T<=200e6||k===sha) break; SG_FICH_MEM.delete(k); SG_FICH_MEM_T-=v.size; } }
 { const r0=sgFichierRanger, l0=sgFichierLire;
-  sgFichierRanger=async function(blob,nom){ const res=await r0(blob,nom); if(dsEstBureau()){ const b=await SGDB.get('fichiers',res.sha).catch(()=>null);
-      const x=await fetch('/fichiers/ranger?sha='+res.sha,{method:'POST',body:b?b.blob:blob}); if(!x.ok){ let m=''; try{ m=(await x.json()).error; }catch(_){} const e=new Error(m||'Fichier non enregistré sur le serveur du bureau.'); e.status=x.status; throw e; } }
-    return res; };
-  sgFichierLire=async function(sha){ const b=await SGDB.get('fichiers',sha).catch(()=>null); if(b) return b.blob;
-    if(dsEstBureau()){ const x=await fetch('/fichiers/lire?sha='+encodeURIComponent(sha)).catch(()=>null); if(x&&x.ok){ const bl=await x.blob(); await SGDB.put('fichiers',{sha,blob:bl,taille:bl.size,ajoute:Date.now()}).catch(()=>{}); return bl; } }
-    return l0(sha); }; }
+  sgFichierRanger=async function(blob,nom){ if(!dsEstBureau()) return r0(blob,nom); sgEssaiFichier();
+    const buf=await blob.arrayBuffer(); if(buf.byteLength>CH03A_MAX){ const x=new Error(CH03A_MSG.gros); x.status=413; throw x; }
+    const sha=await sgSha(buf), b=new Blob([buf],{type:blob.type||sgMime(nom)});
+    const x=await fetch('/fichiers/ranger?sha='+sha,{method:'POST',body:b}); if(!x.ok){ let m=''; try{ m=(await x.json()).error; }catch(_){} const e=new Error(m||'Fichier non enregistré sur le serveur du bureau.'); e.status=x.status; throw e; }
+    sgFichMem(sha,b);
+    return {sha,taille:buf.byteLength,pages:(ch03aExt(nom)==='pdf'||b.type==='application/pdf')?await sgCompterPages(buf):null}; };
+  sgFichierLire=async function(sha){ if(!dsEstBureau()) return l0(sha);
+    if(SG_FICH_MEM.has(sha)) return SG_FICH_MEM.get(sha);
+    const x=await fetch('/fichiers/lire?sha='+encodeURIComponent(sha),{cache:'no-store'}).catch(()=>null);
+    if(x&&x.status===401){ try{ ch08dExpired(await x.json()); }catch(_){} return null; }
+    if(x&&x.ok){ const bl=await x.blob(); sgFichMem(sha,bl); return bl; }
+    return null; }; }
+/* données gardées sur ce poste par l'utilisateur de la session (mode bureau) : retirées à la déconnexion et quand le poste change de main.
+   Gardés : réglages d'affichage (ds_*, sg3_visuel, nx_mini…), code d'accès du poste (sg3_acces), clé du serveur de sauvegarde du Mac (sg_cle_7788). */
+const SG_POSTE_CLES=k=>/^sa_/.test(k)||k==='sg3_liens'||k==='sg3_heures_reprises'||k==='sg3_kv_user'||k===(typeof CH08D_KEY==='string'?CH08D_KEY:'ds_ch08d_login')||k==='ds_user'
+  ||/^nx_(recent|pins|arg)/.test(k)||/^sg3_mesp/.test(k)||k==='sg3_vue_arg'||k==='sg3_view'||k==='sg3_carte_geo'||/^sg3_(fiche|fact|frais|rap|annu|adrl|agl|ag_|dif_sel|cat_sel|docsub_sel|cmp_|ah|coco_pres|tab|sauvegarde|minuteur|essai)/.test(k);
+function sgPurgerCles(){ try{ const f=document.getElementById('fx-frame'); if(f) f.remove(); if(typeof FX!=='undefined'){ FX.ready=false; FX.p=null; FX.w=null; } }catch(_){}   // cadre retiré d'abord : il réécrirait ses brouillons en se fermant
+  SGKV.applying=true;   // effacement local seulement : jamais envoyé au serveur
+  try{ for(let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if(k&&SG_POSTE_CLES(k)) try{ localStorage.removeItem(k); }catch(_){} } }catch(_){} finally{ SGKV.applying=false; } }
+async function sgPurgerPoste(){ SG_FIN=true; SGKV.on=false; Object.values(SGKV.t||{}).forEach(t=>clearTimeout(t));
+  sgPurgerCles();
+  try{ sessionStorage.clear(); }catch(_){}
+  SG_FICH_MEM.clear(); SG_FICH_MEM_T=0;
+  try{ if(SGDB.db){ SGDB.db.close(); SGDB.db=null; } }catch(_){}
+  await new Promise(res=>{ try{ const q=indexedDB.deleteDatabase('SUBGestion'); q.onsuccess=q.onerror=q.onblocked=()=>res(); }catch(_){ res(); } setTimeout(res,1500); });
+  try{ if(window.caches&&caches.keys) for(const k of await caches.keys()) await caches.delete(k); }catch(_){}
+  sgPurgerCles(); }   // une seconde fois : ce qu'un cadre en cours de création aurait écrit pendant l'effacement de la base
+/* « Se déconnecter » (pied du menu, mode bureau) : ferme la session sur le serveur, efface du poste les données de l'utilisateur, recharge */
+async function sgDeconnecter(sansQuestion){ const fin=async()=>{ SGKV.on=false; Object.values(SGKV.t||{}).forEach(t=>clearTimeout(t));
+    try{ await fetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',cache:'no-store',credentials:'same-origin'}); }catch(_){}
+    await sgPurgerPoste(); location.reload(); };
+  const att=sgKvAttente();
+  if(sansQuestion) return fin();
+  sgConfirm((att?'Des données Facturation sont encore en cours d’envoi : attendez quelques secondes si vous venez d’enregistrer.\n\n':'')+'Fermer la session ?\n\nLes données gardées sur ce poste pour votre compte (Facturation, fichiers ouverts, écrans récents) en seront effacées.',fin,{title:'Se déconnecter',yesText:'Se déconnecter'}); }
+/* session terminée (fermée par l'administrateur, échue) et reconnexion abandonnée (« Annuler » de « Ouverture de session ») : les données du
+   compte ne restent pas sur le poste — effacées, puis page de connexion du serveur (09.12.2026) */
+/* 10.12.2026 : modification Facturation encore à envoyer (refusée par la session échue, renvoyée à la reconnexion) → rien n'est effacé d'office : le
+   bouton « Ouvrir une session … » reste pour l'envoyer, et un second bouton efface le poste sans l'envoyer, après confirmation */
+const sgKvAttente=()=>Object.keys(SGKV.t||{}).some(k=>SGKV.t[k]);
+{ const c0=ch08dCover; ch08dCover=function(mode){ if(mode==='none'&&typeof CH08D==='object'&&CH08D.exp&&typeof dsEstBureau==='function'&&dsEstBureau()){
+      if(!sgKvAttente()){ sgPurgerPoste().finally(()=>location.reload()); return; }
+      const r=c0.apply(this,arguments), m=document.getElementById('ch08d-cover-msg')||document.getElementById('boot-msg'), o=document.getElementById('ch08d-open');
+      if(m) m.textContent='Session non ouverte. Des modifications Facturation ne sont pas encore enregistrées sur le serveur du bureau : ouvrez une session pour les envoyer.';
+      if(o&&!document.getElementById('sg-purger-poste')){ const x=h('button',{class:'btn',id:'sg-purger-poste',type:'button'},'Effacer ce poste sans les envoyer …');
+        x.onclick=()=>sgConfirm('Les modifications Facturation qui n’ont pas encore été envoyées seront perdues, et les données de votre compte effacées de ce poste.\n\nEffacer ce poste ?',
+          ()=>sgPurgerPoste().finally(()=>location.reload()),{title:'Session non ouverte',yesText:'Effacer'});
+        o.after(x); o.addEventListener('click',()=>x.remove()); }
+      return r; }
+    return c0.apply(this,arguments); }; }
+/* pied du menu (mode bureau) : « Se déconnecter » et « Modifier mon mot de passe » */
+function sgMenuSession(btn){ const u=ME.u; sgMenuSous(btn,[...(u?[{t:'Modifier mon mot de passe …',fn:()=>ch08dPasswordDlg('change',u)}]:[]),{t:'Se déconnecter',fn:()=>sgDeconnecter()}]); }
+{ const f0=nxFoot; nxFoot=function(){ f0.apply(this,arguments); const w=document.getElementById('nx-who'); if(!w||!(typeof dsEstBureau==='function'&&dsEstBureau())) return;
+    if(w.querySelector('.sg-deco')) return;
+    const b=h('button',{class:'nx-ico-btn sg-deco',type:'button',title:'Se déconnecter · modifier mon mot de passe','aria-label':'Session'});
+    b.innerHTML=nxSvg('sortie');
+    b.onclick=e=>{ e.stopPropagation(); sgMenuSession(b); }; w.append(b); }; }
 /* sauvegardes : faites par le serveur du bureau (toutes les heures) et par Hyper Backup sur le NAS */
 { const s0=sgSauver; sgSauver=async function(manuel){ if(!dsEstBureau()) return s0(manuel);
     SAUV.etat=Object.assign({},SAUV.etat,{ou:'serveur du bureau',lieu:'NAS (sauvegarde horaire)',quand:Date.now(),seq:DS.seq,erreur:null}); nxLS.set('sg3_sauvegarde',SAUV.etat); sgSauvAff();
@@ -1355,7 +1506,7 @@ SGKV.ready.catch(e=>{ console.error(e); toast('✗ Données Facturation du burea
    Profils et accès (collection « sgacces »). Sur le NAS avec ouverture de session, le SERVEUR applique ces droits aux données
    (chaque poste ne reçoit que son périmètre, écritures refusées, contrats et factures « à valider ») ; ici l'interface suit :
    menu, accueil, fiches, feuille d'heures, validations. Fichier ouvert par double-clic (sans serveur) : seul, administrateur.
-   ⚠ SG_DROITS et SG_DEFAUTS identiques à serveur_deltasub.py. */
+   ⚠ JUMELLE de SG_DROITS / SG_DEFAUTS (serveur_deltasub.py) : les modifier ensemble. */
 const SG_DROITS={projets_voir:['siens','tous'],projets_modifier:['aucun','siens','tous'],heures:['siennes','projets','toutes'],frais:['siens','projets','tous'],
   chantier:['aucun','lecture','ecriture'],pv:['aucun','lecture','saisie','validation'],documents:['lecture','depot'],contacts:['lecture','ecriture'],equipe:['liste','taux'],
   contrats:['aucun','lecture','validation','edition'],factures:['aucune','lecture','validation','edition'],finances:['aucune','projets','toutes'],bibliotheque:['aucune','lecture','ecriture'],reglages:['non','oui']};
@@ -1370,14 +1521,16 @@ const SG_DROITS_LIB=[
   ['chantier','Chantier','Estimations, descriptifs et devis, appels d’offres, contrôle des coûts.',{aucun:'Aucun accès',lecture:'Lecture',ecriture:'Lecture et modification'}],
   ['pv','PV de chantier','',{aucun:'Aucun accès',lecture:'Lecture',saisie:'Saisie (ses ajouts sont à valider)',validation:'Saisie, validation et envoi'}],
   ['documents','Documents','Fichiers joints des projets.',{lecture:'Lecture',depot:'Lecture et dépôt'}],
-  ['contacts','Contacts','',{lecture:'Lecture',ecriture:'Lecture et modification'}],
-  ['equipe','Équipe','',{liste:'Liste des membres',taux:'Avec taux internes et coûts de revient'}],
+  ['contacts','Contacts','Coordonnées bancaires : jamais au collaborateur.',{lecture:'Lecture',ecriture:'Lecture et modification'}],
+  ['equipe','Équipe','Taux internes, salaires et contrats de travail : administrateur seulement.',{liste:'Liste des membres',taux:'Avec les données du personnel (heures dues, vacances, adresses privées)'}],
   ['contrats','Contrats d’honoraires','Sur les projets visibles.',{aucun:'Aucun accès',lecture:'Lecture',validation:'Édition, à valider par l’administrateur',edition:'Édition libre (et validation)'}],
   ['factures','Factures','Sur les projets visibles.',{aucune:'Aucun accès',lecture:'Lecture',validation:'Édition, à valider par l’administrateur',edition:'Édition libre (et validation)'}],
-  ['finances','Finances','Rentabilité, cockpits, controlling.',{aucune:'Aucun accès',projets:'Rentabilité de ses projets (sans les taux)',toutes:'Toutes les finances du bureau'}],
+  ['finances','Finances','Honoraires, facturé et encaissé. Coût de revient, marge et taux internes : administrateur seulement.',{aucune:'Aucun accès',projets:'Celles de ses projets',toutes:'Celles de tous les projets visibles'}],
   ['bibliotheque','Bibliothèque','Modèles, documents types.',{aucune:'Aucun accès',lecture:'Lecture',ecriture:'Lecture et modification'}],
   ['reglages','Configuration','Chapitres Configuration et Réglages : comptes, sauvegardes, paramètres du bureau.',{non:'Aucun accès',oui:'Accès complet'}]];
 const SG_TOUT=Object.fromEntries(Object.entries(SG_DROITS).map(([k,v])=>[k,v[v.length-1]]));
+/* profil le plus restreint (niveau le plus bas de chaque droit) : profil d'attente de la base du bureau tant que le serveur n'a pas répondu */
+const SG_MINIMUM=Object.fromEntries(Object.entries(SG_DROITS).map(([k,v])=>[k,v[0]]));
 /* Concepteur (04.12.2026, Paulo : « créer un compte concepteur où apparaîtra Proposition ; ce sera le compte affiché dans Claude pour la programmation de
    l'app ») : profil « concepteur » = droits de l'administrateur + chapitre Proposition (seul profil qui le voit). Dans les aperçus de travail de Claude
    (SG_APERCU_CLAUDE : http://localhost, ports de .claude/launch.json), l'app s'ouvre d'office en Concepteur ; ailleurs (double-clic, NAS, Tailscale) :
@@ -1386,16 +1539,39 @@ const SG_APERCU_CLAUDE=(()=>{ try{ return /^https?:$/.test(location.protocol)&&/
   &&['7796','7797','7798','7799','7801','7802','7803'].includes(location.port); }catch(_){ return false; } })();
 const SG_PROFILS={admin:'Administrateur',cdp:'Chef de projet',collab:'Collaborateur',concepteur:'Concepteur'};
 let SG_ACC={profil:SG_APERCU_CLAUDE?'concepteur':'admin',droits:{...SG_TOUT},staffs:[],projets:null,auth:false};
-var SG_ACC_PRET=null, SG_COUTS=null;
+var SG_ACC_PRET=null;
 const sgAdmin=()=>SG_ACC.profil==='admin'||SG_ACC.profil==='concepteur';   /* concepteur : droits de l'administrateur */
 const sgConcepteur=()=>SG_ACC.profil==='concepteur';
 function sgDroit(k,niv){ const L=SG_DROITS[k]; if(!L) return true; const a=L.indexOf(SG_ACC.droits[k]); return (a<0?L.length-1:a)>=L.indexOf(niv); }
+/* montants liés aux salaires (taux internes, coût de revient, marge, part du contrat consommée par le coût et les alertes qui en découlent) : administrateur et concepteur
+   seulement, quels que soient les droits réglés — décision de Paulo du 10.12.2026 (« il garde les heures, mais plus le coût de revient ni la marge ; seul
+   l'administrateur voit les montants liés aux salaires »). SEULE fonction qui en décide dans la page. ⚠ JUMELLE de sg_salaires (serveur_deltasub.py) : les modifier ensemble */
+function sgSalairesVisibles(){ return sgAdmin(); }
+/* contrôle des heures (« h ») et des notes de frais (« f ») : approuver, refuser, réinitialiser, « facturable », « facturé ». Règle écrite une seule fois dans la
+   page ; l'appellent l'analyse des heures et des frais (sg3_analyse_heures.js) et la feuille d'heures du moteur (hsControle, hsLigneControle).
+   ⚠ JUMELLE de sg_controleur (serveur_deltasub.py) : les modifier ensemble.
+   sgControleVoir : positions visibles pour le contrôle (jamais le profil collaborateur) ; sgControlePerim : affaires permises (null = toutes) ;
+   sgControlePeut : contrôle permis (administrateur : toujours, quelles que soient ses fonctions, comme le serveur, qui ne filtre pas ce profil) ;
+   sgControleLigne : UNE position — « toutes les heures » / « tous les frais », ou une affaire du périmètre, inscriptions des collègues comprises ; une position
+   sans affaire (vacances) est donc réservée à « toutes ». perim : périmètre déjà calculé (facultatif) */
+function sgControleVoir(dom){ try{ return sgAdmin()||(SG_ACC.profil!=='collab'&&sgDroit(dom==='h'?'heures':'frais','projets')); }catch(_){ return false; } }
+function sgControlePerim(dom){ try{ if(sgAdmin()||sgDroit(dom==='h'?'heures':'frais',dom==='h'?'toutes':'tous')) return null; return new Set(sgProjetsVisibles().map(p=>String(p.ID))); }catch(_){ return new Set(); } }
+function sgControlePeut(dom){ try{ return sgAdmin()||(sgControleVoir(dom)&&(typeof ctlCan!=='function'||ctlCan(dom==='h'?'projectTime':'projectCosts'))); }catch(_){ return false; } }
+function sgControleLigne(dom,r,perim){ if(!r||!sgControlePeut(dom)) return false; const V=perim===undefined?sgControlePerim(dom):perim;
+  return !V||(r.PROJECT_ID!=null&&r.PROJECT_ID!==''&&V.has(String(r.PROJECT_ID))); }
+/* libellé selon ce droit : avec les montants liés aux salaires, sans (Cockpit et ses propositions) */
+const sgSelonCout=(avec,sans)=>sgSalairesVisibles()?avec:sans;
+/* coordonnées bancaires (IBAN des entreprises, des clients, des personnes) : jamais au collaborateur (Paulo, 10.12.2026). ⚠ JUMELLE de sg_bancaire (serveur_deltasub.py) */
+function sgBancaireVisible(){ return SG_ACC.profil!=='collab'&&(sgDroit('factures','lecture')||sgDroit('contacts','ecriture')); }
 function sgAccPret(){ return SG_ACC_PRET||Promise.resolve(); }
-async function sgCoutsCharger(){ try{ const r=await fetch('/api/couts',{cache:'no-store'}), d=await r.json(); if(d&&d.ok) SG_COUTS=d.projets; }catch(_){} }
 SG_ACC_PRET=(async()=>{ for(let i=0;i<900&&!(typeof DS!=='undefined'&&DS.info);i++) await new Promise(r=>setTimeout(r,100));
   if(!(typeof dsEstBureau==='function'&&dsEstBureau())) return;
-  try{ const r=await fetch('/api/session',{cache:'no-store'}), d=await r.json(); if(d&&d.auth&&d.acces) SG_ACC=Object.assign({auth:true,userid:d.user&&d.user.USERID},d.acces); }catch(_){}
-  if(!sgAdmin()&&sgDroit('finances','projets')){ await sgCoutsCharger(); setInterval(sgCoutsCharger,10*60e3); }
+  /* base du bureau (09.12.2026) : le profil vient du serveur SEULEMENT (jamais de l'adresse de la page) ; en attendant sa réponse, ou s'il ne répond
+     pas, profil le plus restreint (aucun droit d'écriture, aucune donnée sensible) */
+  SG_ACC={profil:'collab',droits:{...SG_MINIMUM},staffs:[],projets:null,auth:false,attente:true};
+  try{ const r=await fetch('/api/session',{cache:'no-store'}), d=await r.json().catch(()=>({}));
+    if(d&&d.auth&&d.acces) SG_ACC=Object.assign({auth:true,userid:d.user&&d.user.USERID},d.acces);
+    else if(r.status===401&&typeof ch08dExpired==='function') ch08dExpired(d); }catch(_){}
   const t=setInterval(()=>{ if(NX.booted){ clearInterval(t); sgAccesAppliquer(); } },150); })();
 { const f0=nxFoot; nxFoot=function(){ f0.apply(this,arguments); if(!sgConcepteur()) return; const f=document.getElementById('nx-who'); if(!f) return;
     const av=f.querySelector('.nx-av'), b=f.querySelector('.who b'); if(av){ av.textContent='CO'; av.title='Concepteur — compte de programmation de l’app'; } if(b) b.textContent='Concepteur'; }; }
@@ -1404,16 +1580,17 @@ function sgAccesAppliquer(){ try{ document.body.dataset.profil=SG_ACC.profil; }c
   if(!sgAdmin()) toast('Connecté·e : profil « '+SG_PROFILS[SG_ACC.profil]+' ».');
   setTimeout(()=>sgATraiter().catch(()=>{}),2500); }
 /* écrans permis (menu, vues d'ensemble, palette ⌘K : nxCan) */
-const SG_VUE_DROIT={'aff-toutes':()=>sgDroit('projets_voir','tous'),'aff-gestion':()=>SG_ACC.profil!=='collab'&&sgDroit('projets_modifier','tous'),'aff-controlling':()=>SG_ACC.profil!=='collab'&&sgDroit('heures','projets'),   /* collaborateur : ni Registre ni Suivi & écarts (18.10.2026) */
-  coplan:()=>sgDroit('chantier','lecture'),devis:()=>sgDroit('chantier','lecture'),soum:()=>sgDroit('chantier','lecture'),coco:()=>sgDroit('chantier','lecture'),
+const SG_VUE_DROIT={'aff-toutes':()=>sgDroit('projets_voir','tous'),'aff-gestion':()=>SG_ACC.profil!=='collab'&&sgDroit('projets_modifier','tous'),'aff-controlling':()=>sgAdmin(),   /* 09.12.2026 : administrateur seulement, comme nx-ah-ctlh et nx-af (avant : chef de projet compris) */   /* collaborateur : ni Registre ni Suivi & écarts (18.10.2026) */
+  coplan:()=>sgDroit('chantier','lecture'),devis:()=>sgDroit('chantier','lecture'),soum:()=>sgDroit('chantier','lecture'),coco:()=>sgDroit('chantier','lecture'),   /* estimations, soumissions : l'écran reste permis selon le droit chantier (Faisabilité ▸ Calcul des coûts et Chantier ▸ Conditions générales du chef de projet, 05.12.2026) ; ses ENTRÉES (menu, vues d'ensemble, ⌘K) sont réservées à l'administrateur : SG_ENTREES_ADMIN (09.12.2026) */
   'fx-pv-chantier':()=>sgDroit('pv','lecture'),'adr-props':()=>sgDroit('contacts','ecriture'),'h-dispo':()=>sgDroit('heures','projets'),
-  'collab-tous':()=>sgDroit('equipe','taux'),'collab-anciens':()=>sgDroit('equipe','taux'),'mg-planning':()=>sgDroit('equipe','taux'),'mg-heures':()=>sgDroit('heures','projets'),'mg-collab':()=>sgDroit('equipe','taux'),
+  'collab-tous':()=>sgDroit('equipe','taux'),'collab-anciens':()=>sgDroit('equipe','taux'),'mg-planning':()=>sgSalairesVisibles(),'mg-heures':()=>sgDroit('heures','projets'),'mg-collab':()=>sgDroit('equipe','taux'),
   'fx-contrats':()=>sgDroit('contrats','lecture'),'fx-calchono':()=>sgDroit('contrats','validation'),'fx-factures':()=>sgDroit('factures','lecture'),'fx-saisie':()=>sgDroit('factures','validation'),
   'nx-valider':()=>sgDroit('contrats','validation')||sgDroit('factures','validation'),'fx-cockpit':()=>sgDroit('finances','projets'),'fx-cockpit2':()=>sgDroit('finances','projets'),
-  'nx-renta':()=>sgDroit('finances','projets'),'nx-profils':()=>sgAdmin()};
+  'nx-renta':()=>sgSalairesVisibles(),   /* Rentabilité : coût de revient et marge — administrateur seulement (10.12.2026) ; le chef de projet a les honoraires, le facturé et l'encaissé dans le tableau de bord du projet */
+  'nx-profils':()=>sgAdmin()};
 /* Heures ▸ Analyse des heures et ses quatre modules (15.11.2026, sg3_analyse_heures.js) : droits du Controlling (aff-controlling) — jamais le profil collaborateur ;
    heures (ou notes de frais) « de ses projets » au moins ; le périmètre des affaires est appliqué dans le bloc */
-['nx-ah','nx-ah-anah','nx-ahc'].forEach(v=>{ SG_VUE_DROIT[v]=()=>SG_ACC.profil!=='collab'&&sgDroit('heures','projets'); });
+['nx-ah','nx-ah-anah'].forEach(v=>{ SG_VUE_DROIT[v]=()=>SG_ACC.profil!=='collab'&&sgDroit('heures','projets'); });
 /* Contrôle des heures d'affaires : administrateur seulement (05.12.2026, Paulo : « contrôle des heures uniquement visible pour admin ») — page pleine ici,
    tuile et module de la page Analyse des heures d'affaires dans sg3_analyse_heures.js (modsDe) ; le chef de projet garde les Critères d'analyse */
 SG_VUE_DROIT['nx-ah-ctlh']=()=>sgAdmin();
@@ -1426,10 +1603,13 @@ const SG_FX_PROJET=['fx-contrats','fx-calchono','fx-factures','fx-saisie'];
 const SG_ARCH_GARDE=['aff-gestion','aff-controlling'];
 /* menu, vues d'ensemble, ⌘K (nxCan) : chapitres Administration, Bibliothèque et Archives réservés à l'administrateur (05.12.2026) ; puis Bibliothèque et Archives
    réservées au Concepteur (09.12.2026, Paulo, essai « Administrateur » : « dans administrateur supprimer Bibliothèque et archives ») — sgBiblioArchives */
+/* écrans permis au chef de projet quand une autre page les ouvre (estimation de la Faisabilité, soumission des Conditions générales), mais absents de son menu, des
+   vues d'ensemble et de ⌘K — alignés sur les tuiles de la page du projet réservées à l'administrateur (SG_PMOD_ADMIN, SG_PDOM_ADMIN ; 09.12.2026) */
+const SG_ENTREES_ADMIN=['coplan','soum'];
 const sgBiblioArchives=v=>v==='dom-biblio'||v==='dom-archives'||['biblio','archives'].some(k=>((SG_D[k]||{}).items||[]).some(it=>it.v===v));
 function sgMenuVu(v){ if(v&&!sgConcepteur()&&(v==='dom-proposition'||nxDomVue(v)==='proposition')) return false;   /* Proposition jamais dans le menu d’un autre profil, même en essai */
   if(!v||sgConcepteur()) return true; if(sgAdmin()) return !sgBiblioArchives(v);
-  if(v==='dom-administration'||v==='dom-biblio'||v==='dom-archives') return false;
+  if(v==='dom-administration'||v==='dom-biblio'||v==='dom-archives'||SG_ENTREES_ADMIN.includes(v)) return false;
   return !['administration','biblio','archives'].some(k=>((SG_D[k]||{}).items||[]).some(it=>it.v===v)); }
 /* essai d’un profil par le Concepteur : les propositions du Cockpit (nx-ckp-<n>, bloc 64) restent ouvertes pour les voir avec ce profil (05.12.2026) */
 const sgEssaiConcepteur=()=>{ try{ const e=typeof SGESSAI!=='undefined'&&SGESSAI.etat(); return !!(e&&e.on&&e.reelProfil==='concepteur'); }catch(_){ return false; } };
@@ -1456,13 +1636,19 @@ function sgVueOk(v){ if(!sgConcepteur()&&(v==='dom-proposition'||(v&&nxDomVue(v)
 { const g0=go; go=function(v,arg){
     if(v==='tpl-images'||v==='tpl-backgrounds'){ v='dom-biblio'; arg=undefined; }   /* retirés du menu le 30.10.2026 : reprise de session, récents, favoris → Bibliothèque */
     if(v==='adr-favoris'){ v='adr-groupes'; arg=undefined; } else if(v==='adr-chercher'){ v='adr-entites'; arg=undefined; }   /* retirés du menu le 15.11.2026 : « Mes favoris » → Listes de diffusion, recherche → Annuaire */
+    if(v==='fx-import-delta'){ v='fx-import-heures'; arg=undefined; }   /* écran renommé (09.12.2026) : reprise de session, récents */
+    /* écran inconnu (retiré : anciens chapitres provisoires, renommé…) : Cockpit, au lieu d'un écran « pas encore disponible » (09.12.2026) */
+    if(typeof v==='string'&&v&&typeof VIEWS==='object'&&!VIEWS[v]){ v='nx-home'; arg=undefined; }
     if(v==='h-saisie'&&typeof arg==='string'&&arg.startsWith('jour:')){ try{ HS.d=new Date(arg.slice(5)+'T00:00'); }catch(_){} arg=undefined; }   // « jour sans heures » de l'accueil
     if(!sgVueOk(v)){ toast('Cet écran n’est pas accessible avec votre profil ('+SG_PROFILS[SG_ACC.profil]+').',true); return VIEW?undefined:g0.call(this,'nx-home'); }
     return g0.call(this,v,arg); }; }
-/* projets sur lesquels la personne travaille (même règle que le serveur) : équipe du projet + heures saisies */
-function sgMesProjets(){ const st=ME.staff, set=new Set(); if(!st) return set; const pers=String(st.PERSON_ID);
-  DS.all('projectmember').forEach(m=>{ if(String(m.RESPCONTACT_ID)===pers||String(m.CONTACT_ID)===pers) set.add(String(m.PROJECT_ID)); });
-  DS.by('timelog','STAFF_ID',st.ID).forEach(r=>set.add(String(r.PROJECT_ID))); return set; }
+/* projets sur lesquels la personne travaille : équipe du projet + heures saisies (« ses projets » du chef de projet). ⚠ JUMELLE de sg_contexte (serveur_deltasub.py) : les
+   modifier ensemble */
+function sgMesProjets(){ const set=sgProjetsAssignes(); sgMesFiches().forEach(s=>DS.by('timelog','STAFF_ID',s.ID).forEach(r=>set.add(String(r.PROJECT_ID)))); return set; }
+/* fiches de collaborateur de l'utilisateur : toutes celles liées à son compte (deux engagements, par exemple), comme le serveur ; ME.staff seul si le compte n'est pas le sien
+   (essai d'un profil pour un membre sans compte) */
+function sgMesFiches(){ const st=ME.staff, u=ME.u; if(!st) return []; const L=u?DS.by('appuser_staff','APPUSER_ID',u.ID).map(l=>DS.get('staff',l.STAFFS_ID)).filter(Boolean):[];
+  return L.some(s=>s.ID===st.ID)?L:[st]; }
 /* feuille d'heures, notes de frais : chef de projet et collaborateur → leur nom seulement ; administrateur → tous les collaborateurs actuels */
 { const f0=ch08bMyStaffs; ch08bMyStaffs=function(u){ if(u!==undefined&&u!==ME.u) return f0.apply(this,arguments);
     if(sgAdmin()) return staffList(); const s=ME.staff; return s?[s]:f0.apply(this,arguments).slice(0,1); }; }
@@ -1470,12 +1656,8 @@ function sgMesProjets(){ const st=ME.staff, set=new Set(); if(!st) return set; c
 SG_LIB.push([/Feuilles? de temps/g,m=>m[0]+'euille'+(m.includes('es ')?'s':'')+' d’heures'],[/feuilles? de temps/g,m=>'feuille'+(m.includes('es ')?'s':'')+' d’heures'],
   [/Dépenses/g,'Notes de frais'],[/Dépense(?![a-zé])/g,'Note de frais'],[/dépenses/g,'notes de frais'],[/dépense(?![a-zé])/g,'note de frais']);
 sgLib=function(t){ if(typeof t!=='string'||!/ffaire|euilles? de temps|épense/.test(t)) return t; for(const [a,b] of SG_LIB) t=t.replace(a,b); return t; };
-/* rentabilité sans les taux (chef de projet) : coût de revient agrégé calculé par le serveur */
-{ const r0=sgRenta; sgRenta=function(p,D,taux){ const x=r0.apply(this,arguments); if(SG_COUTS&&!DS.all('staffrate').length){ const e=SG_COUTS[p.ID]||{}; x.cout=+e.cout||0;
-      x.marge=x.factHT-x.cout; x.conso=x.contratHT?x.cout/x.contratHT:null; x.al=x.al.filter(a=>!/^Coût /.test(a[1]));
-      if(x.contratHT&&x.cout>x.contratHT) x.al.unshift(['r','Coût au-delà des honoraires']); else if(x.contratHT&&x.conso>=0.8) x.al.unshift(['o','Coût à '+Math.round(x.conso*100)+' % des honoraires']);
-      x.niv=x.al.some(a=>a[0]==='r')?3:x.al.some(a=>a[0]==='o')?2:x.al.length?1:0; } return x; }; }
-const sgTauxVisibles=()=>DS.all('staffrate').length>0&&!sgFinVerrou();
+/* coûts à l'écran : droit (sgSalairesVisibles), taux internes enregistrés, finances non verrouillées par le code d'accès */
+const sgTauxVisibles=()=>sgSalairesVisibles()&&DS.all('staffrate').length>0&&!sgFinVerrou();
 /* fiche projet : onglets selon les droits */
 /* onglets du tableau de bord du projet visibles pour un collaborateur (19.10.2026) : ni Vue d'ensemble ni Temps ; les droits du profil
    s'appliquent en plus (Contrats & factures : lecture des contrats ou des factures ; Chantier : chantier ou PV) */
@@ -1488,7 +1670,9 @@ SGKV.ro=new Set();
 const SG_KV_MUETTES=/^sa_(seed_ver|phases_pct_migrated|import_ok|last_tva|cfc_edits|cond_groupes|affaires|affaires_statut|rap_|dv_catoff|banques)/;
 function sgKvPoste(){ const u=String(SG_ACC.userid||(ME.u&&ME.u.USERID)||''); let avant=null; try{ avant=localStorage.getItem('sg3_kv_user'); }catch(_){}
   if(avant!==u){ for(let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if(sgKvCle(k)) sgKvEcrire(k,null); }   // données de l'utilisateur précédent effacées de ce poste
-    try{ localStorage.setItem('sg3_kv_user',u); }catch(_){} } }
+    try{ localStorage.setItem('sg3_kv_user',u); }catch(_){} }
+  /* fichiers joints gardés par une version précédente (copie persistante) : retirés — en mode bureau, seul le serveur les sert (09.12.2026) */
+  SGDB.open().then(d=>{ if(!d.objectStoreNames.contains('fichiers')) return; const tx=d.transaction('fichiers','readwrite'); tx.objectStore('fichiers').clear(); }).catch(()=>{}); }
 
 /* ── Validation des contrats et factures (Facturation ▸ À valider) ── */
 function sgListeKV(k){ try{ const v=JSON.parse(localStorage.getItem(k)||'[]'); return Array.isArray(v)?v:[]; }catch(_){ return []; } }
@@ -1497,12 +1681,13 @@ function sgEnAttente(){ const out=[]; [['sa_contrats','Contrat'],['sa_factures5'
 const sgValLib=x=>x.k==='sa_contrats'?[(x.o.affaire||''),(x.o.projet||x.o.nom||'')].filter(Boolean).join(' · '):[(x.o.num||'(sans numéro)'),nxCHF((+x.o._ttc||0)+(+x.o._fttc||0))+' CHF'].join(' · ');
 function sgValidationsATraiter(G){ const L=sgEnAttente(); if(!L.length) return; const me=String(ME.id||'');
   const av=L.filter(x=>x.v.etat==='a_valider'&&sgValideur(x.k));
-  if(av.length) G.unshift({k:'va',t:'Contrats et factures à valider',ico:'check',go:'nx-valider',items:av.map(x=>({t:x.t+' '+sgValLib(x),s:'préparé par '+(x.v.par||'?')+' le '+dfr(String(x.v.le||'').slice(0,10)),go:'nx-valider'}))});
+  if(av.length) G.unshift({k:'va',t:'Contrats et factures à valider',ico:'check',go:'nx-valider',items:av.map(x=>({t:x.t+' '+sgValLib(x),s:'préparé par '+(x.v.par||'?')+' le '+dfrT(String(x.v.le||'').slice(0,10)),go:'nx-valider'}))});
   const rf=L.filter(x=>x.v.etat==='refuse'&&x.v.par===me);
   if(rf.length) G.unshift({k:'vr',t:'Refusés par l’administrateur',ico:'urgent',go:'nx-valider',items:rf.map(x=>({t:x.t+' '+sgValLib(x),s:'motif : '+(x.v.motif||'—'),go:'nx-valider'}))});
   const at=L.filter(x=>x.v.etat==='a_valider'&&x.v.par===me&&!sgValideur(x.k));
-  if(at.length) G.push({k:'vp',t:'En attente de validation',ico:'clock',go:'nx-valider',items:at.map(x=>({t:x.t+' '+sgValLib(x),s:'envoyé le '+dfr(String(x.v.le||'').slice(0,10)),go:'nx-valider'}))}); }
-async function sgDecider(k,id,decision,motif){ const r=await fetch('/api/valider',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({k,id,decision,motif})}); let d={}; try{ d=await r.json(); }catch(_){}
+  if(at.length) G.push({k:'vp',t:'En attente de validation',ico:'clock',go:'nx-valider',items:at.map(x=>({t:x.t+' '+sgValLib(x),s:'envoyé le '+dfrT(String(x.v.le||'').slice(0,10)),go:'nx-valider'}))}); }
+async function sgDecider(k,id,decision,motif){ if(sgEssaiRefus('valider')) return false;
+  const r=await fetch('/api/valider',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({k,id,decision,motif})}); let d={}; try{ d=await r.json(); }catch(_){}
   if(!r.ok||!d.ok){ toast('✗ '+(d.msg||d.error||('erreur '+r.status)),true); return false; }
   await sgKvTic(); toast(decision==='valide'?'Validé.':'Refusé : la personne qui l’a préparé le verra à l’accueil.'); return true; }
 VIEWS['nx-valider']={ render(m){ const L=sgEnAttente().sort((a,b)=>cmp(a.v.etat,b.v.etat)||cmp(b.v.le,a.v.le)), bureau=typeof dsEstBureau==='function'&&dsEstBureau();
@@ -1589,7 +1774,9 @@ function sgSituationHtml(L,g,o){ o=o||{}; const tot=L.reduce((s,r)=>s+(+r.TIMEPE
   const G=sgGrouper(L,g); return '<table class="nx-tbl sg-sit"><tr><th>'+({projet:'Projet',collab:'Collaborateur',phase:'Phase',mois:'Mois',activite:'Activité'}[g])+'</th><th class="r">Heures</th>'+(fact?'<th class="r">dont facturables</th>':'')+'<th>Part</th>'+(cs?'<th class="r">Collaborateurs</th><th class="r">Saisies</th>':'')+'</tr>'
     +G.map(x=>'<tr'+(o.hier&&g==='collab'?' data-colgo="'+nxE(String(x.k).replace(/^s/,''))+'" title="'+nxE('Voir le détail des saisies de '+x.t)+'"':'')+'><td><b>'+nxE(x.t)+'</b></td><td class="r">'+nxH(x.h)+'</td>'+(fact?'<td class="r">'+nxH(x.hf)+'</td>':'')+'<td style="width:120px">'+sgBarre(tot?x.h/tot:0)+' '+pct(x)+'</td>'+(cs?'<td class="r">'+x.st.size+'</td><td class="r">'+x.n+'</td>':'')+'</tr>').join('')
     +'<tr class="tot"><td>Total</td><td class="r">'+nxH(tot)+'</td>'+(fact?'<td class="r">'+nxH(L.reduce((s,r)=>s+(+r.ISCHARGEABLE?+r.TIMEPERIOD||0:0),0))+'</td>':'')+'<td></td>'+(cs?'<td class="r">'+new Set(L.map(r=>String(r.STAFF_ID))).size+'</td><td class="r">'+L.length+'</td>':'')+'</tr></table>'; }
-function sgCsvTable(tbl,nom){ const q=v=>'"'+String(v).replace(/"/g,'""')+'"', rows=[...tbl.querySelectorAll('tr')].map(tr=>[...tr.children].map(c=>q(c.textContent.trim())).join(';'));
+/* valeur d'une cellule CSV : formule neutralisée (=, @, +, - hors nombre : csvSur du moteur), 09.12.2026 */
+const sgCsvSur=v=>{ v=v==null?'':String(v); try{ if(typeof csvSur==='function') return csvSur(v); }catch(_){} return /^[=@\t\r]/.test(v)||(/^[+-]/.test(v)&&!/^[+-][\d'’ .,]*\d[\d'’ .,]*%?$/.test(v))?"'"+v:v; };
+function sgCsvTable(tbl,nom){ const q=v=>'"'+sgCsvSur(v).replace(/"/g,'""')+'"', rows=[...tbl.querySelectorAll('tr')].map(tr=>[...tr.children].map(c=>q(c.textContent.trim())).join(';'));
   const a=h('a',{href:URL.createObjectURL(new Blob(['﻿'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'})),download:nom}); document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },2000); }
 function sgImprimer(titre,html){ const f=h('iframe',{style:{position:'fixed',right:0,bottom:0,width:0,height:0,border:0}}); document.body.append(f);
   const d=f.contentDocument; d.open(); d.write('<!doctype html><html><head><meta charset="utf-8"><title>'+nxE(titre)+'</title><style>body{font-family:"SUB Akkurat",Akkurat,Helvetica,Arial,sans-serif;font-size:10pt;margin:14mm}h1{font-size:14pt;margin:0 0 4mm}p{margin:0 0 5mm;color:#706f6f}table{border-collapse:collapse;width:100%}th,td{border-bottom:.25pt solid #999;padding:3px 5px;text-align:left}th{border-bottom:1pt solid #000}.r{text-align:right}tr.tot td{font-weight:700;border-top:1pt solid #000}</style></head><body><h1>'+nxE(titre)+'</h1>'+html+'</body></html>'); d.close();
@@ -1649,8 +1836,8 @@ function sgSitDef(g,ctx){ const T=ctx.tot, L=ctx.L, pc=(a,b)=>b?Math.round(a/b*1
   if(g==='collab'||X){ const sf=x=>x.r0?DS.get('staff',x.r0.STAFF_ID):null, pers=x=>{ const t=sf(x); return t?DS.get('contact',t.PERSON_ID)||{}:{}; };
     Object.assign(C,{ini:{t:'Initiales',cat:'Collaborateur',nw:1,v:x=>(sf(x)||{}).INITIALS||''},fn:{t:'Fonction',cat:'Collaborateur',v:x=>pers(x).COMPANYROLE||''},
       actif:{t:'Actif',l:'Membre actuel',cat:'Collaborateur',nw:1,v:x=>{ const t=sf(x); return t?(+t.ISACTIVE?'Oui':'Non'):''; }},
-      eng:{t:'Engagement',l:'Date d’engagement',cat:'Collaborateur',nw:1,v:x=>{ const t=sf(x); return t&&t.JOININGDATE?dfr(t.JOININGDATE):''; }},
-      dep:{t:'Départ',l:'Date de départ',cat:'Collaborateur',nw:1,v:x=>{ const t=sf(x); return t&&t.QUITTINGDATE?dfr(t.QUITTINGDATE):''; }}}); }
+      eng:{t:'Engagement',l:'Date d’engagement',cat:'Collaborateur',nw:1,v:x=>{ const t=sf(x); return t&&t.JOININGDATE?dfrT(t.JOININGDATE):''; }},
+      dep:{t:'Départ',l:'Date de départ',cat:'Collaborateur',nw:1,v:x=>{ const t=sf(x); return t&&t.QUITTINGDATE?dfrT(t.QUITTINGDATE):''; }}}); }
   if(g==='phase'){ const f=x=>x.r0&&x.r0.PHASE_ID!=null?DS.get('projectphase',x.r0.PHASE_ID):null, sp=x=>x.r0&&x.r0.SUBPHASE_ID!=null?DS.get('projectsubphase',x.r0.SUBPHASE_ID):null;
     const prev=x=>{ const b=sp(x); if(b) return +b.TIMEBUDGET||0; const a=f(x); return a&&!DS.by('projectsubphase','PROJECTPHASE_ID',a.ID).length?+a.TIMEBUDGET||0:0; };
     Object.assign(C,{prj:prjCol,phn:{t:'Phase seule',l:'Phase, sans la phase partielle',cat:'Phase',nw:1,v:x=>{ const a=f(x); return a?(a.NUMBER!=null?a.NUMBER+'\u00a0·\u00a0':'')+nm(a):'(sans phase)'; }},
@@ -1711,7 +1898,7 @@ VIEWS['nx-situation']={ render(m){ const st=nxLS.get('sg3_sit',{p:'',per:'12',g:
     pg._fn.prn=()=>{ const t=m.querySelector('#sit-t table'); if(!t) return;
       if(typeof sgDocTableau==='function'&&sgDocTableau({cle:'Situation des heures',titre:'Situation des heures',p:pr||null,table:t,sous:perLib,
         meta:[['Période',perLib],['Regroupement',(SG_GROUPES.find(x=>x[0]===gEff)||['',''])[1]],['Projets',pr?'':'Tous les projets visibles'],['Présentation',typeof sgtabNom==='function'?sgtabNom(SG_SIT_CLE[gEff]||'sitC'):''],['Établi par',ME.u?(ME.u.USERID||''):'']]})) return;
-      sgImprimer(titre,'<p>'+nxE((ME.u?'Établi par '+(ME.u.USERID||'')+' — ':'')+dfr(diso(now)))+'</p>'+t.outerHTML); }; } };
+      sgImprimer(titre,'<p>'+nxE((ME.u?'Établi par '+(ME.u.USERID||'')+' — ':'')+dfrT(diso(now)))+'</p>'+t.outerHTML); }; } };
 
 /* ── Fenêtres du moteur dans le menu de gauche (23.10.2026, demandes de Paulo ; chapitre Admin depuis le 24.10.2026) : Équipe ▸ Gestion des utilisateurs (ch08bUserAdmin, droit
    « gestion des utilisateurs »), Réglages ▸ Paramètres système (ch08aSysPrefs, droit « administrateur ») et Réglages ▸ Préférences
@@ -1726,7 +1913,8 @@ function sgVueFenetre(o){ const ok=()=>!o.droit||ch08aCan(o.droit);
     pg._fn.fen=()=>o.ouvrir(); if(o.fns) Object.assign(pg._fn,o.fns); };
   return {render(m){ this._m=m; dessin(m); if(sgFenPret&&ok()) setTimeout(()=>o.ouvrir(),0); },
     refresh(ts){ if(o.tables&&this._m&&hit(ts,...o.tables)) dessin(this._m); }}; }
-const sgComptes=()=>DS.all('appuser').filter(u=>u.USERID!=='mayday').sort((a,b)=>cmp(a.NAME||a.USERID||'',b.NAME||b.USERID||''));
+/* tous les comptes, sans exception par nom : un compte interne repris est un compte ordinaire, à désactiver ici (contrat d'activation, 09.12.2026) */
+const sgComptes=()=>DS.all('appuser').sort((a,b)=>cmp(a.NAME||a.USERID||'',b.NAME||b.USERID||''));
 VIEWS['nx-utilisateurs']=sgVueFenetre({droit:'userAdmin',droitLib:'gestion des utilisateurs',lbl:'Réglages',t:'Gestion des utilisateurs',ico:'users',bouton:'Gérer les comptes…',
   tables:['appuser','appuser_staff','sgacces'],
   txt:'Comptes de l’app : identifiant, mot de passe, fonctions et droits. Le profil SUBGestion de chaque compte (administrateur, chef de projet, collaborateur) se règle dans Réglages ▸ Profils et accès.',
@@ -1734,7 +1922,7 @@ VIEWS['nx-utilisateurs']=sgVueFenetre({droit:'userAdmin',droitLib:'gestion des u
   figs:()=>{ const U=sgComptes(), n=U.filter(u=>+u.ISENABLED).length;
     return '<div class="sg-figs"><div class="sg-fig"><div class="n">'+n+'</div><div class="t">comptes activés</div></div><div class="sg-fig"><div class="n">'+(U.length-n)+'</div><div class="t">désactivés</div></div></div>'; },
   corps:()=>{ const st=u=>DS.by('appuser_staff','APPUSER_ID',u.ID).map(l=>DS.get('staff',l.STAFFS_ID)).filter(Boolean).map(staffName).join(', ');
-    return nxCard('c12','Comptes','<div class="b flush">'+sgtabTableauX('comptes',sgComptes(),null,{})+'</div>'); },   /* colonnes de la présentation (bloc 57, catalogue « comptes ») */
+    return '<div id="sg-acces-comptes"></div>'+nxCard('c12','Comptes','<div class="b flush">'+sgtabTableauX('comptes',sgComptes(),null,{})+'</div>'); },   /* colonnes de la présentation (bloc 57, catalogue « comptes ») ; accès des comptes (codes d'activation) au-dessus, base du bureau */
   barre:[{t:'Présentation',i:'list',fn:'pres',dd:1,ti:'Colonnes du tableau des comptes'},{t:'Imprimer',i:'print',fn:'imp',ti:'Liste des comptes (PDF)'}],
   fns:{pres:b=>sgtabMenu('comptes',b,()=>go('nx-utilisateurs')),imp:()=>{ const U=sgComptes(); sgtabImprimer('comptes',U,null,{titre:'Comptes de l’app',lb:'Réglages · Documents',type:'Réglages',meta:[['Comptes',String(U.length)],['Activés',String(U.filter(u=>+u.ISENABLED).length)]]}); }},
   ouvrir:()=>ch08bUserAdmin()});
@@ -1744,14 +1932,56 @@ VIEWS['nx-parametres']=sgVueFenetre({droit:'admin',droitLib:'administrateur',lbl
 VIEWS['nx-preferences']=sgVueFenetre({lbl:'Réglages',t:'Préférences',ico:'person',bouton:'Ouvrir les préférences…',
   txt:'Réglages personnels de l’utilisateur de ce poste : langue des documents et choix des modèles, initiales, signature (image).',
   aide:'Les préférences s’ouvrent dans une fenêtre.',ouvrir:()=>ch08cPreferences()});
-SG_VUE_DROIT['nx-utilisateurs']=()=>ch08aCan('userAdmin'); SG_VUE_DROIT['nx-parametres']=()=>ch08aCan('admin');
+/* Gestion des utilisateurs : comme le serveur, PROFIL administrateur ET droit « gestion des utilisateurs » de l'ancien modèle des comptes
+   (le droit « Réglages » ne suffit pas : le serveur refuserait chaque écriture, 10.12.2026) */
+SG_VUE_DROIT['nx-utilisateurs']=()=>sgAdmin()&&ch08aCan('userAdmin');
+/* Paramètres système : droit du profil « Réglages : oui » ET droit « administrateur » de l'ancien modèle des comptes — le serveur refuse ces écritures
+   à qui n'a pas « Réglages » (09.12.2026) */
+SG_VUE_DROIT['nx-parametres']=()=>sgDroit('reglages','oui')&&ch08aCan('admin');
+/* ── Accès des comptes (base du bureau, 09.12.2026) : état de chaque compte (mot de passe défini, code d'activation en attente, aucun accès) et, pour
+   l'administrateur, « Créer un code d'activation » (affiché UNE fois, valable 7 jours, à usage unique), « Annuler le code », « Fermer ses sessions ».
+   Routes du serveur : GET /api/comptes, POST /api/activation/code | /api/activation/annuler | /api/sessions/reject ; aucun secret n'est gardé dans la page. ── */
+const sgWhen=s=>{ try{ if(typeof ch08dWhen==='function') return ch08dWhen(s); }catch(_){} const m=/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(String(s||'')); return m?m[3]+'.'+m[2]+'.'+m[1]+' '+m[4]+':'+m[5]:''; };
+function sgEtatCompteLib(c){ if(!c.actif) return ['Compte désactivé','']; if(c.support) return ['Compte bloqué par le réglage du serveur',''];
+  if(c.etat==='code') return ['Code en attente — expire le '+sgWhen(c.code&&c.code.expire),'s3'];
+  if(c.etat==='mot_de_passe') return ['Mot de passe défini'+(c.mot_de_passe_le?' (le '+sgWhen(c.mot_de_passe_le).slice(0,10)+')':''),'s2'];
+  return ['Aucun accès : créer un code d’activation','urg']; }
+async function sgAccesComptes(){ const box=document.getElementById('sg-acces-comptes'); if(!box) return;
+  if(!(typeof dsEstBureau==='function'&&dsEstBureau())){ box.innerHTML=''; return; }
+  if(!sgAdmin()){ box.innerHTML=''; return; }
+  box.innerHTML=nxCard('c12','Accès des comptes','<div class="b"><div class="nx-empty">Lecture de l’état des comptes…</div></div>');
+  let d=null; try{ const r=await fetch('/api/comptes',{cache:'no-store'}); d=await r.json().catch(()=>({})); if(r.status===401){ ch08dExpired(d); return; } if(!r.ok) throw new Error(d.msg||d.error||('erreur '+r.status)); }
+  catch(e){ if(box.isConnected) box.innerHTML=nxCard('c12','Accès des comptes','<div class="b"><div class="nx-empty">État des comptes indisponible : '+nxE(e.message||e)+'</div></div>'); return; }
+  if(!box.isConnected) return;
+  const L=(d.comptes||[]).slice().sort((a,b)=>cmp(a.NAME||a.USERID||'',b.NAME||b.USERID||'')), jours=d.code_jours||7;
+  box.innerHTML=nxCard('c12','Accès des comptes','<div class="b" style="font-weight:300;padding-bottom:0">Première connexion d’un collaborateur, ou mot de passe oublié : créez un <b>code d’activation</b> et remettez-le en main propre avec le nom d’utilisateur. Le code est affiché une seule fois, valable '+jours+' jours, à usage unique ; la personne choisit ensuite elle-même son mot de passe (« Première connexion : j’ai un code d’activation » sur la page de connexion).</div>'
+    +'<div class="b flush"><table class="nx-tbl sg-acc-t"><tr><th>Compte</th><th>Profil</th><th>Accès</th><th class="r">Sessions</th><th></th></tr>'
+    +L.map((c,i)=>{ const [t,cl]=sgEtatCompteLib(c), peut=c.actif&&!c.support;
+      return '<tr><td><b>'+nxE(c.USERID||'')+'</b>'+(c.NAME&&c.NAME!==c.USERID?' <span style="color:var(--s-gris)">'+nxE(c.NAME)+'</span>':'')+'</td><td>'+nxE(SG_PROFILS[c.profil]||c.profil||'')+'</td>'
+        +'<td>'+(cl?'<span class="nx-tag '+cl+'">'+nxE(t)+'</span>':nxE(t))+(c.etat==='code'&&c.code&&c.code.par?'<br><span style="color:var(--s-gris);font-size:12px">créé par '+nxE(c.code.par)+'</span>':'')+'</td>'
+        +'<td class="r">'+(+c.sessions||0)+'</td><td class="r" style="white-space:nowrap">'
+        +(peut?'<button class="nx-btn" style="height:28px" data-ac="code" data-i="'+i+'">'+nxSvg('lock')+'Créer un code d’activation</button>':'')
+        +(c.etat==='code'?' <button class="nx-btn" style="height:28px" data-ac="annuler" data-i="'+i+'">Annuler le code</button>':'')
+        +(+c.sessions?' <button class="nx-btn" style="height:28px" data-ac="sessions" data-i="'+i+'">Fermer ses sessions</button>':'')+'</td></tr>'; }).join('')+'</table></div>');
+  box.onclick=async e=>{ const b=e.target.closest('[data-ac]'); if(!b) return; const c=L[+b.dataset.i]; if(!c) return;
+    if(sgEssaiRefus('gérer les comptes')) return;
+    const u={ID:c.ID,USERID:c.USERID,NAME:c.NAME||''}; b.disabled=true;
+    try{ if(b.dataset.ac==='code') await ch08dCodeCompte(u,c);
+      else if(b.dataset.ac==='annuler') await ch08dCodeAnnuler(u);
+      else if(b.dataset.ac==='sessions'){ if(await confirmDlg('Fermer toutes les sessions ouvertes de '+c.USERID+' ? La personne devra se reconnecter.','Fermer les sessions')){
+          const r=await fetch('/api/sessions/reject',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({appuser_id:String(c.ID)}),cache:'no-store'}), x=await r.json().catch(()=>({}));
+          if(r.status===401){ ch08dExpired(x); return; } toast(r.ok?(x.closed||0)+' session(s) fermée(s).':'✗ '+(x.msg||x.error||('erreur '+r.status)),!r.ok); } } }
+    catch(err){ toast('✗ '+(err.message||err),true); }
+    finally{ b.disabled=false; sgAccesComptes(); } }; }
+{ const V=VIEWS['nx-utilisateurs'], r0=V.render; V.render=function(){ const r=r0.apply(this,arguments); setTimeout(sgAccesComptes,0); return r; };
+  const f0=V.refresh; if(f0) V.refresh=function(){ const r=f0.apply(this,arguments); setTimeout(sgAccesComptes,0); return r; }; }
 /* ── Réglages ▸ Profils et accès (administrateur ; chapitre « Admin » renommé Réglages le 24.10.2026) ── */
 const sgAccRec=id=>DS.get('sgacces',id);
 const sgDroitsRole=p=>Object.assign({},SG_DEFAUTS[p],((sgAccRec('role:'+p)||{}).DROITS)||{});
 function sgProfilDe(u){ const r=sgAccRec('user:'+u.ID); if(r&&SG_PROFILS[r.PROFIL]) return r.PROFIL;
-  try{ return (CH08A_INTERNAL.includes(u.USERID)||ch08aCan('superadmin',u)||ch08aCan('userAdmin',u))?'admin':'collab'; }catch(_){ return 'collab'; } }
+  try{ return (ch08aCan('superadmin',u)||ch08aCan('userAdmin',u))?'admin':'collab'; }catch(_){ return 'collab'; } }   /* aucun compte n'est administrateur par son nom (10.12.2026) */
 VIEWS['nx-profils']={ render(m){ const bureau=typeof dsEstBureau==='function'&&dsEstBureau(), auth=!!(DS.info&&DS.info.auth);
-    const users=DS.all('appuser').filter(u=>u.USERID!=='mayday').sort((a,b)=>cmp(a.USERID,b.USERID)), D={cdp:sgDroitsRole('cdp'),collab:sgDroitsRole('collab')};
+    const users=DS.all('appuser').sort((a,b)=>cmp(a.USERID,b.USERID)), D={cdp:sgDroitsRole('cdp'),collab:sgDroitsRole('collab')};
     const sel=(p,k)=>'<select class="inp" data-role="'+p+'" data-k="'+k+'">'+SG_DROITS[k].map(n=>'<option value="'+n+'"'+(D[p][k]===n?' selected':'')+'>'+nxE(SG_DROITS_LIB.find(x=>x[0]===k)[3][n])+'</option>').join('')+'</select>';
     const staffsDe=u=>DS.by('appuser_staff','APPUSER_ID',u.ID).map(l=>DS.get('staff',l.STAFFS_ID)).filter(Boolean);
     const pg=nxPage(m,'<div class="sg-split">'+sgTete('Réglages','Profils et accès','Trois profils : <b>Administrateur</b> (tout), <b>Chef de projet</b> et <b>Collaborateur</b>, dont vous réglez ici chaque droit — pour limiter ou élargir l’accès aux informations. Puis le profil de chaque compte.',
@@ -1764,7 +1994,7 @@ VIEWS['nx-profils']={ render(m){ const bureau=typeof dsEstBureau==='function'&&d
       +nxCard('c12','Profil de chaque compte','<div class="b flush"><table class="nx-tbl"><tr><th>Compte</th><th>Collaborateur lié</th><th>Profil</th></tr>'
         +users.map(u=>{ const p=sgProfilDe(u), ss=staffsDe(u); return '<tr><td><b>'+nxE(u.USERID||'')+'</b>'+(u.NAME&&u.NAME!==u.USERID?' <span style="color:var(--s-gris)">'+nxE(u.NAME)+'</span>':'')+(+u.ISENABLED?'':' <span class="nx-tag">désactivé</span>')+'</td>'
           +'<td>'+(ss.length?nxE(ss.length>2?ss.length+' collaborateurs':ss.map(staffName).join(', ')):'<span style="color:var(--s-rouge)">aucun — à lier (Administration ▸ Utilisateurs)</span>')+'</td>'
-          +'<td><select class="inp" data-user="'+u.ID+'"'+(CH08A_INTERNAL.includes(u.USERID)?' disabled title="Compte interne : administrateur"':'')+'>'+Object.entries(SG_PROFILS).map(([k,t])=>'<option value="'+k+'"'+(p===k?' selected':'')+'>'+t+'</option>').join('')+'</select></td></tr>'; }).join('')+'</table></div>')
+          +'<td><select class="inp" data-user="'+u.ID+'">'+Object.entries(SG_PROFILS).map(([k,t])=>'<option value="'+k+'"'+(p===k?' selected':'')+'>'+t+'</option>').join('')+'</select></td></tr>'; }).join('')+'</table></div>')
       +'</div></div>');
     m.querySelectorAll('select[data-role]').forEach(s=>s.onchange=async()=>{ const p=s.dataset.role, d=sgDroitsRole(p); d[s.dataset.k]=s.value;
       await DS.save('sgacces',{ID:'role:'+p,DROITS:d}); toast('Droits « '+SG_PROFILS[p]+' » enregistrés : appliqués à la prochaine ouverture de l’app sur chaque poste.'); });
@@ -1776,13 +2006,13 @@ VIEWS['nx-profils']={ render(m){ const bureau=typeof dsEstBureau==='function'&&d
 { const v0=ch08bViewOk; ch08bViewOk=function(id,u){ if(SG_ACC.auth&&(u===undefined||u===ME.u)) return sgVueOk(String(id??'')); return v0.apply(this,arguments); }; }
 
 /* ═══ 12. COÛT DE REVIENT DES COLLABORATEURS (07.10.2026) ═══════════════════════════════════════════════════════════
-   Ressources humaines ▸ Coût de revient (administrateur : droits « équipe : taux » et « réglages ») — collection « sgcoutrevient » :
+   Ressources humaines ▸ Coût de revient (administrateur : sgSalairesVisibles) — collection « sgcoutrevient » :
    « param » = critères du bureau (charges sociales %, frais généraux annuels par poste, temps de travail, marge) ;
    « staff:<ID> » = salaire, mois, occupation, vacances, absences, part facturable, frais directs.
    Coût annuel = salaire + charges + frais directs + part des frais généraux (au prorata des heures de présence) ;
    taux interne = coût annuel ÷ heures de présence (appliqué aux heures saisies : rentabilité) ; coût de revient par heure
    facturable = coût annuel ÷ heures facturables ; prix de vente conseillé = coût de revient × (1 + marge). « Appliquer »
-   enregistre le taux interne (staffrate, valable dès aujourd'hui). Sur le NAS, ces données ne quittent pas le serveur sans ces droits. */
+   enregistre le taux interne (staffrate, valable dès aujourd'hui). Sur le NAS, ces données ne quittent le serveur que pour l'administrateur. */
 const SG_CR_CHARGES=[['avs','AVS / AI / APG (part employeur)',5.3],['ac','Assurance chômage (AC)',1.1],['lpp','Prévoyance professionnelle (LPP, part employeur)',7.0],
   ['laa','Assurance accidents (LAA)',0.6],['ijm','Perte de gain maladie (IJM)',0.7],['caf','Allocations familiales (CAF)',2.0],['adm','Frais d’administration des caisses',0.3]];
 const SG_CR_FG=['Loyer et charges des locaux','Informatique, logiciels, licences','Assurances (RC professionnelle, choses)','Téléphone, internet, poste','Véhicules, déplacements',
@@ -1866,7 +2096,7 @@ VIEWS['nx-coutrevient']={ render(m){ const T=sgCrTout(), P=T.P, f2=v=>num(v,2), 
           +l('Salaire annuel ('+num(x.S.MOIS,0)+' × '+f0(x.S.SALAIRE)+')',f0(c.salaire)+' CHF')+l('Charges sociales ('+num(c.tch,1)+' %)',f0(c.charges)+' CHF')+l('Frais directs',f0(c.directs)+' CHF')+l('Part des frais généraux',f0(c.fg)+' CHF')+l('<b>Coût annuel</b>','<b>'+f0(c.annuel)+' CHF</b>')
           +l('Heures contractuelles ('+num(P.SEMAINES,0)+' sem. × '+num(P.HSEM,2)+' h × '+num(x.S.OCC,0)+' %)',nxH(c.contrat)+' h')+l('− vacances, jours fériés, absences',nxH(c.absences)+' h')+l('Heures de présence',nxH(c.presence)+' h')+l('Heures facturables ('+num(x.S.PROD,0)+' %)',nxH(c.factu)+' h')
           +l('<b>Taux interne</b> (coût ÷ présence)','<b>'+f2(c.taux)+' CHF/h</b>')+l('<b>Coût de revient</b> (coût ÷ heures facturables)','<b>'+f2(c.revient)+' CHF/h</b>')+l('Prix de vente conseillé (+ '+num(P.MARGE,0)+' %)',f2(c.vente)+' CHF/h')+'</table>'})}); }; }); } };
-SG_VUE_DROIT['nx-coutrevient']=()=>sgDroit('equipe','taux')&&sgDroit('reglages','oui');
+SG_VUE_DROIT['nx-coutrevient']=()=>sgSalairesVisibles();
 
 /* ── PV de chantier : auteur et couleur de chaque collaborateur (suivi des modifications du module PV, Facturation.html) ── */
 const SG_PALETTE=['#4cbab5','#d7860d','#98c21f','#3f4193','#bd1e42','#8e5ea2','#2b9348','#c06c84','#636e7e','#e0a100'];
@@ -1949,10 +2179,10 @@ VIEWS['nx-cct']={ render(m){ const y=nxLS.get('sg3_cct_an',new Date().getFullYea
         meta:[['Année',String(y)],['Base',SG_CCT.nom+' : 42,5 heures par semaine, 5 semaines de vacances (6 dès 50 ans et avant 20 ans), au prorata du taux d’occupation et de la période d’engagement'],['Jours fériés',PH.size+' jours fériés vaudois non travaillés'],['Collaborateurs',String(L.length)]],
         cols:[{t:'Collaborateur'},{t:'Occupation',r:1},{t:'Naissance'},{t:'Âge au 31.12',r:1},{t:'Engagement'},{t:'Heures dues',r:1},{t:'Vacances (jours)',r:1},{t:'Vacances (heures)',r:1},{t:'Enregistré',r:1}],
         rows:[{c:['Collaborateurs actuels — '+y],g:'g'},...L.map(x=>{ const c=x.c, enr=sumT(x.t), diff=enr==null||Math.abs(enr-c.an)>0.05;
-          return {c:[staffName(x.s),Math.round(c.occ*100)+' %',c.nais?dfr(c.nais):'',c.age==null?'—':String(c.age),(c.deb?dfr(c.deb):'')+(c.fin?' → '+dfr(c.fin):''),nxH(c.an),num(c.vacJours,1),nxH(c.vacHeures),enr==null?'—':nxH(enr)],g:'',cc:['','','','','','','','',diff?'#D7860D':'']}; })],
+          return {c:[staffName(x.s),Math.round(c.occ*100)+' %',c.nais?dfrT(c.nais):'',c.age==null?'—':String(c.age),(c.deb?dfrT(c.deb):'')+(c.fin?' → '+dfrT(c.fin):''),nxH(c.an),num(c.vacJours,1),nxH(c.vacHeures),enr==null?'—':nxH(enr)],g:'',cc:['','','','','','','','',diff?'#D7860D':'']}; })],
         suite:[{cols:[{t:'Collaborateur'},...MOIS.map(t=>({t,r:1})),{t:'Année',r:1}],
             rows:[{c:['Heures dues par mois — '+y],g:'g'},...L.map(x=>({c:[staffName(x.s),...x.c.mois.map(v=>nxH(v)),nxH(x.c.an)],g:''})),{c:['Total',...tm.map(v=>nxH(v)),nxH(L.reduce((a,x)=>a+(+x.c.an||0),0))],g:'t'}]},
-          {cols:[{t:'Date'},{t:'Jour'},{t:'Jour férié'}],rows:[{c:['Jours fériés '+y+' (canton de Vaud)'],g:'g'},...[...PH.entries()].sort().map(([k,n])=>({c:[dfr(k),nxCap(JOURS_L[new Date(k+'T00:00').getDay()]),n],g:''}))]}]}); };
+          {cols:[{t:'Date'},{t:'Jour'},{t:'Jour férié'}],rows:[{c:['Jours fériés '+y+' (canton de Vaud)'],g:'g'},...[...PH.entries()].sort().map(([k,n])=>({c:[dfrT(k),nxCap(JOURS_L[new Date(k+'T00:00').getDay()]),n],g:''}))]}]}); };
     L.forEach((x,i)=>{ pg._fn['a'+i]=async()=>{ await sgCctAppliquer([x],y); re(); }; });
     m.querySelectorAll('[data-occ]').forEach(e=>e.onchange=async()=>{ const sid=e.dataset.occ, r=Object.assign({ID:'staff:'+sid,STAFF_ID:+sid},DS.get('sgcoutrevient','staff:'+sid)||sgCrStaff(DS.get('staff',sid))); r.OCC=Math.max(0,Math.min(100,+e.value||0)); await DS.save('sgcoutrevient',r); re(); });
     m.querySelectorAll('[data-nais]').forEach(e=>e.onchange=async()=>{ const s=DS.get('staff',e.dataset.nais), c=s&&DS.get('contact',s.PERSON_ID), o=c?DS.get('contactowner',c.CONTACTOWNER_ID):s&&DS.get('contactowner',s.PERSON_ID);
@@ -1996,7 +2226,7 @@ VIEWS['nx-bouclement']={ async render(m){ await DS.need(['sgbouclement']); const
         await DS.commit(ops); toast(V.length+' collaborateur(s) transféré(s) sur '+(y+1)+'.'); re(); }); };
     pg._fn.csv=()=>{ const t=m.querySelector('#bcl-t'); if(t) sgCsvTable(t,'bouclement_'+y+'.csv'); };
     /* Imprimer (15.11.2026) : le tableau du bouclement de l'année au graphisme des documents — soldes négatifs en rouge, validation et transfert en clair */
-    pg._fn.imp=()=>{ if(!window.SGDH||!SGDH.ouvrir||!L.length){ toast(L.length?'Impression indisponible.':'Rien à imprimer.',true); return; } const j10=d=>dfr(String(d||'').slice(0,10));
+    pg._fn.imp=()=>{ if(!window.SGDH||!SGDH.ouvrir||!L.length){ toast(L.length?'Impression indisponible.':'Rien à imprimer.',true); return; } const j10=d=>dfrT(String(d||'').slice(0,10));
       SGDH.ouvrir({cle:'Bouclement annuel',titre:'Bouclement annuel '+y,p:null,lb:'Ressources humaines · Documents',type:'Ressources humaines',format:'paysage',sous:String(y),
         meta:[['Année',y+(enCours?' — en cours : soldes calculés au 31 décembre avec les heures saisies à ce jour':'')],['Validés',nV+' sur '+L.length],['Transférés sur '+(y+1),String(nT)],
           ['Heures sup. positives au 31.12',nxLS.get('sg3_bcl_mode','vacances')==='vacances'?'compensées en vacances (contrat du bureau)':'reportées en heures']],
@@ -2005,7 +2235,7 @@ VIEWS['nx-bouclement']={ async render(m){ await DS.need(['sgbouclement']); const
           return {c:[staffName(x.s),nxH(b.du),nxH(b.fait),nxH(b.solde),nxH(b.rep),nxH(b.hs),b.vacDroit==null?'—':nxH(b.vacDroit),b.vacPris==null?'—':nxH(b.vacPris),b.vacSolde==null?'—':nxH(b.vacSolde),b.vacSolde==null?'':num(b.vacSolde/SG_CCT.hj,1),
             v.VALIDE?'validé'+(v.LE?' le '+j10(v.LE):'')+(x.chg?' · modifié depuis':''):'à valider',v.TRANSFERE?(v.TRANSFERE_LE?'le '+j10(v.TRANSFERE_LE):'transféré'):'—'],g:'',cc:['','','',b.solde<0?'rouge':'','',b.hs<0?'rouge':'','','','','','','']}; })}); };
     } };
-Object.assign(SG_VUE_DROIT,{'nx-cct':()=>sgDroit('equipe','taux')&&sgDroit('reglages','oui'),'nx-bouclement':()=>sgDroit('equipe','taux')&&sgDroit('reglages','oui')});
+Object.assign(SG_VUE_DROIT,{'nx-cct':()=>sgSalairesVisibles(),'nx-bouclement':()=>sgSalairesVisibles()});
 
 /* ═══ 14. CONTRATS DE TRAVAIL (07.10.2026) ═════════════════════════════════════════════════════════════════════════
    Ressources humaines ▸ Contrats de travail (administrateur) — collection « sgcontrattravail » (réservée sur le NAS) :
@@ -2194,7 +2424,7 @@ function sgCtrDlg(type,s,x){ const old=x||{}, base=sgCtrAll(s?s.ID:null).find(y=
   const get=k=>{ const e=body.querySelector('[data-k="'+k+'"]'); return e?(e.type==='checkbox'?(e.checked?1:0):e.value):undefined; };
   const majNiv=()=>{ const n=body.querySelector('[data-k="NIVEAU"]'), c=get('CATEGORIE'); if(!n) return; const v=n.value||old.NIVEAU||cur.NIVEAU; n.innerHTML='';
     ((SG_GRILLE.cat[c]||{}).n||[]).forEach(([k,t,m])=>n.append(h('option',{value:k,selected:k===v||null},t+' — min. CHF '+sgChf(m)+' (12 mois)'))); };
-  const verif=()=>{ if(type==='fin'){ const deb=(base.DEBUT||(s&&s.JOININGDATE)||''), r=get('RECU'); if(deb&&r){ const p=sgPreavis(deb,r); body.querySelector('#sg-fin-calc').textContent=dfr(diso(p.fin))+' — '+p.delai;
+  const verif=()=>{ if(type==='fin'){ const deb=(base.DEBUT||(s&&s.JOININGDATE)||''), r=get('RECU'); if(deb&&r){ const p=sgPreavis(deb,r); body.querySelector('#sg-fin-calc').textContent=dfrT(diso(p.fin))+' — '+p.delai;
         const F=body.querySelector('[data-k="FIN"]'); if(!F.value||F.dataset.auto) { F.value=diso(p.fin); F.dataset.auto=1; } body._delai=p.delai; } return; }
     const m=sgMinimum(get('CATEGORIE'),get('NIVEAU')), occ=(+get('OCC')||0)/100, an=(+get('SALAIRE')||0)*(+get('MOIS')||12);
     if(m&&an){ const min=m*12*occ; avert.innerHTML=an<min?'<span style="color:var(--s-rouge)">⚠ Salaire annuel CHF '+sgChf(an)+' inférieur au minimum CCT CHF '+sgChf(min)+' ('+num(occ*100,0)+' %, grille '+SG_GRILLE.annee+').</span>':'<span style="color:var(--s-vert)">✓ Conforme au salaire minimum CCT (CHF '+sgChf(min)+'/an à '+num(occ*100,0)+' %).</span>'; } };
@@ -2247,7 +2477,7 @@ VIEWS['nx-contrats-travail']={ async render(m){ await DS.need(['sgcontrattravail
     L.forEach((s,i)=>{ const docs=sgCtrAll(s.ID); pg._fn['c'+i]=()=>sgCtrDlg('contrat',s,null); pg._fn['a'+i]=()=>sgCtrDlg('avenant',s,null); pg._fn['f'+i]=()=>sgCtrDlg('fin',s,null);
       pg._fn['d'+i]=()=>{ const f=sgCtrFin(s.ID), D=sgDecompteSortie(s,f.FIN); sgDocOuvrir('Décompte de sortie — '+staffName(s),sgDecompteHtml(s,f,D),'Decompte_sortie_'+staffName(s)+'.html'); };
       docs.forEach((d,j)=>{ pg._fn['p'+i+'_'+j]=()=>d.TYPE==='contrat'?sgDocContrat(d):d.TYPE==='avenant'?sgDocAvenant(d):sgDocFin(d); pg._fn['e'+i+'_'+j]=()=>sgCtrDlg(d.TYPE,s,d); }); }); } };
-SG_VUE_DROIT['nx-contrats-travail']=()=>sgDroit('equipe','taux')&&sgDroit('reglages','oui');
+SG_VUE_DROIT['nx-contrats-travail']=()=>sgSalairesVisibles();
 /* collaborateurs partis : inactifs après la fin du contrat (administrateur, au démarrage) */
 { const t=setInterval(()=>{ if(NX.booted&&DS.info){ clearInterval(t); sgAccPret().then(()=>setTimeout(async()=>{ if(!sgAdmin()) return; try{ await DS.need(['sgcontrattravail']);
       const ops=DS.all('staff').filter(s=>+s.ISACTIVE&&s.QUITTINGDATE&&String(s.QUITTINGDATE).slice(0,10)<today()&&sgCtrFin(s.ID)).map(s=>({t:'staff',id:s.ID,val:{...s,ISACTIVE:0}}));
@@ -2316,9 +2546,9 @@ VIEWS['nx-occupation']={ async render(m){ await DS.need(['sgcontrattravail','sgc
     const nomC={coll:{t:'Collaborateur',cat:'Collaborateur',w:150,f:r=>'<b>'+nxE(staffName(r.s))+'</b>',v:r=>staffName(r.s)},ini:{t:'Initiales',cat:'Collaborateur',nw:1,v:r=>r.s.INITIALS||''}};
     const catT=Object.assign({},nomC,{
       fn:{t:'Fonction',l:'Fonction (contrat en vigueur aujourd’hui)',cat:'Collaborateur',v:r=>{ const c=cv(r.s); return c?(c.FONCTION||''):''; }},
-      deb:{t:'Entrée',l:'Date d’entrée',cat:'Engagement',nw:1,v:r=>r.g.deb?dfr(r.g.deb):''},fin:{t:'Sortie',l:'Date de sortie',cat:'Engagement',nw:1,v:r=>r.g.fin?dfr(r.g.fin):''},
+      deb:{t:'Entrée',l:'Date d’entrée',cat:'Engagement',nw:1,v:r=>r.g.deb?dfrT(r.g.deb):''},fin:{t:'Sortie',l:'Date de sortie',cat:'Engagement',nw:1,v:r=>r.g.fin?dfrT(r.g.fin):''},
       ctr:{t:'Contrat',l:'Statut du contrat de travail',cat:'Engagement',nw:1,v:r=>{ try{ return sgCtrStatut(r.s)[0]||''; }catch(_){ return ''; } }},
-      duree:{t:'Durée du contrat',l:'Contrat à durée déterminée ou indéterminée (dernier contrat)',cat:'Engagement',v:r=>{ const d=r.g.dernier; return d?(d.DUREE==='determinee'?'Déterminée'+(d.FIN_PREVUE?' (jusqu’au '+dfr(d.FIN_PREVUE)+')':''):'Indéterminée'):''; }}});
+      duree:{t:'Durée du contrat',l:'Contrat à durée déterminée ou indéterminée (dernier contrat)',cat:'Engagement',v:r=>{ const d=r.g.dernier; return d?(d.DUREE==='determinee'?'Déterminée'+(d.FIN_PREVUE?' (jusqu’au '+dfrT(d.FIN_PREVUE)+')':''):'Indéterminée'):''; }}});
     MC.forEach((t,i)=>{ catT['m'+i]={t,l:'Taux d’occupation · '+SG_MOIS_L[i]+' (%)',cat:'Mois',r:1,nw:1,
       f:r=>{ const v=r.M[i], q=i?r.M[i-1]:null; return v==null?'—':q!=null&&q!==v?'<span title="Changement de taux">'+pc(v)+'</span>':pc(v); },v:r=>r.M[i]==null?'—':pc(r.M[i]),
       cl:r=>{ const v=r.M[i], q=i?r.M[i-1]:null; return v==null?'sgocc-nul':q!=null&&q!==v?'sgocc-chg':''; },tots:{eff:()=>String(eff[i]),etp:()=>num(etp[i],2)}}; });
@@ -2351,7 +2581,7 @@ VIEWS['nx-occupation']={ async render(m){ await DS.need(['sgcontrattravail','sgc
     sgtabDef('occC',{titre:'Occupation et effectif · charge de travail du mois',std:['coll','taux','du','sa','ec','di','at','ch'],cat:catC});
     const tabCh=sgtabTableauX('occC',C,null,{attr:' id="sg-occ-ch"',tot:{lib:'Total'}});
     const E=sgRhEcheances(), jrs=e=>Math.round((new Date(e.d+'T00:00')-new Date(auj+'T00:00'))/864e5);
-    const catE=Object.assign({date:{t:'Date',cat:'Échéance',nw:1,f:e=>dfr(e.d)+(e.d<auj?' <span class="nx-tag">passée</span>':''),v:e=>dfr(e.d)+(e.d<auj?' (passée)':'')}},nomC,{
+    const catE=Object.assign({date:{t:'Date',cat:'Échéance',nw:1,f:e=>dfr(e.d)+(e.d<auj?' <span class="nx-tag">passée</span>':''),v:e=>dfrT(e.d)+(e.d<auj?' (passée)':'')}},nomC,{
       ech:{t:'Échéance',cat:'Échéance',f:e=>e.cl?'<span class="nx-tag '+e.cl+'">'+nxE(e.t)+'</span>':nxE(e.t),v:e=>e.t},
       delai:{t:'Délai',l:'Jours jusqu’à l’échéance',cat:'Échéance',r:1,nw:1,v:e=>{ const n=jrs(e); return n===0?'aujourd’hui':n>0?'dans '+n+' j':'il y a '+(-n)+' j'; }},
       urg:{t:'Urgente',l:'Échéance urgente (en rouge)',cat:'Échéance',nw:1,v:e=>e.cl==='urg'?'Oui':''},
@@ -2381,7 +2611,7 @@ VIEWS['nx-occupation']={ async render(m){ await DS.need(['sgcontrattravail','sgc
         table:t,titreTable:'Taux d’occupation '+y+' (%)',suite:[{table:m.querySelector('#sg-occ-ch'),titre:'Charge de travail — '+SG_MOIS_L[mo]+' '+y},{table:m.querySelector('#sg-occ-e'),titre:'Échéances RH — 30 derniers jours et 120 prochains'}],
         meta:[['Année',String(y)],['Collaborateurs aujourd’hui',String(A.length)],['Équivalents plein temps',num(etpA,2)],['Arrivées / départs '+y,an('deb')+' / '+an('fin')]]}); };
     const se=m.querySelector('[data-mois]'); if(se) se.onchange=()=>{ nxLS.set('sg3_occ_mois',+se.value); go('nx-occupation'); }; } };
-SG_VUE_DROIT['nx-occupation']=()=>sgDroit('equipe','taux')&&sgDroit('reglages','oui');
+SG_VUE_DROIT['nx-occupation']=()=>sgSalairesVisibles();
 
 /* ═══ 16. FRANÇAIS SEULEMENT (07.10.2026) ═══════════════════════════════════════════════════════════════════════════
    La base ne garde que le français (moteur : frSeulOps / frSeul) : libellés allemands, italiens et anglais, modèles, documents types,
@@ -2414,7 +2644,8 @@ async function sgSauverAvant(motif){ if(!(typeof dsEstBureau==='function'&&dsEst
     if(r.ok&&d.ok){ toast('Base sauvegardée sur le serveur du bureau : '+d.nom+'.'); return true; }
     sgAlert(r.status===404?'Le serveur du bureau doit d’abord être mis à jour (nas/preparer.sh, puis redémarrer le conteneur) : la sauvegarde immédiate n’existe pas encore.':'Sauvegarde refusée par le serveur : '+(d.error||d.msg||r.status)+'.'); return false; }
   catch(e){ console.error(e); return false; } }
-async function sgFrSeul(mode){ if(!sgAdmin()||SG_FR.enCours) return; SG_FR.enCours=true; let R;
+async function sgFrSeul(mode){ if(!sgAdmin()||SG_FR.enCours) return; if(sgEssaiOn()){ if(mode==='manuel') sgEssaiRefus('passer la base en français'); return; }   /* essai : ni copie « avant_ » sur le serveur, ni modification (09.12.2026) */
+  SG_FR.enCours=true; let R;
   let saut=0;
   try{ await DS.need(['sg_meta']); R=await frSeulOps(); if(!sgFrPeutAdm()){ const sk=R.ops.filter(o=>SG_FR_ADM_T.includes(o.t)); R.ops=R.ops.filter(o=>!SG_FR_ADM_T.includes(o.t)); saut=sk.length;
       sk.forEach(o=>{ const k=o.t==='appuser'?'langues':'libelles'; if(R.n[k]) R.n[k]--; }); }   // bilan : seulement ce qui est modifié
@@ -2439,7 +2670,7 @@ async function sgFrSeul(mode){ if(!sgAdmin()||SG_FR.enCours) return; SG_FR.enCou
 /* Réglages ▸ Données & sauvegarde : état « français seulement » */
 { const r0=VIEWS['nx-data'].render; VIEWS['nx-data'].render=function(m){ r0.apply(this,arguments); const g=m.querySelector('.nx-grid'); if(!g||!sgAdmin()) return;
     const mk=DS.get('sg_meta','francais'), N=mk&&mk.N||{}, res=sgFrResume(N);
-    g.insertAdjacentHTML('beforeend',nxCard('c6','Français seulement','<div class="b"><p style="margin:0 0 14px;font-weight:300">'+(mk?'Base nettoyée (dernier passage le '+nxE(dfr(mk.DATE))+')'+(res?' :<br>'+nxE(res).replace(/\n/g,'<br>'):' (rien à retirer).'):'La base contient encore des libellés, modèles ou catalogues en allemand, en italien ou en anglais.')+'</p>'
+    g.insertAdjacentHTML('beforeend',nxCard('c6','Français seulement','<div class="b"><p style="margin:0 0 14px;font-weight:300">'+(mk?'Base nettoyée (dernier passage le '+nxE(dfrT(mk.DATE))+')'+(res?' :<br>'+nxE(res).replace(/\n/g,'<br>'):' (rien à retirer).'):'La base contient encore des libellés, modèles ou catalogues en allemand, en italien ou en anglais.')+'</p>'
       +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="nx-btn'+(mk?'':' pri')+'" data-fr="1">'+nxSvg('search')+(mk?'Vérifier et nettoyer à nouveau':'Ne garder que le français')+'</button></div></div>'));
     const b=g.querySelector('[data-fr]'); if(b) b.onclick=()=>sgFrSeul('manuel'); }; }
 
@@ -2520,7 +2751,7 @@ VIEWS['nx-apports']={ render(m){ const pg0=nxPage(m,'<div class="nx-empty">Calcu
     const nomS=sid=>staffName(DS.get('staff',sid))||'#'+sid, projet=p=>p?'<span class="nx-tag num">'+nxE(p.NUMBER||'')+'</span> '+nxE((p.TITLE||'').slice(0,40)):'<i>projet supprimé</i>';
     /* colonnes de la présentation (bloc 57, 15.11.2026) : « appS » par collaborateur, « appA » projets apportés, « appV » versements, « appY » évolution par année ;
        la colonne Collaborateur des projets et des versements n'est proposée que pour tous les collaborateurs (comme avant) ; boutons et ligne Total gardés */
-    const pj=p=>p?[p.NUMBER,p.TITLE].filter(Boolean).join(' '):'projet supprimé', tous=()=>!cur, chf=v=>nxCHF(v), sV=(L,f)=>nxCHF(som(L,f)), dt=v=>v?dfr(v):'';
+    const pj=p=>p?[p.NUMBER,p.TITLE].filter(Boolean).join(' '):'projet supprimé', tous=()=>!cur, chf=v=>nxCHF(v), sV=(L,f)=>nxCHF(som(L,f)), dt=v=>v?dfrT(v):'';
     const pjL=x=>x.p?'<span data-ref="p:'+x.p.ID+'" style="cursor:pointer">'+projet(x.p)+'</span>':projet(null), mo=p=>{ try{ return p?projMO(p)||'':''; }catch(_){ return ''; } };
     sgtabDef('appS',{titre:'Apports de projets · par collaborateur',std:['coll','projets','fht','acq','ver','solde','exi','prev'],cat:{
       coll:{t:'Collaborateur',cat:'Collaborateur',f:x=>'<b>'+nxE(staffName(x.s)||'#'+x.id)+'</b>'+(x.s&&!+x.s.ISACTIVE?' <span class="nx-tag s4">ancien</span>':''),v:x=>(staffName(x.s)||'#'+x.id)+(x.s&&!+x.s.ISACTIVE?' (ancien)':'')},
@@ -2542,7 +2773,7 @@ VIEWS['nx-apports']={ render(m){ const pg0=nxPage(m,'<div class="nx-empty">Calcu
       projet:{t:'Projet',cat:'Projet',f:pjL,v:x=>pj(x.p)},num:{t:'N° du projet',cat:'Projet',nw:1,v:x=>x.p?x.p.NUMBER||'':''},titre:{t:'Désignation',l:'Désignation du projet',cat:'Projet',v:x=>x.p?x.p.TITLE||'':''},
       mo:{t:'Maître d’ouvrage',cat:'Projet',v:x=>mo(x.p)},etatp:{t:'Statut du projet',cat:'Projet',nw:1,v:x=>{ try{ return x.p?projState(x.p)||'':''; }catch(_){ return ''; } }},
       coll:{t:'Collaborateur',cat:'Apport',ok:tous,v:x=>nomS(x.a.STAFF_ID)},
-      date:{t:'Apporté le',cat:'Apport',nw:1,f:x=>(x.a.DATE?dfr(x.a.DATE):'—')+(x.a.FINAL?'<br><small>décompte final '+dfr(x.a.FINAL)+'</small>':''),v:x=>dt(x.a.DATE)+(x.a.FINAL?' · décompte final '+dfr(x.a.FINAL):'')},
+      date:{t:'Apporté le',cat:'Apport',nw:1,f:x=>(x.a.DATE?dfr(x.a.DATE):'—')+(x.a.FINAL?'<br><small>décompte final '+dfr(x.a.FINAL)+'</small>':''),v:x=>dt(x.a.DATE)+(x.a.FINAL?' · décompte final '+dfrT(x.a.FINAL):'')},
       final:{t:'Décompte final',l:'Date du décompte final',cat:'Apport',nw:1,v:x=>dt(x.a.FINAL)},rem:{t:'Remarque',cat:'Apport',v:x=>x.a.REMARQUE||''},
       trav:{t:'Travaux TTC',l:'Montant des travaux TTC (saisi, sinon selon les contrats d’honoraires)',cat:'Commission',r:1,nw:1,f:x=>'<span title="'+(x.travSaisi?'Montant saisi':'Selon les contrats d’honoraires (CFC 1, 2, 4, 5 et 9, TTC)')+'">'+(x.trav?chf(x.trav):'<span style="color:var(--s-orange)">à saisir</span>')+(x.travSaisi?' <small>saisi</small>':'')+'</span>',v:x=>x.trav?chf(x.trav):'à saisir'},
       taux:{t:'Taux',l:'Taux de la commission',cat:'Commission',r:1,nw:1,f:x=>'<span title="'+nxE(x.tauxSaisi?'Taux convenu pour ce projet':sgCommTexte(x.C)+' — selon le '+x.C.src)+'">'+sgPcT(x.t)+' %'+(x.tauxSaisi?' <small>convenu</small>':'')+'</span>',v:x=>sgPcT(x.t)+' %'},
@@ -2599,7 +2830,7 @@ VIEWS['nx-apports']={ render(m){ const pg0=nxPage(m,'<div class="nx-empty">Calcu
         SGDH.ouvrir({cle:'Apports de projets',titre:'Apports de projets',p:null,lb:'Finances · Documents',type:'Finances',format:'paysage',sous:titreSel,
           meta:[['Collaborateur',cur?staffName(cur.s):'Tous les collaborateurs'],['Total commission acquise',nxCHF(T.acq)+' CHF'],['Total versé',nxCHF(T.ver)+' CHF'],['Total solde à verser',nxCHF(T.acq-T.ver)+' CHF'],['Total dont exigible',nxCHF(T.exi)+' CHF']],
           cols:t1.cols,rows:t1.rows,suite:[...(XS.length?[tA]:[]),...(VS.length?[tV]:[])]}); },
-      csv:()=>{ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"', r0=n=>Math.round(+n||0), rows=[['Collaborateur','Projet','Titre','Apporté le','Décompte final','Travaux TTC','Taux %','Honoraires HT','Facturé HT','Encaissé TTC','Commission prévue','Commission acquise','Versé','Solde','Statut']]
+      csv:()=>{ const q=v=>'"'+sgCsvSur(v??'').replace(/"/g,'""')+'"', r0=n=>Math.round(+n||0), rows=[['Collaborateur','Projet','Titre','Apporté le','Décompte final','Travaux TTC','Taux %','Honoraires HT','Facturé HT','Encaissé TTC','Commission prévue','Commission acquise','Versé','Solde','Statut']]
         .concat(XS.map(x=>[nomS(x.a.STAFF_ID),x.p?x.p.NUMBER:'',x.p?x.p.TITLE:'',x.a.DATE||'',x.a.FINAL||'',r0(x.trav),x.t,r0(x.contratHT),r0(x.fHT),r0(x.encTTC),r0(x.prevue),r0(x.acquise),r0(x.verse),r0(x.solde),x.statut[0]]),
           [[]],[['Versements']],[['Versé le','Collaborateur','Projet','Montant','Remarque']],VS.map(v=>[v.DATE||'',nomS(v.STAFF_ID),(DS.get('project',v.PROJECT_ID)||{}).NUMBER||'',v.MONTANT,v.REMARQUE||'']));
         const a=h('a',{href:URL.createObjectURL(new Blob(['﻿'+rows.map(r=>r.map(q).join(';')).join('\n')],{type:'text/csv'})),download:'apports_'+sgHorodatage()+'.csv'}); document.body.append(a); a.click(); setTimeout(()=>a.remove(),1000); }});
@@ -2608,7 +2839,7 @@ VIEWS['nx-apports']={ render(m){ const pg0=nxPage(m,'<div class="nx-empty">Calcu
     VS.forEach(v=>{ pg0._fn['w_'+v.ID]=()=>sgVersementDlg(v); });
   }).catch(e=>{ console.error(e); const w=m.querySelector('.nx-wrap'); if(w) w.innerHTML='<div class="nx-empty">✗ '+nxE(e.message||e)+'</div>'; }); },
   refresh(ts){ if(hit(ts,'sgapport','sgcontrattravail','project')) go('nx-apports'); } };
-SG_VUE_DROIT['nx-apports']=()=>sgDroit('equipe','taux')&&sgDroit('reglages','oui');
+SG_VUE_DROIT['nx-apports']=()=>sgSalairesVisibles();
 /* liste des collaborateurs (actuels d'abord, anciens ensuite : la commission reste due après le départ) */
 function sgStaffSelect(k,v){ const e=h('select',{class:'inp','data-k':k}); e.append(h('option',{value:''},'— choisir —'));
   DS.all('staff').slice().sort((a,b)=>(+b.ISACTIVE-+a.ISACTIVE)||cmp(staffName(a),staffName(b))).forEach(s=>e.append(h('option',{value:s.ID,selected:String(s.ID)===String(v??'')||null},staffName(s)+(+s.ISACTIVE?'':' (ancien)'))));
@@ -2657,7 +2888,7 @@ function sgVersementDlg(v,sid,pid,suggestion){ const old=v||{}, I=(k,val,o)=>h('
     if(!r.STAFF_ID||!r.DATE||!r.MONTANT){ toast('Collaborateur, date et montant sont obligatoires.',true); return false; }
     if(r.ID==null) r.ID=DS.newIds('sgapport')[0];
     nxLS.set('sg3_apport_staff',String(r.STAFF_ID)); await DS.commit([{t:'sgapport',id:r.ID,val:r}]); toast('Versement de CHF '+sgChf(r.MONTANT)+' enregistré.'); }}];
-  if(v) bt.unshift({t:'Supprimer',fn:()=>{ sgConfirm('Supprimer ce versement de CHF '+sgChf(v.MONTANT)+' du '+dfr(v.DATE)+' ?',async()=>{ await DS.commit([{t:'sgapport',id:v.ID,val:null}]); toast('Versement supprimé.'); }); }});
+  if(v) bt.unshift({t:'Supprimer',fn:()=>{ sgConfirm('Supprimer ce versement de CHF '+sgChf(v.MONTANT)+' du '+dfrT(v.DATE)+' ?',async()=>{ await DS.commit([{t:'sgapport',id:v.ID,val:null}]); toast('Versement supprimé.'); }); }});
   dialog({title:v?'Modifier le versement':'Nouveau versement d’une commission d’apport',body,buttons:bt}); }
 /* Accueil ▸ À traiter : commissions d'apport exigibles (décompte final) non encore versées — administrateur */
 { const a0=sgATraiter; sgATraiter=async function(){ const A=await a0.apply(this,arguments);
@@ -2666,125 +2897,7 @@ function sgVersementDlg(v,sid,pid,suggestion){ const old=v||{}, I=(k,val,o)=>h('
     catch(e){ console.error(e); }
     return A; }; }
 
-/* ═══ 18. CHAPITRES PROVISOIRES « HONORAIRES (ANCIEN) » ET « FACTURATION (ANCIEN) » (13.10.2026) ══════════════════
-   Les deux modules de l'ancien logiciel du bureau tels que le moteur les reproduit, chacun dans un chapitre du menu, pour les comparer
-   avec le chapitre Facturation : honoraires (domaine « ancien » : domaines d'affaire « Offres d'honoraires », « Contrats honoraires »,
-   « Avancement des prestations », vue mg-contrats) et facturation (domaine « ancienf » : domaine d'affaire « Factures », vues
-   fact-controle, aff-controlling, mg-factures, Administrateur ▸ tarifs, gabarits, comptes QR). Bandeau en tête de chaque écran :
-   équivalent actuel + « Noter une remarque ». « Comparer et noter » (une page par chapitre) : correspondances, écarts relevés dans le
-   code (13.10.2026), notes d'analyse dans la collection « sganalyse » (base partagée du NAS).
-   Provisoire : pour les retirer, supprimer les domaines « ancien » et « ancienf » de SG_DOM (sg3.js) et ce bloc ; les notes restent. */
-const SG_ANC={sel:nxLS.get('sg3_anc_projet',null),g:{},q:'',tous:false,reg:'Tarifs de facturation'};
-/* chapitre → page de comparaison et note de synthèse */
-const SG_ANC_CH={h:{dom:'ancien',vue:'anc-comparer',syn:'synthese',t:'Honoraires'},f:{dom:'ancienf',vue:'ancf-comparer',syn:'synthese-fact',t:'Facturation'}};
-/* thèmes de la comparaison : ch = chapitre (h honoraires, f facturation), anc = écrans de l'ancien logiciel, act = [écran actuel, libellé], c = constat */
-const SG_ANC_THEMES=[
-  {ch:'h',k:'calcul',t:'Calcul des honoraires',anc:['anc-offres'],act:[['fx-calchono','Calcul d’honoraires']],
-   c:'Ancien : 5 modes de calcul (global, forfaitaire, coût de l’ouvrage, temps employé effectif par activités et tarifs, autre), variantes Offre / Contrat / Avenant, Z1 et Z2 modifiables (SIA 102, 103, 105, 108), facteurs i, h, s par phase partielle, coût de l’ouvrage en 3 parts, escompte, transfert vers les prévisions du projet. Actuel : un calcul par contrat (parties d’ouvrage), Z1 et Z2 fixes (SIA 102), un seul jeu de facteurs, coût déterminant B calculé depuis les CFC.'},
-  {ch:'h',k:'offre',t:'Document d’offre',anc:['anc-offres'],act:[['fx-contrats','Contrats d’honoraires']],
-   c:'Ancien : documents récapitulatifs simples (phases, activités, frais). Actuel : offre complète rédigée (chapitres, conditions, planning, annexes, PDF fidèle aux documents du bureau) — point fort à garder.'},
-  {ch:'h',k:'contrats',t:'Contrats d’honoraires',anc:['anc-contrats'],act:[['fx-contrats','Contrats d’honoraires']],
-   c:'Ancien : plusieurs contrats par projet, contrats avec sous-traitants (mandant / mandataire), contrat lié à une variante du calcul, statut En traitement / Validé / Refusé. Actuel : un contrat par projet, versions commentées, états envoyé / signé (verrouillé) / annulé / terminé / archivé.'},
-  {ch:'h',k:'echeancier',t:'Échéancier d’encaissements',anc:['anc-contrats','anc-mg-contrats'],act:[],
-   c:'Ancien : encaissements planifiés par contrat (dates de facture, d’échéance et d’encaissement, montant, phase), proposés ensuite dans la facture ; situation planifié / facturé / encaissé. Actuel : absent.'},
-  {ch:'h',k:'avancement',t:'Avancement des prestations',anc:['anc-avancement'],act:[['fx-saisie','Saisie de facture'],['nx-renta','Rentabilité des projets']],
-   c:'Ancien : journal daté du projet (% prévu / % effectif, graphique), sans détail par phase. Actuel : % réalisé par sous-phase SIA, saisi dans chaque facture. Aucun des deux n’a un vrai suivi par phase.'},
-  {ch:'h',k:'mgcontrat',t:'Rapports sur les contrats',anc:['anc-mg-contrats'],act:[['nx-renta','Rentabilité des projets']],
-   c:'Ancien : contrats et sous-traitants, échéancier, encaissements planifiés et reçus, situation avec diagramme, avancement. Actuel : rentabilité par projet (honoraires, coût de revient, facturé, encaissé, marge, alertes).'},
-  {ch:'f',k:'types',t:'Acomptes et factures finales',anc:['anc-factures'],act:[['fx-saisie','Saisie de facture']],
-   c:'Ancien : désignation libre (Facture, Facture d’acompte, Facture finale) ou reprise d’un encaissement planifié du contrat. Actuel : acomptes AC01, AC02…, facture F, facture finale FF ; types Honoraires / Non ordinaire / Expertise ; facture sans contrat possible.'},
-  {ch:'f',k:'positions',t:'Contenu de la facture',anc:['anc-factures'],act:[['fx-saisie','Saisie de facture'],['fx-factures','Factures']],
-   c:'Ancien : positions libres (groupe, position, sous-total, %, TVA…), gabarits, import depuis le calcul ou une autre facture ; factures antérieures déduites à la main. Actuel : structure fixe (% réalisé × honoraires + heures + frais), acomptes versés déduits automatiquement.'},
-  {ch:'f',k:'numero',t:'Numérotation et échéance',anc:['anc-factures'],act:[['fx-saisie','Saisie de facture']],
-   c:'Ancien : numéro libre, aucune échéance calculée. Actuel : numéro automatique FAaa.nn_PROJET.ACnn / F / FF (ou manuel), échéance à 10, 20 ou 30 jours.'},
-  {ch:'f',k:'pdf',t:'Document de facture',anc:['anc-factures'],act:[['fx-saisie','Saisie de facture']],
-   c:'Ancien : ancien document HTML ou document sur modèle, PDF enregistrés avec la facture, QR-facture ajoutée au PDF. Actuel : « PDF fidèle » sur le gabarit du bureau, avec aperçu ; pas de PDF enregistré avec la facture.'},
-  {ch:'f',k:'encaisse',t:'Encaissements',anc:['anc-factures','anc-mg-factures'],act:[['fx-factures','Factures']],
-   c:'Ancien : encaissements partiels (montant, date), solde à encaisser par facture et par contrat. Actuel : une date de paiement, qui passe la facture en « Payée » pour son total.'},
-  {ch:'f',k:'qr',t:'QR-facture',anc:['anc-factures','anc-reglages'],act:[],
-   c:'Ancien : comptes QR, édition et validation de la QR-facture, génération et ajout au PDF. Actuel : seul l’IBAN est imprimé en texte.'},
-  {ch:'f',k:'suivi',t:'Suivi des factures et rappels',anc:['anc-controle'],act:[['fx-factures','Factures'],['nx-home','Cockpit ▸ À traiter']],
-   c:'Ancien : Planifiée / Envoyée / Rappel envoyé / Payée, nombre de rappels saisi à la main, pas de document de rappel. Actuel : jours de retard, « Impayée » posé automatiquement après l’échéance, factures échues à relancer sur l’accueil ; pas de rappel non plus.'},
-  {ch:'f',k:'heures',t:'Heures et frais facturés',anc:['anc-heures','anc-controle'],act:[['nx-situation','Situation des heures']],
-   c:'Ancien : heures et frais marqués « facturés » dans le controlling et transférés en positions d’une facture planifiée ; tarifs horaires datés. Actuel : les heures servent à l’analyse et au coût de revient, pas à la facture.'},
-  {ch:'f',k:'mgfact',t:'Rapports sur les factures',anc:['anc-mg-factures'],act:[['fx-cockpit2','Cockpit analytique'],['fx-cockpit','Cockpit']],
-   c:'Ancien : rapports imprimables (année par mois et trimestres, selon statut, par date de facture / d’échéance / d’encaissement, honoraires et frais). Actuel : cockpit analytique sur les données réelles ; le cockpit simple affiche encore des données d’exemple.'},
-  {ch:'f',k:'reglages',t:'Réglages de facturation',anc:['anc-reglages'],act:[],
-   c:'Ancien : tarifs horaires datés, gabarits de positions, comptes QR. Actuel : TVA par contrat et par facture (8,1 % par défaut), tarifs écrits dans le texte de l’offre.'}];
-/* équivalents actuels de chaque écran des chapitres (bandeau) */
-const SG_ANC_EQ={};
-SG_ANC_THEMES.forEach(x=>x.anc.forEach(v=>{ const L=SG_ANC_EQ[v]||(SG_ANC_EQ[v]=[]); x.act.forEach(a=>{ if(!L.some(y=>y[0]===a[0])) L.push(a); }); }));
-const sgAncChDe=v=>sgDomDe(v)==='ancienf'?'f':'h';   /* chapitre d'un écran */
-function sgAncBandeau(m,v){ const eq=(SG_ANC_EQ[v]||[]).filter(([g])=>nxCan(g)), lien=(t,fn,cls)=>h('a',{href:'#',class:cls||null,onclick:e=>{ e.preventDefault(); fn(); }},t);
-  m.append(h('div',{class:'sg-anc-bar'},h('b',{},'Ancien logiciel · provisoire'),h('span',{},eq.length?'Équivalent actuel :':'Pas d’équivalent direct dans l’app actuelle.'),
-    ...eq.map(([g,t])=>lien(t,()=>go(g))),lien('Noter une remarque',()=>go(SG_ANC_CH[sgAncChDe(v)].vue,v),'r'))); }
-/* écrans « par projet » : liste des projets | domaine d'affaire de l'ancien logiciel */
-function sgAncProjet(dom){ return {
-  render(m,arg,id){ sgAncBandeau(m,id); if(arg&&arg.project) SG_ANC.sel=String(arg.project);
-    const cols=h('div',{class:'cols'}); m.append(cols);
-    const A=col(300), C=h('div',{class:'col fill'}); cols.append(A.el,C);
-    const head=phead([{i:'filter',t:SG_ANC.tous?'Projets en cours seulement':'Afficher aussi les projets terminés et archivés',on:SG_ANC.tous,fn:()=>{ SG_ANC.tous=!SG_ANC.tous; go(VIEW.id); }}],{count:1,search:q=>{ SG_ANC.q=q; drawA(); }});
-    A.el.prepend(head);
-    const liste=()=>DS.all('project').filter(p=>SG_ANC.tous||[1,2,3].includes(+p.PROJECTSTATECODE)||String(p.ID)===String(SG_ANC.sel));
-    const drawA=()=>{ const L=liste().filter(p=>matchQ(SG_ANC.q,p.NUMBER,p.TITLE));
-      grid(A.pane,Object.assign(SG_ANC.g,{cols:[{k:'NUMBER',t:'Numéro',w:84},{k:'TITLE',t:'Projet'}],rows:L,sel:SG_ANC.sel,sort:['NUMBER',-1],empty:'Aucun projet.',
-        onSel:p=>{ SG_ANC.sel=String(p.ID); nxLS.set('sg3_anc_projet',SG_ANC.sel); drawC(); },onDbl:p=>editProject(p)}));
-      head.setCount(L.length+' projets'); };
-    const drawC=()=>{ C.innerHTML=''; const p=DS.get('project',SG_ANC.sel);
-      if(!p){ C.append(h('div',{class:'ph'},'Choisissez un projet dans la liste.')); return; } domainView(C,p,dom); };
-    this.drawA=drawA; this.drawC=drawC; drawA(); drawC(); },
-  refresh(ts){ if(hit(ts,'project')&&this.drawA) this.drawA(); if(this.drawC) this.drawC(); } }; }
-VIEWS['anc-offres']=sgAncProjet('Offres d’honoraires');
-VIEWS['anc-contrats']=sgAncProjet('Contrats honoraires');
-VIEWS['anc-avancement']=sgAncProjet('Avancement des prestations');
-VIEWS['anc-factures']=sgAncProjet('Factures');
-/* écrans généraux : les vues du moteur, avec le bandeau (état propre à chaque écran : Object.create) */
-[['anc-controle','fact-controle'],['anc-heures','aff-controlling'],['anc-mg-contrats','mg-contrats'],['anc-mg-factures','mg-factures']].forEach(([a,b])=>{ const v0=VIEWS[b]; if(!v0) return;
-  const v=VIEWS[a]=Object.create(v0); v.render=function(m,arg,id){ sgAncBandeau(m,id); return v0.render.call(this,m,arg,id); }; });
-/* réglages : les catégories de facturation de l'Administrateur */
-VIEWS['anc-reglages']={ render(m,arg,id){ sgAncBandeau(m,id);
-    const cols=h('div',{class:'cols'}); m.append(cols); const L=col(230), R=h('div',{class:'col fill'}); cols.append(L.el,R);
-    const cats=typeof ch08aAdmCats==='function'?ch08aAdmCats(['Tarifs de facturation','Gabarits de facturation','Comptes pour QR-facture']):['Tarifs de facturation','Gabarits de facturation','Comptes pour QR-facture'];
-    if(!cats.includes(SG_ANC.reg)) SG_ANC.reg=cats[0];
-    grid(L.pane,{key:c=>c,cols:[{k:'c',t:'Catégorie',f:c=>esc(c)}],rows:cats,sel:SG_ANC.reg,sort:null,onSel:c=>{ SG_ANC.reg=c; draw(); }});
-    const draw=()=>{ R.innerHTML=''; if(SG_ANC.reg) admPane(R,SG_ANC.reg); else R.append(h('div',{class:'ph'},'Aucune catégorie accessible avec vos droits.')); };
-    this.draw=draw; draw(); },
-  refresh(){ if(this.draw) this.draw(); } };
-/* « Comparer et noter » : une page par chapitre */
-function sgAncNote(k){ return DS.get('sganalyse',k)||null; }
-async function sgAncNoter(k,texte){ const r=Object.assign({ID:k},sgAncNote(k)||{},{TEXTE:texte,MODIFIE:today(),PAR:(typeof ME!=='undefined'&&ME.id)||''}); await DS.save('sganalyse',r); }
-function sgAncComparer(ch){ const C=SG_ANC_CH[ch], TH=SG_ANC_THEMES.filter(x=>x.ch===ch); return {
-  render(m,arg){ const btn=(v,t)=>nxCan(v)?'<button class="nx-btn" data-go="'+nxE(v)+'">'+nxE(t||(NX_VIEW[v]&&NX_VIEW[v].t)||v)+'</button>':'';
-    const note=k=>{ const n=sgAncNote(k)||{}; return '<textarea class="inp" data-note="'+nxE(k)+'" rows="3" placeholder="Vos remarques, ce qu’il faudrait reprendre ou améliorer…">'+nxE(n.TEXTE||'')+'</textarea>'
-      +'<div class="sg-anc-m">'+(n.MODIFIE?'Noté le '+nxE(dfr(n.MODIFIE))+(n.PAR?' par '+nxE(n.PAR):''):'')+'</div>'; };
-    const nb=TH.filter(x=>((sgAncNote(x.k)||{}).TEXTE||'').trim()).length, autre=SG_ANC_CH[ch==='h'?'f':'h'];
-    nxPage(m,'<div class="sg-split">'+sgIntro('Chapitre provisoire','Comparer et noter · '+C.t.toLowerCase(),C.t+' de l’ancien logiciel, thème par thème, face à l’app actuelle : ouvrez les deux côtés, lisez le constat, notez ce qu’il faut reprendre ou améliorer. Les notes sont enregistrées dans la base (partagées avec le bureau sur le NAS).',
-        '<div class="sg-figs"><div class="sg-fig"><div class="n">'+TH.length+'</div><div class="t">thèmes</div></div><div class="sg-fig"><div class="n">'+nb+'</div><div class="t">avec une note</div></div></div>')
-      +'<div><div class="nx-grid">'
-      +nxCard('c12','Synthèse et priorités','<div class="b">'+note(C.syn)+'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="nx-btn" data-fn="copier">'+nxSvg('dup')+'Copier toutes les notes</button>'
-        +(nxCan(autre.vue)?'<button class="nx-btn" data-go="'+autre.vue+'">'+nxSvg('arrow')+'Comparer et noter · '+nxE(autre.t.toLowerCase())+'</button>':'')+'</div></div>')
-      +nxCard('c12','Thème par thème','<div class="b flush"><table class="nx-tbl sg-anc-t"><thead><tr><th>Thème</th><th>Ancien logiciel</th><th>App actuelle</th><th>Constat (relevé dans le code le 13.10.2026)</th><th>Vos notes</th></tr></thead><tbody>'
-        +TH.map(x=>'<tr data-theme="'+nxE(x.k)+'"><td><b>'+nxE(x.t)+'</b></td><td>'+x.anc.map(v=>btn(v)).join('')+'</td><td>'+(x.act.map(([v,t])=>btn(v,t)).join('')||'<span class="sg-anc-no">absent</span>')+'</td><td class="c">'+nxE(x.c)+'</td><td>'+note(x.k)+'</td></tr>').join('')
-        +'</tbody></table></div>')
-      +'</div></div></div>');
-    const pg=m.querySelector('.nx-page');
-    pg._fn.copier=()=>{ const L=[[C.syn,'Synthèse et priorités'],...TH.map(x=>[x.k,x.t])].map(([k,t])=>{ const n=sgAncNote(k); return n&&String(n.TEXTE||'').trim()?t+'\n'+n.TEXTE.trim():''; }).filter(Boolean);
-      if(!L.length){ toast('Aucune note pour l’instant.'); return; } ctCopy(C.t+' — notes d’analyse ('+dfr(today())+')\n\n'+L.join('\n\n'),'Notes copiées.'); };
-    pg.querySelectorAll('textarea[data-note]').forEach(t=>t.addEventListener('change',async()=>{ try{ await sgAncNoter(t.dataset.note,t.value); const d=t.nextElementSibling; if(d) d.textContent='Noté le '+dfr(today())+((typeof ME!=='undefined'&&ME.id)?' par '+ME.id:''); toast('Note enregistrée.'); }
-      catch(e){ if(!e||!e.conflict) toast('✗ Note non enregistrée : '+((e&&e.message)||e),true); } }));
-    if(typeof arg==='string'&&/^anc-/.test(arg)){ const x=TH.find(y=>y.anc.includes(arg)); const tr=x&&pg.querySelector('tr[data-theme="'+x.k+'"]');
-      if(tr) setTimeout(()=>{ tr.scrollIntoView({block:'center'}); tr.classList.add('sel'); const ta=tr.querySelector('textarea'); if(ta) ta.focus(); },60); } },
-  refresh(ts){ if(hit(ts,'sganalyse')&&!(document.activeElement&&document.activeElement.matches&&document.activeElement.matches('textarea[data-note]'))) go(C.vue); } }; }
-VIEWS['anc-comparer']=sgAncComparer('h');
-VIEWS['ancf-comparer']=sgAncComparer('f');
-['anc-comparer','ancf-comparer'].forEach(v=>{ SG_VUE_DROIT[v]=()=>sgDroit('finances','toutes'); });
-['anc-offres','anc-contrats','anc-avancement','anc-factures','anc-controle','anc-heures','anc-mg-contrats','anc-mg-factures','anc-reglages'].forEach(v=>{ SG_VUE_DROIT[v]=()=>sgDroit('finances','toutes')&&sgDroit('contrats','lecture')&&sgDroit('factures','lecture'); });
-/* chiffres des vues d'ensemble des deux chapitres */
-{ const f0=sgFigs; sgFigs=async function(k){ if(k!=='ancien'&&k!=='ancienf') return f0.apply(this,arguments);
-    const n=t=>DS.all(t).length, notes=ch=>{ const ks=new Set([SG_ANC_CH[ch].syn,...SG_ANC_THEMES.filter(x=>x.ch===ch).map(x=>x.k)]); return DS.all('sganalyse').filter(x=>ks.has(String(x.ID))&&String(x.TEXTE||'').trim()).length; };
-    if(k==='ancien') return [{v:n('projectfee'),t:'offres d’honoraires'},{v:n('projectfeecalculation'),t:'variantes de calcul'},{v:n('projectcontract'),t:'contrats'},{v:notes('h'),t:'notes d’analyse'}];
-    const F=DS.all('projectinvoice'); return [{v:F.length,t:'factures'},{v:F.filter(x=>+x.PROJECTINVOICESTATECODE===3).length,t:'payées'},{v:n('projectpayment'),t:'encaissements'},{v:notes('f'),t:'notes d’analyse'}]; }; }
-
+/* ═══ 18. (retiré le 09.12.2026 : chapitres provisoires de comparaison, plus servis ; la collection sganalyse reste dans la base) ═══ */
 /* Nouveau contrat : prestations de l'architecte seulement (30.10.2026, demande de Paulo « dans nouveau contrat supprimer les types de
    prestations qui ne sont pas celles de l'architecte, comme ingénieurs, etc. ») — « Nouveau contrat » / « Editer le contrat » (ctEdit) et
    « Nouveau contrat d'honoraires » (feEditFee) : liste « Type de prestations » réduite à l'architecte ; calcul des honoraires : valeurs Z1 / Z2
@@ -2938,10 +3051,50 @@ function sgCtxCadre(w){ if(!w||!w.document||w.__sgCtx) return; w.__sgCtx=1; cons
    pleine page (domainView du moteur), avec la barre des domaines pour passer de l'un à l'autre. Chapitre Affaires (sg3.js, SG_DOM) :
    les écrans du moteur aff-gestion, aff-controlling, aff-mes, aff-toutes repris par Object.create sous affd-* (droits identiques). */
 /* projets attribués (18.10.2026) : l'équipe du projet (Intervenants) contient la personne de l'utilisateur — sans les projets où il a
-   seulement saisi des heures. « Mes projets » ; accès d'un collaborateur (profil collab, droit « ses projets ») limité à ceux-ci. */
-function sgProjetsAssignes(){ const st=ME.staff, set=new Set(); if(!st) return set; const pers=String(st.PERSON_ID);
-  DS.all('projectmember').forEach(x=>{ if(String(x.RESPCONTACT_ID)===pers||String(x.CONTACT_ID)===pers) set.add(String(x.PROJECT_ID)); }); return set; }
-const sgProjetPermis=id=>sgAdmin()||SG_ACC.profil!=='collab'||sgDroit('projets_voir','tous')||sgProjetsAssignes().has(String(id));
+   seulement saisi des heures. « Mes projets » ; accès d'un collaborateur (profil collab, droit « ses projets ») limité à ceux-ci.
+   ⚠ JUMELLE de sg_contexte (serveur_deltasub.py) : les modifier ensemble */
+function sgProjetsAssignes(){ const set=new Set(), pers=new Set(sgMesFiches().map(s=>s.PERSON_ID).filter(x=>x!=null&&x!=='').map(String)); if(!pers.size) return set;
+  DS.all('projectmember').forEach(x=>{ if(pers.has(String(x.RESPCONTACT_ID))||pers.has(String(x.CONTACT_ID))) set.add(String(x.PROJECT_ID)); }); return set; }
+/* projets permis (09.12.2026, aligné sur le serveur) : administrateur ou « projets : tous » ; sinon collaborateur = projets attribués, chef de projet =
+   ses projets (équipe et heures saisies, sgMesProjets). Avant : vrai pour tout profil autre que collaborateur. Ensemble gardé en mémoire (palette ⌘K). */
+let SG_PP=null;
+function sgProjetsPermisIds(){ const k=SG_ACC.profil+'|'+(ME.staff?ME.staff.ID:'')+'|'+(SG_ACC.essai?1:0);
+  if(SG_PP&&SG_PP.k===k&&SG_PP.acc===SG_ACC) return SG_PP.s; const s=SG_ACC.profil==='collab'?sgProjetsAssignes():sgMesProjets(); SG_PP={k,acc:SG_ACC,s}; return s; }
+DS.on(ts=>{ if(hit(ts,'projectmember','timelog','project','staff','appuser_staff')) SG_PP=null; });
+const sgProjetPermis=id=>sgAdmin()||sgDroit('projets_voir','tous')||sgProjetsPermisIds().has(String(id));
+/* projet modifiable par le profil (« projets modifiables »). ⚠ JUMELLE de sg_contexte (serveur_deltasub.py) : les modifier ensemble */
+const sgProjetModifiable=p=>!!p&&(sgAdmin()||sgDroit('projets_modifier','tous')||(sgDroit('projets_modifier','siens')&&sgProjetsPermisIds().has(String(p.ID))));
+/* projets proposés quand on modifie l'inscription d'heures (« h ») ou la note de frais (« f ») d'un membre (hsProjetsPermis du moteur) : les siennes, ou contrôle de « toutes » : tous ;
+   celles d'un collègue : projets modifiables. ⚠ JUMELLE de sg_refus_ecriture (serveur_deltasub.py, heures et notes de frais) : les modifier ensemble */
+function sgSaisieProjets(dom,sid,L){ if(!sgControlePerim(dom)||sgMesFiches().some(s=>String(s.ID)===String(sid))) return L; return L.filter(sgProjetModifiable); }
+/* planification du temps d'un projet et son analyse : coûts horaires par catégorie et par collaborateur, frais internes, marge — sans droit aux montants liés aux
+   salaires (sgSalairesVisibles, 10.12.2026), ces deux domaines sortent des listes et leur page le dit */
+const SG_DOM_SALAIRES=['Planification RH','Analyse de planification RH'];
+{ const d0=ch08bDomains; ch08bDomains=function(list,u){ return d0.call(this,sgSalairesVisibles()||!list?list:list.filter(d=>!SG_DOM_SALAIRES.includes(d)),u); };
+  const v0=domainView; domainView=function(C,p,d){ if(SG_DOM_SALAIRES.includes(d)&&!sgSalairesVisibles()){ C.append(h('div',{class:'ph'},'Réservé à l’administrateur : '+d+'.')); return; } return v0.apply(this,arguments); }; }
+/* contrôle des coûts : lecture seule sans « chantier : écriture » ou sur un projet non modifiable (09.12.2026 ; le serveur refusait après la saisie) */
+if(typeof ch03dLecture==='function'){ const l0=ch03dLecture; ch03dLecture=function(E){ try{ if(E&&!sgAdmin()){ const d=DS.get('costcontroldocument',E.id), p=d&&DS.get('project',d.PROJECT_ID);
+      if(!sgDroit('chantier','ecriture')||!sgProjetModifiable(p)) return true; } }catch(_){} return l0.apply(this,arguments); }; }
+/* bouton d'action d'écriture d'un domaine du moteur (Nouveau, Supprimer, Modifier…) : grisé en lecture seule */
+const SG_ACT_ECRIT=/^(nouve(au|lle|l)|supprimer|effacer|modifier|[ée]diter|intervenant|ajouter|importer|attribuer|dupliquer|renommer|cr[ée]er|copier dans)/i;
+function sgLectureSeule(el,msg,o){ if(!el||el._sgLect) return;   /* o.dbl===false : le double-clic n'est pas bloqué ici (l'appelant le bloque lui-même) */ el._sgLect=1; el.classList.add('sg-lecture');
+  const griser=()=>el.querySelectorAll('button.ib,.ph2 button,.tools button').forEach(b=>{ const d=b._sgB||{}, t=String(d.t||d.label||b.title||b.textContent||'').trim(); if(SG_ACT_ECRIT.test(t)&&!b.disabled){ b.disabled=true; b.title=msg; } });
+  griser(); new MutationObserver(griser).observe(el,{childList:true,subtree:true});
+  if(o&&o.dbl===false) return;
+  el.addEventListener('dblclick',e=>{ if(e.target.closest&&e.target.closest('table,.grid,tr')){ e.stopPropagation(); e.preventDefault(); toast(msg,true); } },true); }
+/* documents des listes « tous les projets » (devis, contrôles des coûts, estimations, soumissions) : projets permis seulement */
+const sgDocsPermis=L=>(sgAdmin()||sgDroit('projets_voir','tous'))?L:L.filter(d=>d&&sgProjetPermis(d.PROJECT_ID));
+/* ouverture d'un document : refusée si son projet n'est pas permis (accès par la palette, l'historique, un lien) */
+{ const garde=(nom,tab,idDe)=>{ const f0=window[nom]; if(typeof f0!=='function') return;
+    window[nom]=function(){ try{ const id=idDe.apply(null,arguments), d=id!=null&&DS.get(tab,id); if(d&&!sgProjetPermis(d.PROJECT_ID)){ toast('Ce document appartient à un projet qui ne vous est pas attribué.',true); return; } }catch(_){}
+      return f0.apply(this,arguments); }; };
+  garde('ccOpen','costcontroldocument',id=>id); garde('ecOpen','costplanningdocument',id=>id); garde('svOpenDoc','devisdocument',id=>id); garde('ch02dOpen','costestimatedocument',d=>d&&d.ID); }
+/* choix d'un projet (nouveau document, import d'une affaire) : projets permis seulement */
+{ const p0=pickProject; pickProject=function(title,fn){ if(sgAdmin()||sgDroit('projets_voir','tous')) return p0.apply(this,arguments);
+    const o={}; let q=''; const box=h('div',{style:{width:'520px',height:'340px',overflow:'auto',border:'1px solid var(--line)',background:'#fff'}});
+    const draw=()=>grid(box,Object.assign(o,{cols:[{k:'NUMBER',t:'Numéro',w:90},{k:'TITLE',t:'Affaire'},{k:'s',t:'Statut',w:90,f:projState}],rows:projects().filter(p=>sgProjetPermis(p.ID)&&matchQ(q,p.NUMBER,p.TITLE)),sort:['NUMBER',-1],onDbl:()=>$('.ov:last-child .btn.pri').click()}));
+    const s=h('input',{class:'inp',placeholder:'Rechercher'}); s.oninput=()=>{ q=s.value.trim().toLowerCase(); draw(); }; draw();
+    dialog({title,body:h('div',{},s,h('div',{style:{height:'8px'}}),box),buttons:[{t:'Annuler'},{t:'OK',pri:true,fn:()=>{ const p=DS.get('project',o.sel); if(!p||!sgProjetPermis(p.ID)) return false; fn(p); }}]}); }; }
 /* collaborateur (19.10.2026) : seulement ses projets « en cours » — mêmes états que le filtre « En cours » de Mes projets (configuration,
    en cours, en attente) —, sans « Tous mes projets » ; vaut aussi pour la vue d'ensemble et les listes de Projets (sgProjetsVisibles) */
 const SG_ETATS_COLLAB=[1,2,3], sgCollabSeul=()=>SG_ACC.profil==='collab'&&!sgDroit('projets_voir','tous');
@@ -3009,7 +3162,7 @@ function sgPdomCompte(p,d){ const by=t=>DS.by(t,'PROJECT_ID',p.ID), viv=L=>L.fil
     case 'Documents': return pl(DS.all('depotfichier').filter(f=>String(f.PROJECT_ID)===String(p.ID)||String(f.DOSSIER||'').startsWith('ProjectDocuments/Documents/'+p.ID+'/')).length,'fichier');
     case 'Séances': return pl(by('meetingsequence').filter(x=>typeof sgEstSerieMO!=='function'||!sgEstSerieMO(x)).reduce((s,x)=>s+DS.by('meeting','MEETINGSEQUENCE_ID',x.ID).length,0),'séance');
     case 'Notes': return pl(by('projectnote').length,'note');
-    case 'Tâches': { const L=by('projecttask'), o=L.filter(t=>!t.DONEDATE).length; return o+' ouverte'+(o>1?'s':'')+' sur '+L.length; }
+    case 'Tâches': { const L=by('projecttask'), o=L.filter(t=>+t.PROJECTTASKSTATECODE===1).length; return o+' ouverte'+(o>1?'s':'')+' sur '+L.length; }   /* ouverte = « en traitement » (état 1), règle des listes Tâches (sgTacheOuverte, sg3.js) ; la date de réglage n'entre pas en compte (10.12.2026) */
     case 'Frais': return pl(by('projectcost').length,'dépense');
     case 'Offres d’honoraires': return pl(by('projectfee').length,'offre');
     case 'Contrats honoraires': return pl(by('projectcontract').length,'contrat');
@@ -3058,7 +3211,7 @@ const sgDocsCompte=(p,d)=>{ const o=SG_DOCS_PAGES[d](p); return DS.all('depotfic
 function sgDocsModule(C,p,o){ DS.need(['depotfichier']).catch(()=>{}).then(()=>{ if(!C.isConnected) return;   /* o (21.10.2026) : {fil(dossier), dos(), vide, ajout} — Documents de la faisabilité, du chantier, Présentation du chantier */
   const L=DS.all('depotfichier').filter(f=>(String(f.PROJECT_ID)===String(p.ID)||String(f.DOSSIER).startsWith('ProjectDocuments/Documents/'+p.ID+'/'))&&(!o||o.fil(String(f.DOSSIER||'').normalize('NFC')))).sort((a,b)=>cmp(a.DOSSIER,b.DOSSIER)||cmp(a.NOM,b.NOM)), g={};
   L.forEach(f=>(g[f.DOSSIER]=g[f.DOSSIER]||[]).push(f));
-  const lf=f=>'<div class="nx-row" data-sha="'+nxE(f.ID)+'">'+nxSvg(f.EXT==='pdf'?'pdf':'doc')+'<div class="t"><b>'+nxE(f.NOM)+'</b><span>'+nxE([f.TAILLE?(f.TAILLE/1024).toFixed(0)+' Ko':'',f.PAGES?f.PAGES+' p.':'',f.MODIFIED?dfr(String(f.MODIFIED).slice(0,10)):''].filter(Boolean).join(' · '))+'</span></div></div>';
+  const lf=f=>'<div class="nx-row" data-sha="'+nxE(f.ID)+'">'+nxSvg(f.EXT==='pdf'?'pdf':'doc')+'<div class="t"><b>'+nxE(f.NOM)+'</b><span>'+nxE([f.TAILLE?(f.TAILLE/1024).toFixed(0)+' Ko':'',f.PAGES?f.PAGES+' p.':'',f.MODIFIED?dfrT(String(f.MODIFIED).slice(0,10)):''].filter(Boolean).join(' · '))+'</span></div></div>';
   C.innerHTML='<div class="sg-docs-page"><div class="sg-htls sg-iacts">'+(sgDroit('documents','depot')?'<button data-act="ajout" title="'+nxE(o&&o.ajout||'Ajouter des fichiers au projet (dossier Général)')+'">'+nxSvg('plus')+'<span>Ajouter des fichiers</span></button>':'')+'</div>'
     +(L.length?Object.entries(g).map(([d,fs])=>'<div class="sg-rub"><div class="sg-rub-h">'+nxSvg('folder')+'<b>'+nxE(sgDossierLib(d))+'</b><span class="c">'+fs.length+'</span></div><div class="sg-rub-l">'+fs.map(lf).join('')+'</div></div>').join('')
       :'<div class="nx-empty">'+nxE(o&&o.vide||'Aucun fichier joint à ce projet.')+'</div>')+'</div>';
@@ -3122,7 +3275,7 @@ VIEWS['nx-pdom']={
 function sgFriseHeures(T){ if(!T.length) return ''; let a=T[0], b=T[0]; T.forEach(r=>{ const k=tlKey(r); if(k<tlKey(a)) a=r; if(k>tlKey(b)) b=r; });
           const mm=r=>String(+r.TIMEMONTH+1).padStart(2,'0')+'.'+r.TIMEYEAR, d1=mm(a), d2=mm(b), n=(+b.TIMEYEAR*12+ +b.TIMEMONTH)-(+a.TIMEYEAR*12+ +a.TIMEMONTH)+1;
           const an=Math.floor(n/12), mo=n%12, duree=(an?an+' an'+(an>1?'s':''):'')+(an&&mo?' ':'')+(mo||!an?mo+' mois':'');
-          return '<div class="sg-mandat" title="'+nxE('Première heure saisie le '+dfr(diso(tlDate(a)))+', dernière le '+dfr(diso(tlDate(b)))+' — '+n+' mois')+'"><b>'+d1+'</b>'   /* 20.10.2026 : sans le libellé « Mandat », durée centrée sous la frise */
+          return '<div class="sg-mandat" title="'+nxE('Première heure saisie le '+dfrT(diso(tlDate(a)))+', dernière le '+dfrT(diso(tlDate(b)))+' — '+n+' mois')+'"><b>'+d1+'</b>'   /* 20.10.2026 : sans le libellé « Mandat », durée centrée sous la frise */
             +(d1===d2?'<span class="d">'+duree+'</span>':'<span class="sg-frise"><em>'+duree+'</em></span><b>'+d2+'</b>')+'</div>'; }
 /* adresses d'une affaire (23.10.2026, demande de Paulo) — d'abord le contrat (ou l'offre) d'honoraires Facturation le plus récent qui les donne :
    adresse d'affaire = adresse du projet (padr, ploc), maître de l'ouvrage = client (nom, adr, loc) ; sans contrat : adresse d'affaire choisie
@@ -3132,7 +3285,7 @@ function sgFriseHeures(T){ if(!T.length) return ''; let a=T[0], b=T[0]; T.forEac
 function sgBureauAdresse(){ const c=DS.all('contact').filter(x=>/^substances architectes/i.test(contactName(x))).sort((a,b)=>(!b.STREET)-(!a.STREET))[0];
   if(!c) return {nom:'Substances Architectes Sàrl',lignes:['Rue de la Gare 12','1096 Cully']};
   return {nom:contactName(c),lignes:adrLines(c).filter(x=>x!==c.NAME1&&x!==c.NAME2&&x!==c.NAME3)}; }
-/* nom d'une adresse tel qu'il y est écrit (« Famille Queloz », « Marianne Converset »), sans les formules de politesse seules sur leur ligne */
+/* nom d'une adresse tel qu'il y est écrit (« Famille X », « Prénom Nom »), sans les formules de politesse seules sur leur ligne */
 const SG_SALUT=/^(madame|monsieur|mesdames|messieurs|madame,? monsieur|madame et monsieur|monsieur et madame|mme|m\.|mm\.)[\s,;:]*$/i;   /* « Monsieur, », « Madame, Monsieur, » reconnus aussi (relecture du 08.11.2026) */
 const sgNomAdresse=c=>c?([c.NAME1,c.NAME2,c.NAME3].map(x=>String(x||'').trim()).filter(x=>x&&!SG_SALUT.test(x)).join(' ')||contactName(c)):'';
 const sgLocMaj=v=>String(v||'').trim().replace(/^(\d{4}\s+)(\p{Ll})/u,(m,a,b)=>a+b.toUpperCase());
@@ -3304,7 +3457,7 @@ VIEWS['affd-gestion']={
     const hp=p=>HP[p.ID]!==undefined?HP[p.ID]:(HP[p.ID]=DS.by('projectphase','PROJECT_ID',p.ID).reduce((t,f)=>t+(+f.TIMEBUDGET||0),0)), ctx={ix,phL,catL,hp};
     index();
     const fEt=k=>{ const x=SG_AGL_ETATS.find(y=>y[0]===k)||SG_AGL_ETATS[0]; return x[2]||(p=>String(+p.PROJECTSTATECODE)===x[0]); };
-    const chiffres=()=>{ const P=DS.all('project'), n=k=>P.filter(fEt(k)).length, A=P.filter(p=>+p.PROJECTSTATECODE!==5&&ix(p).h30);
+    const chiffres=()=>{ const P=sgProjetsVisibles(), n=k=>P.filter(fEt(k)).length, A=P.filter(p=>+p.PROJECTSTATECODE!==5&&ix(p).h30);
       return {n,act:A.length,h30:A.reduce((t,p)=>t+ix(p).h30,0)}; };
     const C0=chiffres();
     const kpis=C=>[sgKpi('Affaires',String(C.n('actives')),'hors archivées'),sgKpi('En cours',String(C.n('2'))),sgKpi('En attente',String(C.n('3'))),
@@ -3369,7 +3522,7 @@ VIEWS['affd-gestion']={
         c.innerHTML=sgAgContrats(p,D); const ad=fiche.querySelector('#sg-ag-adr'); if(ad) ad.outerHTML=sgFicheAdresses(p,D); const cn=fiche.querySelector('#sg-ag-ctn'); if(cn) cn.textContent=n?String(n):''; majTout(); }); };
     /* lignes affichées : statut, type, recherche ; ordre du numéro, du plus grand au plus petit (comme avant) */
     const lignes=()=>{ const f=fEt(et), qv=(inp?inp.value:q0).trim().toLowerCase();
-      return DS.all('project').filter(p=>f(p)&&(ty==='tous'||(ty==='int')===!!p.ISINTERNAL)&&(!qv||matchQ(qv,p.NUMBER,p.TITLE,p.DESCRIPTION,projMO(p),p.LOCATION)))
+      return sgProjetsVisibles().filter(p=>f(p)&&(ty==='tous'||(ty==='int')===!!p.ISINTERNAL)&&(!qv||matchQ(qv,p.NUMBER,p.TITLE,p.DESCRIPTION,projMO(p),p.LOCATION)))
         .sort((a,b)=>cmp(b.NUMBER,a.NUMBER)); };
     const draw=()=>{ const cols=sgtabCols('affaires'), L=lignes(); V._L=L;
       liste.innerHTML=L.length?'<table class="nx-tbl sg-agl-t"><thead>'+sgtabEntete(cols)+'</thead><tbody>'
@@ -3470,6 +3623,7 @@ const SG_EP_RETIRES={
    (SG_EP_RETIRES). Rubriques Phases, Activités et Tarifs ajoutées puis retirées le même jour (« ces éléments seront traités dans d'autres
    chapitres ») : module gardé pour être réutilisé, sgEpOrga (bloc 24, sg3_affaire.js) ═══ */
 function sgEditAffaire(p){ const E=nxE, isNew=!p;
+  if(isNew&&!(sgAdmin()||sgDroit('projets_modifier','tous'))){ toast('Votre profil ne permet pas de créer un projet.',true); return; }   /* 09.12.2026 : comme le serveur */
   const v=p?{...p}:{ID:null,PROJECTSTATECODE:1,CURRENCY:'CHF',ISINTERNAL:0,ISTIMEPHASEMANDATORY:1,ISTIMEDESCMANDATORY:1,ISEXPENSESDESCMANDATORY:1,ISTIMESUBPROJECTMANDATORY:0,ISEXPENSESPHASEMANDATORY:0,NEXTUNIQUEPLANID:1,ISPATHTOPROJECTDOCUMENTSRELATIVE:1};
   if(isNew) Object.values(SG_EP_RETIRES).flat().forEach(([k])=>{ if(!(k in v)) v[k]=k==='ISUNIQUEPLANIDLOCKED'?0:null; });   /* champs des rubriques retirées : vides, comme avant */
   const kinds=new Set(v.ID?DS.by('project_projectkind','PROJECT_ID',v.ID).map(l=>l.PROJECTKINDS_ID):[]);
@@ -3623,14 +3777,12 @@ VIEWS['dom-projets']={
     const kpi=([k,t,ico])=>{ const L=ps.filter(p=>sgCatOuInterne(p)===k), n=L.length, e=enc(L), pc=n?Math.round(e/n*100):0;
       return '<div class="sg-pv-k" data-go="nx-listeprojets" data-arg="cat:'+k+'" title="'+nxE(t)+' : '+pl(n,'projet')+', '+e+' en cours"><div class="l">'+nxSvg(ico)+nxE(t)+'</div>'
         +'<div class="v">'+n+'</div><div class="nx-bar"><i style="width:'+pc+'%"></i></div><div class="s"><b>'+e+'</b> en cours'+(n?' · '+pc+' %':'')+'</div></div>'; };
-    /* tâches (18.10.2026) : ouvertes = ni réglées ni annulées, d'un projet visible en cours (comme les listes Tâches) ; collaborateur : les siennes
-       (sgTachesCompte : « en cours » comprend les urgentes) ; tk.p = ouvertes, tk.u = urgentes */
-    /* 19.10.2026 : comme les trois listes de l'ancien logiciel — En traitement (état 1), Urgent (état 1 et marquée urgente), Réglé (état 3) —,
-       tâches des projets visibles en cours ; collaborateur : les siennes (ptModuleRows, comme les listes) ; tk.p / tk.u / tk.r */
-    const vis=new Set(ps.map(p=>String(p.ID))), enCoursP=t=>vis.has(String(t.PROJECT_ID))&&+(DS.get('project',t.PROJECT_ID)||{}).PROJECTSTATECODE===2;
-    const me=ME.staff, TT=collab?[]:DS.all('projecttask').filter(enCoursP), nbM=k=>me&&typeof ptModuleRows==='function'?ptModuleRows(k,me.ID).length:0;
-    const tk=collab?{p:nbM('pending'),u:nbM('urgent'),r:nbM('done')}
-      :{p:TT.filter(t=>+t.PROJECTTASKSTATECODE===1).length,u:TT.filter(t=>+t.PROJECTTASKSTATECODE===1&&t.ISURGENT).length,r:TT.filter(t=>+t.PROJECTTASKSTATECODE===3).length};
+    /* tâches : règle des listes Tâches (sg3.js : sgTacheOuverte, sgTacheReglee) — En cours (« en traitement », état 1), Urgent (en cours et
+       marquée urgente), Réglé (état 3), d'un projet en cours ; tâches des projets visibles ; collaborateur : les siennes (ptModuleRows, même
+       règle) ; tk.p / tk.u / tk.r */
+    const vis=new Set(ps.map(p=>String(p.ID))), TT=collab?[]:DS.all('projecttask').filter(t=>vis.has(String(t.PROJECT_ID)));
+    const me=ME.staff, nbM=k=>me&&typeof ptModuleRows==='function'?ptModuleRows(k,me.ID).length:0, ouv=TT.filter(sgTacheOuverte);
+    const tk=collab?{p:nbM('pending'),u:nbM('urgent'),r:nbM('done')}:{p:ouv.length,u:ouv.filter(t=>t.ISURGENT).length,r:TT.filter(sgTacheReglee).length};
     const pastille=(n,cl,t)=>'<i class="sg-pt '+cl+(n?'':' zero')+'" title="'+nxE(t)+'">'+n+'</i>';
     const LT=[['taches-encours','En cours','task','v',tk.p,collab?'Mes tâches en cours':'Tâches en cours des projets actifs'],   /* « En traitement » de l'ancien logiciel, affiché « En cours » (19.10.2026) */
       ['taches-urgent','Urgent','urgent','r',tk.u,collab?'Mes tâches urgentes':'Tâches urgentes des projets actifs'],
@@ -3731,7 +3883,7 @@ NX_VIEW['nx-listeprojets']={d:SG_D.projets,t:'Liste des projets',fiche:1};
    ch.swisstopo-vd.stand-oerebkataster, Vaud : www.rdppf.vd.ch — getegrid puis extract/xml), règlements (PDF des dispositions juridiques
    de l'extrait, téléchargés par le relais, déposés dans Faisabilité ▸ Règlements, texte lu par pdf.js du cadre Facturation).
    Relais internet (CORS) : /api/proxy du serveur du NAS en mode bureau, sinon http://127.0.0.1:7788/proxy du serveur de sauvegarde
-   (sgFzRelais) ; sans relais : message clair et saisie manuelle. Contraintes pré-remplies : couches fédérales, restrictions RDPPF, repérage
+   (sgFzRelaisFetch, par sgMac : clé du serveur du Mac) ; sans relais : message clair et saisie manuelle. Contraintes pré-remplies : couches fédérales, restrictions RDPPF, repérage
    par mots-clés et articles dans les règlements (SG_FZ_MOTS — pas d'IA pour l'instant). Fiche de faisabilité : document HTML
    (sgDocOuvrir → visionneuse, Imprimer → PDF). Droits : lecture pour qui voit le projet (sgProjetPermis), écriture « documents : dépôt »
    (serveur du NAS : même règle pour sgfaisa / sgfaisatexte). */
@@ -3845,11 +3997,11 @@ const SG_FZ_MOTS={indice:/\b(indices?|coefficients?|ius|cus|cos|ibus|densit[ée]
   eaux:/cours d[’']eau|\brives?\b|\bnappe\b|protection des eaux|r[ée]tention|infiltration|eaux (claires|us[ée]es|pluviales)/i,energie:/[ée]nergie|solaire|photovolta[ïi]que|isolation thermique|chauffage|minergie|renouvelable/i,
   acces:/\bacc[èe]s (pour|des|aux?|[àa] la) (v[ée]hicules|parcelles?|b[âa]timents?|garages?|places)|desserte|\bvoirie\b|(voie|chemin|rampe) d[’']acc[èe]s/i,zone:/\bzones?\b.*\b(destin[ée]e|affect[ée]e|r[ée]serv[ée]e)|affectation/i};
 /* relais internet : /api/proxy du serveur du NAS (mode bureau) ou /proxy du serveur de sauvegarde ; geo.admin.ch répond avec CORS : appel direct */
-function sgFzRelais(url){ return (typeof dsEstBureau==='function'&&dsEstBureau())?'/api/proxy?url='+encodeURIComponent(url):SG_SRV+'/proxy?url='+encodeURIComponent(url); }
+const sgFzRelaisFetch=(url,init)=>(typeof dsEstBureau==='function'&&dsEstBureau())?fetch('/api/proxy?url='+encodeURIComponent(url),init):sgMac('/proxy?url='+encodeURIComponent(url),init);
 const sgFzDirect=url=>/^https:\/\/[a-z0-9.-]*\.geo\.admin\.ch\//i.test(url);
 const SG_FZ_SANS_RELAIS='Relais internet injoignable : lancez le serveur de sauvegarde (fact_backup_server.py) sur ce Mac, ou saisissez les données à la main.';
 async function sgFzFetch(url,o){ o=o||{}; const direct=sgFzDirect(url); let r, hote=''; try{ hote=new URL(url).host; }catch(_){}
-  try{ r=await fetch(direct?url:sgFzRelais(url),{cache:'no-store',signal:o.signal}); }
+  try{ r=direct?await fetch(url,{cache:'no-store',signal:o.signal}):await sgFzRelaisFetch(url,{cache:'no-store',signal:o.signal}); }
   catch(e){ const x=new Error(direct?'Pas de connexion à '+hote+'.':SG_FZ_SANS_RELAIS); x.relais=!direct; throw x; }
   if(!r.ok){ let m=''; try{ m=(await r.clone().json()).error||''; }catch(_){} const x=new Error(m||('Réponse '+r.status+' de '+(direct?hote:'l’hôte distant'))); x.status=r.status; throw x; }
   return r; }
@@ -4058,15 +4210,20 @@ function sgFzContrainteDlg(rec,c,onOk){ const n=!c; c=c||{ID:sgFzId(),THEME:'zon
     Object.keys(f).forEach(k=>c[k]=String(f[k].value||'').trim()); delete c.AUTO; onOk(c); }}]}); }
 function sgFzLienDlg(rec,onOk){ const t=h('input',{class:'inp',placeholder:'Titre (règlement communal, directive, décision…)'}), u=h('input',{class:'inp',placeholder:'adresse web (https) du document ou de la page'}), r=h('textarea',{class:'inp',placeholder:'Résumé, remarque'});
   dialog({title:'Ajouter une source (lien)',body:h('div',{class:'sg-fz-dlg'},h('label',{},'Titre'),t,h('label',{},'Adresse'),u,h('label',{},'Résumé'),r),buttons:[{t:'Annuler'},{t:'Ajouter',pri:true,fn:()=>{ if(!t.value.trim()){ toast('Indiquez le titre.',true); return false; }
-    onOk({ID:sgFzId(),TYPE:'manuel',TITRE:t.value.trim(),URL:u.value.trim(),DATE:today(),RESUME:r.value.trim()}); }}]}); }
+    const url=u.value.trim(); if(url&&!SG_URL_WEB.test(url)){ toast('L’adresse doit commencer par https:// (ou http://).',true); u.focus(); return false; }   // jamais javascript:, data:… (09.12.2026)
+    onOk({ID:sgFzId(),TYPE:'manuel',TITRE:t.value.trim(),URL:url,DATE:today(),RESUME:r.value.trim()}); }}]}); }
+/* ouverture d'une adresse enregistrée dans l'app : http(s) seulement, sans accès à la page de l'app (noopener) */
+const SG_URL_WEB=/^https?:\/\/[^\s\x00-\x1f\x7f]+$/i;   /* ⚠ JUMELLE de SG_URL_WEB (serveur_deltasub.py) : les modifier ensemble */
+function sgOuvrirWeb(url){ url=String(url||'').trim(); if(!SG_URL_WEB.test(url)){ toast('Adresse non valable : seuls les liens https:// s’ouvrent.',true); return false; }
+  try{ const w=window.open(url,'_blank','noopener,noreferrer'); if(w) try{ w.opener=null; }catch(_){} }catch(_){} return true; }
 /* écran */
 function sgFzDessiner(C,p,st){ const rec=st.rec=sgFzRec(p), P=rec.PARCELLE, ecrit=sgDroit('documents','depot'), E=nxE, v=k=>E(P[k]==null?'':P[k]);
   const champ=(k,lib,ph,w)=>'<label'+(w?' class="w2"':'')+'>'+lib+'<input class="inp" data-p="'+k+'" value="'+v(k)+'" placeholder="'+E(ph||'')+'"'+(ecrit?'':' readonly')+'></label>';
   const cartes=P.E&&P.N?'<div class="sg-fz-maps"><div class="sg-fz-map"><img src="'+sgFzWms(+P.E,+P.N,110,SG_FZ_PLAN,640,480)+'" alt="Plan cadastral"><small>Plan cadastral · swisstopo, cantons</small></div>'
     +'<div class="sg-fz-map"><img src="'+sgFzWms(+P.E,+P.N,110,SG_FZ_ORTHO,640,480,'jpeg')+'" alt="Orthophoto"><small>Orthophoto · swisstopo</small></div></div>':'';
   const tag=t=>'<span class="sg-fz-tag '+E(t)+'">'+({geoadmin:'geo.admin.ch',rdppf:'RDPPF',reglement:'Règlement',manuel:'Manuel',lien:'Lien'}[t]||E(t))+'</span>';
-  const srcRow=s=>'<tr><td class="r">'+E(s.DATE?dfr(s.DATE):'')+'</td><td>'+tag(s.TYPE)+'</td><td><b>'+E(s.TITRE)+'</b>'+(s.RESUME?'<br><span class="sg-fz-res-t">'+E(s.RESUME)+'</span>':'')+'</td>'
-    +'<td class="r sg-fz-sa">'+(s.URL?'<button class="nx-btn sm" data-fn="ouvrirUrl" data-url="'+E(s.URL)+'" title="Ouvrir le lien dans le navigateur">'+nxSvg('share')+'Lien</button>':'')+(s.FICHIER?'<button class="nx-btn sm" data-fn="ouvrirFichier" data-fid="'+E(s.FICHIER)+'" title="Ouvrir le PDF déposé">'+nxSvg('pdf')+'PDF</button>':'')
+  const srcRow=s=>'<tr><td class="r">'+E(s.DATE?dfrT(s.DATE):'')+'</td><td>'+tag(s.TYPE)+'</td><td><b>'+E(s.TITRE)+'</b>'+(s.RESUME?'<br><span class="sg-fz-res-t">'+E(s.RESUME)+'</span>':'')+'</td>'
+    +'<td class="r sg-fz-sa">'+(s.URL&&SG_URL_WEB.test(String(s.URL).trim())?'<button class="nx-btn sm" data-fn="ouvrirUrl" data-url="'+E(s.URL)+'" title="Ouvrir le lien dans le navigateur">'+nxSvg('share')+'Lien</button>':'')+(s.FICHIER?'<button class="nx-btn sm" data-fn="ouvrirFichier" data-fid="'+E(s.FICHIER)+'" title="Ouvrir le PDF déposé">'+nxSvg('pdf')+'PDF</button>':'')
     +(s.TEXTE?'<button class="nx-btn sm" data-fn="voirTexte" data-sid="'+E(s.ID)+'" title="Afficher le texte extrait du document">'+nxSvg('doc')+'Texte</button>':'')+(ecrit?'<button class="nx-btn sm" data-fn="supprSource" data-sid="'+E(s.ID)+'" title="Retirer cette source">'+nxSvg('minus')+'</button>':'')+'</td></tr>';
   const ctRow=c=>{ const stt=c.STATUT||'a_traiter'; return '<tr class="'+E(stt)+'" data-cid="'+E(c.ID)+'"><td class="c1"><b>'+E(c.TITRE)+'</b>'+(c.REGLE?'<span>'+E(c.REGLE)+'</span>':'')+'</td><td class="c2">'+(c.SOURCE?'<b>'+E(c.SOURCE)+'</b><br>':'')+E(c.ARTICLE||'')+'</td><td class="c3">'+E(c.VALEUR||'')+'</td>'
     +'<td class="c4">'+(ecrit?'<textarea data-cid="'+E(c.ID)+'" data-k="REPONSE" placeholder="Réponse du projet…">'+E(c.REPONSE||'')+'</textarea>':'<div class="sg-fz-rep">'+E(c.REPONSE||'—')+'</div>')+(c.NOTE?'<div class="sg-fz-note">'+E(c.NOTE)+'</div>':'')+'</td>'
@@ -4091,7 +4248,7 @@ function sgFzDessiner(C,p,st){ const rec=st.rec=sgFzRec(p), P=rec.PARCELLE, ecri
       ecrit?'<span class="a" data-fn="prefill">Pré-remplir depuis les sources</span><span class="a" data-fn="ajoutCt">Ajouter une contrainte</span>':'')
     +sgFzVolCarte(rec,st,ecrit)   /* application des règles, volumétrie, plan, 3D, coupe (21.10.2026) */
     +nxCard('c12','Conclusion','<div class="b sg-fz-conc">'+(ecrit?'<textarea id="sg-fz-conc" placeholder="Conclusion de l’étude : faisabilité, potentiel constructible, risques et points à vérifier, suite à donner…">'+E(rec.CONCLUSION||'')+'</textarea>':'<div class="sg-fz-rep">'+E(rec.CONCLUSION||'—')+'</div>')
-      +'<div class="sg-fz-btns" style="margin-top:12px"><button class="nx-btn pri" data-fn="fiche">'+nxSvg('print')+'Fiche de faisabilité</button>'+(rec.MODIFIE?'<span class="sg-fz-hint" style="margin:0">Modifié le '+E(dfr(String(rec.MODIFIE).slice(0,10)))+(rec.PAR?' par '+E(rec.PAR):'')+'</span>':'')+'</div></div>')
+      +'<div class="sg-fz-btns" style="margin-top:12px"><button class="nx-btn pri" data-fn="fiche">'+nxSvg('print')+'Fiche de faisabilité</button>'+(rec.MODIFIE?'<span class="sg-fz-hint" style="margin:0">Modifié le '+E(dfrT(String(rec.MODIFIE).slice(0,10)))+(rec.PAR?' par '+E(rec.PAR):'')+'</span>':'')+'</div></div>')
     +'</div>';
   const pg=nxPage(C,html), prog=t=>{ const e=pg.querySelector('#sg-fz-prog'); if(e) e.textContent=t||''; };
   const redraw=()=>{ if(!C.isConnected) return; const mi=pg.querySelector('#sg-fz-mot'); if(mi) st.mot=mi.value; C.innerHTML=''; sgFzDessiner(C,p,st); };
@@ -4133,7 +4290,7 @@ function sgFzDessiner(C,p,st){ const rec=st.rec=sgFzRec(p), P=rec.PARCELLE, ecri
     ajoutPdf:()=>{ const inp=h('input',{type:'file',accept:'application/pdf,.pdf',multiple:true}); inp.onchange=async()=>{ let n=0; for(const f of inp.files){ try{ await sgFzTraiterPdf(p,rec,f,f.name.replace(/\.pdf$/i,''),'',prog); n++; }catch(e){ toast('✗ '+f.name+' : '+(e.message||e),true); } }
         prog(''); if(n){ await save(); toast(n+' règlement'+(n>1?'s':'')+' ajouté'+(n>1?'s':'')+'.'); redraw(); } }; inp.click(); },
     ajoutLien:()=>sgFzLienDlg(rec,async s=>{ rec.SOURCES.push(s); await save(); redraw(); }),
-    ouvrirUrl:b=>{ try{ window.open(b.dataset.url,'_blank'); }catch(_){} },
+    ouvrirUrl:b=>{ sgOuvrirWeb(b.dataset.url); },
     ouvrirFichier:b=>{ const f=DS.get('depotfichier',b.dataset.fid); if(f) ch03aOuvrir(f); else toast('Fichier introuvable dans le dépôt du projet.',true); },
     voirTexte:async b=>{ const s=rec.SOURCES.find(x=>x.ID===b.dataset.sid); if(!s) return; const t=await sgFzTexteDe(rec,s); if(!t){ toast('Aucun texte pour cette source.',true); return; } sgVisionneuse(new Blob([t],{type:'text/plain;charset=utf-8'}),s.TITRE+'.txt'); },
     supprSource:b=>{ const s=rec.SOURCES.find(x=>x.ID===b.dataset.sid); if(!s) return; sgConfirm('Retirer la source « '+s.TITRE+' » ?\n\nLes contraintes déjà créées sont gardées ; le fichier déposé reste dans les documents du projet.',async()=>{ rec.SOURCES=rec.SOURCES.filter(x=>x!==s); if(s.TEXTE){ try{ await DS.del(SG_FZ_TX,rec.ID+':'+s.ID); }catch(_){} delete SG_FZ.tx[rec.ID+':'+s.ID]; } await save(); redraw(); }); },
@@ -4169,7 +4326,7 @@ const SG_FZ_RE={
   IUS:[/\b(?:IUS|IBUS|CUS|IU)\b[^.;\d]{0,40}?(\d+\s*\/\s*\d+|\d+(?:[.,]\d+)?)/,/(?:indice|coefficient) d['’]utilisation(?: du sol)?[^.;\d]{0,40}?(\d+\s*\/\s*\d+|\d+(?:[.,]\d+)?)/i],
   IM:[/\b(?:IM|IBM)\b[^.;\d]{0,30}?(\d+(?:[.,]\d+)?)/,/indice de masse[^.;\d]{0,30}?(\d+(?:[.,]\d+)?)/i],
   VERTS:[/(\d+(?:[.,]\d+)?)\s*%[^.;]{0,100}?(?:espaces? verts?|pleine terre|surfaces? (?:vertes?|plant[ée]es?|engazonn[ée]es?|perm[ée]ables?))/i,/(?:espaces? verts?|pleine terre)[^.;]{0,90}?(\d+(?:[.,]\d+)?)\s*%/i]};
-/* erreurs de reconnaissance des PDF numérisés : « 6 rn », « 8 ni », « 800 ni2 » → m, m² (règlement de Grandvaux 1985, vérifié le 21.10.2026) */
+/* erreurs de reconnaissance des PDF numérisés : « 6 rn », « 8 ni », « 800 ni2 » → m, m² (règlement communal de 1985, vérifié le 21.10.2026) */
 const sgFzOcr=t=>String(t||'').replace(/(\d)\s*(?:rn|ni|rri|rrn)(?=\s*[2²]|\b)/g,'$1 m');
 const sgFzNum=s=>{ s=String(s||'').replace(/\s+/g,''); const f=/^(\d+)\/(\d+)$/.exec(s); return f?(+f[2]?+f[1]/+f[2]:NaN):parseFloat(s.replace(',','.')); };
 /* règles détectées dans les contraintes : {k:{v, src, cid}} (première valeur plausible, dans l'ordre des contraintes) */
@@ -4383,7 +4540,7 @@ const SG_FZ_DOC_CSS='h3{font-size:9pt;margin:4mm 0 1.5mm;font-weight:700;break-a
   +'.fz-conc{white-space:pre-line}.fz-sign{margin-top:10mm;font-size:8pt;color:#706f6f}small{font-size:7.5pt;color:#706f6f}tr{break-inside:avoid}';
 async function sgFaisaFiche(p){ await DS.need([SG_FZ_T,'depotfichier']).catch(()=>{}); const rec=sgFzRec(p), P=rec.PARCELLE, E=nxE, mo=projMO(p);
   const rub=titre=>{ try{ const d=ch03aDossier('document',p.ID,'Faisabilité',titre); return DS.all('depotfichier').filter(f=>String(f.DOSSIER).normalize('NFC')===d).sort((a,b)=>cmp(a.NOM,b.NOM)); }catch(_){ return []; } };
-  const fichiers=L=>L.length?'<ul>'+L.map(f=>'<li>'+E(f.NOM)+(f.MODIFIED?' <small>('+E(dfr(String(f.MODIFIED).slice(0,10)))+')</small>':'')+'</li>').join('')+'</ul>':'<p class="fz-vide">Aucun document déposé.</p>';
+  const fichiers=L=>L.length?'<ul>'+L.map(f=>'<li>'+E(f.NOM)+(f.MODIFIED?' <small>('+E(dfrT(String(f.MODIFIED).slice(0,10)))+')</small>':'')+'</li>').join('')+'</ul>':'<p class="fz-vide">Aucun document déposé.</p>';
   /* application des règles à la parcelle : tableau, plan des contraintes, modèle 3D, coupe sur le terrain (21.10.2026) */
   let vol=''; const V=sgFzVolumetrie(rec);
   if(V){ const {R}=sgFzRegles(rec), ax=sgFzAxeCoupe(V,'long'); let prof=null; try{ prof=await sgFzProfil(V,ax); }catch(_){}
@@ -4397,10 +4554,10 @@ async function sgFaisaFiche(p){ await DS.need([SG_FZ_T,'depotfichier']).catch(()
   const regl=rec.SOURCES.filter(s=>s.TYPE==='reglement'), cit=regl.map(s=>[s,C.filter(c=>c.SOURCE===s.TITRE&&c.REGLE)]).filter(x=>x[1].length);
   const kv=[['Commune',P.COMMUNE],['N° de parcelle',P.NUMERO],['EGRID',P.EGRID],['Adresse',P.ADRESSE],['Surface',P.SURFACE?num(P.SURFACE,0)+' m²':''],['Coordonnées (LV95)',P.E&&P.N?'E '+num(P.E,0)+' · N '+num(P.N,0):''],['Zone d’affectation',P.ZONE||P.ZONE_FED],['Cadastre RDPPF',P.RDPPF_ETAT]].filter(x=>x[1]);
   const pol=C.filter(c=>c.THEME==='pollues'), nonPol=nonC.some(t=>/sites pollu/i.test(t));
-  const corps='<style>'+SG_FZ_DOC_CSS+'</style><h1>ÉTUDE DE FAISABILITÉ</h1><div class="date">'+E(dfr(today()))+'</div><div class="sous">'+E((p.NUMBER?p.NUMBER+' · ':'')+(p.TITLE||''))+(mo?'<br>Maître de l’ouvrage : '+E(mo):'')+(P.ADRESSE?'<br>'+E(P.ADRESSE):'')+'</div>'
+  const corps='<style>'+SG_FZ_DOC_CSS+'</style><h1>ÉTUDE DE FAISABILITÉ</h1><div class="date">'+E(dfrT(today()))+'</div><div class="sous">'+E((p.NUMBER?p.NUMBER+' · ':'')+(p.TITLE||''))+(mo?'<br>Maître de l’ouvrage : '+E(mo):'')+(P.ADRESSE?'<br>'+E(P.ADRESSE):'')+'</div>'
     +'<h2>1. Fiche de la parcelle</h2>'+(kv.length?'<table class="fz-kv">'+kv.map(([k,v])=>'<tr><th>'+E(k)+'</th><td>'+E(v)+'</td></tr>').join('')+'</table>':'<p class="fz-vide">Parcelle non renseignée.</p>')
     +(P.E&&P.N?'<div class="fz-cartes"><figure><img src="'+sgFzWms(+P.E,+P.N,110,SG_FZ_PLAN,800,600)+'" alt="Plan"><figcaption>Plan cadastral (mensuration officielle, geo.admin.ch)</figcaption></figure><figure><img src="'+sgFzWms(+P.E,+P.N,110,SG_FZ_ORTHO,800,600,'jpeg')+'" alt="Orthophoto"><figcaption>Orthophoto (swisstopo)</figcaption></figure></div>':'')
-    +'<h2>2. Sources consultées</h2>'+(rec.SOURCES.length?'<table><tr><th>Date</th><th>Source</th><th>Contenu</th></tr>'+rec.SOURCES.slice().sort((a,b)=>cmp(a.DATE,b.DATE)).map(s=>'<tr><td>'+E(s.DATE?dfr(s.DATE):'')+'</td><td><b>'+E(s.TITRE)+'</b>'+(s.URL?'<br><small>'+E(s.URL)+'</small>':'')+'</td><td>'+E(s.RESUME||'')+'</td></tr>').join('')+'</table>':'<p class="fz-vide">Aucune source consultée.</p>')
+    +'<h2>2. Sources consultées</h2>'+(rec.SOURCES.length?'<table><tr><th>Date</th><th>Source</th><th>Contenu</th></tr>'+rec.SOURCES.slice().sort((a,b)=>cmp(a.DATE,b.DATE)).map(s=>'<tr><td>'+E(s.DATE?dfrT(s.DATE):'')+'</td><td><b>'+E(s.TITRE)+'</b>'+(s.URL?'<br><small>'+E(s.URL)+'</small>':'')+'</td><td>'+E(s.RESUME||'')+'</td></tr>').join('')+'</table>':'<p class="fz-vide">Aucune source consultée.</p>')
     +'<h2>3. Règlements et restrictions de droit public</h2>'+(restr.length?'<table><tr><th>Thème (cadastre RDPPF)</th><th>Restriction</th><th class="r">Part</th><th>Dispositions juridiques</th></tr>'+restr.map(x=>'<tr><td>'+E(x.theme)+'</td><td>'+E(x.legende)+(x.statut?' <small>('+E(x.statut)+')</small>':'')+'</td><td class="r">'+(x.part!==''?E(x.part)+' %':'')+'</td><td>'+(x.docs||[]).filter(d=>/disposition/i.test(d.type)).map(d=>E(d.titre)).filter((v,i,a)=>a.indexOf(v)===i).slice(0,4).join('<br>')+'</td></tr>').join('')+'</table>':'<p class="fz-vide">Extrait RDPPF non consulté.</p>')
     +(nonC.length?'<p><b>Thèmes non concernés (cadastre RDPPF) :</b> '+E(nonC.join(', '))+'.</p>':'')
     +(cit.length?'<h3>Extraits cités des règlements</h3>'+cit.map(([s,cs])=>'<p><b>'+E(s.TITRE)+'</b></p><ul class="fz-cit">'+cs.map(c=>'<li>'+(c.ARTICLE?'<b>'+E(c.ARTICLE)+'</b> — ':'')+E(c.REGLE)+'</li>').join('')+'</ul>').join(''):'')
@@ -4412,5 +4569,5 @@ async function sgFaisaFiche(p){ await DS.need([SG_FZ_T,'depotfichier']).catch(()
     +'<h3>Sites pollués</h3>'+(pol.length?'<ul>'+pol.map(c=>'<li><b>'+E(c.TITRE)+'</b>'+(c.REGLE?' — '+E(c.REGLE):'')+(c.REPONSE?'<br>Réponse : '+E(c.REPONSE):'')+'</li>').join('')+'</ul>':nonPol?'<p>La parcelle n’est pas inscrite au cadastre des sites pollués (cadastre RDPPF).</p>':'<p class="fz-vide">Non vérifié.</p>')
     +'<h3>Documents de base</h3>'+fichiers(rub('Documents de base'))
     +'<h2>7. Conclusion</h2>'+(String(rec.CONCLUSION||'').trim()?'<p class="fz-conc">'+E(rec.CONCLUSION)+'</p>':'<p class="fz-vide">Conclusion à rédiger.</p>')
-    +'<p class="fz-sign">'+E(SG_BUREAU.nom)+' · '+E(dfr(today()))+(rec.PAR?' · '+E(rec.PAR):'')+'</p>';
+    +'<p class="fz-sign">'+E(SG_BUREAU.nom)+' · '+E(dfrT(today()))+(rec.PAR?' · '+E(rec.PAR):'')+'</p>';
   sgDocOuvrir('Fiche de faisabilité — '+(p.NUMBER||p.TITLE||''),corps,'Faisabilite_'+String(p.NUMBER||p.ID).replace(/[^\w.-]+/g,'_')+'.html'); }

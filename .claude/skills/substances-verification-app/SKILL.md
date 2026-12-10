@@ -94,13 +94,35 @@ python3 -I .claude/skills/substances-verification-app/scripts/chrome_pilote.py h
 Regarder les captures avec l'outil de lecture d'images. Les essais qui écrivent (dépôts, PDF) restent dans cette base à part.
 À la fin, ne recharger l'onglet de Paulo qu'après avoir regardé son état (fenêtre ouverte, saisie en cours).
 
+## 3 quinquies. Tests automatiques (`tests/`)
+
+```bash
+python3 -I tests/lancer.py            # tout ; ou un motif : python3 -I tests/lancer.py nas
+```
+Trois coutures choisies par Paulo (09.12.2026) : serveur du NAS par HTTP sur copie locale, serveur du Mac par HTTP sur copie locale
+(fenêtres du Mac simulées), l'app dans Chrome sans fenêtre. Chaque test crée ses copies, ports et profils hors du dépôt et les retire.
+Base de test lue hors du dépôt (`SG_BASE_TEST`) : sans elle, les tests qui en ont besoin sont sautés (normal). Mode d'emploi et outillage :
+`tests/LISEZMOI.md`. Pas de test écrit sur les PDF ni sur `nas/nettoyer.py` : ils se vérifient comme avant (3 bis, sonde, `nettoyer.py`).
+
+Profil affiché : sur un port d'aperçu de Claude (7796–7799, 7801–7803) l'app s'ouvre en Concepteur ; ailleurs (7811 de `chrome_pilote.py`,
+double-clic) en administrateur. Serveur du Mac (10.12.2026) : le Chrome de `tests/outillage.py` retient tout appel d'une page au port 7788
+(`nav.appels_bloques()`) ; pour parler à une copie du serveur du Mac : `nav.vers_mac(outillage.ServeurMac(...).demarrer())`. ⚠ `chrome_pilote.py`
+(§ 3 quater) n'a PAS cette garde : une page qui appelle 7788 y joint le vrai serveur s'il tourne (fenêtre possible sur le Mac de Paulo).
+Pour un essai qui sollicite le serveur du Mac, passer par l'outillage des tests (ou ajouter à `chrome_pilote.py` les options Chrome
+`--host-rules` / `--host-resolver-rules` « MAP *:7788 127.0.0.1:<port d'un puits> », comme `Navigateur` de l'outillage).
+
 ## 4. Test du mode réel (double-clic, `file://`)
 
 ```bash
 .claude/skills/substances-verification-app/scripts/sonde_chrome.sh SUBGestion3.html
 ```
 Lance Google Chrome sans fenêtre, profil neuf et temporaire, et affiche `SONDE {…}` : erreurs, écran de démarrage
-(base vide attendue), police Akkurat disponible, cadre Facturation chargé (nombre de contrats/factures).
+(base vide attendue), police Akkurat disponible, cadre Facturation chargé (nombre de contrats/factures : 0 attendu depuis le
+09.12.2026, Facturation n'ayant plus de données de départ).
+
+Version servie par le NAS : `python3 -I nas/nettoyer.py SUBGestion3.html <sortie hors du dépôt>` doit passer (traces, sites
+externes, données du bureau d'après `nas/controle_donnees.txt`, gabarits PDF approuvés) ; les coordonnées du bureau listées
+comme « tolérées » sont attendues (décision de Paulo du 09.12.2026).
 
 ## 5. Rendre compte
 

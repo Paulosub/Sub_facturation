@@ -12,14 +12,18 @@ montants en CHF, TVA suisse.
 - **Les données ne sont PAS dans le fichier HTML** : elles vivent dans le
   `localStorage` du navigateur, sous des clés préfixées `sa_`
   (`sa_contrats`, `sa_factures5`, `sa_affaires`, `sa_heures`,
-  `sa_collaborateurs`, `sa_phases_pct_migrated`, etc.).
+  `sa_collaborateurs`, `sa_phases_pct_migrated`, etc.). Depuis le 09.12.2026,
+  plus aucune donnée de départ dans le fichier : une app neuve démarre vide
+  (voir « Sécurité et données »).
 - **`fact_backup_server.py`** — petit serveur local (port 7788, 127.0.0.1
   uniquement) qui permet à l'app d'écrire de vraies sauvegardes `.json` sur le
   disque (export/import + sauvegarde automatique), dossier de base :
-  « Sauvegarde Facturation » dans ce dossier. Sur le Mac Studio de l'atelier,
+  « Sauvegarde Facturation » dans ce dossier. Chaque page s'y appaire une fois
+  (clé `X-SG-Cle`, voir « Sécurité et données »). Sur le Mac Studio de l'atelier,
   il démarre automatiquement à l'ouverture de session via
-  `~/Applications/Serveur Sauvegarde Facturation.app` (élément d'ouverture) ;
-  sinon : `python3 fact_backup_server.py` ou `Lancer_serveur_sauvegarde.command`.
+  `~/Applications/Serveur Sauvegarde Facturation.app` (élément d'ouverture, à faire
+  lancer avec `python3 -I`) ; sinon : `python3 -I fact_backup_server.py` ou
+  `Lancer_serveur_sauvegarde.command`.
   NB : ce dossier est un partage réseau (NAS) — macOS refuse l'accès aux
   processus d'arrière-plan (LaunchAgent impossible, l'app de démarrage doit
   rester en mode visible) et l'aperçu intégré de Claude ne peut pas écrire
@@ -27,6 +31,137 @@ montants en CHF, TVA suisse.
   vrai Chrome/Edge/Arc/Brave).
 - **`serve.py` / `serve_facturation.py`** — petits serveurs HTTP pour servir
   la page localement si besoin.
+
+## Sécurité et données (audit du 09.12.2026)
+
+Demande de Paulo : audit pour les trois profils, plus aucune trace de l'ancien logiciel ni aucune donnée dans le code servi, mot de
+passe pour chaque collaborateur. Spec et décisions : `.scratch/audit-securite/spec.md` (lire ses « Comments »). Les règles vivent dans
+le code : docstrings de `serveur_deltasub.py`, `fact_backup_server.py`, `nas/nettoyer.py`, `nas/preparer.sh` ; exploitation du NAS :
+`nas/LISEZMOI.md` ; tests : `tests/LISEZMOI.md`.
+
+- **Décisions de Paulo (09.12.2026)** : l'app installée de l'ancien logiciel n'est jamais ouverte ni décompilée (licence) — les traces se
+  cherchent dans nos fichiers et dans la version servie ; aucune donnée du bureau dans le code ni sur GitHub ; première connexion par
+  code d'activation ; essais d'intrusion sur une copie locale seulement, jamais le vrai NAS ; coordonnées du bureau (adresse,
+  téléphone, IBAN, courriels, gérant) GARDÉES comme papier à en-tête, PDF identiques ; GitHub : dépôt neuf avec l'état propre seul,
+  créé par Paulo quand il le décide (l'ancien historique reste en copie locale) ; ouverture par double-clic gardée, avec sa limite (plus bas).
+- **NAS (`serveur_deltasub.py`, déployé sous le nom `serveur_subgestion.py`)** : base du bureau (`DELTASUB_MODE=bureau`, ou page servie ≠
+  `DeltaSub.html`) = ouverture de session TOUJOURS exigée ; sans session, le serveur ne sert que sa page de connexion. Plus de mode sans
+  mot de passe, plus de « Qui utilise ce poste ? », plus de première connexion libre ; aucun compte n'a de droits d'office (comptes repris
+  de l'ancien logiciel : comptes ordinaires, à désactiver ; `SUBGESTION_COMPTES_BLOQUES` dans `app/.env` interdit un nom). Premier
+  administrateur : commande locale dans le terminal du conteneur, `python3 /app/serveur_subgestion.py --mot-de-passe <USERID>
+  --administrateur`. Premier mot de passe d'un collaborateur : **code d'activation** créé dans Réglages ▸ Gestion des utilisateurs ▸
+  « Accès des comptes » (administrateur avec « gestion des utilisateurs »), `XXXX-XXXX-XXXX`, affiché une fois, empreinte seule gardée,
+  7 jours, usage unique ; le collaborateur le saisit sur la page de connexion (« Première connexion : j'ai un code d'activation ») et
+  choisit son mot de passe. Contrôles : en-tête `Host` (421), origine des POST, connexion comprise (403 ; règle : docstring de
+  `origine_ok` — adresse https ou locale : `Origin` et `Sec-Fetch-Site` exigés, donc Safari / iPadOS 16.4 au moins, iPad des PV compris ;
+  http du réseau local : `Origin` seul ; même adresse que la requête, port compris, `X-Forwarded-Host` sinon `Host` derrière un relais ;
+  question ouverte à Paulo : « Comments » de la spec), essais limités par adresse et par
+  compte, HTTPS ou VPN pour se connecter. Données personnelles (AVS, naissance, adresse privée, comptes bancaires, soldes de vacances,
+  heures dues…) retirées des réponses aux profils qui n'ont pas le droit ; changements d'état des heures et frais réservés au contrôle ;
+  une inscription d'heures ou une note de frais non servie à un profil (absence d'un collègue sur l'affaire interne) n'est pas modifiable par lui (403).
+  Base d'essai du Mac (`DeltaSub.html` servie, sans `DELTASUB_MODE`) : session facultative, sinon seuls les appels de 127.0.0.1 sont servis.
+  Compléments du 10.12.2026 (détail : contrat `.scratch/audit-securite/contrats/activation.md`) : l'administrateur ne choisit jamais un
+  mot de passe — `POST /api/password/reset` toujours refusé sur la base du bureau (403 « activation », même pour son propre compte ;
+  mot de passe oublié = nouveau code d'activation, le sien = `POST /api/password`), permis sur la base d'essai du Mac pour un compte
+  SANS mot de passe seulement (règle : docstring de `ch08_reset`) ;
+  réglage système refusé à qui a « Réglages : administration » sans le droit particulier du réglage, par un message qui nomme ce droit
+  (`ch08_refuse`, `CH08_SET_DROITS`) ; refus de `/api/kv` : `lecture_seule` réservé aux refus permanents (la coquille suit
+  `permanent` : `sgKvEnvoi`) — page et serveur se déploient ensemble (`nas/LISEZMOI.md`). Règles écrites deux fois (page et serveur) :
+  liste des paires dans le skill `substances-app-bureau` (« Règles jumelles »).
+- **Montants liés aux salaires (décision de Paulo, 10.12.2026)** : taux internes, coût de revient, marge, part du contrat consommée par le
+  coût et alertes qui en découlent, contrats de travail, bouclement, commissions d'apport, écrans Heures dues, Occupation et Planification RH =
+  administrateur et Concepteur seulement, quels que soient les droits réglés ; le chef de projet garde les heures, le contrat HT, les
+  honoraires / h, le facturé et l'encaissé. Une fonction de chaque côté, jumelles : `sg_salaires` (serveur) et `sgSalairesVisibles`
+  (`sg3_plus.js`) ; libellé selon ce droit : `sgSelonCout(avec, sans)`. Serveur : collections `SG_T_SALAIRES` ni servies ni modifiables, coûts
+  horaires de la planification `SG_T_COUTS` (dont `planningmonth.INTERNALCOSTFACTOR`) retirés à la lecture et rétablis à l'écriture (`sg_completer`), `/api/couts` = 403 (la page ne
+  l'appelle plus). Les passages plus anciens de ce fichier sur le coût et la marge se lisent avec cette règle.
+- **IBAN et comptes bancaires (décision de Paulo, 10.12.2026)** : jamais au collaborateur, quels que soient ses droits (`sg_bancaire` /
+  `sgBancaireVisible`) : annuaire, QR-factures, `sa_banques` et `sa_banques_ent`, banque copiée dans le contrôle des coûts (`SG_T_BANQUE_DOC`, clés
+  `SG_BANQUE_CLES`, remises à l'écriture par `_sg_rendre_banque`), fichiers des dossiers `coco/payments`, `coco/paymentorder` et
+  `coco/entrepreneurInvoices` (`RE_DOSSIER_BANQUE`), fichiers déposés dans `coco/documents` de type « Factures d'entreprise » ou « Bons et ordres de
+  paiement » (type choisi, sinon sous-dossier, sinon nom : `_sg_fichier_bancaire` ↔ `SGCC.fichierBancaire`). Un fichier caché au profil n'est ni remplacé ni
+  supprimé par lui (403, sans sa version). Dans `listeColonnes`, `listePresentations` et `listePresActive`, « comptes » = la liste des entreprises
+  (`SG_COCO_LISTES`), servie. Chef de projet : inchangé.
+- **Heures et notes de frais sans le contrôle (10.12.2026, `test_serveur_heures_frais`)** : les siennes seulement, quel que soit le niveau des droits
+  « heures » et « frais » ; « facturable » (heures), « facturé », « remboursé » et inscriptions facturées réservés au contrôle ; sa note de frais sur une affaire
+  quittée reste modifiable (`saisie_p`), sans permettre d'y saisir des heures (`heures_p`) ; « Taguer les heures » = la seule date `TIMELOGCOMPLETEDDATE` de sa
+  fiche. **Période bloquée** (`sg_heures_bloquees` ↔ `hsFrozen` / `tlGelee` du moteur ↔ `bloquee` de l'analyse) : ni saisie, ni modification, ni changement d'état,
+  sur le serveur, dans la feuille d'heures, au Contrôle des heures et dans l'Analyse ; « facturable » et « facturé » restent au contrôle ; pour approuver des heures
+  bloquées, reculer d'abord la date (extension partout : à confirmer par Paulo).
+- **Rattachement d'une affaire (10.12.2026, `test_serveur_kv`, `PerimetreDesFactures`)** : un contrat ou un numéro de projet écrit par un chef de projet est refusé
+  s'il lui rendait visible un contrat, une facture ou un PV caché (`_sg_decouvre`, `sg_refus_numero`). ⚠ Le réglage « projets modifiables : tous » revient à « tous
+  les projets visibles » : ce profil peut s'inscrire dans l'équipe de n'importe quelle affaire.
+- **Poste (SUBGestion 3, mode bureau)** : pied du menu ▸ icône de session = « Modifier mon mot de passe … » et **« Se déconnecter »**
+  (`sgDeconnecter` : `POST /api/logout`, puis `sgPurgerPoste` — clés `sa_*` et autres données du compte (`SG_POSTE_CLES`), sessionStorage,
+  IndexedDB « SUBGestion », caches ; gardés : réglages d'affichage, code d'accès `sg3_acces`, clé `sg_cle_7788`). Session échue ou fermée
+  par l'administrateur : même purge, sauf si une modification Facturation attend son envoi (bouton « Ouvrir une session … » gardé, et
+  « Effacer ce poste sans les envoyer … »).
+- **Serveur du Mac (`fact_backup_server.py`, port 7788)** : toute requête sauf `GET /ping` et `POST /appairer` porte `X-SG-Cle` ; la clé
+  est propre à une origine et obtenue par `POST /appairer` après accord dans une fenêtre du Mac (clés dans `~/Library/Application
+  Support/SUBGestion`, tout retirer : `python3 -I fact_backup_server.py --oublier`). Origines admises seulement (double-clic `null`, ports
+  d'aperçu, adresses du NAS, `SG_ORIGINES`), jamais `*`. `/ping` ne rend que `{"ok":true}` : dossiers et moteur PDF par `/info`. Aucun
+  écrasement : un nom pris donne « nom (2) » ; remplacer un PDF = `remplace=1`, l'ancien gardé dans « PDF Devis/Anciennes versions ».
+  Annexes : CONTENU seulement d'un fichier choisi dans le Finder ou accepté une fois dans la fenêtre du Mac ; OUVRIR / MONTRER aussi sous
+  les dossiers de projets (`/Volumes`, `~/Documents`, `~/Desktop`) ; jamais fichier caché, `~/Library` ni dossier système ; pas
+  d'application ni de script ouvert. Un même dossier est reconnu quels que soient la casse, la forme des accents (NFC / NFD) et l'alias
+  `/System/Volumes/Data` (`_comparable`). `/html2pdf` : page sans script, Chrome sans réseau. Relais internet : bloc « relais commun »
+  identique dans les deux serveurs (`/proxy` ici, `/api/proxy` sur le NAS) — https port 443, une seule résolution DNS, aucune adresse
+  locale ou privée, 6 redirections, 30 s, 30 Mo, type d'origine dans `X-Relais-Type`. Côté pages, une fonction par app porte la clé
+  (`localStorage` `sg_cle_7788`) : `srv7788` (Facturation), `sgMac` (coquille), `ch03dAnnexeMac` (moteur). Facturation (10.12.2026) : une route d'annexes
+  (`/rawpath`, `/copypath`, `/openpath`, `/revealpath`) dont la réponse tarde affiche après 1,5 s « En attente du Mac… Répondez à sa
+  fenêtre s'il en ouvre une. » dans un bandeau à part du cadre (`srv7788Attente`, `#srv7788-attente` ; règle dans le commentaire de
+  `srv7788`), aussi dans SUBGestion 3 — texte neutre : le serveur ne dit pas si une fenêtre est ouverte ; même texte dans le moteur
+  (`ch03dAnnexeMac`). Devis de Facturation (10.12.2026) : coche « PDF disponible » et ligne d'une pièce
+  jointe posées seulement si le Mac a enregistré le PDF, sous le nom qu'il rend (`j.name` : « nom (2) » si le nom était pris) ; Mac
+  injoignable ou qui refuse : PDF téléchargé, explication affichée, rien de marqué. Toujours lancé par
+  `python3 -I`. Les anciennes copies du serveur (failles ouvertes) sont dans `_hors_git/anciennes_copies_serveurs/` : ne jamais les lancer.
+  **Limite gardée** : en double-clic, toutes les pages `file://` d'un Chrome partagent l'origine `null`, donc la clé (question à Paulo
+  sans réponse ; solution proposée : servir les apps par le serveur du Mac).
+- **Facturation sans données de départ** : contrats, factures, heures… retirés de `Facturation.html` ; copie d'avant dans
+  `facturation_data_depart_20261209.json` (racine du dossier, hors git) à importer par Sauvegarde Facturation ▸ Importer. Gabarits PDF
+  (`OFFRE_TMPL`, `FA_TMPL`, `PG1_TMPL`, `PG2_TMPL`) refaits sans texte de client, papier du bureau seul. Données insérées en HTML échappées
+  (Facturation : `escH`, `escJ`, `sanHtml` ; moteur et coquille : `esc` ; dates du moteur, aussi appelées par la coquille : `dfr` pour du
+  HTML — une valeur qui n'est pas une date sort échappée —, `dfrT` pour du texte brut — nœud de `h()`, attribut, `textContent`, document,
+  CSV, valeur échappée ensuite —, sinon « &amp; » ; règle : commentaire de `dfr`, DeltaSub.html) ; adresses web d'une source de Faisabilité contrôlées par le serveur.
+- **Version servie (`nas/nettoyer.py`)** : en plus des traces et des sites externes, contrôle des données du bureau d'après la liste
+  locale `nas/controle_donnees.txt` (hors git ; créée par `--extraire-donnees` à partir des exports du bureau ; « ?chaîne » = coordonnée
+  du bureau tolérée, listée à chaque passage — décision de Paulo : gardée — et refusée avec `NETTOYER_STRICT=1`) et des gabarits PDF
+  approuvés par empreinte (`PDF_APPROUVES` : après tout changement d'un gabarit, `--empreintes-pdf SUBGestion3.html`, contrôler, mettre à
+  jour). Sans la liste locale, le script s'arrête.
+- **Déploiement (`nas/preparer.sh`)** : reconstruit SUBGestion 3, nettoie page, serveur (`serveur_subgestion.py`, variables
+  `SUBGESTION_*`) et `docker-compose.yml`, ne copie rien si un contrôle échoue. `docker-compose.yml` changé → bandeau « CONSTRUIRE »
+  (Container Manager ▸ Projet ▸ Action ▸ Construire ; « Redémarrer » suffit si seul le serveur change). Ancien nom du serveur sur le NAS →
+  lanceur de transition, retiré après « Construire » par `nas/preparer.sh --retirer-ancien`. Conteneur sans root (`1026:100` par
+  défaut), système de fichiers en lecture seule, images figées : marche à suivre dans `nas/LISEZMOI.md`.
+- **`_hors_git/`** (ignoré par git) : outils qui exécutent du code de l'ancien logiciel (`outils_deltaproject/` : `extraire.sh` et ses
+  programmes, `specs/`), `ANALYSE_DELTAPROJECT.md`, anciennes copies des serveurs, copies de synchronisation du NAS
+  (`copies_synchro/`). Chemin de `extraire.sh` écrit seulement dans `reprise_subgestion.py` (constante `EXTRAIRE` ; lancé par `/bin/zsh`,
+  raison dans son en-tête) ; `importer_dans_deltasub.sh` le demande par `python3 -I reprise_subgestion.py --outil-extraction`.
+- **Écrans** : « Import Deltaproject » de Facturation renommé « Import des heures (CSV) » (`fx-import-heures`, l'ancien identifiant y
+  mène) ; chapitres provisoires « Honoraires (ancien) » et « Facturation (ancien) » retirés (bloc 18 vidé ; `sganalyse` reste dans la base) ;
+  libellés sans mention de l'ancien logiciel. Droits alignés sur le serveur : Gestion des utilisateurs = administrateur avec « gestion
+  des utilisateurs » ; Paramètres système refusés au chef de projet ; Approuver / Refuser / Réinitialiser de la feuille d'heures selon
+  la règle du contrôle (par ligne : `sgControleLigne` de `sg3_plus.js`, jumelle de `sg_controleur`, appelée par `hsLigneControle`) ; export / import de base, palette ⌘K et menu « ⋯ »
+  limités au profil (`NX_CMD_VUE` de `sg3.js` : une commande du moteur qui ouvre la fenêtre d'un écran de Réglages suit le droit de cet écran). Aucune exception par nom de compte (10.12.2026) : profil enregistré, sinon administrateur par les droits de
+  l'ancien logiciel, sinon collaborateur (`sgProfilDe`) ; profil de chaque compte toujours modifiable dans Profils et accès.
+- **Essai des profils** : rien n'est écrit — ni base (`DS.commit`), ni données Facturation du cadre (stockage du cadre enveloppé à sa
+  création par `sgCadreNe`, seul point d'accroche, appelée par `fxEnsure` avant le code du cadre : aussi les écritures de Facturation pendant son chargement),
+  ni envoi au serveur, validation, import ou restauration ; l'administrateur ne se donne pas la vue Concepteur. Verrous d'ouverture
+  (10.12.2026) : posés pendant l'essai en mémoire de l'onglet seulement (`CH10C_MEM`) ; la levée d'un vrai verrou posé avant l'essai attend
+  (`CH10C_DIFF`) et part au serveur à la sortie de l'essai ou à la fermeture de l'onglet (exception à R8 : question ouverte à Paulo, « Comments »
+  de la spec) ; case « Déverrouiller ce document » grisée pendant l'essai ; à la sortie (`ch10cSortieEssai`, par `ch10cAfterGo`),
+  un verrou fictif n'est effacé que s'il est encore celui de l'onglet, et un document encore ouvert reçoit un vrai verrou (dialogue
+  « Document verrouillé » s'il est tenu ailleurs, y compris par un poste qui l'a ouvert pendant l'essai : jamais pris sans ce dialogue), sinon il est fermé (`ch10cFermer`, « Document fermé : il n’a pas pu être verrouillé après l’essai. »). Documents à verrou : table `CH10C_DOCS`, seul endroit où en déclarer un.
+  Limite : le verrou des soumissions (`devisdocument.LOCKUSERID`) est à part et n'a pas ce traitement (pendant l'essai, une soumission s'ouvre en lecture seule).
+  Données retirées à la lecture pendant l'essai (10.12.2026, `DS.all` / `DS.by` / `DS.get`) : montants liés aux salaires et coordonnées bancaires, comme
+  le serveur ; listes jumelles dans `sg3_essai.js` et `serveur_deltasub.py`. Le reste du poste demeure chargé.
+- **Tests** : `python3 -I tests/lancer.py` (skill tdd de Matt Pocock : un test rouge constaté, puis la correction). Coutures choisies par
+  Paulo, et seulement elles : serveur du NAS par HTTP sur copie locale, serveur du Mac par HTTP sur copie locale (fenêtres du Mac
+  simulées), l'app dans Chrome sans fenêtre. Pas de test sur les PDF ni sur `nas/nettoyer.py`. Aucune donnée réelle dans `tests/`.
+  Depuis le 10.12.2026, le Chrome des tests envoie tout appel au port 7788 à l'outillage (retenu, ou transmis à une copie : `nav.vers_mac`) :
+  jamais le vrai serveur du Mac. Aides communes (`PosteBureau`, `PageFacturation`, `ServeurMac.page_appairee`, `ServeurNAS.compte_actif` /
+  `lier_staff` / `kv`) et règles d'écriture (des gestes plutôt que des appels internes, attendre une condition, jamais une durée) : `tests/LISEZMOI.md`.
+  Durée : environ 430 s (273 tests au 10.12.2026).
 
 ## DeltaSub — app séparée, reproduction de Deltaproject
 
@@ -67,8 +202,8 @@ se fait uniquement en construisant `SUBGestion.html`, voir plus haut).
   delta*, …), force `FR_CAT_SANS_FR='supprimer'` (catalogue étranger sans équivalent français supprimé par « Français
   seulement »), puis contrôle (`controle_traces`) qu'il ne reste aucune trace hors `TRACES_ADMISES` (noms du schéma) et aucun
   site externe hors `HOTES_ADMIS` (w3.org, 127.0.0.1, localhost, map.search.ch) ; les blocs `data-vendor` sont intacts.
-  Serveur (`DELTASUB_PAGE` ≠ DeltaSub.html) : sans session et mode mot de passe actif → page de
-  connexion `LOGIN_PAGE` à la place de l'app ; `/api/export` et `/api/import` réservés à `userAdmin` (`nas_admin`) ; ping sans
+  Serveur (base du bureau : `DELTASUB_MODE=bureau` ou `DELTASUB_PAGE` ≠ DeltaSub.html) : sans session → page de
+  connexion `LOGIN_PAGE` à la place de l'app (toujours depuis le 09.12.2026 : plus de mode sans mot de passe) ; `/api/export` et `/api/import` réservés à `userAdmin` (`nas_admin`) ; ping sans
   chemin ; en-tête `Server: SUBGestion`. SUBGestion 3 en http:// : `sgSha` / `sgHacher` ont un repli JavaScript (pas de
   crypto.subtle hors contexte sécurisé).
   **HTTPS (07.10.2026)** : `https://gestion.substances.ch:7443` — certificat Let's Encrypt RSA (DNS-01 Infomaniak, conteneur
@@ -114,7 +249,7 @@ se fait uniquement en construisant `SUBGestion.html`, voir plus haut).
   (plage de la reprise précédente : marque `sg_meta/import` {SEQ_DEBUT, SEQ_FIN}, sinon copie « Sauvegarde DeltaSub »), puis
   `import_deltaproject(force)` sur une base SQLite temporaire ; saisies locales effacées et absentes de Deltaproject → rétablies,
   saisies remplacées → `…_remplaces.json`. Les verrous (`documentlock`) ne sont jamais repris. `deltasub/` est ignoré par git.
-- Cahier des charges : `ANALYSE_DELTAPROJECT.md` + manuel `rsrc/help/manual_fr.pdf` de l'app.
+- Cahier des charges : `_hors_git/ANALYSE_DELTAPROJECT.md` (hors de git) + manuel de l'ancien logiciel.
 
 ## SUBGestion — app unique (Facturation + tous les modules DeltaSub)
 
@@ -209,9 +344,11 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
      Chantier, Documents, Notes & tâches (`sg3_fiche_onglet`) ; actions Saisir du temps, Facturer (`fx-saisie` arg
      `nf:<contrat>` / `fx-calchono` `newaff:<n°>`), PV (`fx-pv-chantier` arg `pv:<n°>`).
   4. Finances ▸ « Rentabilité des projets » (`nx-renta`, `sgRenta`) : honoraires HT, coût du temps (taux internes
-     `staffrate`), facturé, encaissé, marge, alertes (rouge/orange) ; affaires internes exclues (`sgInterne`) ; CSV.
+     `staffrate`), facturé, encaissé, marge, alertes (rouge/orange) ; affaires internes exclues (`sgInterne`) ; CSV. Administrateur seulement
+     (10.12.2026, « Montants liés aux salaires ») ; `sgRenta` rend `cout`, `marge`, `reste` et `conso` à null sans ce droit.
   5. Accueil « À traiter aujourd'hui » (`sgATraiter`) : factures échues, contrats envoyés non signés > 30 j, jours sans
-     saisie, tâches en retard, alertes de rentabilité, registres à réunir, sauvegarde ancienne ; pastille sur « Accueil ».
+     saisie, tâches en retard, alertes de rentabilité (chef de projet, 10.12.2026 : « Phases au-delà des heures du contrat »), registres à
+     réunir, sauvegarde ancienne ; pastille sur « Accueil ».
   6. Fichiers joints et PDF sans serveur DeltaSub : `ch03aApi/ch03aUrl/ch03aOnglet/ch03aLien` remplacés — contenus en
      IndexedDB (SHA-256) + copie serveur `/fichiers/ranger` ; ancien dépôt lu via `/fichiers/lire` (« Rapatrier ») ;
      PDF HTML → Chrome du serveur `/html2pdf` ; fusion/superposition par pdf-lib du cadre (⚠ tableaux créés avec
@@ -220,7 +357,7 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
      `sandbox` ; HTML seulement pour les documents faits par l'app, `o.interne`, cadre `sandbox="allow-same-origin allow-modals"`
      sans scripts — un fichier déposé HTML / XML ne s'exécute jamais) ; `window.SG3_FICHIERS` = dépôt assuré par SG3 ; version d'un
      nom supprimé (R9, `/api/file?version=`) demandée au serveur du NAS en mode bureau (sinon 409 en recréant le même nom).
-  7. Saisie de temps rapide (`sgSaisieRapide`, mêmes règles que la Feuille de temps) + minuteur (`sg3_minuteur`, pastille
+  7. Saisie de temps rapide (`sgSaisieRapide`, mêmes règles que la Feuille de temps ; soi seulement, sauf administrateur) + minuteur (`sg3_minuteur`, pastille
      d'en-tête) ; Créer ▸ Saisie de temps, ⌘K.
   8. Libellés « Affaire » → « Projet » à l'affichage (enveloppes de `grid`, `ibtn`, `popMenu`, `dialog` ; les impressions et
      modèles gardent « Affaire ») et dans les textes de la coquille ; émojis de Facturation → icônes au trait (observateur
@@ -234,19 +371,21 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
       16 px, cibles ≥ 40 px, aperçu PDF derrière un bouton) ; présentation tactile d'office sur écran tactile
       (`pointer:coarse`). Limite : sur iPad, il faudra héberger l'app (NAS) et synchroniser les données (chaque navigateur a
       sa propre base).
-  `fact_backup_server.py` doit être relancé sur le Mac Studio pour offrir les nouvelles routes (`/gestion/*`, `/fichiers/*`,
-  `/html2pdf`).
+  `fact_backup_server.py` doit être relancé sur le Mac Studio (`python3 -I`) pour offrir les nouvelles routes (`/gestion/*`, `/fichiers/*`,
+  `/html2pdf`) ; depuis le 09.12.2026, toutes par la fonction `sgMac` (clé `X-SG-Cle`, voir « Sécurité et données »).
 - **Profils d'accès (07.10.2026)** — Administrateur (tout), Chef de projet, Collaborateur ; droits des deux derniers réglables
   dans Réglages ▸ Profils et accès (`nx-profils`, collection `sgacces` : `role:cdp|collab` {DROITS}, `user:<APPUSER.ID>`
   {PROFIL}, `couleurs` {C:{USERID:#hex}} pour les PV). 14 droits (projets visibles / modifiables, heures, notes de frais,
   chantier, PV, documents, contacts, équipe/taux, contrats, factures, finances, bibliothèque, réglages) — listes `SG_DROITS` /
-  `SG_DEFAUTS` identiques dans `serveur_deltasub.py` et `sg3_plus.js` (bloc 11). « Ses projets » = équipe du projet
-  (projectmember RESPCONTACT/CONTACT = PERSON_ID du collaborateur) + projets où il a saisi des heures. Compte sans profil :
-  administrateur s'il a superadmin/userAdmin, sinon collaborateur. **Appliqués par le serveur du NAS seulement si
-  l'ouverture de session par mot de passe est active** : `/api/snapshot` et `/api/changes` filtrés (index `SG_IDX` :
+  `SG_DEFAUTS` identiques dans `serveur_deltasub.py` et `sg3_plus.js` (bloc 11). « Ses projets » (de toutes les fiches de collaborateur liées au compte : `sgMesFiches`) = équipe du projet
+  (projectmember RESPCONTACT/CONTACT = PERSON_ID du collaborateur) + projets où il a saisi des heures (depuis le 09.12.2026, pour le
+  collaborateur : équipe du projet seulement ; d'un projet où il a des heures sans être dans l'équipe, il ne reçoit que sa configuration de
+  saisie et ses propres heures et frais). Compte sans profil : administrateur s'il a superadmin/userAdmin, sinon collaborateur (base sans
+  jeux de privilèges : seul un profil administrateur enregistré l'est). **Appliqués par le serveur du NAS** (toujours depuis le 09.12.2026,
+  l'ouverture de session y étant obligatoire) : `/api/snapshot` et `/api/changes` filtrés (index `SG_IDX` :
   enregistrement → projet / collaborateur), `/api/kv` filtré (contrats, factures, PV réduits au périmètre ; données RH de
-  Facturation cachées), écritures refusées (403 « droits »), `/api/couts` = coût du temps agrégé (les taux restent sur le
-  serveur). Côté app : menu (`sgVueOk`, qui remplace aussi les droits d'origine Deltaproject), accueil personnel, fiches,
+  Facturation cachées), écritures refusées (403 « droits »). Depuis le 10.12.2026, « Équipe : taux » = données du personnel (heures dues,
+  vacances, adresses privées) et « Finances » = honoraires, facturé, encaissé : coûts et IBAN, voir « Sécurité et données ». Côté app : menu (`sgVueOk`, qui remplace aussi les droits d'origine Deltaproject), accueil personnel, fiches,
   feuille d'heures (son nom seulement ; admin : tous les collaborateurs actuels), poste changé de main → données
   Facturation de l'utilisateur précédent effacées (`sg3_kv_user`). Fichier ouvert par double-clic : seul, administrateur.
   **Administration masquée au collaborateur (04.12.2026, Paulo : « supprimer administration pour collaborateur »)** : `sgVueOk` refuse au profil `collab`
@@ -265,8 +404,8 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   archives »)** : l'administrateur ne les voit plus non plus — menu (le chapitre Archives `vide:1` n'est montré que si `nxCan('dom-archives')`, `sgSide` de
   `sg3.js`), vues d'ensemble, ⌘K et `go` (`sgBiblioArchives` dans `sgMenuVu` et `sgVueOk`) ; liens « Ancienne version » des pages Offres / Contrats / Factures
   du projet masqués d'eux-mêmes (`vueOk`) ; `SG_ARCH_GARDE` (Registre, Suivi & écarts) reste ouvert par les autres écrans. ⚠ Hors des aperçus de Claude,
-  l'app s'ouvre en administrateur (double-clic, NAS sans mot de passe) : Bibliothèque et Archives n'y apparaissent plus ; sur le NAS avec mot de passe,
-  donner le profil Concepteur au compte de Paulo (Réglages ▸ Profils et accès) pour les retrouver.
+  l'app s'ouvre en administrateur par double-clic : Bibliothèque et Archives n'y apparaissent plus ; sur le NAS (mot de passe obligatoire depuis le
+  09.12.2026), donner le profil Concepteur au compte de Paulo (Réglages ▸ Profils et accès) pour les retrouver.
   **Bibliothèque « Aucun accès » (03.12.2026, Paulo : « ajouter l'option non accessible pour la bibliothèque pour chef de projet et collaborateur »)** :
   niveaux du droit `bibliotheque` = aucune | lecture | ecriture (`SG_DROITS` de `sg3_plus.js` et de `serveur_deltasub.py`, identiques ; défaut inchangé :
   lecture) ; « Aucun accès » → tout le chapitre Bibliothèque (domaine `biblio`, Documents Substances compris) masqué du menu, de ⌘K et refusé par `go`
@@ -279,9 +418,10 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   l'utilisateur réel), sinon celui de l'utilisateur réel mais sans les droits d'administration de l'ancien logiciel (`userAdmin`, `admin`, `superadmin` : enveloppe
   de `ch08aCan`) — Gestion des utilisateurs et Paramètres système ne sont donc pas montrés à un chef de projet ou un collaborateur. Bandeau orange en bas de
   l'écran (`#sg-essai`) : profil et membre modifiables, « rien n'est enregistré », « Régler les accès » (quitte l'essai et ouvre Profils et accès), « Quitter
-  l'essai ». Pendant l'essai, `DS.commit` est refusé avec un message : c'est une visite. Essai gardé pendant la séance de l'onglet (`sessionStorage`
+  l'essai ». Pendant l'essai, `DS.commit` est refusé avec un message : c'est une visite (depuis le 09.12.2026, rien n'est écrit non plus dans
+  Facturation : voir « Sécurité et données »). Essai gardé pendant la séance de l'onglet (`sessionStorage`
   `sg3_essai`, repris après un rechargement si l'utilisateur réel est administrateur) ; réservé à l'administrateur. Limites : toutes les données restent chargées
-  sur ce poste (sur le NAS avec mot de passe, le serveur ne transmettrait que le périmètre du profil) ; le cadre Facturation garde ses propres enregistrements.
+  sur ce poste (sur le NAS, le serveur ne transmettrait que le périmètre du profil).
   Vérifié dans l'aperçu (base de test) : chef de projet, collaborateur, administrateur, écriture refusée, retour au profil réel. Débogage : `window.SGESSAI`.
 - **Validation des contrats et factures** : modifiés par un profil au niveau « validation » → `_validation` {etat a_valider |
   valide | refuse, par, le, motif} posé par le SERVEUR (jamais par le poste) ; décision `/api/valider` (admin ou niveau
@@ -373,7 +513,8 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   Contrôle du coût, Devis général, Mutations, Adjudications…) ; `ch01aDocNode(s, side, redraw, lib)`, intertitre « Documents · <section> ». Lecture seule si `ch03dLecture(E)` ou profil sans droit « documents : dépôt ».
   DeltaSub seul sans serveur (`ch10cLocal()` et pas `window.SG3_FICHIERS`) : chapitre en lecture seule avec message (pas de dépôt).
   Fiche projet ▸ Documents : titres de groupe lisibles (`sgDossierLib` : « Contrôle des coûts › <document> › Adjudications »…).
-- **Chapitres PROVISOIRES « Honoraires (ancien) » et « Facturation (ancien) » (13.10.2026)** — domaines `ancien` et `ancienf` de
+- **Chapitres PROVISOIRES « Honoraires (ancien) » et « Facturation (ancien) » (13.10.2026) — RETIRÉS le 09.12.2026** (audit : domaines, sous-menus
+  d'Archives, vues `anc-*` et bloc 18 retirés ; la collection `sganalyse` reste dans la base). Description d'avant, pour mémoire — domaines `ancien` et `ancienf` de
   `SG_DOM` (`prov:1` → étiquette « prov. » dans le menu), bloc 18 de `sg3_plus.js` : les deux modules de l'ancien logiciel tels que le
   moteur les reproduit, pour les comparer avec le chapitre Facturation. Honoraires : `anc-offres|contrats|avancement` (`sgAncProjet(domaine)` :
   liste des projets | `domainView`), `anc-mg-contrats`. Facturation : `anc-factures`, `anc-controle` (fact-controle), `anc-heures`
@@ -420,12 +561,12 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   défaut (`P.doc` null / 'biblio', « Retirer de la bibliothèque… » `svbRemove`). Serveur : `svbiblio` dans `PROTECTED` (ré-import) ;
   écriture si « chantier : écriture » ou « bibliothèque : écriture » (`sg_refus_ecriture`). Aucun texte d'origine livré avec l'app.
 - **Affaires ▸ Controlling = Deltaproject 16 (18.10.2026, moteur `DeltaSub.html`, bloc « AFFAIRES · Controlling »)** — reproduction de
-  `ProjectControllingFrame` (classes et libellés relevés dans `DELTAproject.jar` / `Strings.db`, en lecture seule) : barre « Analyse des heures ▾ »
+  l'écran Controlling de l'ancien logiciel (libellés relevés dans l'ancien logiciel, en lecture seule) : barre « Analyse des heures ▾ »
   (Contrôle des heures, Critères d'analyse, Récapitulatif, Récapitulatif des collaborateurs), « Analyse des frais ▾ », roue, filtre des états
   (`CTL_ETATS`, « En cours » d'office, `ds_ct_etat`) ; liste des affaires | 4 tuiles (`CTL_TILES`, droits `projectTime` / `projectCosts`).
-  Chaque tuile ouvre SA fenêtre modale : Contrôle (`ctlTimeCheck` = TimeLogControllingDialog : collaborateurs de l'affaire `ctlStaffs` |
+  Chaque tuile ouvre SA fenêtre modale : Contrôle (`ctlTimeCheck` = fenêtre de contrôle des heures : collaborateurs de l'affaire `ctlStaffs` |
   agenda de la semaine en revue, seules les heures de l'affaire — les autres en gris sur option —, clic droit Approuver / Refuser /
-  Réinitialiser / Tout sélectionner, réglages `ds_ctw_opts`) ; Contrôle des frais (`ctlCostCheck` = ProjectCostControllingDialog : mois en
+  Réinitialiser / Tout sélectionner, réglages `ds_ctw_opts`) ; Contrôle des frais (`ctlCostCheck` = fenêtre de contrôle des frais : mois en
   revue) ; Critères d'analyse des heures / des frais (`ctlAnalyse(p,t)` : six listes avec prévisions et « ✕ Annuler la sélection », filtre
   par date mois ou période, Facturable / Facturé, tableau aux colonnes de l'original, pied roue ▾ / documents ▾ / rapports ▾, « Total … »,
   « N positions de M », Fermer). Rapports : Grouper (`ctlSummary`, regroupements `CTL_GROUPES`), Composer le rapport (`ctlReport` →
@@ -459,10 +600,11 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   colonne « Collaborateur » ; onglet « Phases & budget » renommé « Phases contrat » (colonnes Heures contrat = TIMEBUDGET, Heures saisies,
   Écart ; Coût de revient = Σ heures × taux interne `staffrate` à la date, et **Contrat TTC** — remplace « Budget CHF » le 19.10.2026 —
   = montant TTC des contrats Facturation reliés réparti selon les % des prestations SIA du contrat, par phase et sous-phase (`sgContratParPhase`,
-  `sgSiaGroupe` : phase reconnue par son nom SIA, sinon par son numéro 3, 4, 5), masqués au collaborateur).
+  `sgSiaGroupe` : phase reconnue par son nom SIA, sinon par son numéro 3, 4, 5), masqués au collaborateur ; coût : administrateur seulement depuis le 10.12.2026).
   (Une colonne « Facturé HT » servant de base à la marge et aux honoraires / h a été essayée puis retirée à la demande le 19.10.2026 ;
   copie : `subgestion3/_backup_20261019_1627_avant_phases_marge/sg3_plus_avec_facture.js`.)
-  **Marge et taux horaires par phase (19.10.2026, même onglet, administrateur et chef de projet)** : tout en HT (la TVA n'est pas un revenu, le
+  **Marge et taux horaires par phase (19.10.2026, même onglet ; depuis le 10.12.2026, administrateur : tout — chef de projet : heures, Contrat HT et
+  Honoraires / h seulement)** : tout en HT (la TVA n'est pas un revenu, le
   coût de revient n'en contient pas ; TTC en infobulle) — Contrat HT, Coût de revient, Marge bénéficiaire (contrat HT − coût, vert / rouge),
   Honoraires / h (contrat HT ÷ heures saisies), Coût de revient / h (coût ÷ heures saisies) — noms choisis par Paulo le 19.10.2026 — et
   Comparaison (`.sg-db` : point plein = honoraires / h, rond = coût de revient / h, trait vert = gain / rouge = perte par heure, repère = coût de
@@ -474,16 +616,16 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   retirée à la demande (19.10.2026) — seul l'avertissement « Aucun contrat d'honoraires relié » reste (`.sg-ctr-note`, sans contrat).
   **Chiffres clés sous le titre « Phases contrat » (19.10.2026, `.sg-phks` / `.sg-phk`)**, des heures vers l'argent : Écart des heures (saisies −
   contrat, % consommé), Phases hors budget (même règle que l'en-tête `sgRenta` : phases avec heures au contrat dépassées ; « n sur m »,
-  heures au-delà et noms), puis pour l'administrateur et le chef de projet : Marge bénéficiaire (% du contrat HT, « provisoire » si une
+  heures au-delà et noms), puis pour l'administrateur seulement (10.12.2026 ; avant, aussi le chef de projet) : Marge bénéficiaire (% du contrat HT, « provisoire » si une
   phase est en cours), Coût de revient moyen (CHF/h), Gain / Perte par heure (honoraires / h − coût de revient / h, valeurs arrondies) ;
-  collaborateur : les deux chiffres d'heures. Lien « Configurer » de l'en-tête de la carte retiré à la demande (le lien de la carte vide reste).
+  autres profils : les deux chiffres d'heures. Lien « Configurer » de l'en-tête de la carte retiré à la demande (le lien de la carte vide reste).
   Texte gris sous les chiffres retiré à la demande (19.10.2026) : le détail (heures saisies / contrat, phases dépassées, % du contrat…) est en infobulle.
   **Part facturable de la vue d'ensemble (19.10.2026)** : contrat(s) Facturation du projet au forfait ou au forfait relatif (`sgRemuType` =
   `detail.inputs.ch_modecalc_type`, comme `chContratModeCalc`) → les heures facturables (ISCHARGEABLE) d'une phase sont plafonnées à ses heures
   au contrat (TIMEBUDGET) : le dépassement d'une phase (toutes les phases, phase en cours comprise) n'est pas facturable et fait baisser la part
   (« x h facturables · y h au-delà du contrat (forfait) ») ; contrat unitaire, phase sans heures au contrat, heures sans phase : inchangé.
-  Contrat sans mode de rémunération enregistré (ancien formulaire : 113 des 140 contrats du NAS au 20.10.2026, dont 22SEG) = forfait relatif,
-  le mode par défaut de Facturation (`sgRemuType(c)||'relatif'`) : la règle s'applique aussi (20.10.2026 ; 22SEG : 100 % → 40 %). Projet sans contrat relié : inchangé.
+  Contrat sans mode de rémunération enregistré (ancien formulaire : 113 des 140 contrats du NAS au 20.10.2026) = forfait relatif,
+  le mode par défaut de Facturation (`sgRemuType(c)||'relatif'`) : la règle s'applique aussi (20.10.2026 ; sur une affaire : 100 % → 40 %). Projet sans contrat relié : inchangé.
   **Tuile « Part facturable » déplacée dans l'onglet Contrats & factures (20.10.2026)**, à droite de « Solde à facturer (TTC) » : calcul dans
   `sgPartFacturable(p,D)` {tot, chg, fact, dep, ty, pct} ; texte « x h sur y h saisies », détail du dépassement en infobulle. La vue d'ensemble
   garde Heures prévues, Heures saisies et Phase actuelle.
@@ -496,7 +638,7 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   **Le même jour, ensuite** : onglet `factu` renommé **« Contrats »** ; **onglet « Factures »** (`fact`, juste après) = carte Factures (factures des
   contrats reliés ; lien « Toutes les factures » retiré le 20.10.2026 ; colonne **« Contrat »** après le numéro, seulement si les factures relèvent
   de plusieurs contrats — libellé `sgContratPhLib(c)` d'après les phases SIA du contrat, « Étude du projet · 31–33 », « Appel d’offres, Réalisation ·
-  41, 51–53 » ; même libellé pour deux contrats → année ajoutée ; code, date et description en infobulle ; ex. 17QUE), indication « Facturation en retard (x % facturé / y % consommé) » tout en bas, sous le tableau (`.sg-fact-ret`) ;
+  41, 51–53 » ; même libellé pour deux contrats → année ajoutée ; code, date et description en infobulle), indication « Facturation en retard (x % facturé / y % consommé) » tout en bas, sous le tableau (`.sg-fact-ret`) ;
   tuiles au-dessus du tableau (`sgFactKpis(x,ah)`, `.sg-fkpis` deux lignes de quatre, choix de Paulo — cinq colonnes depuis l'ajout, le 20.10.2026,
   de **« À facturer selon les heures »** après Solde à facturer : `sgAFacturerHeures(p,D,x)` = heures facturables (cochées « Facturable », plafonnées
   par phase aux heures du contrat pour un forfait, comme la Part facturable) × tarif horaire du contrat (« Tarif horaire moyen » `ch_h` de Facturation
@@ -504,7 +646,7 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   au dernier contrat qui a un tarif ; négatif = facturé d'avance (vert `.sg-pos`) ; contrats de l'ancien formulaire sans tarif (113 sur 140) → « — » ;
   détail en infobulle) : Facturé (TTC), Encaissé (TTC), Solde à
   facturer (TTC) — déplacées depuis l'onglet Contrats, qui garde Honoraires (TTC) et Part facturable —, Facturé / consommé (chiffres de « Facturation
-  en retard » : facturé HT ÷ honoraires HT, coût de revient ÷ honoraires HT ; jauge, repère rouge si retard), Ouvert (non payées), Échu (échéance
+  en retard » : facturé HT ÷ honoraires HT, coût de revient ÷ honoraires HT ; jauge, repère rouge si retard ; avec l'indication « Facturation en retard », administrateur seulement depuis le 10.12.2026 : le chef de projet a huit tuiles en quatre colonnes, `.sg-f4`), Ouvert (non payées), Échu (échéance
   passée, rouge), Dernière facture (date, n°, type), Délai moyen de paiement (date de facture → `date_paiement`) ; TTC sans frais comme `sgRenta` ; **Factures par année (20.10.2026)** : choix « Toutes · 2025 · 2024 … » dans le titre de la carte Factures (même présentation
   que les années de l'onglet Heures, `.sg-an`, `data-fan`, mémorisé `sg3_fact_an` ; absent si toutes les factures sont de la même année) ;
   une année choisie → tableau « Factures · 2025 » et tuiles des factures de l'année, année dans le libellé (Facturé, Encaissé, Ouvert, Échu,
@@ -532,7 +674,8 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   une signature (contrat signé ou avenant déjà en cours, `signedV`) → version marquée `avenant:true`. Avenant = dernière version marquée, sinon
   `signedV.v` < dernière version (avenants antérieurs au 20.10.2026 non signés).
   Phases contrat : montants, Marge bénéficiaire, Coût de revient moyen et Gain / Perte par heure réservés à l'administrateur et au chef de
-  projet (`fin = sgAdmin() || profil cdp`, et finances non verrouillées), règle écrite explicitement le 20.10.2026 ; autres profils : heures.
+  projet (`fin = sgAdmin() || profil cdp`, et finances non verrouillées), règle écrite explicitement le 20.10.2026 ; autres profils : heures. Depuis le
+  10.12.2026, coût, marge et gain / perte exigent aussi `sgSalairesVisibles()` (administrateur).
   **Collaborateur (20.10.2026)** : jamais de factures — ni onglet Factures, ni tuiles Facturé / Encaissé / Solde à facturer dans Contrats,
   ni indications, ni bouton « Facturer » ; restent Honoraires (TTC), Part facturable, Contrats d'honoraires (« Ouvrir ») et Phases
   contrat (s'il a le droit de lire les contrats ; sinon les phases seules).
@@ -654,8 +797,8 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   **Phase actuelle, marge bénéficiaire, graphique des phases (19.10.2026)** : `sgPhaseActuelle(p)` = phase (groupe 0 à 8 de la base : 1 Relevé,
   2 Faisabilité, 3 Étude du projet, 4 Appel d'offres, 5 Réalisation…) qui totalise le plus d'heures dans les 30 jours avant la dernière saisie du
   projet, + sous-phase la plus saisie ; affichée dans la tuile du tableau de bord (plus dans son en-tête depuis le 20.10.2026), les données de la page du projet (`nx-pdom`) et une colonne
-  de Mes projets. Marge bénéficiaire = facturé HT − coût de revient (`sgRenta`), % du facturé (`sgMargePct`) : données de la page du projet et
-  indicateur du tableau de bord (`sgMargeVisible` : pas pour le collaborateur ni finances verrouillées). Tableau de bord ▸ Vue d'ensemble :
+  de Mes projets. Marge bénéficiaire = facturé HT − coût de revient (`sgRenta`), % du facturé : calcul de `sgRenta`,
+  plus affiché ici (administrateur : Rentabilité des projets). Tableau de bord ▸ Vue d'ensemble :
   carte « Phases : heures prévues et effectuées » (`sgPhasesGraph`, graphique en barres de type « bullet » : prévu = TIMEBUDGET en fond, effectué
   en bleu nuit, repère de la limite, dépassement en rouge, phase actuelle surlignée, total). Essai du 20.10.2026 retiré le même jour à la demande de
   Paulo (retour au graphique d'origine, phases seules) : phases partielles sous chaque phase (copie dans
@@ -685,9 +828,11 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   tâches (« tâches à faire »). Vue d'ensemble : modules sans le groupe « Tâches » (il reste au menu) ; **menu déroulant « Tâches » (19.10.2026)** à la place de la
   ligne des tâches (`.sg-pv-tk`, fermé à l'arrivée) : fermé = intertitre « Tâches » au style de « Modules » + pastilles verte (En cours)
   et rouge (Urgent) — contour seul à zéro (`.sg-pt.zero`) ; ouvert = les trois listes de l'ancien logiciel en tuiles `.sg-tile`, en colonnes
-  comme les modules (pastille à droite du titre), mêmes termes et mêmes états que `ptModuleRows` : En cours
+  comme les modules (pastille à droite du titre), mêmes termes que les listes Tâches : En cours
   (« En traitement » de l'ancien logiciel, état 1), Urgent (état 1, marquée urgente), Réglé (état 3), chacune avec son nombre ; tâches des projets visibles en cours (collaborateur :
-  les siennes) ; un clic ouvre `taches-encours`, `taches-urgent`, `taches-regle`.
+  les siennes, par `ptModuleRows`) ; un clic ouvre `taches-encours`, `taches-urgent`, `taches-regle`.
+  **Tâche ouverte / réglée (10.12.2026)** : règle commune `sgTacheOuverte` (état 1, projet en cours) / `sgTacheReglee` (état 3) de `sg3.js`,
+  la date de réglage n'entre pas en compte ; écrans qui s'en servent et ceux qui gardent l'ancienne règle : commentaire de ces fonctions.
 - **Modules Projet et Faisabilité de la page du projet, analyse réglementaire de la parcelle (20.10.2026, bloc 21 de `sg3_plus.js`)** —
   demande de Paulo : « dans le projet, ajouter un module Projet, et Faisabilité lorsqu'il y a une phase de faisabilité ; créer un module qui
   permet d'analyser les règlements applicables à la parcelle, avec une automatisation de recherche sur internet ; pour chaque faisabilité, les
@@ -961,12 +1106,12 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   le journal mensuel du moteur appelé mois par mois (`HR.kind='journal'`, `HR.d` changés le temps de l'appel, rétablis dans `finally`) — mêmes colonnes,
   inscriptions (si « Détails du rapport » `HR.det`) et « Total du jour » —, un « Total <mois> <année> » après chaque mois qui a des heures, le « Total <année> »
   à la fin, calculé sur les durées brutes comme le « Total » du moteur (pas sur les totaux mensuels arrondis) ; en-tête, chiffres et avertissement = ceux du rapport annuel ; tuiles du pied masquées ; Imprimer = document au papier de l'app (« Journal
-  annuel », A4 paysage ; année détaillée de Michel Cachin : 1'433 lignes, 227 pages) ; CSV « Journal_annuel ». Passe « sur une ligne » sautée au-delà de
+  annuel », A4 paysage ; année détaillée d'un collaborateur : 1'433 lignes, 227 pages) ; CSV « Journal_annuel ». Passe « sur une ligne » sautée au-delà de
   300 lignes (chaque mesure refaisait la mise en page du tableau : 7 s pour une année). Vérifié sur 99TST / base de test : total de l'année = heures de la base,
   totaux des mois = heures effectives de l'onglet Heures supplémentaires.
   **« Total du jour » = arrêts de travail seulement (05.12.2026, Paulo : « total du jour uniquement visible le total pour les arrêts de travail, comme sur
   l'ancien logiciel »)**, journal mensuel et journal annuel (`jourArret`, `sg3_feuille.js`) : début, fin et durée effacés de la ligne, ligne gardée seulement
-  les jours qui ont un arrêt (Michel Cachin, 2026 : 142 jours sur 189 ; 1'433 → 1'386 lignes) ; sans « Détails du rapport » (`HR.det` faux) la ligne du jour est
+  les jours qui ont un arrêt (un collaborateur, 2026 : 142 jours sur 189 ; 1'433 → 1'386 lignes) ; sans « Détails du rapport » (`HR.det` faux) la ligne du jour est
   la seule du jour : gardée entière ; totaux du mois et de l'année inchangés ; écran, impression et CSV.
   **Sélecteur de période (05.12.2026, Paulo : « lorsque je clique sur le sélecteur d'année, semaines, etc. ça ouvre la liste des années disponibles dans les
   données ; si aucune donnée n'existe pour l'année 2023, par exemple, ne pas afficher l'année ; idem pour les semaines »)** : le libellé de la période entre ‹ ›
@@ -974,7 +1119,7 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   des seules périodes où le collaborateur a des inscriptions : années, la plus récente d'abord (Annuel, Journal annuel, Heures supplémentaires, Vacances) ;
   mois (Mensuel, Journal mensuel) et semaines ISO (Hebdomadaire) en sous-menus par année quand il y en a plusieurs ; période affichée cochée ; Entrée / Espace
   au clavier. Les flèches ‹ › gardent leur pas d'une période. Heures et Administration ▸ Rapport des heures des collaborateurs. Pas la Feuille d'heures (il
-  faut pouvoir y ouvrir une semaine sans heures pour saisir). Vérifié : Camille Humbert (heures en 2022, 2025, 2026) → menu 2026, 2025, 2022.
+  faut pouvoir y ouvrir une semaine sans heures pour saisir). Vérifié : une collaboratrice (heures en 2022, 2025, 2026) → menu 2026, 2025, 2022.
   **Puis, sélecteurs séparés au lieu du menu en cascade (même jour, Paulo : « ne pas créer un menu déroulant comme celui-ci, mais lorsque annuel est
   sélectionné afficher l'année et cliquer sur l'année pour sélectionner une année avec un menu déroulant ; pour mensuel, idem, mais afficher un sélecteur
   d'année et mois ; idem pour hebdomadaire, afficher un sélecteur semaines, mois et année »)** : `window.sgPerSel(sp,o)` (`sg3_feuille.js`, remplace
@@ -1001,8 +1146,8 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   collaborateur, totaux) ; CSV sans séparateur de milliers. Notes de frais ▸ Fonctions ▸ « Rapport mensuel … » ouvre ce rapport (`window.sgRapportFrais` ;
   collaborateur d'un autre : version Administration). Période sans note de frais : « Aucune note de frais pour cette période. », rien à imprimer. Administrateur sans collaborateur lié : le chapitre montre le
   premier collaborateur permis (comme le Rapport des heures), « Rapport mensuel … » ouvre la version Administration. Lecture seule. Le rapport du moteur
-  (`frais-rapport`) reste dans Archives ▸ Heures. Relecture par deux relecteurs + vérification adverse (workflow) : 7 défauts confirmés, tous corrigés. Vérifié : Michel
-  Cachin 2026 = 38 notes, 863.10 CHF (somme de la base), juin 303.10 CHF ; impression 6 pages ; essai « Collaborateur » : entrée visible, Administration
+  (`frais-rapport`) reste dans Archives ▸ Heures. Relecture par deux relecteurs + vérification adverse (workflow) : 7 défauts confirmés, tous corrigés. Vérifié : l'année
+  d'un collaborateur = 38 notes, total égal à la somme de la base ; impression 6 pages ; essai « Collaborateur » : entrée visible, Administration
   refusée. Débogage : `window.SGRF`.
   **Vacances regroupées par mois (même jour, Paulo : « regrouper par mois, mais permettre d'afficher le détail dans le document à imprimer »)** : onglet Vacances
   = une ligne par mois (Mois, Jours, Durée [h], Solde de vacances en fin de mois, Commentaires) entre « Droit aux vacances » et « Vacances saisies » (total sous la
@@ -1121,7 +1266,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   pour le moment » ; masqué aux autres profils (aucun écran permis). Pas encore dans les domaines protégés par code (à décider quand il aura des
   modules). Visuel Mac #8E8E93, Studio nocturne : carte sable. Les « Archives · … » restent pour l'instant dans Configuration.
   Même soir : **Projets ▸ Suivi & écarts (`aff-controlling`) déplacé dans Archives** (demande de Paulo) ; Projets = Mes projets, Registre, Tâches ;
-  droits inchangés (`SG_VUE_DROIT['aff-controlling']` : chef de projet oui, collaborateur non — le chef de projet voit donc le chapitre Archives) ;
+  droits inchangés alors (`SG_VUE_DROIT['aff-controlling']` ; administrateur seulement depuis le 09.12.2026) ;
   le menu d'actions du projet qui l'ouvre (`go('aff-controlling')`) marche toujours.
   Puis **Projets ▸ Registre (`aff-gestion`) déplacé dans Archives « pour le moment »** (demande de Paulo) : Projets = Mes projets + Tâches ; Archives
   = Suivi & écarts, Registre. Le Registre reste le seul écran du menu qui donne la configuration d'une affaire (phases, activités, tarifs,
@@ -1132,10 +1277,10 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   sauvegarde, Visuel de l'app, Sauvegarde Facturation, Réunir les registres. Archives = Suivi & écarts, Registre, Controlling (ex-« Archives ·
   Controlling »), sous-menu Heures (Rapports de temps, Disponibilités, Notes de frais — dans le chapitre Notes de frais depuis le 25.11.2026 —, Rapport des notes de frais — `dom:'temps'` : collaborateurs
   toujours servis, le chapitre Archives leur est donc visible), puis les registres F de Facturation (Carnet des PV, Feuille d'heures, Rapport
-  d'heures, Devis, Contrôle du coût, Projets, Collaborateurs, Heures, Import Deltaproject, Analyse globale ; `dom:'reglages'` : droit
+  d'heures, Devis, Contrôle du coût, Projets, Collaborateurs, Heures, Import Deltaproject — « Import des heures (CSV) » depuis le 09.12.2026 —, Analyse globale ; `dom:'reglages'` : droit
   « Configuration » et code d'accès inchangés ; préfixe « Archives · » retiré des libellés). Copies d'avant :
   `subgestion3/_backup_20261024_2220_avant_archives_registres/`.
-  **Chapitres provisoires « Honoraires (ancien) » et « Facturation (ancien) » rangés dans Archives (même soir, demande de Paulo)** : sous-menus
+  **Chapitres provisoires « Honoraires (ancien) » et « Facturation (ancien) » rangés dans Archives (même soir, demande de Paulo ; retirés le 09.12.2026)** : sous-menus
   dépliables d'Archives (items `grp:'Honoraires (ancien)'|'Facturation (ancien)'`, `dom:'ancien'|'ancienf'`, sans `hero`) ; les domaines `ancien` et
   `ancienf` restent dans `SG_DOM` avec `menu:0` et `items:[]` (vues d'ensemble, `sgFigs`, `SG_ANC_CH` gardés) ; droits (`SG_VUE_DROIT`), code d'accès,
   bandeau `sgAncBandeau` et « Comparer et noter » (`sgAncChDe` = `sgDomDe`) inchangés. Pour les retirer définitivement : supprimer les deux
@@ -1255,8 +1400,8 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   hauteurs depuis le terrain naturel ; distances arrondies à la valeur réglementaire si l'écart vient de la grille). « Appliquer à la parcelle » :
   lit la forme, calcule, remplit la réponse des contraintes d'origine encore vides (statut « à vérifier »), garde `rec.VOLUMETRIE`. Fiche de
   faisabilité, section 5 : tableau des règles et des résultats, plan, 3D et coupe. Indicatif, à vérifier sur le règlement.
-  Erreurs de reconnaissance des PDF numérisés corrigées avant la détection (`sgFzOcr` : « 6 rn », « 8 ni », « 800 ni2 » → m / m²), constatées sur le
-  règlement de Grandvaux du 19.06.1985 (Bourg-en-Lavaux, RDPPF 5613_66282_R01.pdf) le 21.10.2026.
+  Erreurs de reconnaissance des PDF numérisés corrigées avant la détection (`sgFzOcr` : « 6 rn », « 8 ni », « 800 ni2 » → m / m²), constatées sur un
+  règlement communal numérisé de 1985 le 21.10.2026.
   **Phase des fichiers du projet (21.10.2026)** : fenêtre « Ajouter des fichiers » commune (`sgDeposerDlg`) — fichiers choisis ou glissés, **phase**
   SIA (`SG_PH_FICH` : 31, 32, 33, 41, 51, 52, 53, noms des sous-phases du projet ; « sans phase » selon la page) et **rubrique** (PV MO, Présentation
   client, Documents ; en phase 33 aussi les pièces du dossier d'enquête) → dossier « Projet/<n° nom>/<rubrique> ». Utilisée par le module Projet
@@ -1309,10 +1454,10 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   dans le chapitre, 2 ailleurs (titre seulement) ; sans IA ; rien en double), Conclusion + **Fiche de faisabilité** (`sgFaisaFiche` → `sgDocOuvrir`,
   visionneuse, Imprimer → PDF : fiche de la parcelle et cartes, sources, règlements et restrictions avec extraits cités, contraintes / réponses par
   thème, potentiel et variantes (fichiers déposés), état existant (RegBL) et polluants, conclusion). **Relais internet (CORS)** : `GET /proxy?url=`
-  dans `fact_backup_server.py` (origine locale) et `GET /api/proxy?url=` dans `serveur_deltasub.py` (session et réseau du bureau), code jumeau
-  `proxy_lire` : https seulement, aucune adresse locale / privée (127/8, 10/8, 172.16/12, 192.168/16, 100.64/10, .local), redirections https
-  seulement (6), 30 s, 30 Mo, Content-Type transmis ; l'app appelle geo.admin.ch en direct (CORS) et tout le reste par le relais
-  (`sgFzRelais` : `/api/proxy` si `dsEstBureau()`, sinon `http://127.0.0.1:7788/proxy`) ; relais injoignable → message et saisie manuelle.
+  dans `fact_backup_server.py` (clé `X-SG-Cle`) et `GET /api/proxy?url=` dans `serveur_deltasub.py` (session et réseau du bureau) ; depuis le
+  09.12.2026, bloc « relais commun » identique dans les deux serveurs (règles : « Sécurité et données ») ; l'app appelle geo.admin.ch en direct
+  (CORS) et tout le reste par le relais (`sgFzRelaisFetch` : `/api/proxy` si `dsEstBureau()`, sinon `/proxy` du Mac par `sgMac`) ; relais injoignable →
+  message et saisie manuelle.
   `nas/nettoyer.py` : `api3.geo.admin.ch`, `wms.geo.admin.ch`, `map.geo.admin.ch`, `www.rdppf.vd.ch` admis. Serveur du NAS : écriture de
   `sgfaisa` / `sgfaisatexte` = règle du dépôt de documents (`sg_refus_ecriture`). ⚠ `fact_backup_server.py` à relancer sur le Mac Studio
   (route `/proxy`) ; conteneur du NAS à redémarrer un jour pour `/api/proxy` (sur demande). Limites : communes dont le règlement n'est pas lié
@@ -1321,11 +1466,12 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   démarrage de l'app), deux champs groupés « Nom d'utilisateur » / « Mot de passe » et flèche, à la manière d'Apple.
 - **Déploiement NAS — sur demande seulement (20.10.2026, remplace la règle du 10.10.2026)** : Paulo : « ne pas changer dans le NAS,
   tant que je ne te demande pas de le faire, pour gagner du temps et économiser de l'énergie » — les modifications sont committées et
-  poussées sur GitHub et vérifiées dans l'aperçu local ; le dépôt sur le NAS (`nas/preparer.sh` ou `nas/nettoyer.py SUBGestion3.html
-  /Volumes/subgestion/app/SUBGestion3.html`, partage `subgestion` monté — au bureau ou par Tailscale) se fait quand il le demande. Si
-  `serveur_deltasub.py` a changé, Paulo redémarre le conteneur (DSM ▸ Container Manager ▸ Projet ▸ subgestion ▸ Action ▸ Redémarrer).
+  poussées sur GitHub et vérifiées dans l'aperçu local ; le dépôt sur le NAS (`nas/preparer.sh`, partage `subgestion` monté — au bureau ou
+  par Tailscale ; depuis le 09.12.2026 seulement par ce script : il copie aussi le serveur nettoyé `serveur_subgestion.py` et exige la liste
+  locale `nas/controle_donnees.txt`) se fait quand il le demande. Si `serveur_deltasub.py` a changé, Paulo redémarre le conteneur (DSM ▸
+  Container Manager ▸ Projet ▸ subgestion ▸ Action ▸ Redémarrer) ; si `docker-compose.yml` a changé, « Construire » (le script l'annonce).
   Avant de copier : `git fetch` (l'autre poste pousse aussi), vérifier que la version du NAS n'est pas plus récente (dépôt depuis un autre
-  poste), et que `nettoyer.py` passe (traces, sites externes).
+  poste), et que `nettoyer.py` passe (traces, sites externes, données du bureau, gabarits PDF approuvés).
 - **Refonte visuelle « atelier » essayée puis RETIRÉE le 20.10.2026 (Paulo : « revenir au visuel de base »)** : thèmes de couleur (Graphite,
   Ardoise, Encre, Sombre dans `theme.css`), fond papier, menu graphite, capitales espacées, panneaux, boutons noirs, heures par mois en points —
   faite d'après 10 références transmises par Paulo (commit 2a7c210, annulé par le commit suivant). Copie des sources de la refonte :
@@ -1510,7 +1656,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   Paulo : « lors de l'impression du document conserver les couleurs des contrats, etc., de l'ensemble des écritures » ; choix « Papier des contrats
   partout » : tout document imprimé depuis l'app sort avec les données réelles, au graphisme des contrats (en-tête, pied, logo noir puis gris, noir des
   contrats, gris de l'en-tête, rouge pour les montants), sans les anciens fonds de page ni images des modèles ; fait par étapes, avec épreuves.
-  **Étape 1 (faite, épreuves 17QUE validées par Paulo le 30.10.2026, « Tous les montants » en rouge)** : documents faits d'un modèle .dpdoc.
+  **Étape 1 (faite, épreuves validées par Paulo le 30.10.2026, « Tous les montants » en rouge)** : documents faits d'un modèle .dpdoc.
   `svDpHTML` enveloppé (repère `/*sgimp:<id>*/` dans la feuille de style ; rep, jobs, o gardés dans `SGIMP.memo`, 40 derniers) ; `sgImpPreparer`
   met en forme dans l'app toutes les valeurs (svFmtVal, cellules comme svDpCell, colonnes svDpCols, styles de rangée du modèle) et `sgDsPdf`
   (bloc 30, option `o.jobs`) dessine le PDF : champs remplis (vides = rien), tableaux de données au pas 5 mm / 4 mm (filet sous chaque ligne,
@@ -1524,7 +1670,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   jeu 0) remplacé : mêmes valeurs, rangées mgSt → styles du papier. Couvre contrôle des coûts (14 types), devis général, appels d'offres, honoraires
   et facturation du moteur, rapports Management. Vérifié : 164 documents types identiques à l'octet (Documents Substances inchangés). Inventaire
   de toutes les impressions (familles A à E, ~150 documents) : atelier de la session, `inventaire_impressions.md`.
-  **Étape 2 (faite, épreuves 22GUS validées le 30.10.2026)** : impressions HTML écrites à la main (famille B : séances, rapports d'heures et de
+  **Étape 2 (faite, épreuves validées le 30.10.2026)** : impressions HTML écrites à la main (famille B : séances, rapports d'heures et de
   frais d'affaire du Controlling, disponibilités, descriptifs d'appel d'offres, listes de secours…), qui arrivent toutes dans `ch03bView` par la
   fausse fenêtre `ch03bWin`. `sgImpVueHtml` affiche le HTML comme avant, le LIT au chargement tel que le navigateur l'a mis en page (styles
   calculés : `sgImpLire`) puis le redessine par `sgDsPdf` (`sgImpSynthese` : modèle .dpdoc synthétique + exemplaire) : h1/h2 → titres de
@@ -1572,7 +1718,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
 - **Contrat d'honoraires du moteur : mode de calcul (30.10.2026, demande de Paulo « impossible lors de la création de contrat basé sur delta
   d'inscrire les prestations qui sont comprises comme les pourcentages des phases »)** — `DeltaSub.html` : seuls les modes 3 « Coût de l'ouvrage »
   et 4 « Temps employé effectif » ont le bouton « Calculer » de la variante (`calcMode`, puis `feTimeParts` → `feSIA` → « Prestations SIA 102 »
-  `feSiaSel` : phases et pourcentages) ; le mode était « Global » par défaut et figé à la création (le contrat de test 17QUE était bloqué).
+  `feSiaSel` : phases et pourcentages) ; le mode était « Global » par défaut et figé à la création (un contrat de test était bloqué).
   Désormais : « Choix du mode de calcul » (`feNewFee`) = « Coût de l'ouvrage » par défaut, avec une phrase d'aide par mode (`feModeChoix`,
   `FE_MODE_AIDE`) ; « Editer le calcul des honoraires » (`feEditFee`) : mode modifiable, confirmation (`feAsk`, OK bloqué pendant la question)
   si des calculs existent (montants gardés) — SAUF en-tête qui a des calculs en mode 3 ou 4 (« Mode figé ») : relecture du 30.10.2026, leurs
@@ -1584,8 +1730,8 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
 - **Avancement des prestations = proposition D « Proposé par les heures » (30.10.2026, bloc 31, `subgestion3/sg3_avancement.js`, concaténé
   en dernier ; demande de Paulo « modifier la manière de sélectionner l'avancement des prestations, modifier la représentation », puis
   « applique la proposition D » parmi 4 maquettes — `subgestion3/_backup_20261030_maquette_avancement/`)** : `imDomain` du moteur enveloppé
-  (page du projet ▸ Avancement des prestations, Archives ▸ Registre…) ; Archives ▸ Honoraires (ancien) ▸ Avancement (`anc-avancement`) garde
-  l'écran d'origine. Bandeau jaune (projet, contrats, parts SIA comprises, honoraires HT si `sgAdmin()` ou chef de projet et finances non
+  (page du projet ▸ Avancement des prestations, Archives ▸ Registre…) ; Archives ▸ Honoraires (ancien) ▸ Avancement (`anc-avancement`) gardait
+  l'écran d'origine (retiré le 09.12.2026). Bandeau jaune (projet, contrats, parts SIA comprises, honoraires HT si `sgAdmin()` ou chef de projet et finances non
   verrouillées), date de l'état ; chiffres (effectif, prévu, écart, proposé par les heures, heures saisies / contrat) ; tableau des phases
   partielles 31–53 : heures consommées (rouge au-delà du contrat), avancement PROPOSÉ = heures saisies ÷ heures du contrat par crans de 5 %, au
   plus 95 % (heures épuisées → « à juger »), avancement RETENU au curseur (glisser, clic, flèches, − / +, P / « Reprendre », « Reprendre toutes les
@@ -1599,7 +1745,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   administrateur, « projets modifiables : tous », ou « ses projets » pour un projet attribué ; sinon lecture seule (ni curseurs ni boutons).
   Redessin sur place quand la base change (défilement, saisie et focus gardés ; attend la fin d'un glisser). Serveur du NAS : rien à changer
   (`sgavancement` rattachée au projet par PROJECT_ID, collection propre gardée par les reprises ; `projectimplementation` protégée). Relu et vérifié
-  par workflow (8 défauts confirmés, corrigés) ; essayé dans l'aperçu sur 17QUE (enregistrer, remplacer, supprimer, lecture seule, écran d'origine).
+  par workflow (8 défauts confirmés, corrigés) ; essayé dans l'aperçu sur une affaire de la base de test (enregistrer, remplacer, supprimer, lecture seule, écran d'origine).
   Débogage : `window.SGAV`. Styles `#sgav-css`, classes `sgav-*`.
 - **Offres d'honoraires, Contrats honoraires et Factures de l'affaire = calcul d'honoraires et factures du bureau (01.11.2026, bloc 32,
   `subgestion3/sg3_offres.js`, concaténé en dernier ; demandes de Paulo : « dans projets, offre d'honoraires : créer une liste des offres de
@@ -1610,8 +1756,9 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   en haut des stats : factures ouvertes, contrat, hors contrat, reste à facturer, situation par rapport aux heures — définir les pourcentages en
   analysant les heures depuis la dernière facturation, pour déterminer les honoraires de la prochaine facture »)** : `feDomain`, `ctDomain` et
   `ivDomain` du moteur enveloppés (page du projet, Archives ▸ Registre…) ; Archives ▸ Honoraires (ancien) ▸ Offres d'honoraires / Contrats
-  honoraires et Facturation (ancien) ▸ Factures (`anc-offres`, `anc-contrats`, `anc-factures`) gardent les écrans d'origine — rien n'est effacé
-  (`projectfee`, `projectcontract`, `projectinvoice` restent dans la base) ; lien « Ancienne version » en pied de chaque page.
+  honoraires et Facturation (ancien) ▸ Factures (`anc-offres`, `anc-contrats`, `anc-factures`) gardaient les écrans d'origine — rien n'est effacé
+  (`projectfee`, `projectcontract`, `projectinvoice` restent dans la base) ; lien « Ancienne version » en pied de chaque page (écrans et liens
+  retirés le 09.12.2026).
   Données = Facturation reliée à l'affaire (`sgContratsDuProjet` : code d'affaire, sinon `sg3_liens`). Même présentation que l'Avancement :
   bandeau jaune (numéro, désignation, maître de l'ouvrage, nombres), chiffres sans icônes (un clic = filtre), tableau `nx-tbl`.
   **Offres d'honoraires** : toutes les offres, dans l'ordre chronologique — en cours (brouillon, envoyée), retenues (signées ou terminées),
@@ -1654,8 +1801,8 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   du contrat `c.frais` × honoraires TTC, comme Facturation ; « facturés … » dessous), Honoraires facturés TTC ; chiffres avec frais contractuels,
   frais facturés, frais restants. **Notes de frais** (type « Note de frais… », numéro …NF01 / …NFF : montant enregistré dans `_ttc`) comptées en
   FRAIS (`estNF`, `ttcF` / `fraisF`), aussi dans le « déjà facturé » de la situation (honoraires seuls ; dernière facture d'honoraires = la
-  dernière qui n'est pas une note de frais ; factures annulées exclues). Vérifié sur 17DAV : 150'000 d'honoraires facturés = contrat, note de
-  frais finale 4'500 = frais contractuels (3 %).
+  dernière qui n'est pas une note de frais ; factures annulées exclues). Vérifié sur une affaire : honoraires facturés = contrat, note de
+  frais finale = frais contractuels (3 %).
   Débogage : `window.SGOF`. Styles `#sgof-css`, classes `sgof-*`. Copie d'avant : `subgestion3/_backup_20261101_1801_avant_offres_honoraires/`,
   `SUBGestion3_backup_20261101_1801_avant_offres_honoraires.html`.
   **Facturation DANS la page du projet (01.11.2026 au soir, Paulo : « ce n'est pas la bonne version pour la création des offres ; charge la méthode
@@ -1678,7 +1825,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   l'enregistrement ou la suppression (Facturation passe à sa liste des factures) et à la fermeture du PDF. Domaine protégé par code : déverrouillage
   demandé comme par `go` ; `sgVerrouiller` retire le cadre. Toute navigation (`go` enveloppé) retire le cadre ; un écran fx-* le rouvre en plein,
   sans filtre. Onglet de Facturation inattendu ou accueil (`sgFxOnTab`, `sgFxHome` enveloppés) → retour à la page de l'affaire. Vérifié : aucune
-  donnée modifiée par l'ouverture / la fermeture (contrat 22SEG, 363 factures). Copies d'avant : `Facturation_backup_20261101_2114_avant_contrats_dans_projet.html`,
+  donnée modifiée par l'ouverture / la fermeture (un contrat, 363 factures). Copies d'avant : `Facturation_backup_20261101_2114_avant_contrats_dans_projet.html`,
   `subgestion3/_backup_20261101_2114_avant_facturation_dans_projet/`, `SUBGestion3_backup_20261101_2114_avant_facturation_dans_projet.html`.
   **Offres d'honoraires = la liste de l'app aussi (même soir, précision de Paulo : « une liste identique à Contrats d'honoraires, uniquement les
   offres en lien avec l'affaire, la même mise en page avec les icônes »)** : la page Offres d'honoraires pose elle aussi la liste « Contrats
@@ -1788,7 +1935,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   la tâche ; fenêtres du moteur (`ptPickCatalog`, `ptEditFull`, `ptDelete`, `ptPrintTask`, `ptPrintList`, `ptExport`). **Frais** (`sgFraisModule`, défini ici ; sg3_plus.js n'a plus que sa déclaration) :
   bandeau, chiffres (total, facturables, à facturer, facturés, à rembourser), années (`sg3_frais_an`), recherche, tableau `.nx-tbl` trié par le tri commun (pas de `colspan` dans le total : il désactiverait le
   tri), clic = `editCost`, clic droit = supprimer. Droits : modifier = projet modifiable, comme le Planning ; Frais : règles de `editCost` / `delCost`. Styles `#sgsv-css`, classes `sgsv-*`, débogage `window.SGSV`.
-  La base de test n'a aucune séance et presque ni notes ni tâches : données d'essai dans la base de l'aperçu seulement (24BRC). Copie d'avant : `subgestion3/_backup_20261104_avant_suivi_projet/`,
+  La base de test n'a aucune séance et presque ni notes ni tâches : données d'essai dans la base de l'aperçu seulement. Copie d'avant : `subgestion3/_backup_20261104_avant_suivi_projet/`,
   `SUBGestion3_backup_20261104_avant_suivi_projet.html`.
 - **Projet ▸ PV MO = Séances pour les questions du maître de l'ouvrage et les décisions (04.11.2026, `sg3_suivi.js`, Paulo : « reproduit séance dans pv MO, la structure de présentation mais pour des question de MO et
   décision »)** : même page que Séances (`sgPvMoModule`, `SG_PMOD['PV MO']` 'dom'), mêmes tables du moteur. Séries du genre « PV MO » (`RX_MO` : aussi « Maître de l'ouvrage » ; `projectmeetingtype` créé à la première séance),
@@ -1924,7 +2071,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   et redessiné par un tri sur un titre de colonne est reconnu (`o._sgL`) — le pied restait absent après un tri dans les listes aux colonnes personnalisées ; l'ordre choisi dans
   la liste de gauche le reste quand l'onglet est redessiné (`OSEL`, `ordreGarde` : le moteur repartait sans ordre choisi après chaque modification). Les documents PDF
   gardent leurs colonnes ; copie et CSV suivent les colonnes affichées. Devis général et Contrôle du coût : menus inchangés (ils avaient déjà leurs colonnes). Vérifié le
-  15.11.2026 dans un onglet à part (base de test, 17QUE.DF.1 : 19 ordres et 239 paiements — valeurs égales à celles de l'ordre imprimé —, 22 arrêtés, 51 entreprises : TTC = HT +
+  15.11.2026 dans un onglet à part (base de test, un décompte final : 19 ordres et 239 paiements — valeurs égales à celles de l'ordre imprimé —, 22 arrêtés, 51 entreprises : TTC = HT +
   TVA, totaux = chiffres du bandeau) et sur 99TST ; enregistrer / gérer / reprendre une présentation ; balayage des 121 écrans ; `nas/nettoyer.py` ; `sonde_chrome.sh`.
   **Onglet Ordres de paiement allégé (15.11.2026, trois annotations « supprimer » de Paulo)** : barre du haut sans « Nouvelle écriture » ni « Présentation »
   (`.sgce.ord` : `.sgce-new`, `.sgce-pres` et leurs séparateurs masqués ; un ordre se crée par le « + » de la liste, ses paiements par « Nouveau ») — il reste Imprimer,
@@ -1947,7 +2094,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   arrondi, Inclure le paiement final (coché d'office ; la question que le moteur pose avant l'ouverture n'est pas posée ici). Pas encore créé : créé d'office sous le nom
   « Arrêté de compte » (`ch01aNew`, `fixe`, premier modèle), comme l'ordre de paiement ; en lecture seule : message, rien n'est créé (document déjà créé : il s'ouvre).
   Sans arrêté choisi : la liste seule (pas d'entrée grisée). L'onglet Ordres de paiement garde « Ordres de paiement (PDF) ». Vérifié le 15.11.2026 hors de l'aperçu (base de
-  test, 17QUE.DF.1, 22 arrêtés) : menu sans et avec choix, fenêtre (2 pages), solde avec et sans le paiement final, seconde ouverture sans nouvelle création, lecture seule,
+  test, un décompte final, 22 arrêtés) : menu sans et avec choix, fenêtre (2 pages), solde avec et sans le paiement final, seconde ouverture sans nouvelle création, lecture seule,
   liste, autres onglets, `nas/nettoyer.py`, `sonde_chrome.sh`. Défaut ancien relevé, non corrigé : Fonctions ▸ « Copier le contenu du tableau » des arrêtés, quand
   Outils ▸ Adresses est sur deux lignes ou complètes — la cellule Entreprise garde ses retours à la ligne et chaque arrêté est copié sur plusieurs lignes (`tableText` du
   moteur ne met entre guillemets que pour le CSV, qui est juste).
@@ -2064,7 +2211,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   validé) », lien « reprendre le contrat » (`honReprendre`, confirmation si des lignes saisies à la main sont remplacées), aussi au clic droit sur la position 291. Essai 99TST (base de test) :
   contrats signés 567'957.40 + 14'539.50 = 582'496.90 TTC ; Devis général validé → figé ; Devis estimatif (ligne saisie à la main) → lien ; brouillon → position 291 créée.
   **Relecture contradictoire du même jour (21 défauts confirmés sur 27, corrigés)** : extrapolation (`honExtra`) — contrats aux phases SIA toutes distinctes = un seul mandat, somme ÷ somme des
-  % (17QUE : 431–433 + 441–453 → 626'741 HT au lieu du double), une phase commune = mandats distincts, chacun ramené à 100 % (20MMA) ; Facturation (`dvHonSync`) garde l'ancien calcul.
+  % (exemple : 431–433 + 441–453 → le montant HT du mandat au lieu du double), une phase commune = mandats distincts, chacun ramené à 100 % ; Facturation (`dvHonSync`) garde l'ancien calcul.
   Contrats lisibles seulement (`honOk` : administrateur ou « contrats : lecture », finances non verrouillées) ; `honContrat` = null si les données manquent (jamais lu comme « aucun
   contrat ») ; ligne reprise retirée seulement si un contrat visible n'est plus signé. Aucune écriture sans projet modifiable (`honPeut`, règle du planning). Pas de reprise si la 291 a
   des sous-positions, plusieurs parties, ou si un CFC parent (29) est chiffré (`honAnc`) ; ni si d'autres lignes, un coût fixé ou « Var » sont dans la 291. Ligne ou position retirée à
@@ -2152,11 +2299,11 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   deux zooms rapides ne sautent plus de page) ; erreurs de pdf.js en français (`sglpErreur`), PDF protégé par mot de passe : message « utilisez Télécharger »,
   pas d'impression invisible ; Bleu nuit : un bloc = tête + détails (D, X), suites (k) et ouvrages (rangée S à CFC vide), rangées D / X vides comprises, un
   seul filet en fin de bloc, bleu nuit si la tête est un CFC à 1 chiffre ; frise de la page du projet et de la fiche de l'affaire à 120 px aussi dans les
-  visuels à l'essai (`html body …`). Vérifié sur 24PRC (75 pages) : page 10 gardée après Variantes, « Seulement positions de 1 à 3
+  visuels à l'essai (`html body …`). Vérifié sur un devis de 75 pages : page 10 gardée après Variantes, « Seulement positions de 1 à 3
   chiffres » (75 → 34 pages), zoom.
   Bouton « Modifier les textes… » retiré de cette fenêtre (« supprimer », même jour ; `ch02cView` / `ch01aView` enveloppés dans sg3_devis.js, sans l'option `edit`) ; les autres
   visionneuses le gardent, DeltaSub.html seul aussi.
-  **Devis général en PDF (bloc 46, 07.11.2026, Paulo : « voici à quoi devrait ressembler le DG pdf », 23JOG-DG_TRAVAIL_20260417.pdf de l'ancien logiciel)** : Imprimer ▸ « Devis
+  **Devis général en PDF (bloc 46, 07.11.2026, Paulo : « voici à quoi devrait ressembler le DG pdf », un devis général imprimé par l'ancien logiciel)** : Imprimer ▸ « Devis
   général (PDF) » (première entrée ; les présentations de l'ancien livret restaient dessous — **retirées du menu le 20.11.2026**, Paulo : « supprimer » sur Document Standard …, Ajouter une présentation par défaut, Renommer la présentation …, Honoraires … et Feuille de position … : Imprimer = « Devis général (PDF) » seulement, comme l'onglet Devis général du contrôle des coûts ; les présentations enregistrées restent dans le devis (sauts de page, choix « Sauts de page » du volet Réglages), DeltaSub.html seul garde le menu d'origine). `dgPdf` / `dgCreer` (sg3_devis.js) : livret du moteur `ch02bBook` avec des gabarits de
   pages synthétiques (tableau 728 × 388 pt, Information 402 pt, rangées 15 pt) et la présentation de la référence `DG_PRESET` (page de garde, Information si remarques
   préliminaires, récapitulatif à 2 chiffres, document principal ; colonnes CFC, Texte, Commentaire, à 4 / 3 / 2 / 1 chiffres TTC, [%] ; lignes « Quantité … Prix … » + commentaire
@@ -2168,11 +2315,11 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   comme la référence ; page de garde sans numéro mais comptée (`nonum` ; Paulo, 08.11.2026 : « commencer la numérotation par le 2 à la page 2 » — pages « 2 | n » à « n | n », n = toutes les pages). « Quantité 1500 = 1500.0 » (formule réduite à un nombre) montrée une fois.
   Corrections après relecture (07.11.2026) : ouvrages affichés dès que le devis en a (`displaySubprojects:ch02bHasSub(E)`, sinon les lignes des parties manquaient) ; devis vide sans
   document principal (un seul total) ; pages vides retirées (sauts posés pour une autre mise en page) ; textes modèles « [...] … » de l'ancien logiciel ignorés (titres, état, marge) ;
-  ligne de calcul trop longue : formule retirée (quantité et prix gardés ; débordement sur la colonne voisine vide retiré avec le modèle 24PRC, voir plus bas) ; filtre d'ouvrages actif signalé (« Filtre : … » sur la
+  ligne de calcul trop longue : formule retirée (quantité et prix gardés ; débordement sur la colonne voisine vide retiré avec le modèle du bureau, voir plus bas) ; filtre d'ouvrages actif signalé (« Filtre : … » sur la
   page de garde, dans l'en-tête et le nom du fichier) ; titre de garde coupé au besoin, marge limitée à 150 pt ; accents décomposés recomposés (`prep` : `normalize('NFC')`, tous les
   PDF de sgDsPdf). Limite connue : les montants des lignes de calcul suivent l'ancien logiciel (sans facteur du filtre ni parenthèses d'une partie exclue ; le total de la position,
-  lui, en tient compte). Vérifié sur 99TST, 24PRC (7101), 24BRC (7251, 4751), ROZ-R4 (1101), 23RUS (2951) : toutes les lignes de calcul imprimées, aucune page vide.
-  **Documents ▸ Devis général = ce modèle (07.11.2026, Paulo : « modifier cette page par ce modèle », 24PRC-DG_TRAVAIL_20260216.pdf de l'ancien logiciel)** : la ligne
+  lui, en tient compte). Vérifié sur 99TST et cinq devis de quatre autres affaires : toutes les lignes de calcul imprimées, aucune page vide.
+  **Documents ▸ Devis général = ce modèle (07.11.2026, Paulo : « modifier cette page par ce modèle », un autre devis général imprimé par l'ancien logiciel)** : la ligne
   « Devis général » de l'onglet Documents (Ouvrir, fenêtre du document — Imprimer, PDF, Partager, Réglages —, Créer le PDF) montre et enregistre le livret paysage du bloc 46 au
   lieu du document portrait du modèle .dpdoc (`ch02cRender`, `ch02cPrefItems`, `ch02cOpen`, `ch02cGenPdf`, `ch02cNewItems` enveloppés pour la ligne 0 d'un devis SUBGestion ;
   `dgRendu` : page repérée `/*sgimp:id*/` dont le PDF est déjà fait, servie par `sgImpPdf` du bloc 31 ; `dgOuvrir` / `dgGenPdf` : mêmes étapes que le moteur — PDF officiel
@@ -2282,8 +2429,8 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   posée par `hoOctets` (rangées de 15 pt dès y 122 ; coupure forcée dans la répartition des rangées), Devis descriptif renvoyée par `contenuDescDG` de sg3_docsub.js
   (`D.sauts`, tableau `D.carte` fourni par `deOctets` : { p, cle, n, t, y, h, suite }, fiche coupée = deux parties). Un saut posé alors que « Sans sauts de page » est
   allumé l'éteint (message). Vérifié sur 99TST (224 Couverture des Honoraires, 2 Bâtiment du descriptif, interrupteur, remise à zéro).
-  **Document « Devis descriptif » au dessin du descriptif du bureau (08.11.2026, Paulo : « voici à quoi doit ressembler le descriptif, reproduis celui-ci ici », modèle
-  17QUE_DESCRIPTIF_230619.pdf — client, jamais dans le dépôt)** : ligne 2 de Documents (`deOctets`, `deRendu`, enveloppe de `ch02cRender` pour i = 2 ; dessin `contenuDescDG`
+  **Document « Devis descriptif » au dessin du descriptif du bureau (08.11.2026, Paulo : « voici à quoi doit ressembler le descriptif, reproduis celui-ci ici », modèle :
+  descriptif d'une affaire — client, jamais dans le dépôt)** : ligne 2 de Documents (`deOctets`, `deRendu`, enveloppe de `ch02cRender` pour i = 2 ; dessin `contenuDescDG`
   de sg3_docsub.js, `o.descDG`) — mêmes données et réglages que le modèle du moteur (`ch02cJob` → descTable). **Page de garde = variante 3 « Grand titre éditorial »**
   (choisie par Paulo parmi 5 le 08.11.2026, « la version 3 » ; maquettes et mesures `subgestion3/_backup_20261108_maquette_garde/`, entrée vC de `variantes.json`) : filet noir
   1 pt à y 100 ; à droite, état en rouge #BD1E42 précédé d'un carré de 5 pt (« PROVISOIRE » devis non validé, « ANNULÉ » annulé, rien s'il est validé ; la date, d'abord
@@ -2362,7 +2509,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   chiffres (case cochée et grisée). Relecture contradictoire du 10.11.2026 (workflow, 5 défauts confirmés, corrigés ou expliqués) : devis « TVA non séparée »
   (`ch02aSep` faux : prix saisis TTC, TVA 0) → pas de passe HT, « Montant TTC » seule ; rapprochement des deux passes par clé (série, style, position, ouvrage,
   CFC, texte, rang d'apparition ; lignes de total sans position) au lieu de l'index : une position « sans montant » d'un seul côté (TTC nul et HT non nul,
-  devis 1601) ne fait plus perdre toute la colonne HT ; un montant trop large pour sa colonne est imprimé en corps réduit (jusqu'à 5,5 pt), jamais coupé par
+  cas vu sur un devis) ne fait plus perdre toute la colonne HT ; un montant trop large pour sa colonne est imprimé en corps réduit (jusqu'à 5,5 pt), jamais coupé par
   « … » (`contenuLivret`, sg3_docsub.js). Limite connue : avec « Arrondir à 10 / 100 / 1000 », le moteur arrondit le HT et le TTC chacun vers le haut (règle de
   l'ancien logiciel en TVA séparée) : petites positions à HT = TTC possibles. Essais : 186 devis × portrait HT / TTC, 1 à 4 chiffres, paysage ; 173 devis à
   calculs × 4 variantes (calcul et descriptif, arrondi 1000 + positions vides masquées + 1 à 3 chiffres, commentaire en colonne, récapitulatif à 2 chiffres et
@@ -2415,20 +2562,20 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   général - <phase> » et anciens modèles ; un état saisi avant qui n'est pas une phase n'est plus proposé dans la liste (« supprimer », même jour) : « — à définir — » jusqu'au choix d'une phase, l'ancien état reste dans le devis et sur sa page de garde tant qu'aucune phase n'est choisie —, marge d'approximation, indice, **date des plans** (même jour,
   « ajoute une cellule date des plans » : `reglages.datePlans` ; choisie → écrite en toutes lettres — « 26 février 2026 », « 1er mars » — dans le texte Information à la place de
   « [date à compléter] » ou de l'ancienne date des plans, `datePlansChange` ; effacée → « [date à compléter] » ; absente du texte → message ; reprise avec le texte par un nouveau
-  devis du projet) ; « Etat de planification » retiré à la demande, valeur gardée dans le devis ; phrase d'aide de l'arrondi retirée ; Affichage — pourcentage (**« Pourcentage sur le total général » = réglage de base de tout nouveau devis**, 08.11.2026, Paulo : « définir en standard pour tous les devis », « comme base de tout devis, comme discuté plus haut » — enveloppe de `ch02dNewContent` ; modifiable par devis ; une copie garde le réglage de l'original ; devis existants inchangés), arrondi ; dernière section « Information » (Paulo : « voici ce que je souhaiterais écrire dans Information », page Information de son DG 24PRC) = les remarques préliminaires
+  devis du projet) ; « Etat de planification » retiré à la demande, valeur gardée dans le devis ; phrase d'aide de l'arrondi retirée ; Affichage — pourcentage (**« Pourcentage sur le total général » = réglage de base de tout nouveau devis**, 08.11.2026, Paulo : « définir en standard pour tous les devis », « comme base de tout devis, comme discuté plus haut » — enveloppe de `ch02dNewContent` ; modifiable par devis ; une copie garde le réglage de l'original ; devis existants inchangés), arrondi ; dernière section « Information » (Paulo : « voici ce que je souhaiterais écrire dans Information », page Information d'un de ses devis généraux) = les remarques préliminaires
   du devis (`E.remarques` {nom, texte}, mêmes données que Fonctions ▸ Remarques préliminaires, qui ouvrait cette section — entrée « Informations pour le devis » retirée du menu Fonctions le même soir, « supprimer ») : une ligne par remarque, libellé à gauche,
   texte à droite (hauteur selon le contenu ; une cellule par libellé : le libellé et les entrées sans libellé qui le suivent regroupés en un texte de plusieurs lignes,
   `remGroupes`, enregistrés ainsi à la première modification — le PDF imprime chaque ligne sur sa rangée, même page qu'avec une entrée par ligne), au graphisme des autres sections (libellé en gris comme leurs libellés, cadre au survol et en saisie ; texte dans un champ encadré ; filets entre les lignes ;
   pas les rangées grises du PDF, à la demande), ↑ ↓ × au survol (suppression confirmée si la ligne a du texte), « + Ajouter une ligne » ; lignes vides
   retirées à l'enregistrement (comme la fenêtre du moteur) ; ouvrages du devis en gris à la fin (ajoutés d'office par le PDF) ; **texte type** (Paulo, même jour, choix
-  « texte type des nouveaux devis », texte de son DG 24PRC : `REM_TYPE`, `remType`) — Devis général / {ouvrage} (description du projet, sinon titre), réserves (prix des
+  « texte type des nouveaux devis », texte de son DG : `REM_TYPE`, `remType`) — Devis général / {ouvrage} (description du projet, sinon titre), réserves (prix des
   matières, inflation, autorités / MO, imprévus, expérience Substances), « plans datés du [date à compléter] », « (TVA {taux par défaut}%) », Réserve CFC 583, Subventions,
   trois cellules ; **nom de l'affaire automatique** (Paulo, même jour : « ce texte est automatique car il s'agit du nom de l'affaire ») : « Devis général | <désignation de
   l'affaire, `project.TITLE`> » n'est plus saisi — `reglages.infoAffaire` (posé à la création, par le texte type d'un devis vide ou à la première modification d'un devis reconnu),
   ajouté à l'impression (`remImpr` : PDF du devis général, ancien livret par l'enveloppe de `ch02bBook`, documents Honoraires / Devis descriptif par celle de `ch02cRender`),
   première ligne fixe de la cellule « Devis général » (même texte que les cellules : 13 px, noir, aligné sur leur texte ; d'abord en gras bleu nuit, changé à la demande),
   texte modifiable dessous ; **trait sous le titre** (même jour, « ajouter un trait sous le titre du
-  projet ») automatique aussi : filet noir sous le nom dans la page, ligne de tirets du modèle 24PRC (`TRAIT`) imprimée sous le nom ; une ligne de tirets saisie juste après le
+  projet ») automatique aussi : filet noir sous le nom dans la page, ligne de tirets du modèle du bureau (`TRAIT`) imprimée sous le nom ; une ligne de tirets saisie juste après le
   nom est retirée du texte modifiable et du texte type (`sansTrait`) ; devis plus ancien dont la 1re remarque est « Devis général » suivie de la
   désignation ou de la description de l'affaire : reconnu (`remAuto`), imprimé et affiché de même, converti à la première modification —
   posé à la création d'un devis sans remarques (enveloppe de `ch02dCommit` ; une copie garde les remarques de l'original), **repris du projet** (Paulo, même jour :
@@ -2440,7 +2587,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   des plans), texte type inséré, date écrite dans le texte —, ou devis créé dans l'app avant ce drapeau : `infoAffaire` + `indiceIcc`) ; le plus récemment adapté d'abord
   (`reglages.infoSgLe`, sinon date du devis) ; texte vidé non repris ; lignes modèles « [...] … » écartées (`remModele`) ; les textes des devis venus de l'ancien logiciel ne sont jamais repris (variantes, phrases propres à un ancien devis, « [...] Information sur niveau de
   précision ») : un nouveau devis de ces projets reçoit le texte de base. Un « Devis provisoire » vide de 99TST (base de l'aperçu de Paulo, supprimé) avait été créé avec une
-  version plus ancienne de la page (ni titres, ni indice, ni texte) ; création réelle vérifiée le 07.11.2026 (22MFO, 19BBS, 24PRC, 99TST, ROZ-R1E : texte de base ; texte
+  version plus ancienne de la page (ni titres, ni indice, ni texte) ; création réelle vérifiée le 07.11.2026 (99TST et quatre autres affaires : texte de base ; texte
   adapté dans l'app repris par le devis suivant du même projet ; relecture contradictoire : 6 défauts confirmés, corrigés). « Phase du devis » : ancien état comparé sans
   tenir compte des apostrophes ni des espaces (`phDe` + `normTxt` : « Projet de l'ouvrage » des anciens devis = 32) ; chaque devis reste modifiable pour lui seul, un devis existant n'est jamais modifié ; bouton « Insérer le texte type » pour un devis
   existant (à la suite, confirmation s'il y a déjà des lignes) — retiré le même soir (« supprimer » ; code `remAction` 'type' gardé, plus appelé), ainsi que le texte d'aide gris sous « + Ajouter une ligne » ; textes libres 1 à 5 et « Commentaire » retirés
@@ -2476,7 +2623,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   (`ec4Kag`, mêmes règles que `ecBooked`, total = `res.cfc.total`). Porte sur la liste filtrée de l'éditeur (filtre signalé sur le document et sous la ligne). Arrondi 1 / 100 / 1000 : Vue d'ensemble et Eléments seulement (`D.rd`), reste sur le calcul exact. Montants en rouge (bloc 31) ; pourcentages, volumes,
   chiffres-clés et valeurs écologiques en noir (`sansRouge`). Section sans donnée non imprimée. Écarts voulus à l'original : sections Ecologie et Descriptif masquées sans données, champ Filtre rempli, colonnes Ouv. / SE / Comp. retirées si vides, libellé « Total » de la liste CFC, élément éventuel retiré si l'option est décochée,
   arrondi corrigé pour les montants négatifs. Reste à faire (hors périmètre, messages du moteur inchangés) : `ec4CreateEstimate`, `ec4ExportSia451`, `ec4ExportFiles`, `ec4ImportSia451`, `ec4ObjectData`. Limites : k4 et k5 de la vue d'ensemble, images et lignes CAN non traités ; duplication et suppression d'une estimation ne suivent pas `sgestimdoc`
-  (orphelin sans effet) ; `sgestimdoc` absent de `SG_T_CHANTIER` (côté NAS, l'écriture suit « projet modifiable », le droit chantier n'est contrôlé que dans l'app). Styles `#sgec-css`, débogage `window.SGEC`. Copie d'avant : `subgestion3/_backup_20261105_avant_documents_estimation/`, `SUBGestion3_backup_20261105_avant_documents_estimation.html`.
+  (orphelin sans effet) ; `sgestimdoc` dans `SG_T_CHANTIER` (corrigé le 10.12.2026 ; côté NAS : « chantier : écriture » et projet modifiable, comme la page). Styles `#sgec-css`, débogage `window.SGEC`. Copie d'avant : `subgestion3/_backup_20261105_avant_documents_estimation/`, `SUBGestion3_backup_20261105_avant_documents_estimation.html`.
   **Essai du 06.11.2026 sur un NAS local (page nettoyée, `serveur_deltasub.py`, mot de passe et profils)** : mode bureau, fichiers sur le serveur, `sgestimdoc` filtré par périmètre (document d'un projet hors périmètre non servi). Chef de projet : document et PDF sur ses projets. Collaborateur (« chantier : lecture », « documents : dépôt ») : consulte le document, peut créer le PDF (dépôt, accepté par le serveur), ne crée pas le document et n'a pas les réglages (grisés depuis ce jour, le serveur les refusait en 403).
   **Descriptifs & devis, même jour** : ligne d'un document (`docsLignes`, sg3_devis.js) : état et « Ouvrir le PDF » tiennent compte du PDF créé par « Créer le PDF » (dossier `archive`, nom proposé, `pdfLigne`) ; le moteur ne connaît que le PDF officiel `documents/<genre>.pdf`, la ligne restait « sans PDF » juste après la création. Règles du moteur (`ch02cPdfHas`) inchangées.
 - **Contrôle des coûts au graphisme des devis (bloc 50, `subgestion3/sg3_coco.js`, concaténé en dernier par `construire.py`)** — **Liste** (écrite le
@@ -2500,7 +2647,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   **Colonnes du contrôle du coût = celles de Deltaproject (10.11.2026, Paulo : « dans le contrôle du coût reprends les colonnes identiques à Deltaproject », choix
   « Standard de l'ancien logiciel »)** — moteur `DeltaSub.html` (v1, v2, v3 reconstruites) : **colonne CFC fixe et toujours la première** (Deltaproject ne la met
   pas dans ses présentations : les présentations reprises ne l'avaient pas) ; **présentation par défaut de tous les contrôles des coûts = « Standard » de
-  Deltaproject** (manuel ▸ Contrôle des coûts ▸ Disposition des colonnes ; titres de `rsrc/deltaproject/costcontrol/data/strings/CostColumns.rtf`) : CFC,
+  Deltaproject** (manuel ▸ Contrôle des coûts ▸ Disposition des colonnes ; titres des colonnes de l'ancien logiciel) : CFC,
   Désignation, Entreprise, DG TTC, Mutations TTC (à la place de « Transferts TTC » depuis le 11.11.2026, demande de Paulo), Modifications TTC (titre de la colonne des variations de coût, ex-« Variations TTC », 11.11.2026 ; famille HT / TVA et mutations 2 renommées de même ; menu « Variation … » et fenêtre « Variation de coût » inchangés ; « Plus-/moins-values » essayé puis annulé le même jour), DG rév. TTC, Contrats + avenants TTC, Paiements TTC, Coût probable TTC, Etat du coût TTC
   (`CC_PRES_DEF.Standard`, titres standards `CC_COL` — les titres propres du document, `titresColonnes`, ne valent que pour ses présentations) ; les présentations
   du document restent dans « Présentation » (« Standard (du document) » si le nom est le même ; celle d'un document créé dans l'app, identique, n'est pas répétée ; **depuis le 20.11.2026, la présentation « Standard » du document n'est plus proposée** — menu Présentation, Gérer, Récupérer d'un autre projet (`cpCache` de `sg3_coco.js`), Réglages ▸ Colonnes du PDF (sauf si elle est encore le choix enregistré du document) — ; Paulo : « supprimer » ; elle reste dans les données) ;
@@ -2599,7 +2746,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   ou des colonnes personnalisées, la plus récente d'abord ; cases par liste, celles de la liste ouverte cochées ; nom déjà pris : « nom (n° du projet) »).
   Données du contrôle des coûts : `C.listePresentations` = {mutations|paiements|adjudications: [{nom, cols, recap}]}, `C.listePresActive` = {clé: nom}
   (`lpL`, `lpSetCols`, `lpAppliquer`, `lpEnregistrer`, `lpGerer`, `lpRecuperer`). Libellés écrits « projet » (sgLib change « affaire » en « projet » et donnait
-  « une autre projet »). Essai 99TST : enregistrer, appliquer, Standard, renommer, reprendre de 20MMA ; données d'essai retirées.
+  « une autre projet »). Essai 99TST : enregistrer, appliquer, Standard, renommer, reprendre d'une autre affaire ; données d'essai retirées.
   Onglet Documents : ligne des documents sans le libellé « Documents » (même jour, « supprimer texte ») ; « Fichiers déposés » en tête, aligné sur les onglets.
   **Documents du contrôle des coûts conformes au devis général (même jour, Paulo : « revoir la mise en forme des tableaux, reprendre le principe des tableaux pour
   l'impression des documents conforme au devis général »)** : registre daté des PDF du devis (`sg3_devis.js`) étendu aux PDF des documents du contrôle des coûts —
@@ -2645,7 +2792,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   **Présentation ▸ Affichage … (colonnes et couleurs) (11.11.2026, moteur `DeltaSub.html`, après `CC_PRES_DEF` ; Paulo : « dans une option affichage, ajoute toutes les
   colonnes possibles qui se trouvent dans le contrôle du coût de l'ancien logiciel », puis « changer les couleurs de ces éléments [légende Mutations, Contrats,
   Paiements, Provisions / coût probable], cette nouvelle couleur devra intégrer le tableau du contrôle ; une palette de 256 couleurs pour chaque élément »)** :
-  `CC_CAT` = catalogue complet de l'ancien logiciel (175 colonnes, identifiants `CH01A_IDD`, titres de CostColumns.rtf : court = en-tête, long = liste), par catégorie :
+  `CC_CAT` = catalogue complet de l'ancien logiciel (175 colonnes, identifiants `CH01A_IDD`, titres des colonnes de l'ancien logiciel : court = en-tête, long = liste), par catégorie :
   Subdivision, Devis général, Mutations du DG, DG révisé, Mutations 2 du DG révisé, DG révisé 2, Renchérissement ICC, Adjudication, Paiements, Garantie, Différences,
   Coût probable, Équations, Libres, Honoraires ; fusionné dans `CC_COL` (entrées existantes gardées ; `kvValue` = DG HT, affichait le TTC). Valeurs : HT =
   `ccCalc(ch01aHT(C))`, TVA = TTC − HT ; `ccExtra(C,R)` (mutations du centre 2, écritures icc / montantPlafonne / metre / libre1-3, paiements de renchérissement et
@@ -2678,8 +2825,8 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   Entrées d'écriture grisées en lecture seule (`ch03dLecture`). Moteur (`DeltaSub.html`, v1 / v2 / v3 reconstruites) : `CCV.cur` = {C, p, doc, id, touch, pres,
   draw} ; `CCV.affichage(tab, el, x)` et `ccAffichage(C,o)` avec `o.seul` ('colonnes' | 'couleurs'), `o.titreDlg`, `o.note` (colonnes seules : rien n'est écrit sans
   changement) ; le menu du moteur seul (« Affichage … (colonnes et couleurs) ») reste, aussi dans les onglets Ordres de paiement et Arrêtés de compte.
-  **Colonnes vérifiées sur l'ancien logiciel le même jour** (`/Applications/DELTAproject.app` : `rsrc/deltaproject/costcontrol/data/strings/CostColumns.rtf`,
-  et les 182 réglages `display…` de `ColumnSetting.class` dans `lib/DELTAbauad.jar`) : le catalogue `CC_CAT` les couvrait sauf deux, ajoutées (177 colonnes) —
+  **Colonnes vérifiées sur l'ancien logiciel le même jour** (titres des colonnes
+  et les 182 réglages d'affichage des colonnes de l'ancien logiciel) : le catalogue `CC_CAT` les couvrait sauf deux, ajoutées (177 colonnes) —
   `desc` « Descriptif » (id 230 ; Subdivision ; `ccPosDesc` : descriptif de la position, sinon celui du devis général d'origine — `C.devisSourceId`, sinon
   `SGCC.devisSource(C)` de SUBGestion 3 —, sur une ligne) et `finalPaymentStatus` « Statut de la garantie » (id 138 ; Garantie ; statut de l'arrêté de compte,
   `ARR_ST`). Pas reprises : `internRef`, `contractComment`, `paymentComment` (réglages sans titre de colonne dans l'ancien logiciel), colonnes WIR et colonnes des
@@ -2723,7 +2870,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   demandées par Paulo le même jour (reproduction des documents du bureau + 5 variantes), `subgestion3/_backup_20261114_maquette_bon_arrete/` — choix fait le même jour (paragraphe suivant).
   Copies d'avant : `subgestion3/_backup_20261114_1001_avant_fenetre_controle_reglages/`, `DeltaSub_backup_20261114_1001_avant_fenetre_controle_reglages.html`.
   **Bon de paiement et arrêté de compte = variante 2 « Grand chiffre » (14.11.2026, Paulo : « j'aime bien la version 4 que je souhaite garder dans archives et appliquer
-  la version 2 pour le moment », puis, deux documents du bureau à l'appui — 17QUE.BOP.135 et 17QUE.AC.222, clients, jamais dans le dépôt : « voici les bons de paiement
+  la version 2 pour le moment », puis, deux documents du bureau à l'appui — un bon de paiement et un arrêté de compte, clients, jamais dans le dépôt : « voici les bons de paiement
   avec les données qui doivent apparaître sur le bon et l'arrêté de compte, ajoute et adapte la version actuelle », « il est possible d'avoir les documents sur deux pages
   si nécessaire »)** — dessin : `contenuDecompte` de `sgDsPdf` (`sg3_docsub.js`, option `o.decompte` = {etat, num, titre, no, chiffre {lib, sous, monnaie, montant}, blocs,
   sig}) : papier des contrats en portrait, colonne de x 125.72 à 510.68 ; filet noir de 1 pt à 100 pt du haut, état en rouge à droite, numéro en Light 26, titre en Bold 26
@@ -2744,12 +2891,12 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   total, solde à verser, autres paiements, montant total ; colonne « Date pmt » = colonne 4 du tableau du moteur, celle du document du bureau, décision F1), déclaration
   (`ARR_DECL`, texte du bureau avec l'art. 156 SIA 118, coquille « au sera versé » corrigée), « Certificat de garantie d'assurance » + montant ; numéro
   `<affaire>.AC.<n° CFC du lot>` (sans lot : n° de l'arrêté), « N° <arrêté> » à droite du titre, état « Facture finale », chiffre = solde à verser ; signatures architecte /
-  entreprise. Renvoi « (1) », « (2) » entre une position et sa condition quand le paiement en a (deux taux de TVA). Fenêtre : titre « Bon de paiement n° 135 » / « Arrêté
-  de compte n° 24 » (`decNom`, au lieu du nom technique « 135_10511_payment ») ; Réglages = « Arrondir les conditions », « Afficher le total arrondi » (déjà là) et, pour un
+  entreprise. Renvoi « (1) », « (2) » entre une position et sa condition quand le paiement en a (deux taux de TVA). Fenêtre : titre « Bon de paiement n° … » / « Arrêté
+  de compte n° … » (`decNom`, au lieu du nom technique « <n°>_<id>_payment ») ; Réglages = « Arrondir les conditions », « Afficher le total arrondi » (déjà là) et, pour un
   arrêté qui a un paiement final, « Inclure le paiement final » (`o.final`, la question que le moteur pose à l'ouverture ; vaut pour cette ouverture). Création : plus de
   fenêtre « Choisir le modèle » pour ces deux documents (`ch01aTplPick` enveloppé : premier modèle de la liste, celui proposé d'office — le dessin ne dépend plus du
-  modèle, seuls quelques libellés en viennent). Échec du nouveau dessin : rendu d'avant (bloc 31). L'ordre de paiement : même dessin depuis le même jour (paragraphe suivant). Vérifié le 14.11.2026 : bon n° 135
-  et arrêté n° 24 de 17QUE = mêmes chiffres que les PDF du bureau ; 440 documents en série (tous les bons et arrêtés de 17QUE.DF.1 et de 99TST, arrêtés avec et sans
+  modèle, seuls quelques libellés en viennent). Échec du nouveau dessin : rendu d'avant (bloc 31). L'ordre de paiement : même dessin depuis le même jour (paragraphe suivant). Vérifié le 14.11.2026 : le bon
+  et l'arrêté donnés en exemple = mêmes chiffres que les PDF du bureau ; 440 documents en série (tous les bons et arrêtés d'un grand décompte final et de 99TST, arrêtés avec et sans
   paiement final) : aucune erreur, 393 sur une page, 47 sur deux (des arrêtés), aucun tableau trop large ; essai d'un bon de 38 lignes (deux pages) ; « Créer le PDF » =
   même dessin ; balayage des 121 écrans ; `nas/nettoyer.py` passe (rien déposé). Débogage : `SGCD.bonDonnees(o,rec)`, `SGCD.arrDonnees`, `SGCD.decOctets`.
   **Ordre de paiement, même dessin (14.11.2026, Paulo : « Oui, l'ordre aussi »)** — `ordDonnees` (`sg3_coco_docs.js`, `DEC_TYPES.costControlPaymentOrder = 'ordre'`), mêmes
@@ -2763,7 +2910,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   adresse sur une ligne, lignes de la banque en gris, IBAN en noir (cellule à plusieurs lignes `[{t, f, g}]` de `contenuDecompte`) ; « L'ordre de paiements est validé
   par : » puis deux signatures (« Architecte et direction des travaux », maître de l'ouvrage) ou trois (`contenuDecompte` : jusqu'à trois colonnes). Fenêtre : « Ordre de
   paiement n° … » ; pas de réglage propre. Une colonne fixe placée avant la colonne de texte a sa gouttière à droite (n° de CFC devant le bénéficiaire). Vérifié : les
-  43 ordres de 17QUE.DF.1 et de 99TST sans erreur (10 sur une page, 27 sur deux, 5 sur trois, 1 de 169 paiements sur 14), bons et arrêtés revérifiés en série. Copie
+  43 ordres du même décompte final et de 99TST sans erreur (10 sur une page, 27 sur deux, 5 sur trois, 1 de 169 paiements sur 14), bons et arrêtés revérifiés en série. Copie
   d'avant : `subgestion3/_backup_20261114_1545_avant_ordre_grand_chiffre/`.
   **Archives ▸ Maquettes ▸ « Bon de paiement et arrêté · Deux colonnes »** (`mq-bon-arrete-4`, fin de `sg3_coco_docs.js`, `dom:'reglages'`) : la variante 4 (à gauche qui
   et quoi, à droite le décompte sur bande bleu nuit et les signatures), gardée pour plus tard — pages et feuille de style produites par le script de la maquette
@@ -2822,7 +2969,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   **Documents redessinés** (`ch01aRender` enveloppé → page repérée dont le PDF est fait ici, comme le devis général : même PDF pour la fenêtre, « Créer le PDF »,
   « Sauvegarder et ouvrir », « Partager » — vérifié à l'octet) : « Contrôle des coûts » (`ovOctets` : page de garde éditoriale — signatures seulement pour un décompte final : nom du document contenant « décompte
   final », case « Signatures » du volet pour un autre choix (Paulo, 10.11.2026) —, page « Centres de coût » retirée le même soir (« supprimer » ; code gardé) ;
-  **colonnes et ordre de l'exemple de Paulo** (10.11.2026, « Contrôle du cout_250604.pdf » de 23COL, document client gardé hors du dépôt : « ajoute les colonnes dans le
+  **colonnes et ordre de l'exemple de Paulo** (10.11.2026, contrôle des coûts d'une affaire, document client gardé hors du dépôt : « ajoute les colonnes dans le
   pdf contrôle du coûts ») : Standard du PDF = Standard de l'écran + « Provision TTC » après « Contrats + avenants » (`PDF_STD`) ; colonne **Entreprise** en paysage
   (nom sans la localité ; désignation ≥ 96 pt, montants 40 à 62 pt, sinon l'entreprise repasse dans la désignation) ; position avec son entreprise sur la même ligne
   quand elle n'en a qu'une, puis mutations et provisions sous la désignation, puis chaque entreprise et ses contrats et paiements dans la colonne Entreprise ;
@@ -2912,11 +3059,11 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
 - **Nouvel article, nouveau chapitre (06.11.2026, même bloc 39 ; Paulo : « impossible d'ajouter de nouvel article… idem pour nouveau chapitre »)** : rien n'était cassé, mais la fenêtre du moteur exigeait une ligne déjà choisie (entrée grisée), un double-clic dans une liste de 729 numéros, une unité dans un menu caché, OK gris sans explication.
   `svdResPos` (libre) → `nouvelArticle` : Chapitre, Numéro proposé (modifiable : 112 ou 112.110, `proposer`), Description, Unité (bibliothèque ou dernière choisie), Quantité, message clair, Entrée = Ajouter, « Ajouter et continuer », puis curseur dans la quantité ; mêmes règles et primitives (`svdEnsureArticle` — titres parents créés —, `svbFill`, `svdAutoDivs`) ;
   « Liste des numéros… » = fenêtre d'origine (groupes, variables, bibliothèque). « Article de réserve » inchangé. Nouveau chapitre (`svdChapterDlg` enveloppé) : numéro proposé (`prochainCh`), curseur sur le titre, ce qui manque est écrit. Sans ligne choisie, le premier chapitre l'est d'office (enveloppe de `svdDesc`). Toutes les étapes.
-- **Soumission sous forme de descriptif (06.11.2026, bloc 40, `subgestion3/sg3_descriptif.js`, concaténé après `sg3_comparatif.js` ; Paulo : « créer la possibilité de créer une soumission sur la base d'articles de soumission et la possibilité de créer une soumission sous forme de descriptif ; voici un descriptif possible que je souhaiterais éditer ici pour le sanitaire », PDF 23JOG 250 sanitaire)** : « Nouvelle soumission » (`svNew` enveloppé) propose Par articles (le moteur, inchangé) ou Sous forme de descriptif. Données dans le contenu de la soumission : `S.mode='descriptif'`, `S.descriptif` = {entete:{g1,g2,d1,d2}, lettre, titre, blocs:[{id,t,x,b}]} ; t = sec (titre du lot), sou (rubrique soulignée), gr (groupe), pu (tiret), txt, pjt, pj (petits titre et tiret) ; b = emphase (Regular au PDF, comme l'original).
+- **Soumission sous forme de descriptif (06.11.2026, bloc 40, `subgestion3/sg3_descriptif.js`, concaténé après `sg3_comparatif.js` ; Paulo : « créer la possibilité de créer une soumission sur la base d'articles de soumission et la possibilité de créer une soumission sous forme de descriptif ; voici un descriptif possible que je souhaiterais éditer ici pour le sanitaire », descriptif du CFC 250 d'une affaire)** : « Nouvelle soumission » (`svNew` enveloppé) propose Par articles (le moteur, inchangé) ou Sous forme de descriptif. Données dans le contenu de la soumission : `S.mode='descriptif'`, `S.descriptif` = {entete:{g1,g2,d1,d2}, lettre, titre, blocs:[{id,t,x,b}]} ; t = sec (titre du lot), sou (rubrique soulignée), gr (groupe), pu (tiret), txt, pjt, pj (petits titre et tiret) ; b = emphase (Regular au PDF, comme l'original).
   Éditeur = la feuille elle-même, sans fenêtre (`rendre`, `svNodeFn('tenderEdit')` enveloppé) : lignes `contenteditable="plaintext-only"`, Entrée = ligne suivante (tiret vide + Entrée = rubrique), Retour arrière en début de ligne = fusion, ↑ ↓ entre lignes, Cmd-B emphase, Cmd-↑ ↓ déplace, collage de plusieurs lignes (`classer` : tiret, MAJUSCULES = groupe, ligne courte = rubrique, sinon texte), clic droit ; barre : styles, Gras, Monter, Descendre, Supprimer, Importer ▾ (PDF : `lirePdf`, pdf.js du cadre, position, corps et police de chaque ligne ; autre descriptif de la base), Ouvrir en PDF. Nouveau descriptif : préambule type du bureau (`modele`). Enregistrement 600 ms après la dernière frappe (`planifier` → `SGCP.enregistrer`).
   PDF : `sgDsPdf` options `o.enteteLibre` (en-tête à quatre champs) et `o.descriptif` (`contenuDescriptif`, mesures relevées sur le PDF de Paulo : corps 9,12 Light, tirets x 67,2, texte x 85, bande noire 18 pt) ; sans ces options, sortie inchangée. Appel d'offres ▸ Documents ▸ Descriptif / Descriptif en PDF → ce PDF (`svdPrint` enveloppé). Étapes réduites à Descriptif, Soumissionnaires, Comparatif bref (`SV_TREE` réduit par `svEditor` ; offre globale ; ligne du CFC créée d'office). Liste : étiquette « Descriptif ». Espacement rendu uniforme (12,4 pt), le préambule d'origine était un peu plus aéré (15,8 pt).
 - **« Descriptif en PDF » (06.11.2026, DeltaSub.html, `svcStepDocs`)** : la ligne affichait « prévu au lot 4 » ; elle ouvre désormais le même document que « Descriptif » (au papier des contrats dans SUBGestion 3), de même que les lignes PDF de la Commande et du Début de préparation (étape Contrat).
-- **Contrats d'entreprise (06.11.2026, bloc 41, `subgestion3/sg3_contrats_ent.js`, concaténé après `sg3_descriptif.js` ; Paulo : « dans chantier ajouter un module contrat d'entreprise »)** : page du projet ▸ Chantier, tuile après Soumission (`SG_PDOM_G`, `SG_PDOM`, `sgPdomCompte`, `sgPdomListe`, `drawC` ; droit « chantier : lecture »). Collection propre `sgcontratent` {ID <projet>:<aléatoire>, PROJECT_ID, N, DOC_ID, CFC, LOT, CONTACT_ID, ETAT brouillon|envoye|signe|resilie, DATE, SIGNE_LE, GENRE, HT, TVA, DEBUT, FIN, RETENUE, REMARQUE, AVENANTS:[{id,n,date,objet,ht,signe}], TEXTE:[blocs]} (gardée par les reprises ; NAS : « projet modifiable » par PROJECT_ID, le droit « chantier : écriture » n'est contrôlé que dans l'app, `sgcontratent` n'étant pas dans `SG_T_CHANTIER`).
+- **Contrats d'entreprise (06.11.2026, bloc 41, `subgestion3/sg3_contrats_ent.js`, concaténé après `sg3_descriptif.js` ; Paulo : « dans chantier ajouter un module contrat d'entreprise »)** : page du projet ▸ Chantier, tuile après Soumission (`SG_PDOM_G`, `SG_PDOM`, `sgPdomCompte`, `sgPdomListe`, `drawC` ; droit « chantier : lecture »). Collection propre `sgcontratent` {ID <projet>:<aléatoire>, PROJECT_ID, N, DOC_ID, CFC, LOT, CONTACT_ID, ETAT brouillon|envoye|signe|resilie, DATE, SIGNE_LE, GENRE, HT, TVA, DEBUT, FIN, RETENUE, REMARQUE, AVENANTS:[{id,n,date,objet,ht,signe}], TEXTE:[blocs]} (gardée par les reprises ; NAS : `sgcontratent` est dans `SG_T_CHANTIER` — « chantier : écriture » et projet modifiable par PROJECT_ID ; passage corrigé le 10.12.2026).
   Liste : chiffres, lots adjugés sans contrat (`lots` : entreprise proposée d'une soumission, articles ou descriptif, offre négociée si elle existe, `offre`) avec « Établir le contrat », tableau. Fiche sur place, sans fenêtre : état, données, avenants, clauses (feuille commune `SGDP.feuille`). Signé ou résilié : données et clauses verrouillées, avenants ouverts ; rouvrir demande confirmation. Enregistrement 500 ms après la dernière modification (`planif`, `envoi`). PDF : papier des contrats, `blocsAuto` (parties, montants, délais, toujours à jour), clauses, signatures (`sgDsPdf`, types `kv`, `signatures`). ⚠ Clauses de départ (`CLAUSES`) = ébauche : à remplacer par le modèle du bureau.
   **Refait le 15.11.2026 (Paulo, fiche d'un contrat annotée et contrat du bureau joint — document client, jamais dans le dépôt : « corriger et adapter selon la présentation
   des autres pages déjà créées. ajoute également la mise en page des contrats d'entreprises »)** — `sg3_contrats_ent.js` réécrit, `contenuContratEnt` ajouté à `sgDsPdf`
@@ -2984,7 +3131,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   numérotation continue des pièces, saisie des participants depuis l'annuaire. Copie d'avant : `subgestion3/_backup_20261115_1720_avant_dossier_contrat/`,
   `SUBGestion3_backup_20261115_1720_avant_dossier_contrat.html`.
 - **Appel d'offres : « Soumission » ou « Descriptif », Conditions générales (07.11.2026, `sg3_descriptif.js`, demande de Paulo)** : dans l'arbre, « Éditer » de l'étape Appel d'offres s'appelle **Soumission** (par articles) ou **Descriptif** (`S.mode='descriptif'`) ; nouvelle entrée **Conditions générales** (`tenderConditions`), en tête de l'étape (avant la Soumission, et en tête de ses Documents ; `svdCheck` enveloppé : un contrôle qui échoue renvoie à la Soumission), dans les deux modes : cahier qui accompagne le cahier de soumission, même feuille que le descriptif (`rendre(X,CG)`, `S.conditionsGenerales`, plan vide `modeleCG`, ⌘Z, Importer ▾ depuis un PDF ou une autre soumission, enregistrement `planifier(X,cle)`, journal `noterDesc(X,cle)`), PDF au papier des contrats avec « Lu et approuvé, l'entreprise » ; lignes dans Appel d'offres ▸ Documents (`svcStepRows` enveloppé, `sgCgPdf` ; « Document disponible » = `sgCgDoc`, texte écrit). Tant que rien n'est saisi, la feuille est un brouillon hors du contenu (`BR`, `attacher`) : consulter ou ouvrir le PDF n'écrit rien. Copie de secours `sg3_desc_sec:<id>:<clé>` = {v (version du document), t, d}, écrite aussi pour les frappes non confirmées par le serveur, reprise à l'ouverture du document (`reprendreSecours` : sans question si la version n'a pas changé, sinon demande), jamais effacée en lecture seule. Texte des conditions à donner par Paulo.
-- **Cahier de soumission : conditions puis cahier des charges, en un seul PDF (07.11.2026, bloc 44 : `sg3_descriptif.js` + `contenuCahier` de `sg3_docsub.js` ; Paulo : « voici à quoi ressemble le cahier complet avec les conditions au départ et en dernier le cahier des charges », choix « cahier rempli d'office » et « modèle pour toutes les soumissions »)** — modèle = cahier 23JOG 250 Sanitaire du 06.11.2026. Conditions générales (module du projet, voir ci-dessous ; partie avant du cahier) : `MODELE_CG` (modèle livré, texte du bureau ; ce qui était propre à 23JOG — description du projet, valeurs du site — est à compléter ou rempli d'office ; l'article 9 a perdu son renvoi « voir aussi art. 2.6, page 7 », propre à l'ancienne mise en page), remplacé par le **modèle du bureau** de la collection `sgcgmodele` (ID `bureau` ; Importer ▸ « Enregistrer comme modèle du bureau… » / « Reprendre le modèle du bureau… » ; `PROTECTED` et règle d'écriture « chantier » ou « bibliothèque : écriture » dans `serveur_deltasub.py`, à redéployer sur demande). Éléments de la feuille : Section (`ban`, « C 2 Informations… » : bande noire, nouvelle page ; une section sans contenu imprimable n'est pas imprimée), Rubrique, Titre, Texte (« 1. » en tête = liste numérotée à retrait), Tiret, Libellé : valeur (`kv`, « Commune : {commune} »), et dans « Plus » : À remplir / à signer, Ligne à remplir (`fl`), Encadré (`cad`), Insérer : page de garde, coordonnées de l'entreprise, résumé de l'offre, organisation du projet (`auto`, remplis d'office), signature, saut de page, plan joint (`annexe` : PDF — première page — ou image, rangé par `sgFichierRanger`) ; bouton Retrait (`r`). Lignes non éditables (`OBJ`) : Entrée = ligne dessous, Retour arrière / Suppr = la retirer, ⌘↑/↓ = la déplacer. Rempli d'office : page de garde (`calcGarde` : ouvrage = titre + adresse d'affaire, maître de l'ouvrage, architecte = bureau, direction des travaux = intervenant rôle 2 sinon bureau, CFC et titre du lot, début des travaux et date de dépôt des « Informations d'appel d'offres », adresse de retour = lieu de dépôt sinon bureau, collaborateur = responsable de l'affaire (rôle 6) sinon collaborateurs ; « Modifier… » = textes propres à la soumission, `v`), résumé de l'offre (`calcResume` : conditions de l'appel d'offres, taux vide = à remplir, TVA en dernier ; défaut rabais, escompte, prorata, TVA 8.1 %), organisation (`calcOrga` : projet, adjudicateur, mandataires = bureau + intervenants hors MO, entreprises et rôles du bureau), jetons `{commune}` (localité de l'adresse d'affaire, commune de Parcelle & règlements entre parenthèses), `{rue}`, `{parcelle}` (Parcelle & règlements), `{bureau}`, `{dt}`, `{mo}`, `{ouvrage}`, `{projet}`, `{cfc}`, `{lot}`. PDF (`ouvrirCahier`) : papier des contrats, mesures relevées sur le cahier 23JOG (corps 8.4, interligne 10.1, colonne 127.7, retrait 142, bandes 29 → 518), page de garde sans en-tête (`sansEntete`), en-tête à quatre champs ensuite ; mode descriptif : conditions et descriptif dans un seul document, numérotation continue ; soumission par articles : conditions + impression « Descriptif » du moteur (bloc 31) récupérée sans l'afficher (`pdfArticles`, classe `sgdp-capture`) et assemblée par pdf-lib (`fusionner` : chaque partie garde sa numérotation). Boutons « Conditions en PDF » et « Cahier complet » de la feuille ; Appel d'offres ▸ Documents : « Cahier complet (conditions et cahier des charges) » en tête (`sgCgPdf(X,g)`, `sgCgDoc(X,g)`, hook g = cg | cahier de `svcStepDocs`). Le plan vide de la première version (titres « Généralités »… et tirets vides) est remplacé par le modèle (`ancienPlan`).
+- **Cahier de soumission : conditions puis cahier des charges, en un seul PDF (07.11.2026, bloc 44 : `sg3_descriptif.js` + `contenuCahier` de `sg3_docsub.js` ; Paulo : « voici à quoi ressemble le cahier complet avec les conditions au départ et en dernier le cahier des charges », choix « cahier rempli d'office » et « modèle pour toutes les soumissions »)** — modèle = cahier du CFC 250 d'une affaire, donné par Paulo le 06.11.2026. Conditions générales (module du projet, voir ci-dessous ; partie avant du cahier) : `MODELE_CG` (modèle livré, texte du bureau ; ce qui était propre à cette affaire — description du projet, valeurs du site — est à compléter ou rempli d'office ; l'article 9 a perdu son renvoi « voir aussi art. 2.6, page 7 », propre à l'ancienne mise en page), remplacé par le **modèle du bureau** de la collection `sgcgmodele` (ID `bureau` ; Importer ▸ « Enregistrer comme modèle du bureau… » / « Reprendre le modèle du bureau… » ; `PROTECTED` et règle d'écriture « chantier » ou « bibliothèque : écriture » dans `serveur_deltasub.py`, à redéployer sur demande). Éléments de la feuille : Section (`ban`, « C 2 Informations… » : bande noire, nouvelle page ; une section sans contenu imprimable n'est pas imprimée), Rubrique, Titre, Texte (« 1. » en tête = liste numérotée à retrait), Tiret, Libellé : valeur (`kv`, « Commune : {commune} »), et dans « Plus » : À remplir / à signer, Ligne à remplir (`fl`), Encadré (`cad`), Insérer : page de garde, coordonnées de l'entreprise, résumé de l'offre, organisation du projet (`auto`, remplis d'office), signature, saut de page, plan joint (`annexe` : PDF — première page — ou image, rangé par `sgFichierRanger`) ; bouton Retrait (`r`). Lignes non éditables (`OBJ`) : Entrée = ligne dessous, Retour arrière / Suppr = la retirer, ⌘↑/↓ = la déplacer. Rempli d'office : page de garde (`calcGarde` : ouvrage = titre + adresse d'affaire, maître de l'ouvrage, architecte = bureau, direction des travaux = intervenant rôle 2 sinon bureau, CFC et titre du lot, début des travaux et date de dépôt des « Informations d'appel d'offres », adresse de retour = lieu de dépôt sinon bureau, collaborateur = responsable de l'affaire (rôle 6) sinon collaborateurs ; « Modifier… » = textes propres à la soumission, `v`), résumé de l'offre (`calcResume` : conditions de l'appel d'offres, taux vide = à remplir, TVA en dernier ; défaut rabais, escompte, prorata, TVA 8.1 %), organisation (`calcOrga` : projet, adjudicateur, mandataires = bureau + intervenants hors MO, entreprises et rôles du bureau), jetons `{commune}` (localité de l'adresse d'affaire, commune de Parcelle & règlements entre parenthèses), `{rue}`, `{parcelle}` (Parcelle & règlements), `{bureau}`, `{dt}`, `{mo}`, `{ouvrage}`, `{projet}`, `{cfc}`, `{lot}`. PDF (`ouvrirCahier`) : papier des contrats, mesures relevées sur ce cahier (corps 8.4, interligne 10.1, colonne 127.7, retrait 142, bandes 29 → 518), page de garde sans en-tête (`sansEntete`), en-tête à quatre champs ensuite ; mode descriptif : conditions et descriptif dans un seul document, numérotation continue ; soumission par articles : conditions + impression « Descriptif » du moteur (bloc 31) récupérée sans l'afficher (`pdfArticles`, classe `sgdp-capture`) et assemblée par pdf-lib (`fusionner` : chaque partie garde sa numérotation). Boutons « Conditions en PDF » et « Cahier complet » de la feuille ; Appel d'offres ▸ Documents : « Cahier complet (conditions et cahier des charges) » en tête (`sgCgPdf(X,g)`, `sgCgDoc(X,g)`, hook g = cg | cahier de `svcStepDocs`). Le plan vide de la première version (titres « Généralités »… et tirets vides) est remplacé par le modèle (`ancienPlan`).
 - **Conditions générales du projet, modifiables par CFC (07.11.2026, bloc 45 de `sg3_descriptif.js` ; Paulo : « ajouter le module conditions générales des soumissions pour créer le cahier de base à mettre dans toutes les soumissions ; déplace les conditions générales éditables dans le module, dans Chantier ; dans la soumission affiche uniquement les conditions générales ; modifier par CFC, mais uniquement dans le CFC où la modification a eu lieu, et reproduire dans tous les CFC les conditions éditées dans le module »)** — Page du projet ▸ Chantier ▸ **Conditions générales** (`sgCgModule`, tuile `sgCgCompte`, `domPropre`) : la base de toutes les soumissions du projet, collection propre `sgcgprojet` {ID = projet, PROJECT_ID, entete, blocs, MODIFIE, PAR} (règle « projet modifiable » du NAS par PROJECT_ID) ; tant qu'elle n'est pas enregistrée, brouillon du modèle du bureau (`BRP`) ; liste des soumissions et de leurs modifications propres ; Importer ▸ PDF, modèle du bureau, enregistrer comme modèle du bureau ; « Aperçu en PDF » sans les données d'un CFC. Appel d'offres ▸ Conditions générales (`rendreCG`) : la base en lecture ; « Modifier pour ce CFC » enregistre la base si besoin (identifiants stables), puis l'écart dans `S.conditionsGenerales` = {v:2, modifs {id: ligne}, suppr [id], ajouts {id d'ancrage ('' = en tête): [lignes]}} (`diffCG` ; ligne du projet déplacée = copie « id~m ») ; affichage `resoudreCG` : base, sauf lignes modifiées, retirées ou déplacées dans le CFC ; lignes propres surlignées en jaune (`data-loc`) ; « Rétablir la ligne du projet », « Revenir aux conditions du projet ». Ancien format (feuille complète de la première version du 07.11.2026) : gardé comme copie propre au CFC. Le cahier complet prend les conditions résolues du CFC (`cgSoumission`). Vérifié sur 99TST : modification du module reprise dans 221.1 et 211.6, ligne propre de 211.6 gardée.
 - **Cahier de soumission, corrections après relecture (07.11.2026, `contenuCahier` de `sg3_docsub.js`, `sg3_descriptif.js`)** : mise en page — un titre (section à
   remplir, rubrique, titre) part à la page suivante avec ce qui le suit (titres suivants + deux lignes, ou la place d'une pièce, d'un plan, d'une signature) ; encadré
@@ -3024,7 +3171,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   chargé ni écrit ; tables chargées : plan standard, plus les plans des affaires (~18 Mo) seulement en base locale sans compteur d'identifiants (`sgPlanCfcBesoin`).
   Serveur : `projectcatalog` / `projectcatalogpos` ajoutés à `PROTECTED_IF_EDITED` (plan copié ou adapté dans l'app gardé à la reprise ; `REF_CLE` signale une collision),
   actif sur le NAS après dépôt et redémarrage. Limite : un plan déjà présent n'est jamais complété. Vérifié dans un Chrome sans fenêtre (base de test) : nouveau devis sur
-  26MEL → plan copié, Liste CFC ouverte avec les groupes 0 à 9 ; seconde ouverture sans recopie ; soumission 26HLS ; profil collaborateur : rien d'écrit ; nouvelle affaire
+  une affaire sans plan → plan copié, Liste CFC ouverte avec les groupes 0 à 9 ; seconde ouverture sans recopie ; soumission d'une autre affaire ; profil collaborateur : rien d'écrit ; nouvelle affaire
   (triple clic : une seule affaire, un seul plan) ; relecture par agents (3 défauts confirmés, corrigés). Débogage `window.SGPCFC`.
 - **Calcul des coûts déplacé de Chantier dans Projet et Faisabilité (04.11.2026, demande de Paulo)** : tuile du module (`SG_PMOD` 'dom', `SG_PMOD_G`), mêmes droits qu'avant (`sgCalcOk`), page = domaine du moteur.
 - **Urgences de l'audit du 20.10.2026 (corrigées le 21.10.2026, graphisme inchangé)** — copies d'avant : `Facturation_backup_20261021_0724.html`,
@@ -3038,9 +3185,10 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
      (…AC03 → …FF, si ce code est AC.., F ou FF) et la description ; changer de contrat garde le numéro ; autre numéro : case « Manuel » (décochée,
      le numéro affiché reste). Numérotation automatique (année en cours, n° suivant) pour une NOUVELLE facture seulement. Brouillon de reprise
      (`uiApplyFactDraft`) : sans « Manuel », un numéro d'une autre année / d'un autre n° d'ordre est remplacé par le numéro enregistré.
-     Données de départ (363 factures, seed du 28.09.2026) : aucune renumérotée (identifiant = numéro d'origine partout) ; année du numéro ≠ année
-     de la date : FA24.45_24ORM.FF (03.02.2025) seulement ; sans date : FA20.06_20DRE.MCA.FF ; deux paires de factures DIFFÉRENTES ont le même
-     identifiant (FA24.14_22GUS.FF, FA18.11_18BHA.FF : la 2e de chaque paire ne peut pas être ouverte) et le n° FA20.14 sert deux fois.
+     Données de départ (363 factures, seed du 28.09.2026 ; retirées de Facturation.html le 09.12.2026) : aucune renumérotée (identifiant = numéro d'origine partout) ; année du numéro ≠ année
+     de la date : une facture ; sans date : une ; deux paires de factures DIFFÉRENTES ont le même
+     identifiant (la 2e de chaque paire ne peut pas être ouverte) et un numéro d'ordre sert deux fois (numéros : copie hors git
+     `_hors_git/CLAUDE_avant_anonymisation_20261210.md`).
   2. `sgVoirContrat` (`sg3_plus.js`) : le test « Contrat introuvable » était avalé par le commentaire `//` de sa ligne (erreur technique avec un
      contrat supprimé) ; plus aucun code après un `//` dans `sg3.js` / `sg3_plus.js` (contrôle par analyse des commentaires, 21.10.2026).
   3. Suppressions : `chMsgSupprContrat(c)` — code d'affaire, projet, factures reliées (elles restent, mais sans client ni projet dans leur PDF),
@@ -3258,8 +3406,8 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   de Contrats des projets et de Facturation des projets (`ch11aReport` enveloppé dans `sg3_docs_heures.js`) au graphisme des documents — page de garde (période,
   année, jour de référence, contrat ; projet du contrat choisi), tableau bleu nuit, titre d'un projet en bleu nuit, sous-totaux en gras, dernier total sur bande ;
   plus de fenêtre de choix du modèle ; les entrées « … [Ancien document] » ne changent pas. Rapports `mgPrint` : titre d'un bloc reconnu comme à l'écran, lignes
-  vides du moteur non imprimées. Vérifié hors de l'aperçu : chiffres égaux aux totaux des tableaux (Controlling 6'392 h et 75'330 CHF, Facturation des projets
-  114'074 / 90'870 / 23'204), dix-sept rapports ouverts sans erreur (Planification RH comprise), couleurs d'origine dans Archives, cinq visuels, balayage des
+  vides du moteur non imprimées. Vérifié hors de l'aperçu : chiffres égaux aux totaux des tableaux (Controlling, Facturation des
+  projets), dix-sept rapports ouverts sans erreur (Planification RH comprise), couleurs d'origine dans Archives, cinq visuels, balayage des
   120 écrans, `nas/nettoyer.py`, `sonde_chrome.sh`. Pas fait : chiffres du bandeau d'Indicateurs et de Planification RH (définitions de l'ancien logiciel à ne pas
   réinventer). Copie d'avant : `subgestion3/_backup_20261115_1922_avant_bandeau_facturation_finances_rh/`.
   **Bouton « Imprimer » de Rentabilité des projets, Apports de projets et Occupation et effectif (15.11.2026, Paulo, à la question posée : « Oui, ajouter »)** — à côté
@@ -3347,7 +3495,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   précédente qui a des inscriptions à contrôler), inscriptions avec ✓ / ! par ligne (second clic = réinitialiser), cases (Maj + clic = plage) puis Approuver / Refuser /
   Réinitialiser, « Approuver » d'un collaborateur et « Approuver la semaine » après confirmation, Imprimer, CSV. Contrôle des frais : mois par mois, filtre par
   collaborateur, mêmes gestes ; **choix « Mois · Année »** devant ‹ › (16.11.2026, Paulo : « ajoute le tri par année ») — Année = toutes les notes de frais de l'année,
-  ‹ › par année, « Dernière note » / « À contrôler » par année, « Approuver l'année », CSV `…_<année>` ; choix gardé par poste (`sg3_ah.fmo`). Entrée du menu, en-tête et bandeau « Analyse des heures » renommés **« Analyse des heures d’affaires »** (26.11.2026, Paulo : « analyse des heures affaires » ; `SG_DOM` de sg3.js, `KND.h.t` ; l'Analyse des frais garde son nom). Barre de la page d'entrée (sous les tuiles, sans module ou Contrôle ouvert) sans le choix Mois · Année · 12 mois · Tout ‹ › (même jour, Paulo : « supprimer » ; aussi l'Analyse des frais) : la période se choisit dans la liste Période des Critères. Tableau des inscriptions des critères (heures d'affaires et collaborateurs, catalogues `ahh` / `ahc`) : Standard = colonnes « Phase » (`phaseg`) et « Phase partielle » (`sphase`) au lieu d'une seule « Phase » (phase partielle, sinon phase ; gardée au catalogue sous « Phase ou phase partielle ») (26.11.2026, Paulo : « ajouter phase partiel »). **Liste = toutes les affaires « en cours » du périmètre, avec ou sans heures sur la période** (26.11.2026, Paulo : « charge toute les affaires » ; avant : seulement celles qui avaient des heures dans la période, cachée, du poste — 1 affaire en novembre 2026) : dernière saisie et ordre d'après toutes les heures, plus de période dans le bandeau (« n affaires « en cours » ») ; un double-clic sur une affaire sans heure dans la période choisie ouvre ses critères sur « Toutes les années » (`ouvrirAna`). Plus de choix de l'état des affaires sur cette page : uniquement les affaires « en cours » (même jour : menu « Affaires · En cours ▾ » remplacé d'abord par une liste « Statut des affaires », puis Paulo : « supprimer, afficher dans la liste uniquement les affaires en cours » ; `pageEntree` force `ST.etat` = 2 le temps du dessin, le choix d'état des pages pleines des modules n'est pas touché) ; la barre ne garde que la recherche et CSV — pour les heures, CSV à gauche et recherche à droite (même jour, Paulo : « inverser » ; frais : ordre d'origine). **Analyse des heures d'affaires sans la tuile « Contrôle des heures d'affaires »** (même jour, Paulo : « et supprimer » sur la tuile, puis « Retirer toute la tuile », « Seulement cette page ») : `KND.h.mods` = ['anah'], « ID|ctlh » n'ouvre plus de module sur cette page (la page pleine `nx-ah-ctlh` reste, renvois d'Administration et « ‹ Analyse de l'affaire » qui revient sans module) ; la tuile Critères n'a plus de chiffre en bas (« supprimer » sur « 6'423.5 h · 2026 ») ; texte du bandeau « Analyser les heures des affaires, critère par critère. » ; clic droit sur une affaire de la liste = « Ouvrir » seul (« supprimer » sur Copier la ligne / Copier le tableau : attribut `data-sans-copie` du tableau, lu par `sgCtxMenuDe` de sg3_plus.js). **Puis plus aucune tuile sur cette page** (même jour, Paulo : « supprimer les modules dans la pages. uniquement la liste et lorsque je double clique sur l'affaire, j'entre directement dans les critères d'analyse ») : bandeau, barre (CSV, recherche), liste des affaires « en cours » — **tuiles remises le 05.12.2026** (Paulo, page Analyse des frais à l'appui : « ajouter Critère et contrôle des heures dans analyse des heures d'affaires ») : « Modules » = Critères d'analyse des heures (heures de la période) et Contrôle des heures d'affaires (inscriptions à contrôler), `KND.h.mods` = ['anah','ctlh'], comme les notes de frais ; un clic choisit l'affaire (indication du titre mise à jour sur place), la tuile affiche le module dessous, le double-clic ouvre toujours les critères ; **Contrôle des heures d'affaires réservé à l'administrateur** (même jour, Paulo : « contrôle des heures uniquement visible pour admin ») : tuile, module ouvert sous les tuiles (paramètre « ID|ctlh » ignoré) et page pleine `nx-ah-ctlh` (`SG_VUE_DROIT['nx-ah-ctlh']=sgAdmin`, `modsDe(k)` de `sg3_analyse_heures.js`) ; le chef de projet garde les Critères d'analyse des heures ; un clic choisit la ligne (sans redessiner, `affsel`), un **double-clic** (ou « Ouvrir » du clic droit : attribut `data-dbl` de la ligne, `sg3_plus.js` envoie un dblclick) = `go('nx-ah', '<ID>|anah')` (`ouvrirAna`, entrée d'historique : la flèche ‹ de l'en-tête revient à la liste) ; critères ouverts : bandeau de l'affaire avec « ‹ Liste des affaires » à droite (`lista`, `retL`), chiffres de l'affaire, listes de critères, barre, inscriptions. **Liste « Facturé » des critères = une seule ligne « Non »** (même jour, Paulo : « supprimer tous et permettre d'activer uniquement non, lorsque non n'est pas activé tu affiches toutes les heures ») : activée = positions non facturées seulement, désactivée = toutes ; « Tous » et « Oui » retirés ; ligne toujours affichée, en gris s'il n'y a aucune position non facturée ; `ST.fd` ne vaut plus que null ou 0 (`listeOui`, `filtrer`, `filtreMoteur`). Vaut pour les trois pages (heures d'affaires, collaborateurs, frais : même liste). **Clic droit sur une position des critères** (inscriptions, notes de frais : même jour, Paulo : « ajouter à la fonction bouton de droite » sur les deux premières entrées de Fonctions) : « Modifier le statut « Facturable » … » et « Modifier le statut « Facturé » … » en tête (mêmes fenêtres `ctlFlag` que Fonctions), seules entrées du menu (copie retirée, même jour : « supprimer ») ; une position non cochée devient la seule choisie, une position cochée garde la sélection ; écouteur `contextmenu` de `dessiner`. Analyse des frais et Analyse des heures des collaborateurs inchangées. Sans module ouvert, plus de chiffres sous le bandeau (Heures saisies, À contrôler, Refusées, À facturer, Affaires ; même jour, Paulo : « supprimer ») ; avec un module ouvert, les chiffres de l'affaire restent. **Contrôle des heures collaborateurs** (dans Administration depuis le 03.12.2026, Paulo : « déplacer contrôle dans administration » — entrée après le Contrôle des heures, `dom:'temps'` : mêmes droits — chef de projet compris — et même visuel ; bandeau « Administration » ; ex-« Heures ▸ … », ex-« Analyse des heures des collaborateurs », renommée le 27.11.2026 à la demande de Paulo : menu, en-tête, bandeau ; `nx-ahc` ; **double-clic sur un collaborateur de la liste = son module « Contrôle des heures »** ouvert sous les tuiles, sur sa dernière semaine saisie (27.11.2026, Paulo : « lorsque je double clique sur le nom du collaborateur ça ouvre contrôle des heures du collaborateur » ; `ouvrirCtlC` → `go('nx-ahc','<id>|ctlh')`, entrée d'historique : la flèche ‹ revient à la liste ; un clic choisit sans redessiner ; « Ouvrir » du clic droit = double-clic, `data-dbl`) ; **tuiles « Critères d'analyse des heures » et « Contrôle des heures » retirées de la page** le même jour (Paulo : « supprimer ») — page = bandeau, recherche, CSV, liste des collaborateurs ; les critères d'un collaborateur ne s'ouvrent plus que par le paramètre « <id>|anah ») ; **tri du contrôle des heures d'un collaborateur** (27.11.2026, Paulo, sur « ‹ Semaine 40 › » : « ajoute le tri comme pour analyse des heures, année, mois, affaire ») : listes « Période » (Toutes les années, Personnalisée…, puis années, **semaines** ou mois selon le choix du titre « années · semaines · mois » — « semaines » ajouté le même jour, Paulo : « ajouter semaine » ; une semaine choisie = contrôle jour par jour de cette semaine, ‹ › ; d'office la semaine, surlignée ; l'entrée « Semaine n » d'abord placée en tête de la liste a été retirée, « supprimer » — `listePer` option `sem`, choix du titre `ST.perLC`, état `ST.csem`, clé `w<lundi>`) au-dessus de la barre (une liste « Affaire », critère `pr`, `listeAffC`, ajoutée à côté puis retirée le même jour, Paulo : « supprimer » ; une affaire se choisit par sa ligne ou une case de la semaine) ; liste **« Contrôle »** à côté de « Période » (même jour, Paulo, sur « Dernière saisie · À contrôler · Approuver la semaine » de la barre : « ajouter au tri » ; `listeCtlC`) : Dernière saisie, À contrôler (ramènent au contrôle par semaine), Approuver la semaine / la période (ligne grisée quand rien n'est à contrôler) ; la barre ne garde que Présentation · Imprimer · CSV (« ‹ Semaine n › » retiré le même jour, « supprimer » : la semaine se choisit dans la liste « Période ») ; **affaire du bureau à part** (même jour, Paulo : « supprimer Substances de la liste des projets ; créer une liste de Substances avec les chapitres en lien avec Substances ») : le tableau des affaires (semaine ou période) ne contient plus l'affaire SUBSTANCES / SUB (« Affaire bureau / modèle », `burP`) ; dessous, tableau **« Substances »** par chapitre (groupe d'activités : Divers activité bureau, Admin, Absences justifiées…) puis activité, mêmes colonnes, total, Approuver par activité, un clic n'affiche que ses inscriptions (`tabC`, `tablesC`, clé de ligne `cleC` = ID de l'affaire ou « a<ID de l'activité> », `libC`) ; une période choisie : une ligne par affaire (inscriptions, dernière saisie, total, état, Approuver ; un clic sur l'affaire n'affiche que ses inscriptions, `colp` ; `periodeC`), « Approuver la période », inscriptions de la période  ; la période est celle de la page (`ST.per`, partagée avec l'Analyse des heures d'affaires)), même jour, Paulo : « ajoute ici analyse des heures collaborateurs » ; choix « même principe, par collaborateur », accès comme l'Analyse des heures d'affaires : `SG_VUE_DROIT['nx-ahc']`) : même page que l'Analyse des heures d'affaires avec la liste des collaborateurs qui ont des heures sur la période (affaires du périmètre ; Collaborateur, Statut, Dernière saisie ; recherche, CSV `csvc`) ; un clic choisit le collaborateur ; tuiles « Critères d'analyse des heures » (listes Affaire, Ouvrage, Phase, Phase partielle | Période, Facturé — `CRITC`, dimension `pr` triée par libellé) et « Contrôle des heures » (`corpsCtlhC` : sa semaine en grille affaires × jours, `semaineC`, approuver une affaire `apP`, mêmes gestes et règles que le contrôle d'affaire) ; bandeau = le collaborateur (initiales, au bureau depuis, dernière saisie, saisie bloquée) et ses chiffres. Code : sujet des modules `SK()` (affaire `ST.pid`, ou `c:<id>` = collaborateur `ST.sid`, lu par `base`), `SP()` (objet « projet » « Collaborateur : <nom> » pour les documents et rapports du moteur), catalogue `ahc` (inscriptions avec la colonne Affaire), page `centree` (`pageEntreeC`, `statsSt`, `MOD_C`, `tuileC`, `choisirC`, paramètre de l'écran « <id du collaborateur>|<module> ») ; critères et semaine remis à zéro en passant des affaires aux collaborateurs. Entrée du menu sur deux lignes (`.nx-it[data-go="nx-ahc"]` de sg3.css). Critères d'analyse : listes de critères (26.11.2026, Paulo : Groupe d'activités et Activité « supprimer les paramètres de tri » ; la période, Facturable / Facturé et « Afficher » « ajouter comme tri et supprimer en bas », « ajouter au critère de tri ») — heures : Ouvrage, Phase, Phase partielle, **Période**, Collaborateur, **Facturable**, **Facturé** (la liste **Afficher** — Détail, Phase… — a été retirée le même jour, Paulo : « supprimer tri » : le tableau est toujours le détail des positions, les regroupements restent dans Rapports ▸ Grouper) ; frais : Ouvrage, Groupe de frais, Genre de frais, Phase, Phase partielle, Période, Collaborateur, Facturable, Facturé, Afficher. Deux rangées (même jour, Paulo : « toujours en dessous de ouvrage » ; `CRIT[dom]` = [rangée 1, `CRIT2`]) : 1) l'affaire — heures : Ouvrage, Phase, Phase partielle (3 colonnes, `.sgah-crit.n3`), frais : Ouvrage, Groupe et Genre de frais, Phase, Phase partielle (`n5`) ; 2) toujours dessous, à partir d'Ouvrage : Période, Collaborateur, Facturé (Facturable et Facturé ont été un moment l'un sous l'autre, « déplacer », puis la liste **Facturable a été retirée** le même jour, Paulo : « supprimer facturable » — plus aucun filtre Facturable, `fa` toujours vide ; la colonne Fact. du tableau et le statut Facturable des Fonctions restent). Toutes les listes ont la même largeur, un tiers de la zone (même jour, Paulo : « la largeur des colonnes sera toujours identique à celle de Phase ») : grille de trois colonnes (`n3`), une liste par colonne, une rangée trop longue passe à la ligne (frais avec ouvrages : 3 + 2) ; deux colonnes sous 700 px. Les règles de largeur précédentes (`s2`, deux colonnes au plus, grille de cinq) ne servent plus. Liste Ouvrage seulement pour une affaire qui a des ouvrages (`subproject` de l'affaire, ou saisies avec un ouvrage), sinon masquée (même jour, Paulo : « afficher uniquement pour les projets qui comportent des ouvrages, sinon masqué »). Largeurs (même jour, Paulo : « largeur des éléments du dessus, au maximum deux éléments du dessous ») : les deux rangées sur la même grille de cinq colonnes (`n5`) ; une liste du dessus prend une colonne, les colonnes libres vont à Phase partielle puis à Phase, deux colonnes au plus (`.sgah-cl.s2`) — heures : Ouvrage 1, Phase 2, Phase partielle 2 (sans ouvrage : Phase 2, Phase partielle 2) ; frais : une colonne chacune (sans ouvrage : Phase partielle 2) ; sous 900 px, trois colonnes et plus de `s2`. Période (`listePer`) : « Toutes les années » en tête, puis « Personnalisée… » (« déplacer », même jour) (même jour, Paulo : « ajouter une option personnalisée de la période ») — un clic ouvre « Du / Au » (champs date, Appliquer ou Entrée, Annuler ou Échap ; une seule date = période ouverte ; dates inversées remises dans l'ordre), période `perso` (`ST.per.a|b`, libellé « du 01.03.2025 au 30.06.2025 », non gardée au rechargement : la page revient alors sur l'année), ligne cochée = la période choisie ; puis (« 12 derniers mois » retiré le même jour, « supprimer » — montré seulement si cette période est choisie dans la barre de la page d'entrée), puis les années ou les mois (« années · mois » du titre, `ST.perL`) qui ont des positions, un seul choix (même période que la page : bandeau, tuiles, liste des affaires) ; Facturable / Facturé (`listeOui`) : Tous · Oui · Non ; Afficher (`listeAff`) : Détail, Phase…, nombre de lignes du tableau. Plus de barre de période, Facturable / Facturé ni Afficher sous les listes : une seule barre, « Effacer les critères » à gauche, Présentation · Fonctions · Documents · Rapports à droite (aussi dans les pages pleines). Plus aucune valeur (heures, montant, nombre de lignes) à droite des lignes des listes (même jour, Paulo : « supprimer info ») ; choix vides masqués (même jour, Paulo : « afficher uniquement les données en lien avec l'affaire », précisé « masquer les choix vides ») — une ligne qui ne donnerait aucune position avec les autres critères n'est plus affichée (Oui / Non de Facturable et Facturé, années, phases, collaborateurs…), sauf si elle est cochée (alors en gris, pour la décocher) ; « Tous » et « Toutes les années » restent, période, Facturable / Facturé, **Liste « Prestations » avant Phase** (même jour, Paulo : « ajouter avant phase, les prestations : projet, maquette, images 3D, etc. ») : `DIM.pre` = trois prestations seulement, dans l'ordre Projet, Images 3D, Maquette (même jour, Paulo : « les prestations sont : projet, images 3D, maquette ») — d'après l'activité de l'inscription : « Maquette » → Maquette, « Image de synthèse » (image, 3D, rendu, visualisation) → Images 3D, toute autre activité → Projet (`PRESTA`) —, heures d'affaires (`CRIT.h` = Ouvrage, Prestations, Phase, Phase partielle) et collaborateurs (`CRITC` : Affaire, Ouvrage, Prestations, Phase, Phase partielle) ; pas pour les frais. Contrôlé sur 21MEL : Projet, Images 3D (35 inscriptions « Image de synthèse »), Maquette (46).
+  ‹ › par année, « Dernière note » / « À contrôler » par année, « Approuver l'année », CSV `…_<année>` ; choix gardé par poste (`sg3_ah.fmo`). Entrée du menu, en-tête et bandeau « Analyse des heures » renommés **« Analyse des heures d’affaires »** (26.11.2026, Paulo : « analyse des heures affaires » ; `SG_DOM` de sg3.js, `KND.h.t` ; l'Analyse des frais garde son nom). Barre de la page d'entrée (sous les tuiles, sans module ou Contrôle ouvert) sans le choix Mois · Année · 12 mois · Tout ‹ › (même jour, Paulo : « supprimer » ; aussi l'Analyse des frais) : la période se choisit dans la liste Période des Critères. Tableau des inscriptions des critères (heures d'affaires et collaborateurs, catalogues `ahh` / `ahc`) : Standard = colonnes « Phase » (`phaseg`) et « Phase partielle » (`sphase`) au lieu d'une seule « Phase » (phase partielle, sinon phase ; gardée au catalogue sous « Phase ou phase partielle ») (26.11.2026, Paulo : « ajouter phase partiel »). **Liste = toutes les affaires « en cours » du périmètre, avec ou sans heures sur la période** (26.11.2026, Paulo : « charge toute les affaires » ; avant : seulement celles qui avaient des heures dans la période, cachée, du poste — 1 affaire en novembre 2026) : dernière saisie et ordre d'après toutes les heures, plus de période dans le bandeau (« n affaires « en cours » ») ; un double-clic sur une affaire sans heure dans la période choisie ouvre ses critères sur « Toutes les années » (`ouvrirAna`). Plus de choix de l'état des affaires sur cette page : uniquement les affaires « en cours » (même jour : menu « Affaires · En cours ▾ » remplacé d'abord par une liste « Statut des affaires », puis Paulo : « supprimer, afficher dans la liste uniquement les affaires en cours » ; `pageEntree` force `ST.etat` = 2 le temps du dessin, le choix d'état des pages pleines des modules n'est pas touché) ; la barre ne garde que la recherche et CSV — pour les heures, CSV à gauche et recherche à droite (même jour, Paulo : « inverser » ; frais : ordre d'origine). **Analyse des heures d'affaires sans la tuile « Contrôle des heures d'affaires »** (même jour, Paulo : « et supprimer » sur la tuile, puis « Retirer toute la tuile », « Seulement cette page ») : `KND.h.mods` = ['anah'], « ID|ctlh » n'ouvre plus de module sur cette page (la page pleine `nx-ah-ctlh` reste, renvois d'Administration et « ‹ Analyse de l'affaire » qui revient sans module) ; la tuile Critères n'a plus de chiffre en bas (« supprimer » sur « 6'423.5 h · 2026 ») ; texte du bandeau « Analyser les heures des affaires, critère par critère. » ; clic droit sur une affaire de la liste = « Ouvrir » seul (« supprimer » sur Copier la ligne / Copier le tableau : attribut `data-sans-copie` du tableau, lu par `sgCtxMenuDe` de sg3_plus.js). **Puis plus aucune tuile sur cette page** (même jour, Paulo : « supprimer les modules dans la pages. uniquement la liste et lorsque je double clique sur l'affaire, j'entre directement dans les critères d'analyse ») : bandeau, barre (CSV, recherche), liste des affaires « en cours » — **tuiles remises le 05.12.2026** (Paulo, page Analyse des frais à l'appui : « ajouter Critère et contrôle des heures dans analyse des heures d'affaires ») : « Modules » = Critères d'analyse des heures (heures de la période) et Contrôle des heures d'affaires (inscriptions à contrôler), `KND.h.mods` = ['anah','ctlh'], comme les notes de frais ; un clic choisit l'affaire (indication du titre mise à jour sur place), la tuile affiche le module dessous, le double-clic ouvre toujours les critères ; **Contrôle des heures d'affaires réservé à l'administrateur** (même jour, Paulo : « contrôle des heures uniquement visible pour admin ») : tuile, module ouvert sous les tuiles (paramètre « ID|ctlh » ignoré) et page pleine `nx-ah-ctlh` (`SG_VUE_DROIT['nx-ah-ctlh']=sgAdmin`, `modsDe(k)` de `sg3_analyse_heures.js`) ; le chef de projet garde les Critères d'analyse des heures ; un clic choisit la ligne (sans redessiner, `affsel`), un **double-clic** (ou « Ouvrir » du clic droit : attribut `data-dbl` de la ligne, `sg3_plus.js` envoie un dblclick) = `go('nx-ah', '<ID>|anah')` (`ouvrirAna`, entrée d'historique : la flèche ‹ de l'en-tête revient à la liste) ; critères ouverts : bandeau de l'affaire avec « ‹ Liste des affaires » à droite (`lista`, `retL`), chiffres de l'affaire, listes de critères, barre, inscriptions. **Liste « Facturé » des critères = une seule ligne « Non »** (même jour, Paulo : « supprimer tous et permettre d'activer uniquement non, lorsque non n'est pas activé tu affiches toutes les heures ») : activée = positions non facturées seulement, désactivée = toutes ; « Tous » et « Oui » retirés ; ligne toujours affichée, en gris s'il n'y a aucune position non facturée ; `ST.fd` ne vaut plus que null ou 0 (`listeOui`, `filtrer`, `filtreMoteur`). Vaut pour les trois pages (heures d'affaires, collaborateurs, frais : même liste). **Clic droit sur une position des critères** (inscriptions, notes de frais : même jour, Paulo : « ajouter à la fonction bouton de droite » sur les deux premières entrées de Fonctions) : « Modifier le statut « Facturable » … » et « Modifier le statut « Facturé » … » en tête (mêmes fenêtres `ctlFlag` que Fonctions), seules entrées du menu (copie retirée, même jour : « supprimer ») ; une position non cochée devient la seule choisie, une position cochée garde la sélection ; écouteur `contextmenu` de `dessiner`. Analyse des frais et Analyse des heures des collaborateurs inchangées. Sans module ouvert, plus de chiffres sous le bandeau (Heures saisies, À contrôler, Refusées, À facturer, Affaires ; même jour, Paulo : « supprimer ») ; avec un module ouvert, les chiffres de l'affaire restent. **Contrôle des heures collaborateurs** (dans Administration depuis le 03.12.2026, Paulo : « déplacer contrôle dans administration » — entrée après le Contrôle des heures, `dom:'temps'` : même visuel ; administrateur seulement depuis le 05.12.2026, comme tout le chapitre : le chef de projet n'agit sur les positions de ses collègues que par les Critères d'analyse (facturable, facturé, double-clic) ; bandeau « Administration » ; ex-« Heures ▸ … », ex-« Analyse des heures des collaborateurs », renommée le 27.11.2026 à la demande de Paulo : menu, en-tête, bandeau ; `nx-ahc` ; **double-clic sur un collaborateur de la liste = son module « Contrôle des heures »** ouvert sous les tuiles, sur sa dernière semaine saisie (27.11.2026, Paulo : « lorsque je double clique sur le nom du collaborateur ça ouvre contrôle des heures du collaborateur » ; `ouvrirCtlC` → `go('nx-ahc','<id>|ctlh')`, entrée d'historique : la flèche ‹ revient à la liste ; un clic choisit sans redessiner ; « Ouvrir » du clic droit = double-clic, `data-dbl`) ; **tuiles « Critères d'analyse des heures » et « Contrôle des heures » retirées de la page** le même jour (Paulo : « supprimer ») — page = bandeau, recherche, CSV, liste des collaborateurs ; les critères d'un collaborateur ne s'ouvrent plus que par le paramètre « <id>|anah ») ; **tri du contrôle des heures d'un collaborateur** (27.11.2026, Paulo, sur « ‹ Semaine 40 › » : « ajoute le tri comme pour analyse des heures, année, mois, affaire ») : listes « Période » (Toutes les années, Personnalisée…, puis années, **semaines** ou mois selon le choix du titre « années · semaines · mois » — « semaines » ajouté le même jour, Paulo : « ajouter semaine » ; une semaine choisie = contrôle jour par jour de cette semaine, ‹ › ; d'office la semaine, surlignée ; l'entrée « Semaine n » d'abord placée en tête de la liste a été retirée, « supprimer » — `listePer` option `sem`, choix du titre `ST.perLC`, état `ST.csem`, clé `w<lundi>`) au-dessus de la barre (une liste « Affaire », critère `pr`, `listeAffC`, ajoutée à côté puis retirée le même jour, Paulo : « supprimer » ; une affaire se choisit par sa ligne ou une case de la semaine) ; liste **« Contrôle »** à côté de « Période » (même jour, Paulo, sur « Dernière saisie · À contrôler · Approuver la semaine » de la barre : « ajouter au tri » ; `listeCtlC`) : Dernière saisie, À contrôler (ramènent au contrôle par semaine), Approuver la semaine / la période (ligne grisée quand rien n'est à contrôler) ; la barre ne garde que Présentation · Imprimer · CSV (« ‹ Semaine n › » retiré le même jour, « supprimer » : la semaine se choisit dans la liste « Période ») ; **affaire du bureau à part** (même jour, Paulo : « supprimer Substances de la liste des projets ; créer une liste de Substances avec les chapitres en lien avec Substances ») : le tableau des affaires (semaine ou période) ne contient plus l'affaire SUBSTANCES / SUB (« Affaire bureau / modèle », `burP`) ; dessous, tableau **« Substances »** par chapitre (groupe d'activités : Divers activité bureau, Admin, Absences justifiées…) puis activité, mêmes colonnes, total, Approuver par activité, un clic n'affiche que ses inscriptions (`tabC`, `tablesC`, clé de ligne `cleC` = ID de l'affaire ou « a<ID de l'activité> », `libC`) ; une période choisie : une ligne par affaire (inscriptions, dernière saisie, total, état, Approuver ; un clic sur l'affaire n'affiche que ses inscriptions, `colp` ; `periodeC`), « Approuver la période », inscriptions de la période  ; la période est celle de la page (`ST.per`, partagée avec l'Analyse des heures d'affaires)), même jour, Paulo : « ajoute ici analyse des heures collaborateurs » ; choix « même principe, par collaborateur », accès comme l'Analyse des heures d'affaires : `SG_VUE_DROIT['nx-ahc']`) : même page que l'Analyse des heures d'affaires avec la liste des collaborateurs qui ont des heures sur la période (affaires du périmètre ; Collaborateur, Statut, Dernière saisie ; recherche, CSV `csvc`) ; un clic choisit le collaborateur ; tuiles « Critères d'analyse des heures » (listes Affaire, Ouvrage, Phase, Phase partielle | Période, Facturé — `CRITC`, dimension `pr` triée par libellé) et « Contrôle des heures » (`corpsCtlhC` : sa semaine en grille affaires × jours, `semaineC`, approuver une affaire `apP`, mêmes gestes et règles que le contrôle d'affaire) ; bandeau = le collaborateur (initiales, au bureau depuis, dernière saisie, saisie bloquée) et ses chiffres. Code : sujet des modules `SK()` (affaire `ST.pid`, ou `c:<id>` = collaborateur `ST.sid`, lu par `base`), `SP()` (objet « projet » « Collaborateur : <nom> » pour les documents et rapports du moteur), catalogue `ahc` (inscriptions avec la colonne Affaire), page `centree` (`pageEntreeC`, `statsSt`, `MOD_C`, `tuileC`, `choisirC`, paramètre de l'écran « <id du collaborateur>|<module> ») ; critères et semaine remis à zéro en passant des affaires aux collaborateurs. Entrée du menu sur deux lignes (`.nx-it[data-go="nx-ahc"]` de sg3.css). Critères d'analyse : listes de critères (26.11.2026, Paulo : Groupe d'activités et Activité « supprimer les paramètres de tri » ; la période, Facturable / Facturé et « Afficher » « ajouter comme tri et supprimer en bas », « ajouter au critère de tri ») — heures : Ouvrage, Phase, Phase partielle, **Période**, Collaborateur, **Facturable**, **Facturé** (la liste **Afficher** — Détail, Phase… — a été retirée le même jour, Paulo : « supprimer tri » : le tableau est toujours le détail des positions, les regroupements restent dans Rapports ▸ Grouper) ; frais : Ouvrage, Groupe de frais, Genre de frais, Phase, Phase partielle, Période, Collaborateur, Facturable, Facturé, Afficher. Deux rangées (même jour, Paulo : « toujours en dessous de ouvrage » ; `CRIT[dom]` = [rangée 1, `CRIT2`]) : 1) l'affaire — heures : Ouvrage, Phase, Phase partielle (3 colonnes, `.sgah-crit.n3`), frais : Ouvrage, Groupe et Genre de frais, Phase, Phase partielle (`n5`) ; 2) toujours dessous, à partir d'Ouvrage : Période, Collaborateur, Facturé (Facturable et Facturé ont été un moment l'un sous l'autre, « déplacer », puis la liste **Facturable a été retirée** le même jour, Paulo : « supprimer facturable » — plus aucun filtre Facturable, `fa` toujours vide ; la colonne Fact. du tableau et le statut Facturable des Fonctions restent). Toutes les listes ont la même largeur, un tiers de la zone (même jour, Paulo : « la largeur des colonnes sera toujours identique à celle de Phase ») : grille de trois colonnes (`n3`), une liste par colonne, une rangée trop longue passe à la ligne (frais avec ouvrages : 3 + 2) ; deux colonnes sous 700 px. Les règles de largeur précédentes (`s2`, deux colonnes au plus, grille de cinq) ne servent plus. Liste Ouvrage seulement pour une affaire qui a des ouvrages (`subproject` de l'affaire, ou saisies avec un ouvrage), sinon masquée (même jour, Paulo : « afficher uniquement pour les projets qui comportent des ouvrages, sinon masqué »). Largeurs (même jour, Paulo : « largeur des éléments du dessus, au maximum deux éléments du dessous ») : les deux rangées sur la même grille de cinq colonnes (`n5`) ; une liste du dessus prend une colonne, les colonnes libres vont à Phase partielle puis à Phase, deux colonnes au plus (`.sgah-cl.s2`) — heures : Ouvrage 1, Phase 2, Phase partielle 2 (sans ouvrage : Phase 2, Phase partielle 2) ; frais : une colonne chacune (sans ouvrage : Phase partielle 2) ; sous 900 px, trois colonnes et plus de `s2`. Période (`listePer`) : « Toutes les années » en tête, puis « Personnalisée… » (« déplacer », même jour) (même jour, Paulo : « ajouter une option personnalisée de la période ») — un clic ouvre « Du / Au » (champs date, Appliquer ou Entrée, Annuler ou Échap ; une seule date = période ouverte ; dates inversées remises dans l'ordre), période `perso` (`ST.per.a|b`, libellé « du 01.03.2025 au 30.06.2025 », non gardée au rechargement : la page revient alors sur l'année), ligne cochée = la période choisie ; puis (« 12 derniers mois » retiré le même jour, « supprimer » — montré seulement si cette période est choisie dans la barre de la page d'entrée), puis les années ou les mois (« années · mois » du titre, `ST.perL`) qui ont des positions, un seul choix (même période que la page : bandeau, tuiles, liste des affaires) ; Facturable / Facturé (`listeOui`) : Tous · Oui · Non ; Afficher (`listeAff`) : Détail, Phase…, nombre de lignes du tableau. Plus de barre de période, Facturable / Facturé ni Afficher sous les listes : une seule barre, « Effacer les critères » à gauche, Présentation · Fonctions · Documents · Rapports à droite (aussi dans les pages pleines). Plus aucune valeur (heures, montant, nombre de lignes) à droite des lignes des listes (même jour, Paulo : « supprimer info ») ; choix vides masqués (même jour, Paulo : « afficher uniquement les données en lien avec l'affaire », précisé « masquer les choix vides ») — une ligne qui ne donnerait aucune position avec les autres critères n'est plus affichée (Oui / Non de Facturable et Facturé, années, phases, collaborateurs…), sauf si elle est cochée (alors en gris, pour la décocher) ; « Tous » et « Toutes les années » restent, période, Facturable / Facturé, **Liste « Prestations » avant Phase** (même jour, Paulo : « ajouter avant phase, les prestations : projet, maquette, images 3D, etc. ») : `DIM.pre` = trois prestations seulement, dans l'ordre Projet, Images 3D, Maquette (même jour, Paulo : « les prestations sont : projet, images 3D, maquette ») — d'après l'activité de l'inscription : « Maquette » → Maquette, « Image de synthèse » (image, 3D, rendu, visualisation) → Images 3D, toute autre activité → Projet (`PRESTA`) —, heures d'affaires (`CRIT.h` = Ouvrage, Prestations, Phase, Phase partielle) et collaborateurs (`CRITC` : Affaire, Ouvrage, Prestations, Phase, Phase partielle) ; pas pour les frais. Contrôlé sur une affaire : Projet, Images 3D (35 inscriptions « Image de synthèse »), Maquette (46).
   affichage Détail ou regroupé (phase — avec heures prévues `TIMEBUDGET` et écart —, phase partielle, activité, collaborateur, mois ; frais : genre, groupe…),
   Fonctions ▾ (statut Facturable, statut Facturé, commentaire : fenêtres du moteur `ctlFlag` sans transfert vers les factures de l'ancien logiciel, `ctlComment` ; copier ;
   CSV de TOUTES les positions, le tableau en montre 1'000 — depuis le 26.11.2026 au soir, Paulo : « supprimer », Fonctions = copier et CSV seulement, heures et frais ;
@@ -3355,11 +3503,14 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   (`hsEdit`, `editCost`). Documents : colonnes de la fenêtre d'analyse du moteur (+ Remboursable pour les frais), Oui / Non à la place des signes ✔ ✕ (absents de la police
   des documents), colonnes vides retirées ; depuis le même soir, ces documents sont redessinés au graphisme du devis général et s'ouvrent dans la fenêtre « Document PDF » (bloc 56, plus bas).
   **Écritures** (`etat(dom, rows, v)`, un seul `DS.commit`, enregistrements relus juste avant, redessin sur place) : `TIMELOGSTATECODE` / `PROJECTCOSTSTATECODE` 0 saisi,
-  1 refusé, 3 approuvé ; jamais hors du périmètre ; **règle ajoutée** (les fenêtres `sgcFenetre` et `ctlCostCheck` ne la contrôlent pas) : une inscription en période bloquée
+  1 refusé, 3 approuvé ; jamais hors du périmètre ; **règle ajoutée** (depuis le 10.12.2026 aussi dans `sgcFenetre`, le Contrôle des heures, la feuille d'heures et le serveur) : une inscription en période bloquée
   (« saisie bloquée jusqu'au … » du collaborateur, règle de `hsFrozen`) n'est ni approuvée, ni refusée, ni réinitialisée ici (étiquette « bloquée », boutons grisés, comptée
   à part des inscriptions à contrôler). **Droits** = ceux du Controlling (`SG_VUE_DROIT`, `sg3_plus.js`) : jamais le profil collaborateur ; heures (ou notes de frais) « de
   ses projets » au moins ; périmètre = `sgProjetsVisibles()` sauf « toutes les heures » / « tous les frais » et l'administrateur ; contrôle et modification seulement avec le
-  droit d'origine (`ctlCan` : `projectTime`, `projectCosts`), sinon lecture seule ; coût de revient et document d'analyse des collaborateurs seulement si `sgTauxVisibles()`.
+  droit d'origine (`ctlCan` : `projectTime`, `projectCosts`), sinon lecture seule. Règle par position depuis le 10.12.2026 = celle du serveur
+  (`sgControleVoir`, `sgControlePerim`, `sgControlePeut`, `sgControleLigne` de `sg3_plus.js`) : contrôle permis, puis « toutes les heures » / « tous les frais »
+  ou affaire du périmètre, positions des collègues comprises ; position sans affaire (vacances) réservée à « toutes » ; contenu (double-clic) d'un collègue : projet
+  modifiable en plus (`ecritContenu`) ; l'administrateur n'est jamais en lecture seule. Coût de revient et document d'analyse des collaborateurs seulement si `sgTauxVisibles()`.
   Chapitre Heures : pas protégé par le code d'accès. Pas de colonne Honoraires ni de « tout approuver jusqu'au … » (questions sans réponse le 15.11.2026).
   **Administration** : les quatre entrées `adm-ctl-heures`, `adm-ana-heures`, `adm-ctl-frais`, `adm-ana-frais` (et leurs écrans de `sg3_controle.js`) sont retirées ; `go`
   renvoie ces identifiants vers les modules (reprise de session, historique) ; Administration garde le Contrôle des heures (`nx-controle`) et la Situation des heures ;
@@ -3370,8 +3521,8 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   (menu, renvoi des anciens identifiants, cinq pages sur 99TST, approuver puis réinitialiser une inscription relue dans la base, profils simulés, balayage des
   120 écrans, `nas/nettoyer.py`, `sonde_chrome.sh`). Pas vérifié : mode bureau (NAS, session par mot de passe, conflits), vrais comptes chef de projet et collaborateur,
   copie dans le presse-papier. **Code d'accès : ces modules ne sont PAS protégés (décision de Paulo, 15.11.2026, à la question posée : « Non, laisser »)** — ils
-  restent comme le reste du chapitre Heures. Questions posées le même jour, sans réponse : garder la règle de la période bloquée (et l'étendre à Administration ▸ Contrôle
-  des heures, qui ne l'applique pas) ; chef de projet : ses projets seulement ; fenêtre des
+  restent comme le reste du chapitre Heures. Questions posées le même jour, sans réponse : garder la règle de la période bloquée (étendue partout
+  le 10.12.2026, à confirmer) ; chef de projet : ses projets seulement ; fenêtre des
   documents à la barre « Document PDF » ; mise en page du document d'analyse (colonnes de même largeur : 68 pages pour 1'025 inscriptions) ; colonne Honoraires et
   « tout approuver jusqu'au … » ; transfert en facturation depuis le statut « Facturé » (retiré). Copie d'avant : `subgestion3/_backup_20261115_1700_avant_analyse_heures/`,
   `SUBGestion3_backup_20261115_1700_avant_analyse_heures.html`.
@@ -3446,7 +3597,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   Horaire, Collaborateur, Durée, Commentaire, Activité, Phase, Phase partielle, Ouvrage, Facturable, Facturé, État) — Initiales, Vacances, Groupe d'activité,
   Prestation, Phase partielle sinon phase et Facturé le retirés ; Standard avec « Activité » ; la feuille d'heures et le Journal des heures gardent « Activité » ; ligne sous le nom d'un chapitre de collaborateur = **période puis heures** (« inverser » : « Du 05.01.2026 au 03.11.2026 · 344.50 h »,
   « Du » en capitale en début de ligne), aussi pour le rapport de frais. Copie d'avant : `subgestion3/_backup_20261126_2031_avant_prestation/`.
-  **« Activité » de nouveau (27.11.2026, Paulo, sur la colonne « Prestation » du rapport d'heures de 23COL : « remplacer par activité »)** : colonne **« Activité »**
+  **« Activité » de nouveau (27.11.2026, Paulo, sur la colonne « Prestation » du rapport d'heures d'une affaire : « remplacer par activité »)** : colonne **« Activité »**
   = l'activité seule (Projet, Image de synthèse, Maquette, DT, Secrétariat…), son groupe seulement s'il n'y a pas d'activité — `COLS.h` clé `a` (documents, copie,
   CSV) et `composer` de sg3_docs_heures.js ; « Tri par prestation avec sous-total » redevient **« Tri par activité avec sous-total »** (même clé `pre`, choix gardés ;
   groupes dans l'ordre des activités de l'affaire, `SORTORDER`, `actOrd`). La liste « Prestations » des critères ne change pas. Copie d'avant :
@@ -3467,11 +3618,11 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   selon affichage. Copie d'avant : `subgestion3/_backup_20261126_2108_avant_recap_fusion/`.
   Un total par période coché (mois, trimestre, semestre ou année) : plus de colonne « Période » dans ce tableau, chaque ligne nomme sa période (même soir, Paulo :
   « supprimer la colonne période lorsque totaux par mois est activé », puis pour trimestre, semestre et année) ; récapitulatif simple : la colonne reste.
-  **Largeurs des colonnes des documents des heures (même soir, Paulo, rapport de 24PRC : « mieux répartir les colonnes »)** : quand le tableau tient dans la page, la
+  **Largeurs des colonnes des documents des heures (même soir, Paulo, rapport d'une affaire : « mieux répartir les colonnes »)** : quand le tableau tient dans la page, la
   place en trop est RÉPARTIE sur les colonnes au prorata de leur largeur (avant : toute à la colonne de texte au contenu le plus long, d'où un grand vide) ; une colonne
   de texte au contenu très long (« Appel et comparaisons des offres, propositions d'adjudication ») est limitée à deux parts égales de la place des textes (à partir de
   trois colonnes de texte), ses textes plus longs passent à la ligne ; avec des commentaires, la 1re colonne (Date) garde sa largeur. Tableau trop large pour la page :
-  règle inchangée. 24PRC, toute la période, regroupé par collaborateur : 109 → 136 pages (libellés de la phase 41 sur deux lignes).
+  règle inchangée. Cette affaire, toute la période, regroupé par collaborateur : 109 → 136 pages (libellés de la phase 41 sur deux lignes).
 
 - **Tableaux : présentation des colonnes, plus de tri par les titres, même visuel (15.11.2026, bloc 57, `subgestion3/sg3_tableaux.js`, concaténé en dernier)** — Paulo,
   sur la Liste des affaires : « produire le même graphisme que le reste et ajouter la possibilité d'imprimer la liste avec le même graphisme », puis « lorsqu'il s'agit
@@ -3588,7 +3739,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   ou « Tous » (`sg3_carte_filtre`), épingles colorées par avancement (`sgPhaseActuelle` : faisabilité, étude, enquête, appel d'offres, réalisation, expertise, en
   attente, terminé ; couleurs secondaires de la charte), regroupées quand elles sont proches (chiffre, un clic agrandit) ; glisser, molette, + / −, flèches du clavier ;
   un clic sur un projet = résumé à droite (heures saisies / prévues, ces 30 jours, dernière saisie, prochaine échéance, permis `SGPC.etat`, facturé si
-  `sgMargeVisible` ; planning `sgplanning` projet et chantier, heures par phase, équipe ; Page du projet, Tableau de bord, « Ouvrir la fenêtre » à onglets Vue
+  `sgMontantsVisibles` ; planning `sgplanning` projet et chantier, heures par phase, équipe ; Page du projet, Tableau de bord, « Ouvrir la fenêtre » à onglets Vue
   d'ensemble · Planning · Heures · Équipe · Facturation, Échap). Position : parcelle de Faisabilité (`sgfaisa`), adresse du projet du contrat (padr, ploc), adresse
   d'affaire (CONTACT1_ID), adresse écrite dans la désignation, localité — géocodées par `sgFzChercherAdresse` (geo.admin.ch, comme Faisabilité), cache du poste
   `sg3_carte_geo` (adresse trouvée gardée ; introuvable redemandée après 7 jours ; erreur de réseau rien gardé) ; 99TST (commune fictive) : position fictive à
@@ -3621,8 +3772,8 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   `concepteur` dans `SG_PROFILS` (`sg3_plus.js`) = droits de l'administrateur (`sgAdmin()` vrai) + chapitre Proposition, que lui seul voit (`sgConcepteur()`,
   en tête de `sgVueOk` : refusé même à l'administrateur). Dans les aperçus de travail de Claude (`SG_APERCU_CLAUDE` : page en http sur localhost / 127.0.0.1,
   ports 7796–7799, 7801–7803 de `.claude/launch.json` — nouveau port d'aperçu : l'ajouter), l'app s'ouvre d'office en Concepteur : pied du menu « CO ·
-  Concepteur » (enveloppe de `nxFoot` ; les données restent celles de l'utilisateur : « mes projets », feuille d'heures). Ailleurs (double-clic, NAS,
-  Tailscale) : administrateur, sans Proposition. Réglages ▸ Profils et accès : « Concepteur » proposé dans le profil de chaque compte, et dans « Tester
+  Concepteur » (enveloppe de `nxFoot` ; les données restent celles de l'utilisateur : « mes projets », feuille d'heures). Ailleurs : double-clic =
+  administrateur, sans Proposition ; NAS et Tailscale = profil du compte connecté (mot de passe obligatoire depuis le 09.12.2026). Réglages ▸ Profils et accès : « Concepteur » proposé dans le profil de chaque compte, et dans « Tester
   l'app comme… ». Serveur du NAS (`serveur_deltasub.py`) : profil `concepteur` accepté, traité comme l'administrateur (aucun filtrage), renvoyé par
   `/api/session` — actif après redémarrage du conteneur. Cockpit : « Ouvrir en grand » de la carte des projets seulement si Proposition est permise.
 - **Proposition ▸ Carte · variantes 1 à 10 (23.11.2026, bloc 60, `subgestion3/sg3_carte_variantes.js`, concaténé après `sg3_proposition.js`)** — Paulo, 18 images
@@ -3645,7 +3796,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   retiré) ; années, types, genres (8 premiers, genre choisi compris) et tranches de distance restent listés à 0 ; ligne « Relevés des n projets affichés sur
   la carte (m hors du cadre) » au-dessus (`.sgcv-p2-rt`) ; un choix dans n'importe quel relevé (commune, distance, année, type, genre) cadre la carte sur les projets
   retenus (`C.vers`, marge de 90 px), le retrait d'un choix ou « Effacer les filtres » sur tous les projets affichés (`C.tout`) (même jour, « lorsque je
-  clique sur Lausanne par exemple, zoomer sur la zone », puis pour la distance « zoome sur la carte lorsque je sélectionne ») ;
+  clique sur [une commune] par exemple, zoomer sur la zone », puis pour la distance « zoome sur la carte lorsque je sélectionne ») ;
   ordre des relevés : Type (et genre), **Phase du projet**, Communes, Début du projet, Distance du bureau (même jour, communes puis début du projet « déplacer »
   avant la distance ; phase « ajouter au début », puis type « déplacer » devant la phase) ; grille de 5 colonnes, 3 sous 1300 px, 2 sous 1040 px ; relevé « Phase du projet » (`PHS`, `phaseDe`, `st.ph`) :
   phase actuelle (`sgPhaseActuelle`) reconnue d'abord par le nom de la phase partielle (les numéros de la base ne suivent pas toujours la SIA 102 : « 414 Mise en
@@ -3705,7 +3856,7 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   projet : phase, heures des 30 jours, % des heures prévues, échéance, distance et direction du bureau, 12 mois d'heures, équipe ; parcours des phases en cercles).
   Données : positions de la carte des projets (`window.SGCARTE.placer` / `info`, bloc 58), commune et district par identify de geo.admin.ch (`timeInstant=2025`,
   `sessionStorage` `sgcv_lieux`, géométrie des communes en mémoire), type `sgCatProjet` + genres d'affaire, `sgavancement`, `sgRenta` (montants seulement si
-  `sgMargeVisible()`). Moteur de carte propre au bloc (`Carte` : fond WMS recoloré sur canevas par palette `FONDS`, dessus SVG redessiné à chaque vue, plan incliné
+  `sgMontantsVisibles()`). Moteur de carte propre au bloc (`Carte` : fond WMS recoloré sur canevas par palette `FONDS`, dessus SVG redessiné à chaque vue, plan incliné
   `incliner()` + dessus à l'écran `o.ecran` / `api.proj` pour l'axonométrie ; cadrage d'ouverture sans les projets isolés à plus de 35 km du bureau s'ils sont moins
   d'un sur cinq). `window.SGCV` : `PROPS`, `ajouter(variante)`, `outils`. Classes et style `sgcv-*`, `#sgcv-css`. Maquettes : `subgestion3/_backup_20261123_maquette_carte2/`
   (variantes 1 à 5) et **propositions 6 à 10 en maquette** (`subgestion3/_backup_20261123_maquette_carte3/proposition_carte_3.js`, page `proposition_carte_3.html` de
@@ -3754,11 +3905,11 @@ affaires/projets, heures des collaborateurs, récapitulatifs par phases SIA,
 export PDF fidèle aux documents papier du bureau (police Akkurat).
 
 **Texte caché des gabarits retiré des PDF (25.10.2026)** — contrats (`offrePDFBytes`) et factures (`generateInvoicePDF`) sont dessinés
-sur des PDF réels : `OFFRE_TMPL` = contrat 24PRC, `FA_TMPL` = facture FA26.08_22SEG.AC09, `PG1_TMPL` = facture
-FA26.09_24SLC.AC03 ; les zones variables sont blanchies puis réécrites et le logo des contrats est une page de `FA_TMPL` découpée
+sur des PDF réels : `OFFRE_TMPL` = un contrat, `FA_TMPL` et `PG1_TMPL` = deux factures ; les zones variables sont blanchies puis réécrites et le logo des contrats est une page de `FA_TMPL` découpée
 (`embedPage`). Jusqu'ici le texte d'origine (client, adresse, projet, montants de ces affaires) restait extractible (copier-coller,
-pdf.js : 1'810 fragments dans un contrat, la facture 22SEG entière dans le logo de chaque page, les annexes retirées par `removePage`
-restaient aussi dans le fichier). Désormais les deux
+pdf.js : 1'810 fragments dans un contrat, une facture entière dans le logo de chaque page, les annexes retirées par `removePage`
+restaient aussi dans le fichier). **Depuis le 09.12.2026 (audit), les gabarits eux-mêmes sont refaits sans texte de client (papier du bureau
+seul) et approuvés par empreinte dans `nas/nettoyer.py` (`PDF_APPROUVES`)** ; le retrait ci-dessous reste en place. Désormais les deux
 fonctions enregistrent par `pdfPropre(doc[, 'fr-FR'])` (Facturation.html, avant `generateInvoicePDF`) : `pdfSansTexteCache` lit les flux
 (opérateurs, état graphique, formes imbriquées), retire du flux chaque glyphe dont l'encre (boîte du glyphe dans la police intégrée,
 fontkit, contrôlée par la chasse du PDF) est sous un aplat opaque dessiné ensuite (tolérance `BORD` 0.5 pt) ou hors de la zone de
@@ -3768,14 +3919,14 @@ jour `getPages()` après `removePage` : `pdfPages(doc)` invalide son cache. PV d
 **Décision de Paulo (25.10.2026) : tout retirer.** Des glyphes du gabarit touchaient ou dépassaient les aplats (liserés visibles) ; leur
 retrait change quelques pixels de bord d'aplat, rien d'autre (typographie, espacements identiques), mesuré à l'échelle 1.6 sur
 62 documents (35 contrats, 27 factures) : 3 px par page de contrat (≤ 15 niveaux sur 255) ; page « Prestations ordinaires » ≈ 285 px
-(liseré rose du haut des pourcentages rouges de 24PRC, ≤ 98) ; annexe 2 ≈ 294 px (≤ 14) ; annexe 3 ≈ 9 px ; factures 7 px (≤ 17) ;
+(liseré rose du haut des pourcentages rouges du contrat gabarit, ≤ 98) ; annexe 2 ≈ 294 px (≤ 14) ; annexe 3 ≈ 9 px ; factures 7 px (≤ 17) ;
 non ordinaire 14 px (le « 1 » de l'ancienne facture collé au numéro de page, ≤ 135). Plus aucune donnée du gabarit extractible
 (reste une « ) » isolée de l'annexe 2, qui dépasse de plus de 0.5 pt). Copie d'avant : `Facturation_backup_20261025_2012_avant_texte_cache.html`.
 **Comparer des PDF au pixel avec pdf.js dans Chrome** : (1) panneau masqué → `requestAnimationFrame` suspendu, pdf.js n'achève pas le
 rendu (le remplacer par `setTimeout`) ; (2) avec les polices du navigateur, le 1er rendu diffère des suivants ; (3) le canevas de
 Chrome regroupe ses opérations : une opération peinte de plus ou de moins (même recouverte) change le lissage de filets ailleurs →
 rendu fiable = `disableFontFace:true` + `getImageData(0,0,1,1)` après chaque opération peinte ; (4) générer deux fois le même contrat
-dans le même onglet ne donne pas toujours le même PDF (24SLC, 26TEC, 24ECS, 17QUE.2 : état de l'app, préexistant, non corrigé) →
+dans le même onglet ne donne pas toujours le même PDF (quatre contrats : état de l'app, préexistant, non corrigé) →
 comparer des séquences identiques dans des onglets neufs.
 
 ## Règles pour travailler sur ce projet
@@ -3784,7 +3935,7 @@ comparer des séquences identiques dans des onglets neufs.
    modification importante, l'utilisateur (ou un script) crée des copies
    `Facturation_backup_AAAAMMJJ_HHMM.html` — elles sont ignorées par git.
 2. **Ne jamais committer de données clients** : les `facturation_data_*.json`,
-   les PDF de factures réelles et les fichiers d'affaires (`FA26.*`, `24PRC_*`,
+   les PDF de factures réelles et les fichiers d'affaires (`FA<année>.*`, `<code d'affaire>_*`,
    etc.) sont exclus par `.gitignore` et doivent le rester.
 3. **Synchronisation entre machines** : git ne transporte que le code.
    Les données se transfèrent via *Exporter* dans l'app (fichier
@@ -3792,7 +3943,12 @@ comparer des séquences identiques dans des onglets neufs.
 4. La mise en page des PDF reproduit exactement les documents du bureau —
    ne pas « améliorer » la typographie ou l'espacement sans demande explicite.
 5. Répondre et documenter en français.
+6. **Code servi propre** (09.12.2026) : aucune donnée du bureau ni de client dans les sources (Facturation démarre vide) ni dans les documents
+   versionnés (décision de Paulo, 10.12.2026 : exemples sur 99TST, « une affaire », « un collaborateur »), aucune mention
+   de l'ancien logiciel dans le code ajouté (`nas/nettoyer.py` doit passer), données insérées en HTML toujours échappées. Un défaut de
+   comportement des serveurs, des droits ou d'un écran se corrige test d'abord (`tests/`, skill tdd) ; voir « Sécurité et données ».
 
 ## Dépôt GitHub
 
-`git@github.com:Paulosub/Sub_facturation.git` — dépôt privé, branche `main`.
+`git@github.com:Paulosub/Sub_facturation.git` — dépôt privé, branche `main`. Décision du 09.12.2026 : un dépôt NEUF, avec seulement l'état
+propre (une seule version), remplacera celui-ci quand Paulo l'aura créé ; l'ancien historique reste en copie locale.

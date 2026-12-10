@@ -17,7 +17,7 @@
    DU PROJET » plus bas).
    Tuiles de la page du projet : « n offres · x annulées ou refusées », « n contrats signés » (sgPdomCompte enveloppé ; Facturation lue à la
    demande, chiffres mis à jour quand elle est chargée).
-   Archives ▸ Honoraires (ancien) ▸ Offres d'honoraires et Contrats honoraires (anc-offres, anc-contrats) gardent les écrans d'origine ; rien
+   Les écrans d'origine du moteur ne sont plus montrés (anciens chapitres retirés le 09.12.2026) ; rien
    n'est effacé (calculs « projectfee » et contrats « projectcontract » restent dans la base).
    Droits : les tuiles suivent sgPdomListe (contrats : lecture) ; créer / modifier / relier = SG_VUE_DROIT['fx-calchono'] ; Facturer =
    SG_VUE_DROIT['fx-saisie'], jamais pour le profil collaborateur (ni facturé ni solde) ; montants masqués si sgFinVerrou() (« Déverrouiller »
@@ -26,7 +26,7 @@
 if(typeof feDomain!=='function'||typeof ctDomain!=='function'||typeof ivDomain!=='function'||typeof sgContratsDuProjet!=='function') return;
 
 const E=s=>nxE(s==null?'':String(s));
-const ANCIEN={'Offres d’honoraires':'anc-offres','Contrats honoraires':'anc-contrats','Factures':'anc-factures'};
+const DOMAINES_REMPLACES=new Set(['Offres d’honoraires','Contrats honoraires','Factures']);   /* domaines du moteur remplacés ici (page du projet) */
 const vueId=()=>{ try{ return typeof VIEW!=='undefined'&&VIEW?String(VIEW.id||''):''; }catch(_){ return ''; } };
 const vueOk=v=>typeof sgVueOk!=='function'||sgVueOk(v);
 const collab=()=>typeof SG_ACC!=='undefined'&&SG_ACC&&SG_ACC.profil==='collab';
@@ -207,8 +207,6 @@ function dessiner(box,p,mode){ const M=MODES[mode], D=fxData();
         +(fa?'<td class="r">'+nxCHF(V.reduce((s0,x)=>s0+x.fa,0))+'</td>':'')+'<td></td><td></td></tr>':'')
       +'</table></div>'; }
   html+='</section>';
-  const anc=ANCIEN[M.dom];
-  if(anc&&vueOk(anc)) html+='<div class="sgof-pied">Ancienne version ('+(offres?'calculs':'contrats')+' de l’ancien logiciel) : <a data-a="ancien" tabindex="0">Archives ▸ Honoraires (ancien) ▸ '+E(M.dom)+'</a></div>';
   box.innerHTML=html+'</div>'; LISTE=box;
   /* actions */
   const filtrer=k=>{ nxLS.set(M.ls,k===f?'':k); dessiner(box,p,mode); };
@@ -219,8 +217,8 @@ function dessiner(box,p,mode){ const M=MODES[mode], D=fxData();
     const a=t.dataset.a;
     if(a==='nouv') allerFx(box,p,mode,'fx-calchono','newaff:'+(p.NUMBER||''));
     else if(a==='deverr') sgDeverrouiller().then(ok=>{ if(ok&&box.isConnected) (box._sgofFaire||(()=>dessiner(box,DS.get('project',p.ID)||p,mode)))(); });
-    else if(a==='ancien'){ try{ SG_ANC.sel=String(p.ID); nxLS.set('sg3_anc_projet',SG_ANC.sel); }catch(_){} go(anc); } };
-  box.onkeydown=e=>{ const t=e.target.closest&&e.target.closest('[data-f][role=button],[data-a="ancien"]'); if(t&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); t.click(); } };
+    };
+  box.onkeydown=e=>{ const t=e.target.closest&&e.target.closest('[data-f][role=button]'); if(t&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); t.click(); } };
   const s=box.querySelector('select[data-a="lier"]');
   if(s) s.onchange=()=>{ const c=D.c.find(x=>x.id===s.value); if(!c) return;
     const l=sgLiens(); l[c.id]=String(p.ID); nxLS.set('sg3_liens',l); toast('Offre '+(c.affaire||c.id)+' reliée à '+(p.NUMBER||'l’affaire')+'.'); dessiner(box,DS.get('project',p.ID)||p,mode); }; }
@@ -229,7 +227,7 @@ function dessiner(box,p,mode){ const M=MODES[mode], D=fxData();
    conserve la version Delta dans archives ; dans chaque affaire, uniquement les factures qui concernent l'affaire ; dans la partie supérieure des
    stats : factures ouvertes, contrat, hors contrat, reste à facturer, situation par rapport aux heures — définir les pourcentages en analysant
    les heures depuis la dernière facturation, pour déterminer les honoraires à facturer à la prochaine facture ») ═══
-   Page du projet ▸ Factures (ivDomain du moteur remplacé ; Archives ▸ Facturation (ancien) ▸ Factures garde l'écran d'origine) :
+   Page du projet ▸ Factures (ivDomain du moteur remplacé) :
    – factures de Facturation de l'affaire seulement : celles des contrats reliés à l'affaire, et les factures sans contrat (non ordinaires) dont
      le code d'affaire (cl_affaire, sinon « _<code>. » du numéro) est celui de l'affaire ;
    – chiffres : factures ouvertes (TTC, échues), contrat (honoraires TTC des contrats non annulés, facturé, %), hors contrat (factures sans
@@ -298,15 +296,15 @@ const ETAT_F={};   /* par affaire : contrat choisi, année */
 const catFactAff=()=>{ if(SGTAB.def.facturesaff) return; const vivantes=L=>L.filter(f=>!fxAnnulee(f));
   const etatF=(f,x)=>{ const ann=fxAnnulee(f), o=!ann&&fxUnpaid(f), e=o&&f.ech&&f.ech<x.auj; return {ann,o,e}; };
   const C={num:{t:'Numéro',l:'Numéro de facture',cat:'Facture',nw:1,f:f=>'<b>'+E(f.num||f.id)+'</b>',v:f=>String(f.num||f.id||'')},
-    date:{t:'Date',cat:'Facture',nw:1,v:f=>f.date?dfr(f.date):'—'},type:{t:'Type',cat:'Facture',v:f=>f.type||''},
+    date:{t:'Date',cat:'Facture',nw:1,v:f=>f.date?dfrT(f.date):'—'},type:{t:'Type',cat:'Facture',v:f=>f.type||''},
     contrat:{t:'Contrat',l:'Contrat facturé (ou hors contrat)',cat:'Facture',v:(f,x)=>horsC(f)?'Hors contrat':String((x.libC&&x.libC.get(String(f.contrat_id)))||f.contrat_id||'')},
     hon:{t:'Honoraires TTC',l:'Honoraires TTC (sans les frais)',cat:'Montants',r:1,nw:1,f:f=>'<b>'+(ttcF(f)?nxCHF(ttcF(f)):'—')+'</b>',v:f=>ttcF(f)?nxCHF(ttcF(f)):'—',sum:L=>nxCHF(vivantes(L).reduce((t,f)=>t+ttcF(f),0))},
     frais:{t:'Frais TTC',cat:'Montants',r:1,nw:1,v:f=>fraisF(f)?nxCHF(fraisF(f)):'—',sum:L=>nxCHF(vivantes(L).reduce((t,f)=>t+fraisF(f),0))},
     total:{t:'Total TTC',l:'Honoraires et frais TTC',cat:'Montants',r:1,nw:1,v:f=>nxCHF(ttcF(f)+fraisF(f)),sum:L=>nxCHF(vivantes(L).reduce((t,f)=>t+ttcF(f)+fraisF(f),0))},
-    ech:{t:'Échéance',cat:'Paiement',nw:1,v:f=>f.ech?dfr(f.ech):'—',cl:(f,x)=>etatF(f,x).e?'sgof-neg':''},
+    ech:{t:'Échéance',cat:'Paiement',nw:1,v:f=>f.ech?dfrT(f.ech):'—',cl:(f,x)=>etatF(f,x).e?'sgof-neg':''},
     etat:{t:'État',cat:'Paiement',nw:1,f:(f,x)=>{ const z=etatF(f,x); return '<span class="nx-tag '+(z.ann?'':z.o?(z.e?'urg':'s3'):'s2')+'">'+(z.ann?'Annulée':z.o?(z.e?'Échue':'Ouverte'):'Payée'+(f.date_paiement?' le '+dfr(f.date_paiement):''))+'</span>'; },
-      v:(f,x)=>{ const z=etatF(f,x); return z.ann?'Annulée':z.o?(z.e?'Échue':'Ouverte'):'Payée'+(f.date_paiement?' le '+dfr(f.date_paiement):''); }},
-    paye:{t:'Payée le',l:'Date de paiement',cat:'Paiement',nw:1,v:f=>f.date_paiement?dfr(f.date_paiement):''},
+      v:(f,x)=>{ const z=etatF(f,x); return z.ann?'Annulée':z.o?(z.e?'Échue':'Ouverte'):'Payée'+(f.date_paiement?' le '+dfrT(f.date_paiement):''); }},
+    paye:{t:'Payée le',l:'Date de paiement',cat:'Paiement',nw:1,v:f=>f.date_paiement?dfrT(f.date_paiement):''},
     statut:{t:'Statut',l:'Statut de la facture dans Facturation',cat:'Paiement',nw:1,v:f=>f.statut||''},
     nf:{t:'Note de frais',l:'Note de frais (montant compté en frais)',cat:'Facture',nw:1,v:f=>estNF(f)?'Oui':''},
     aff:{t:'N° d’affaire',l:'Code d’affaire de la facture',cat:'Facture',nw:1,v:f=>f.cl_affaire||''}};
@@ -389,7 +387,7 @@ function dessinerF(box,p){ const D=fxData(); catFactAff();
       +'<p class="sgof-leg">Heures facturables : heures saisies cochées « Facturable »'+(x.forfait?', plafonnées aux heures du contrat de la phase (forfait)':'')+'. Heures facturées : part facturée de la phase (pourcentages de la dernière facture) × heures du contrat. À facturer : facturables − facturées. Barre : heures saisies sur les heures du contrat (rouge au-delà), trait noir : facturé à ce jour.'
         +(T.a>0.05?' Les '+hh(T.a)+' à facturer correspondent à environ '+nxCHF(x.L.reduce((s0,r)=>s0+r.aHT,0)*(1+x.tp/100))+' CHF d’honoraires TTC (honoraires de chaque phase ÷ ses heures au contrat).':'')+'</p></section>'; }
   else if(cs.length) html+='<section class="sgof-sec"><div class="sgof-sech"><h3>Situation par rapport aux heures</h3></div><p class="sgof-vide">Aucun contrat en cours avec des prestations SIA à facturer par phases (contrat terminé, annulé, sans phases ou sans montant).</p></section>';
-  if(vueOk('anc-factures')) html+='<div class="sgof-pied">Ancienne version (factures de l’ancien logiciel) : <a data-a="ancien" tabindex="0">Archives ▸ Facturation (ancien) ▸ Factures</a></div>';
+
   box.innerHTML=html+'</div>';
   /* actions */
   const redess=()=>dessinerF(box,DS.get('project',p.ID)||p);
@@ -403,8 +401,8 @@ function dessinerF(box,p){ const D=fxData(); catFactAff();
     if(a==='sit'){ const s=box.querySelector('#sgof-sit'); if(s) s.scrollIntoView({behavior:'smooth',block:'start'}); }
     else if(a==='nf'){ const nf=c=>allerFx(box,p,'factures','fx-saisie','nf:'+c.id); if(S.length===1){ nf(S[0]); return; } popMenu(t,S.map(c=>({t:etiq(c)+(c.projet?' — '+c.projet:''),fn:()=>nf(c)}))); }
     else if(a==='deverr') sgDeverrouiller().then(ok=>{ if(ok&&box.isConnected) redess(); });
-    else if(a==='ancien'){ try{ SG_ANC.sel=String(p.ID); nxLS.set('sg3_anc_projet',SG_ANC.sel); }catch(_){} go('anc-factures'); } };
-  box.onkeydown=e=>{ const t=e.target.closest&&e.target.closest('[data-a][role=button],[data-a="ancien"]'); if(t&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); t.click(); } };
+    };
+  box.onkeydown=e=>{ const t=e.target.closest&&e.target.closest('[data-a][role=button]'); if(t&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); t.click(); } };
   box.onchange=null; }
 /* « Ouvrir » une facture : PDF de Facturation ; en fermant l'aperçu, retour à l'écran d'où l'on venait */
 if(VIEWS['fx-factures']){ const v=VIEWS['fx-factures'], r0=v.render;
@@ -417,7 +415,7 @@ if(VIEWS['fx-factures']){ const v=VIEWS['fx-factures'], r0=v.render;
 /* ═══ FACTURATION DANS LA PAGE DU PROJET (01.11.2026, demande de Paulo : « ce n'est pas la bonne version pour la création des offres ; charge
    la méthode de calcul d'honoraires de l'app actuelle, puis crée la liste des contrats de l'affaire comme Contrats d'honoraires de l'app ;
    charge tout ça dans projet » — choix : la liste des offres reste et le calcul s'ouvre dans le projet ; Contrats honoraires = la liste de
-   l'app, contrats signés de l'affaire ; Archives ▸ Honoraires (ancien) inchangé) ═══
+   l'app, contrats signés de l'affaire) ═══
    Le cadre Facturation (#fx-layer) est posé SUR la page du projet, sous la barre des domaines et une barre de titre (sgof-emb-bar : numéro,
    rubrique, « Fermer » / « Retour à la liste »), au lieu d'ouvrir le module Facturation du chapitre Administration : menu, en-tête et barre des
    domaines restent sur le projet. Position recalculée à chaque changement de taille (ResizeObserver).
@@ -566,10 +564,10 @@ window.sgPvChantierModule=function(C,p){ css(); const box=document.createElement
 window.sgPvChantierCompte=p=>{ try{ const w=FX.ready&&FX.w; if(!w) return ''; const c=pvCle(w,p); return c?c.n+' PV':'à commencer'; }catch(_){ return ''; } };
 window.sgofPvPose=()=>!!(EMB&&EMB.mode==='pv');
 
-/* remplacement des trois domaines du moteur ; Archives ▸ Honoraires (ancien) et Facturation (ancien) gardent les écrans d'origine */
+/* remplacement des trois domaines du moteur (sans projet : domaine d'origine) */
 const fe0=feDomain, ct0=ctDomain, iv0=ivDomain;
-const remplacer=(f0,mode)=>function(C,top,pane,p){ const anc=ANCIEN[MODES[mode].dom];
-  if(!p||vueId()===anc) return f0.apply(this,arguments);
+const remplacer=(f0,mode)=>function(C,top,pane,p){
+  if(!p) return f0.apply(this,arguments);
   try{ ouvrir(C,p,mode); }
   catch(e){ console.error(e); const d=document.createElement('p'); d.className='sgof-err'; d.textContent=MODES[mode].lb+' : erreur — '+String(e&&e.message||e); C.append(d); } };
 feDomain=remplacer(fe0,'offres');
@@ -586,10 +584,10 @@ const tuileTxt=(p,d,D)=>{ if(d==='Factures'){ const fs=facturesDe(p,D).fs.filter
   const k=compte(p,D);
   return d==='Offres d’honoraires'?pl(k.n,'offre')+' · '+pl(k.ann,'annulée ou refusée','annulées ou refusées'):pl(k.sig,'contrat signé','contrats signés'); };
 function majTuiles(p){ const D=fxData(); if(!D) return;
-  document.querySelectorAll('[data-nb]').forEach(e=>{ const d=e.dataset.nb; if(!ANCIEN[d]) return;
+  document.querySelectorAll('[data-nb]').forEach(e=>{ const d=e.dataset.nb; if(!DOMAINES_REMPLACES.has(d)) return;
     const x=/^(\d[\d']*)\s*(.*)$/.exec(tuileTxt(p,d,D)); if(x) e.innerHTML='<span class="v">'+E(x[1])+'</span><small>'+E(x[2])+'</small>'; }); }
 if(typeof sgPdomCompte==='function'){ const cpt0=sgPdomCompte;
-  sgPdomCompte=function(p,d){ if(!ANCIEN[d]||!p) return cpt0.apply(this,arguments);
+  sgPdomCompte=function(p,d){ if(!DOMAINES_REMPLACES.has(d)||!p) return cpt0.apply(this,arguments);
     const D=typeof fxData==='function'?fxData():null; if(D) return tuileTxt(p,d,D);
     if(!attente&&typeof fxEnsure==='function') attente=Promise.resolve().then(()=>fxEnsure()).catch(()=>null).then(()=>{ attente=null; const q=DS.get('project',String(VIEW&&VIEW.arg||'').split('|')[0]); if(q&&vueId()==='nx-pdom') majTuiles(q); });
     return '…'; }; }

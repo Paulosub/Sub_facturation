@@ -18,7 +18,7 @@
    CSV), jours en tête comme l'agenda (nom, date en grand), états en pastilles (✓ approuvée, ! refusée, ↺ corrigée), légende commune.
    Fenêtre « Contrôler » (même jour, demande de Paulo « reproduire le graphisme et l'organisation de la feuille d'heures, améliorer si
    nécessaire ») : sgcFenetre ci-dessous, à la place de la fenêtre du moteur (ctlTimeCheck, gardée telle quelle dans l'archive Controlling). ═══ */
-const SGC_ETAT=r=>{ const v=+r.TIMELOGSTATECODE||0; return v===3?'ok':v===1?'ref':'ctl'; };
+const SGC_ETAT=r=>{ const v=+r.TIMELOGSTATECODE||0; return v===3?'ok':v===1?'ref':tlGelee(r)?'blo':'ctl'; };   /* blo : période bloquée (fiche du collaborateur), plus rien à contrôler — même règle que l'analyse des heures (10.12.2026) */
 function sgcPeriode(st){ const d=st.d?new Date(st.d+'T00:00'):new Date(); d.setHours(0,0,0,0);
   if(st.mode==='mois'){ const a=new Date(d.getFullYear(),d.getMonth(),1), b=new Date(d.getFullYear(),d.getMonth()+1,0); return {a,b,lib:MOISL[a.getMonth()]+' '+a.getFullYear()}; }
   const a=mondayOf(d), b=new Date(a); b.setDate(b.getDate()+6); const [,w]=isoWeek(a);
@@ -29,12 +29,13 @@ const sgcEngage=(s,iso)=>(s.JOININGDATE?String(s.JOININGDATE).slice(0,10)<=iso:+
 function sgcJours(a,b){ const PH=new Map([...pubHolidays(a.getFullYear()),...pubHolidays(b.getFullYear())]), auj=dayKey(new Date()), J=[];
   for(let d=new Date(a);d<=b;d.setDate(d.getDate()+1)){ const x=new Date(d), k=dayKey(x); J.push({d:x,k,iso:diso(x),ouvre:isWorkDay(x,PH),ferie:PH.get(diso(x))||'',passe:k<auj,auj:k===auj}); }
   return J; }
-const sgcCompte=L=>{ const c={h:0,v:0,n:L.length,ctl:0,ref:0,ok:0,cor:0,hctl:0}; L.forEach(r=>{ const t=+r.TIMEPERIOD||0, e=SGC_ETAT(r); c.h+=t; if(r.ISHOLIDAY) c.v+=t; c[e]++; if(e==='ctl') c.hctl+=t; if(+r.TIMELOGSTATECODE===2) c.cor++; }); return c; };
+const sgcCompte=L=>{ const c={h:0,v:0,n:L.length,ctl:0,ref:0,ok:0,blo:0,cor:0,hctl:0}; L.forEach(r=>{ const t=+r.TIMEPERIOD||0, e=SGC_ETAT(r); c.h+=t; if(r.ISHOLIDAY) c.v+=t; c[e]++; if(e==='ctl') c.hctl+=t; if(+r.TIMELOGSTATECODE===2) c.cor++; }); return c; };
 const SGC_OK='<span class="sgfh-st ok" title="Approuvée">'+nxSvg('check')+'</span>', SGC_REF='<span class="sgfh-st ref" title="Refusée">!</span>', SGC_COR='<span class="sgfh-st cor" title="Corrigée, à contrôler">↺</span>';
 function sgcEtatHtml(c){ if(!c.n) return '<span class="sgc-e vide">—</span>';
   const p=[]; if(c.ctl) p.push('<span class="sgc-e ctl" title="Saisies ou corrigées, pas encore approuvées">'+(c.cor?SGC_COR:'')+c.ctl+' à contrôler</span>');
   if(c.ref) p.push('<span class="sgc-e ref" title="Refusées : à corriger par le collaborateur">'+SGC_REF+c.ref+' refusée'+(c.ref>1?'s':'')+'</span>');
-  if(!c.ctl&&!c.ref) p.push('<span class="sgc-e ok">'+SGC_OK+'Approuvé</span>');
+  if(c.blo) p.push('<span class="sgc-e vide" title="Saisie bloquée sur la fiche du collaborateur : ni approuvées, ni refusées, ni réinitialisées">'+c.blo+' bloquée'+(c.blo>1?'s':'')+'</span>');
+  if(!c.ctl&&!c.ref&&!c.blo) p.push('<span class="sgc-e ok">'+SGC_OK+'Approuvé</span>');
   return p.join(' '); }
 /* ═══ Fenêtre « Contrôler » au graphisme et à l'organisation de la feuille d'heures (24.10.2026) ═══
    À gauche, les collaborateurs (initiales, heures de la semaine, à contrôler, refusées ; ⌥↑ ⌥↓). À droite, comme la feuille d'heures : en-tête
@@ -59,6 +60,7 @@ function sgcFenetre(p,o){ o=o||{}; const O=CTL_W.o, sl=p?ctlStaffs(p,'timelog'):
   const marquer=()=>{ if(cal) cal.querySelectorAll('.tlb').forEach(b=>b.classList.toggle('sgc-on',!!b._own&&W.sel.has(String(b._r.ID)))); rendreBarre(); };
   const choisir=L=>{ W.sel.clear(); L.forEach(r=>W.sel.add(String(r.ID))); marquer(); };
   const etat=async v=>{ const rs=[...W.sel].map(id=>DS.get('timelog',id)).filter(r=>r&&own(r)); if(!rs.length){ toast('Choisissez des inscriptions (clic, Cmd-clic, Maj-clic).',true); return; }
+    if(rs.some(tlGelee)){ toast(HS_GELEE,true); return; }
     await DS.commit(rs.map(r=>({t:'timelog',id:r.ID,val:{...r,TIMELOGSTATECODE:v}}))); toast(rs.length+' inscription'+(rs.length>1?'s':'')+' : '+TSTATE[v].toLowerCase()+'.'); dessiner(); };
   const aller=d=>{ W.d=d; W.sel.clear(); dessiner(true); };
   const dec=n=>{ const x=new Date(W.d); x.setDate(x.getDate()+7*n); aller(x); }, an=n=>aller(new Date(W.d.getFullYear()+n,W.d.getMonth(),W.d.getDate()));
@@ -87,7 +89,7 @@ function sgcFenetre(p,o){ o=o||{}; const O=CTL_W.o, sl=p?ctlStaffs(p,'timelog'):
         +'<span class="ini">'+nxE(sgtIni(x))+'</span><span class="nm"><b>'+nxE(staffName(x))+'</b><small'+(k.ctl?' class="ctl"':'')+'>'+nxE(det)+'</small></span></button>'; }).join('');
     const dt=x=>dfr(String(x).slice(0,10)), meta=s?[s.JOININGDATE?'Au bureau depuis le '+dt(s.JOININGDATE):'',s.TIMELOGCOMPLETEDDATE?'heures complètes jusqu’au '+dt(s.TIMELOGCOMPLETEDDATE):'heures pas encore taguées',
       s.ISTIMELOGFROZEN&&s.TIMELOGFREEZINGDATE?'saisie bloquée jusqu’au '+dt(s.TIMELOGFREEZINGDATE):''].filter(Boolean).join(' · '):'';
-    const stat=[nxH(c.h)+' h'+(p?' sur ce projet':' saisies')+(D.duP?' sur '+nxH(D.duP)+' h prévues':''),c.ctl?c.ctl+' à contrôler':c.n?'tout est contrôlé':'',c.ref?c.ref+' refusée'+(c.ref>1?'s':''):''].filter(Boolean).join(' · ');
+    const stat=[nxH(c.h)+' h'+(p?' sur ce projet':' saisies')+(D.duP?' sur '+nxH(D.duP)+' h prévues':''),c.ctl?c.ctl+' à contrôler':c.blo?c.blo+' bloquée'+(c.blo>1?'s':''):c.n?'tout est contrôlé':'',c.ref?c.ref+' refusée'+(c.ref>1?'s':''):''].filter(Boolean).join(' · ');
     const tete=h('div',{class:'sgfh-tete sgc-ftete',html:'<div class="sgfh-id"><span class="sgfh-ini">'+nxE(s?sgtIni(s):'—')+'</span><div class="sgfh-nm"><div class="lb">'+nxE(lib)+'</div><h2>'+nxE(s?staffName(s):'—')+'</h2>'
       +'<div class="sgfh-meta">'+nxE(meta)+'</div></div></div><div class="sgfh-per sgc-fper"><span class="lbl">'+nxE(D.lib)+'</span><span class="st">'+nxE(stat)+'</span></div>'});
     barre=h('div',{class:'sgc-fbarre'}); cal=h('div',{class:'sgfh-cal sgc-fcal'});
@@ -129,9 +131,9 @@ function sgcFenetre(p,o){ o=o||{}; const O=CTL_W.o, sl=p?ctlStaffs(p,'timelog'):
 function sgcCellule(L,o){ const c=sgcCompte(L), cls=['sgc-j']; if(o.off) cls.push('off'); if(o.auj) cls.push('auj');
   if(!c.n){ if(o.man){ cls.push('man'); return '<td class="'+cls.join(' ')+'" title="'+nxE(o.manT||'Aucune saisie')+'"'+(o.go||'')+'>–</td>'; }
     return '<td class="'+cls.join(' ')+'"'+(o.titre?' title="'+nxE(o.titre)+'"':'')+(o.go||'')+'></td>'; }
-  const e=c.ref?'ref':!c.ctl?'ok':'', vac=c.v&&c.v===c.h;
+  const e=c.ref?'ref':!c.ctl&&!c.blo?'ok':'', vac=c.v&&c.v===c.h;
   if(e) cls.push(e); if(vac) cls.push('vac'); if(o.man) cls.push('man2');
-  const t=[nxH(c.h)+' h'+(c.v&&!vac?' (dont '+nxH(c.v)+' h de vacances)':vac?' de vacances':''),c.ctl?c.ctl+' à contrôler':'',c.ref?c.ref+' refusée(s)':'',c.ok?c.ok+' approuvée(s)':'',o.titre||'',o.manT||''].filter(Boolean).join('\n');
+  const t=[nxH(c.h)+' h'+(c.v&&!vac?' (dont '+nxH(c.v)+' h de vacances)':vac?' de vacances':''),c.ctl?c.ctl+' à contrôler':'',c.ref?c.ref+' refusée(s)':'',c.ok?c.ok+' approuvée(s)':'',c.blo?c.blo+' en période bloquée':'',o.titre||'',o.manT||''].filter(Boolean).join('\n');
   return '<td class="'+cls.join(' ')+'" title="'+nxE(t)+'"'+(o.go||'')+'>'+(vac?'<small>vac.</small> ':'')+nxH(c.h)+(e==='ok'?SGC_OK:e==='ref'?SGC_REF:c.cor?SGC_COR:'')+'</td>'; }
 const sgcSt=()=>Object.assign({mode:'sem',d:'',vue:'collab'},nxLS.get('sg3_controle',{}));
 const sgcDec=(st,P,n)=>{ const d=new Date(P.a); if(st.mode!=='mois') d.setDate(d.getDate()+7*n); else d.setMonth(d.getMonth()+n); return diso(d); };
@@ -161,7 +163,7 @@ VIEWS['nx-controle']={
     let corps='';
     if(st.vue!=='projet'){
       const tete='<tr><th>Collaborateur</th>'+(sem?J.map(j=>'<th class="sgc-j'+(!j.ouvre?' off':'')+(j.auj?' auj':'')+'"'+(j.ferie?' title="'+nxE(j.ferie)+'"':'')+'><span class="j">'+JOURS[j.d.getDay()]+'</span> <span class="n">'+j.d.getDate()+'</span></th>').join('')
-          :W.map(x=>'<th class="sgc-j" title="'+nxE('Semaine '+x.w+' : du '+dfr(diso(x.da))+' au '+dfr(diso(x.db)))+'"><span class="j">S'+x.w+'</span> <span class="n s">'+x.da.getDate()+'.'+(x.da.getMonth()+1)+'</span></th>').join(''))
+          :W.map(x=>'<th class="sgc-j" title="'+nxE('Semaine '+x.w+' : du '+dfrT(diso(x.da))+' au '+dfrT(diso(x.db)))+'"><span class="j">S'+x.w+'</span> <span class="n s">'+x.da.getDate()+'.'+(x.da.getMonth()+1)+'</span></th>').join(''))
         +'<th class="r">Total</th><th class="r" title="Heures prévues jusqu’à hier (heures prévues du mois réparties sur ses jours ouvrés, comme les Rapports de temps)">Prévues</th>'
         +'<th class="r" title="Heures saisies jusqu’à hier − heures prévues jusqu’à hier">Écart</th><th>État</th><th class="sg-notri"></th></tr>';
       const tot={j:new Map(),h:0,p:0,hf:0}; let lignes='';

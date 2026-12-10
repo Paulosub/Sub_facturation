@@ -17,7 +17,7 @@ if(typeof ccPayment!=='function'||typeof ccContract!=='function'||typeof ccMut!=
 const E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const el=(t,c,html)=>{ const e=document.createElement(t); if(c) e.className=c; if(html!=null) e.innerHTML=html; return e; };
 const mt=v=>{ const s=num(+v||0); return s===''?'0.00':s; };
-const dd=s=>typeof dfr==='function'?dfr(s):(s||'');
+const dd=s=>typeof dfrT==='function'?dfrT(s):(s||'');
 const txtSel=s=>s&&s.options&&s.selectedIndex>=0&&s.options[s.selectedIndex]?(s.options[s.selectedIndex].text||'').trim():'';
 const IC={plus:'<path d="M12 5v14M5 12h14"/>',pct:'<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
   rond:'<path d="M4 10c2.5-2.5 5-2.5 8 0s5.5 2.5 8 0M4 15c2.5-2.5 5-2.5 8 0s5.5 2.5 8 0"/>',rec:'<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/>',

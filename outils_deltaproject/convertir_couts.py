@@ -8,13 +8,11 @@ USAGE
     python3 convertir_couts.py <dossier_raw> <sortie.json> [--tables <dossier_extraction>]
                                [--racine <Construction>] [--rapport <rapport.txt>]
 
-    <dossier_raw>   JSON bruts produits par Ser2Json.java :
+    <dossier_raw>   JSON bruts produits par l’outil d’extraction (hors de git) :
                         costcontrol_<COSTCONTROLDOCUMENT.ID>.json
                         costplanning_<COSTPLANNINGDOCUMENT.ID>.json
-                    (facultatif, pour la vérification : deltacalc_<ID>.json produits par
-                     DeltaCalc.java = résultats calculés par le moteur de Deltaproject lui-même)
     <sortie.json>   {"costcontrol": {ID: contenu}, "costplanning": {ID: contenu}}
-    --tables        dossier de outils_deltaproject/extraire.sh (tables/APP.*.csv) : fournit les en-têtes
+    --tables        dossier de l’outil d’extraction (tables/APP.*.csv) : fournit les en-têtes
                     COSTCONTROLDOCUMENT / COSTPLANNINGDOCUMENT (VERSION, STATECODE, PROJECT_ID…).
                     Défaut : <dossier_raw>/.., puis ../extraction_deltaproject.
     --racine        dossier « DELTAprojectFiles/Construction » (pour lister les annexes PDF / .dpdoc).
@@ -22,11 +20,11 @@ USAGE
                     (ignoré s'il n'est pas monté — les annexes sont alors vides).
 
     Fonctions importables : convert_costcontrol(raw, header), convert_costplanning(raw, header, racine),
-    calculer_controle(cc)  (moteur de calcul de référence, cf. spec_5 § 22), verifier_controle(raw, cc, ref),
-    calculer_planification(cp)  (moteur eCCC de référence porté sur le JSON v2, cf. spec_12 § 4.4),
+    calculer_controle(cc)  (calcul de référence du tableau « Contrôle du coût »), verifier_controle(cc),
+    calculer_planification(cp)  (calcul de référence des estimations par éléments, format v2),
     verifier_planification(cp).
 
-PLANIFICATIONS (eCCC) — FORMAT v2 (spec_12 § 2.2-2.7, § 2.12.2)
+PLANIFICATIONS (eCCC) — FORMAT v2
     Toutes les clés v1 sont conservées avec le même sens ; le document porte « schema: 2 ». Ajouts : sous-éléments
     et composants au niveau de l'élément, attributions CFC, % de quantité, grandeurs calculées (codeCalcul,
     estCalculee, elementsReference), lignes de calcul au niveau de la grandeur, toutes les lignes d'ouvrage,
@@ -77,9 +75,9 @@ from collections import OrderedDict, defaultdict
 
 RACINE_DEFAUT = "/Volumes/SUBSTANCES/Deltaproject/DELTAprojectFiles/Construction"
 
-# ───────────────────────────── Codes Deltaproject (lus dans les enums du logiciel) ─────────────────────────────
-STATUT_DOCUMENT = {0: "provisoire", 1: "enCours", 2: "etatIntermediaire", 3: "termine"}  # db.CostControlDocument$State (temporary, ongoing, onhold, terminated)
-STATUT_PLANIFICATION = {0: "brouillon", 1: "provisoire", 2: "valide", 3: "affaireReference"}  # db.CostPlanningDocument$State
+# ───────────────────────────── Codes des statuts (valeurs relevées dans les données) ─────────────────────────────
+STATUT_DOCUMENT = {0: "provisoire", 1: "enCours", 2: "etatIntermediaire", 3: "termine"}  # provisoire, en cours, en attente, terminé
+STATUT_PLANIFICATION = {0: "brouillon", 1: "provisoire", 2: "valide", 3: "affaireReference"}
 STATUT_CONTRAT = {1: "brouillon", 2: "enTraitement", 3: "surDemande", 4: "pourSignature", 5: "definitif"}
 STATUT_MUTATION = {1: "brouillon", 2: "provisoire", 3: "demandeTransmise", 4: "acceptee", 5: "rejetee"}
 STATUT_PAIEMENT = {1: "receptionne", 2: "libere", 3: "transmis", 4: "debite"}
@@ -178,7 +176,7 @@ def parent_cfc(cfc, existants):
     return None
 
 
-# ───────────────────────────── Moteur de conditions (spec_5 § 6.3) ─────────────────────────────
+# ───────────────────────────── Moteur de conditions ─────────────────────────────
 def calculer_conditions(lignes, conditions):
     """lignes : [{'brut', 'refCond', 'forfaits': {niveau: montant}?}] ; conditions : liste DeltaSub triée.
     Retour : (lignes enrichies {'net','tva','montants':{niveau:x}}, totaux {'brut','net','tva','ht'}, montants par condition).
@@ -262,7 +260,7 @@ def _ligne(d, idx, ligne_type="contrat"):
         ("cfc", txt(d, "kag")), ("ouvrage", txt(d, "to")), ("localisation", txt(d, "lg")),
         ("refCond", txt(d, "number")), ("brut", r2(d.get("bruttoTotal"))), ("net", r2(d.get("nettoTotal"))),
         ("tva", r2(d.get("vatTotal"))),
-        ("refNum", d.get("refNum")),    # BkpDetail.refNum : clé d'attribution du Calcul des résultats (spec_12 § 2.9)
+        ("refNum", d.get("refNum")),    # clé d'attribution du Calcul des résultats
     ])
     if ligne_type == "arrete":
         o["adjudicationBrut"] = r2(d.get("vergabeBruttoTotal"))
@@ -425,7 +423,7 @@ def _annexes_dossier(racine, projet, doc):
 
 
 def convert_costcontrol(raw, header, racine=None):
-    """raw = JSON brut Ser2Json d'un fichier coco/costcontrol ; header = ligne COSTCONTROLDOCUMENT (dict, champs MAJUSCULES).
+    """raw = JSON brut (outil d’extraction) d'un fichier coco/costcontrol ; header = ligne COSTCONTROLDOCUMENT (dict, champs MAJUSCULES).
     Retour : contenu DeltaSub (dict) pour la collection « costcontrol » (clé = header['ID'])."""
     header = header or {}
     idx = index_refs(raw)
@@ -536,7 +534,7 @@ def convert_costcontrol(raw, header, racine=None):
             ("tva", r2(montant.get("vat"))), ("ttc", r2(montant.get("total"))),
         ]))
 
-    # — Écritures simples (BaseBook) : coût probable perso, provisions, libres, plafonné, métré —
+    # — Écritures simples : coût probable perso, provisions, libres, plafonné, métré —
     for key in ("prognoseList", "additionalCostList", "freeAccount1List", "freeAccount2List", "freeAccount3List",
                 "awardList", "measurementList"):
         for bb in raw.get(key) or []:
@@ -667,7 +665,7 @@ def convert_costcontrol(raw, header, racine=None):
     return cc
 
 
-# ───────────────────────────── Moteur de calcul (référence pour l'interface, spec_5 § 22) ─────────────────────────────
+# ───────────────────────────── Moteur de calcul (référence pour l'interface) ─────────────────────────────
 CHAMPS = ("dg", "mutations", "transferts", "variations", "rencherissement", "dgRevise", "contrats", "avenants",
           "contratsAvenants", "paiementsContrat", "paiementsHorsContrat", "paiements", "retenues", "provisions",
           "coutProbablePerso", "coutProbable", "etatCout")
@@ -679,7 +677,7 @@ def _vide():
 
 def calculer_controle(cc, fidele_delta=True):
     """Calcule, pour chaque position CFC (valeurs propres puis cumulées dans les titres), les colonnes TTC du
-    tableau « Contrôle du coût ». Reproduit le moteur Deltaproject (CalcCost + Prognosis) — cf. spec_5 § 22."""
+    tableau « Contrôle du coût » (mêmes règles que l’écran Contrôle du coût)."""
     pos = {p["cfc"]: p for p in cc["positions"]}
     cles = list(pos)
     ouv_projet = None if cc.get("ouvragesProjet") is None else set(cc["ouvragesProjet"])
@@ -771,7 +769,7 @@ def calculer_controle(cc, fidele_delta=True):
                 else:
                     e["genSolde"] = True
     # retenues de garantie : pour chaque paiement portant une retenue en % (kind 4, taux g),
-    # montant retenu estimé = net payé de la ligne × g / (100 − g)  (Prognosis.calcGuarantie)
+    # montant retenu estimé = net payé de la ligne × g / (100 − g)
     for p in cc["paiements"]:
         if not p["contratId"]:
             continue
@@ -798,7 +796,7 @@ def calculer_controle(cc, fidele_delta=True):
             r[k] += v[k]
     # cumul dans les titres (valeurs propres + descendants)
     tous = set(cles) | set(res)
-    for c in list(tous):          # positions générées (Booking.generatePosition) : 292.0 → 292 → 29 → 2 ; 000 → 00 → 0
+    for c in list(tous):          # positions générées (totalisatrices) : 292.0 → 292 → 29 → 2 ; 000 → 00 → 0
         tous.update(ancetres_cfc(c))
     ordre = sorted(tous, key=lambda c: (-len(c), c))
     tot = {c: dict(res.get(c) or _vide()) for c in ordre}
@@ -817,7 +815,7 @@ def calculer_controle(cc, fidele_delta=True):
 
 
 def cout_probable(v, s):
-    """Coût probable d'une structure (CFC × ouvrage) — règles vérifiées sur 75 contrôles réels (spec_5 § 22) :
+    """Coût probable d'une structure (CFC × ouvrage) — règles vérifiées sur 75 contrôles réels :
     1. « coût probable à zéro » → 0 ; écriture « coût probable perso » → prioritaire ;
     2. sans contrat : paiements hors contrat tous soldés (dernier paiement de chaque entreprise) → Σ paiements ;
        sinon max(DG révisé, Σ paiements hors contrat) (= DG révisé, même négatif, s'il n'y a aucun paiement) + provisions ;
@@ -869,11 +867,10 @@ def resume_controle(calc):
 
 
 # ───────────────────────────── Vérifications ─────────────────────────────
-def verifier_controle(cc, ref=None, tol=0.05):
+def verifier_controle(cc, tol=0.05):
     """Compare les totaux recalculés aux valeurs stockées par Deltaproject.
     - contrats/avenants/paiements/arrêtés : brut/net/TVA recalculés par le moteur de conditions vs totaux stockés ;
-    - « Paiements à ce jour » stocké vs Σ HT des paiements antérieurs du même contrat ;
-    - si ref (deltacalc_<ID>.json : résultats du moteur Deltaproject) : colonnes par CFC et total général."""
+    - « Paiements à ce jour » stocké vs Σ HT des paiements antérieurs du même contrat."""
     ecarts, remarques = [], []
 
     def ecart(quoi, attendu, obtenu, liste=None):
@@ -930,36 +927,14 @@ def verifier_controle(cc, ref=None, tol=0.05):
         if r:
             n += 1
             ecart("arrêté %s net" % d["numero"], d["totauxDelta"]["net"], r[1]["net"])
-    calc = calculer_controle(cc)
-    avec_ouvrages = any(p["parOuvrage"] for p in cc["positions"])
-    cible = remarques if avec_ouvrages else None     # moteur Deltaproject hors application : non fiable avec ouvrages
-    if ref:
-        noms = {"dg": "KvTot", "mutations": "MutationTot1", "dgRevise": "Kv1Tot", "contrats": "ContractTot",
-                "avenants": "AddendumToContractTot", "contratsAvenants": "ContractAndAddendumTot",
-                "paiements": "PaymentTot", "paiementsHorsContrat": "GeneralPaymentTot",
-                "provisions": "AdditionalCostsTot", "coutProbable": "ForcastCalculatedTot", "etatCout": "BalanceOfCostsTot"}
-        refpos = {p["cfc"]: p["res"] for p in ref.get("positions", [])}
-        tot = calc["positions"]
-        for cfc, rv in refpos.items():
-            mine = tot.get(cfc, _vide())
-            for k, rk in noms.items():
-                if rk in rv and rv[rk] is not None:
-                    ecart("CFC %s %s" % (cfc, k), rv[rk], mine[k], cible)
-        g = _vide()
-        for cfc, rv in refpos.items():
-            if len(cfc) == 1:
-                for k, rk in noms.items():
-                    g[k] += rv.get(rk) or 0.0
-        for k in noms:
-            ecart("TOTAL %s" % k, g[k], calc["general"][k], cible)
     return n, ecarts, remarques
 
 
-# ───────────────────────────── Planification des coûts (eCCC) — format v2 (spec_12 § 2) ─────────────────────────────
-# Licence CRB (spec_12 § 1.4) : le fichier « gate » et les textes « hint » ne sont JAMAIS lus ni convertis.
+# ───────────────────────────── Planification des coûts (eCCC) — format v2 ─────────────────────────────
+# Licence CRB : le fichier « gate » et les textes « hint » ne sont JAMAIS lus ni convertis.
 CP_SCHEMA = 2
 PCT_QUANTITE = {"ACC11", "ACC12", "ACC13", "ACC14", "PV11", "PV12", "PV13"}   # éléments en « % de quantité » (v1 : déduit)
-CODES_CALCULES = OrderedDict([   # Refquantity.calcRefQuantities — grandeurs standard calculées (spec_12 § 4.4.4)
+CODES_CALCULES = OrderedDict([   # grandeurs standard calculées
     ("PSBY", list("BCDEFGHIJKLMNOPQRSTUVWXY")), ("SSBW", list("BCDEFGHIJKLMNOPQRSTUVW")),
     ("SSBT", list("BCDEFGHIJKLMNOPQRST")), ("SSBJ", list("BCDEFGHIJ")), ("SSBI", list("BCDEFGHI")),
     ("SSA01", ["A01"]), ("SSD", ["D"]), ("SD110", ["D01", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10"]),
@@ -1012,7 +987,7 @@ def _eco(o):
 
 
 def _comp(c, idx):
-    """Component (spec_12 § 2.5)."""
+    """Composant d’un sous-élément."""
     c = deref(c, idx)
     return OrderedDict([
         ("numero", txt(c, "number")), ("libelle", txt(c, "text1") or txt(c, "text")), ("libelle2", txt(c, "text2")),
@@ -1026,7 +1001,7 @@ def _comp(c, idx):
 
 
 def _se(x, idx):
-    """SubElement (spec_12 § 2.5) — schéma complet ; les clés v1 (numero, libelle, unite, grandeurRef, quantite,
+    """Sous-élément — schéma complet ; les clés v1 (numero, libelle, unite, grandeurRef, quantite,
     prix, cout, remarque) gardent leur sens."""
     x = deref(x, idx)
     return OrderedDict([
@@ -1037,8 +1012,8 @@ def _se(x, idx):
         ("eventuelle", bool(x.get("isEventualPosition"))), ("definitif", bool(x.get("calculationIsDefinitiv"))),
         ("modeCalcul", x.get("calculationsKind") or 0), ("origineprix", txt(x, "priceOrigin")),
         ("remarque", txt(x, "remark")), ("noteInterne", txt(x, "internalNote")), ("description", txt(x, "description")),
-        # « Exécution » du dialogue = submissionsText (SubElementCalcDialog.initOneSubelement@96 / setOneSubelement@298,
-        # jSubmissionTextPane) ; awardingText est le titre du devis CAN lié (npkDocId…) : lien CAN, non repris (§ 1.4).
+        # « Exécution » de la fenêtre du sous-élément = submissionsText ; awardingText est le titre du devis CAN lié (npkDocId…) :
+        # lien CAN, non repris (licence).
         ("execution", txt(x, "submissionsText")),
     ] + _eco(x) + [
         ("dureeVie", x.get("lifeTime") if x.get("lifeTime") is not None else ""),
@@ -1087,7 +1062,7 @@ def _annexes_planification(racine, projet, doc):
 
 
 def _donnees_affaire(raw, idx, og_ids):
-    """Editer ▸ Données de l'affaire (ObjectDialog) — spec_12 § 2.8. parOuvrage indexé par l'ID de la subdivision
+    """Editer ▸ Données de l'affaire. parOuvrage indexé par l'ID de la subdivision
     (SUBPROJECT.ID), à défaut par le code de l'ouvrage."""
     pd, sd, ok = deref(raw.get("projectDesc"), idx) or {}, deref(raw.get("standortDesc"), idx) or {}, deref(raw.get("objectKindDiv"), idx) or {}
 
@@ -1141,7 +1116,7 @@ def _donnees_affaire(raw, idx, og_ids):
 
 
 def convert_costplanning(raw, header, racine=None):
-    """raw = JSON brut Ser2Json de Costplanning/<P>/<ID>/costplanning ; header = ligne COSTPLANNINGDOCUMENT
+    """raw = JSON brut (outil d’extraction) de Costplanning/<P>/<ID>/costplanning ; header = ligne COSTPLANNINGDOCUMENT
     (+ header['_subprojects'] = {CODE: ID} des subdivisions de l'affaire, facultatif).
     Retour : contenu DeltaSub v2 (collection « costplanning », clé = header['ID'])."""
     header = header or {}
@@ -1187,7 +1162,7 @@ def convert_costplanning(raw, header, racine=None):
             ("quantite", e.get("quantity")), ("prix", e.get("price")), ("cout", r2(e.get("value"))),
             ("coutFixe", r2(e.get("fixedValue"))),
             ("prixEnPourcent", bool(e.get("priceIsPourcent"))), ("prixEnPourcentQuantite", bool(e.get("priceIsQuantityPourcent"))),
-            ("genere", bool(e.get("isGenerated"))),      # transient : ignoré à la lecture, recalculé (spec_12 § 4.4.2)
+            ("genere", bool(e.get("isGenerated"))),      # transient : ignoré à la lecture, recalculé
             ("standard", bool(e.get("isStandardPosition"))), ("eventuelle", bool(e.get("isEventualPosition"))),
             ("definitif", bool(e.get("calculationIsDefinitiv"))), ("niveauFixe", bool(e.get("positenIsFixed"))),
             ("utiliserPourCalcul", e.get("positonIsUsedForCalculation") is not False),
@@ -1332,20 +1307,19 @@ def totaux_planification(elements, raw):
                         ("coutOuvrage", plage(raw.get("bauwerksCostFrom"), raw.get("bauwerksCostTo")))])
 
 
-# ───────────────────────────── Moteur eCCC de référence, porté sur le JSON v2 ─────────────────────────────
-# Portage ligne à ligne de research/cp_elements2/cp_calc.py (setGeneratedPositions, setRefCodes, CalcElements.calc,
-# calcBookedElements, Refquantity.calcRefQuantities), spec_12 § 4.4. Même moteur que cpEngine (DeltaSub, lot 1).
-# Écart voulu (spec_12 § 4.4.4) : la table des codes calculés ne sert qu'aux grandeurs STANDARD ; une grandeur
-# personnalisée n'est calculée que par estCalculee + elementsReference (l'original prend « PA » pour l'ancien code PA).
+# ───────────────────────────── Calcul des estimations par éléments (JSON v2) ─────────────────────────────
+# Totaux recalculés à partir des données converties (contrôle de la reprise : total recalculé = total stocké).
+# La table des codes calculés ne sert qu'aux grandeurs STANDARD ; une grandeur
+# personnalisée n'est calculée que par estCalculee + elementsReference (une grandeur nommée « PA » peut aussi désigner l'ancien code PA).
 def cp_round(x, arrondir):
-    """util.Formatter.round(Double, boolean) : 0,05 si « Arrondir », sinon 0,01 ; symétrique (signé)."""
+    """Arrondi : 0,05 si « Arrondir », sinon 0,01 ; symétrique (signé)."""
     a = abs(x or 0.0)
     v = math.floor(a * 20 + 0.5) / 20.0 if arrondir else math.floor(a * 100 + 0.5) / 100.0
     return -v if (x or 0) < 0 and v != 0 else v
 
 
 def cp_gv(o):
-    """getValue(true) : le coût fixé l'emporte sur le coût calculé."""
+    """Valeur retenue : le coût fixé l'emporte sur le coût calculé."""
     f = o.get("coutFixe") or 0.0
     return f if f != 0 else (o.get("cout") or 0.0)
 
@@ -1359,7 +1333,7 @@ def _meme_ouvrage(a, b):
 
 
 def _cp_generes(E):
-    """setGeneratedPositions : un élément est « généré » (groupe) si le code suivant est plus long et commence par le
+    """Positions générées : un élément est « généré » (groupe) si le code suivant est plus long et commence par le
     sien, sauf s'il est fixé (niveau de saisie) ; le 1er élément est forcé à généré sauf si les 2 premiers codes ont
     la même longueur."""
     if not E:
@@ -1378,7 +1352,7 @@ def _cp_generes(E):
 
 
 def _cp_refcodes(cp):
-    """setRefCodes : la quantité d'un élément (et de ses lignes d'ouvrage, de ses SE sans quantité fixe) est celle de sa grandeur."""
+    """Grandeurs de référence : la quantité d'un élément (et de ses lignes d'ouvrage, de ses SE sans quantité fixe) est celle de sa grandeur."""
     BQ = _L(cp, "quantitesReferentielles")
     par = {}
     for b in BQ:
@@ -1409,7 +1383,7 @@ def _cp_refcodes(cp):
 
 
 def _cp_booked(E, R):
-    """CalcElements.calcBookedElements : passe 1 (prix unitaires), passe 2 (prix en %), passe 3 (groupes, ouvrages)."""
+    """Coûts des éléments : passe 1 (prix unitaires), passe 2 (prix en %), passe 3 (groupes, ouvrages)."""
     rnd = lambda x: cp_round(x, R)
     q = lambda o: o.get("quantite") or 0.0
     pr = lambda o: o.get("prix") or 0.0
@@ -1474,7 +1448,7 @@ def _cp_booked(E, R):
                 if not s.get("prixEnPourcent"):
                     s["cout"] = rnd(q(s) * pr(s))
                     dv += cp_gv(s)
-                    divtot += cp_gv(d)   # (sic, CalcElements@1310) sans effet sur le résultat final
+                    divtot += cp_gv(d)   # sans effet sur le résultat final
             d["cout"] = dv
             if not pct(p) and q(d) != 0:
                 p["prix"] = rnd(cp_gv(d) / q(d))
@@ -1591,7 +1565,7 @@ def _cp_booked(E, R):
 
 
 def _cp_quantites_calculees(cp):
-    """Refquantity.calcRefQuantities : grandeurs = Σ des coûts des éléments listés (code exactement égal)."""
+    """Grandeurs calculées : grandeurs = Σ des coûts des éléments listés (code exactement égal)."""
     E = cp["elements"]
     par_code = {}
     for e in E:
@@ -1618,7 +1592,7 @@ def _cp_quantites_calculees(cp):
 
 
 def _cp_passe(cp):
-    """CalcElements.calc : prépasse, calcBookedElements, calcRefQuantities, calcBookedElements."""
+    """Calcul complet : prépasse, coûts des éléments, grandeurs calculées, coûts des éléments."""
     E = cp["elements"]
     R = bool(cp.get("arrondir"))
     par = {}
@@ -1660,7 +1634,7 @@ def _cp_etat(cp):
 
 
 def calculer_planification(cp, max_passes=5):
-    """Recalcule une COPIE du document v2 (fonction pure). Répète setRefCodes + calc jusqu'à stabilité (≤ 5 passages).
+    """Recalcule une COPIE du document v2 (fonction pure). Répète grandeurs de référence + calcul jusqu'à stabilité (≤ 5 passages).
     Retour : (copie recalculée, totaux {inv, real, ouv, tva, parOuvrage}, nombre de passages)."""
     P = copy.deepcopy(cp)
     E = P.get("elements") or []
@@ -1798,19 +1772,16 @@ def main(argv):
                                          if s.get("PROJECT_ID") == header.get("PROJECT_ID") and s.get("CODE")))
         cc = convert_costcontrol(raw, header, racine)
         out["costcontrol"][str(doc)] = cc
-        ref_f = os.path.join(raw_dir, "deltacalc_%s.json" % doc)
-        ref = json.load(open(ref_f, encoding="utf-8")) if os.path.exists(ref_f) else None
-        n, ecarts, remarques = verifier_controle(cc, ref)
+        n, ecarts, remarques = verifier_controle(cc)
         tot_ok += 1 if not ecarts else 0
         tot_ec += len(ecarts)
         g = cc["controle"]
         rapport.append("CC %s (projet %s) : %d positions, %d contrats/avenants, %d paiements, %d mutations ; "
-                       "DG %.2f, DG rév. %.2f, contrats+av. %.2f, paiements %.2f, coût probable %.2f — %s%s%s"
+                       "DG %.2f, DG rév. %.2f, contrats+av. %.2f, paiements %.2f, coût probable %.2f — %s%s"
                        % (doc, cc["projetId"], len(cc["positions"]), len(cc["contrats"]), len(cc["paiements"]),
                           len(cc["mutations"]), g["dgTTC"], g["dgReviseTTC"], g["contratsAvenantsTTC"], g["paiementsTTC"],
                           g["coutProbableTTC"], "OK" if not ecarts else "%d écart(s)" % len(ecarts),
-                          ", %d remarque(s)" % len(remarques) if remarques else "",
-                          "" if ref else " [sans référence moteur Deltaproject]"))
+                          ", %d remarque(s)" % len(remarques) if remarques else ""))
         rapport += ["    " + e for e in ecarts[:40]] + (["    …"] if len(ecarts) > 40 else [])
         rapport += ["    (remarque) " + e for e in remarques[:10]] + (["    (remarques …)"] if len(remarques) > 10 else [])
     cp_ok = cp_ec = 0

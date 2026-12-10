@@ -619,7 +619,7 @@ async function sgDsPdf(R, rep, o){
   /* retrait d'une bande, compté depuis la bande la moins décalée de sa section (G.mlMin) : < 20 mm tel quel, 20 à 80 mm → 3e colonne du pied (x 222.98) —
      avant le 29.11.2026 : depuis la marge, 20 à 80 mm → colonne du texte des contrats (130.39) */
   const retraitDe = (ml, G) => { ml = (+ml || 0) - ((G && G.mlMin) || 0); return ml <= 0.01 ? 0 : (ml < 20 ? ml * MM : SYS.grille.xv - SYS.grille.xt); };
-  /* bordure d'origine visible seulement si des côtés ET une couleur sont donnés (RectangleStyle.isBorderVisible) */
+  /* bordure d'origine visible seulement si des côtés ET une couleur sont donnés */
   const bordure = (rs) => { const b = rs && rs.b && rs.bc != null ? String(rs.b) : ''; return { t: b.indexOf('t') >= 0, b: b.indexOf('b') >= 0, l: b.indexOf('l') >= 0, r: b.indexOf('r') >= 0 }; };
   /* d = distance du haut d'une ligne de pas « pas » à sa première ligne de base (module 14.17, interligne 10 → 9.87) */
   const dBase = (pas, lh) => (pas - lh) / 2 + 0.7785 * lh;
@@ -629,7 +629,7 @@ async function sgDsPdf(R, rep, o){
   const MOIS_L = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
   const MOIS_C = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
   const dateTexte = (s) => {
-    /* FieldStyles.getDateString (fr_CH) : standard / dateMedium « 25 oct. 2026 », dateShort « 25.10.26 », dateLong, dateFull */
+    /* formats de date (fr_CH) : standard / dateMedium « 25 oct. 2026 », dateShort « 25.10.26 », dateLong, dateFull */
     const d = laDate(o.date), j = d.getDate(), m = d.getMonth(), a = d.getFullYear();
     if(s === 'dateFull') return JOURS[d.getDay()] + ', ' + j + ' ' + MOIS_L[m] + ' ' + a;
     if(s === 'dateLong') return j + ' ' + MOIS_L[m] + ' ' + a;
@@ -1224,7 +1224,7 @@ async function sgDsPdf(R, rep, o){
     if(t && t.page) return +t.page.w > +t.page.h ? 'paysage' : 'portrait';
     const nom = String((s && s.pageTemplateId) || '') + ' ' + String((s && s.pageTemplateName) || '');
     if(/landscape|paysage|quer/i.test(nom)) return 'paysage';
-    /* gabarit absent : page par défaut de Deltaproject (PageTemplate.getDefaultPageTemplate = A4 Portrait, comme svDpPage) */
+    /* gabarit absent : page par défaut A4 portrait (comme svDpPage) */
     return 'portrait';
   };
   const paginer = (sections) => {
@@ -1277,7 +1277,7 @@ async function sgDsPdf(R, rep, o){
     return res;
   };
 
-  /* descriptif de soumission (bloc 40) : o.descriptif = { lettre, titre, blocs:[{ t, x, b }] } ; mesures relevées sur 23JOG_descriptif_250 sanitaire.pdf
+  /* descriptif de soumission (bloc 40) : o.descriptif = { lettre, titre, blocs:[{ t, x, b }] } ; mesures relevées sur [affaire D]_descriptif_250 sanitaire.pdf
      (corps 9,12 Light, tirets à x 67,2, texte à x 85 ; petites listes 7,54 ; bande noire 18 pt ; emphase en Regular ; titres gardés avec la ligne suivante) */
   const contenuDescriptif = (cx) => {
     const D = o.descriptif, BL = Array.from(D.blocs || []).filter(b => String(b.x || '').trim() !== ''), XP = 67.2, XT = 85, XD = 524, HT = { sec:7.56, pjt:7.54, pj:7.54 }, CORPS = 9.12, TITRES = ['sec','sou','gr','pjt'];
@@ -1395,7 +1395,7 @@ async function sgDsPdf(R, rep, o){
   };
   /* cahier de soumission (bloc 44, 07.11.2026, Paulo : « voici à quoi ressemble le cahier complet avec les conditions au départ et en dernier le cahier des charges ») :
      conditions de l'appel d'offres au papier des contrats — page de garde (sans en-tête), résumé de l'offre, généralités, organisation, site, régie, conditions techniques,
-     annexes — mesures relevées sur le cahier 23JOG 250 Sanitaire du 06.11.2026 : corps 8.4, interligne 10.1, colonne 127.7, retrait 142, droite 517.4, bandes de
+     annexes — mesures relevées sur le cahier [affaire D] 250 Sanitaire du 06.11.2026 : corps 8.4, interligne 10.1, colonne 127.7, retrait 142, droite 517.4, bandes de
      section 29 → 518 sous l'en-tête, page de garde aux positions du modèle. o.cahier = { blocs:[{ t, x, b, r }], auto:{ garde, resume, orga }, annexes:{ sha:{ type } } }
      (textes déjà résolus par l'app) ; ctx.annexes = plans joints déjà intégrés (sgDsPdf, avant contenu). Puis le descriptif (o.descriptif) s'il y en a un. */
   const contenuCahier = (cx) => {
@@ -1641,7 +1641,7 @@ async function sgDsPdf(R, rep, o){
       bar(ys + 56, 0.5, C.N, a, b); cx.texte('Lieu, date', a, T(ys + 65), { police:F.light, taille:7.5, couleur:GRISc });
       bar(ys + 126, 0.5, C.N, a, b); cx.texte('Signature', a, T(ys + 135), { police:F.light, taille:7.5, couleur:GRISc }); });
   };
-  /* devis général (bloc 46, 07.11.2026, Paulo : « voici à quoi devrait ressembler le DG pdf », 23JOG-DG_TRAVAIL_20260417.pdf de l'ancien logiciel) : A4 paysage au papier des
+  /* devis général (bloc 46, 07.11.2026, Paulo : « voici à quoi devrait ressembler le DG pdf », [affaire D]-DG_TRAVAIL_20260417.pdf de l'ancien logiciel) : A4 paysage au papier des
      contrats ; pages du livret calculées par le moteur (ch02bBook : page de garde, information, récapitulatif à 2 chiffres, document principal, total), dessinées ici aux mesures
      relevées sur la référence : en-tête du tableau 8 pt entre deux filets, rangées de 15 pt, 1 et 2 chiffres en gras 10 pt, positions 9 pt, détails 8 pt, une rangée sur deux
      sur fond gris (232), filet noir au-dessus des CFC à 1 chiffre et du total ; textes trop longs coupés par « … ». o.livretDG = { couverture:{ titre, marge, rub:[[libellé, valeur]],
@@ -1688,7 +1688,7 @@ async function sgDsPdf(R, rep, o){
       const dI = info ? (+D.infoDx || 0) : 0;   /* page Information : contenu décalé (libellés et texte sur les 2e et 3e colonnes du pied) ; titre et filet à la marge */
       let x = X0 + dI; const pos = cols.map(c => { const r = { x, w:+c.w || 0, r:!!c.r }; x += r.w; return r; });
       if(info){ if(D.infoGarde){ cx.texte(P(String(D.infoTitre || 'Information').toUpperCase()), X0 + dI, T(101), { police:F.regular, taille:8 }); cx.ligne(X0 + dI, T(104.5), X0 + W + dI, T(104.5)); }   /* aligné sur les libellés (x 125.72) */   /* titre au dessin des rubriques de la page de garde : Regular 8 capitales, filet noir (Paulo, 08.11.2026) */
-        else { cx.texte(P(D.infoTitre || 'Information'), X0, T(101), { police:F.regular, taille:+D.corpsTitres || 9 }); cx.ligne(X0, T(108.5), X0 + W + dI, T(108.5), { couleur:FIL }); } }   /* titre souligné d'un filet gris (modèle 24PRC) */
+        else { cx.texte(P(D.infoTitre || 'Information'), X0, T(101), { police:F.regular, taille:+D.corpsTitres || 9 }); cx.ligne(X0, T(108.5), X0 + W + dI, T(108.5), { couleur:FIL }); } }   /* titre souligné d'un filet gris (modèle [affaire F]) */
       else if(nuit){   /* variante « Bleu nuit » : titres des colonnes en blanc sur une bande bleu nuit */
         cx.rect(XB, T(116.5 + dyR), WB, 16, { fond:NUIT });
         cols.forEach((c, j) => { const p = pos[j]; if(!p.w) return; const zc = +D.corpsTitres || 7.5, tit = rT && j === 1, fc = tit ? F.bold : F.regular, t = ajuste(tit ? rT : c.t, fc, zc, p.w - 4); cx.texte(t, p.r ? p.x + p.w - 2 : p.x + ins, T(111.2 + dyR), { police:fc, taille:zc, couleur:BLANC, align:p.r ? 'd' : 'g' }); });   /* titres des colonnes : D.corpsTitres (devis général : 8 pt) */
@@ -1745,7 +1745,7 @@ async function sgDsPdf(R, rep, o){
       RG.forEach((r, i) => {
         const s = String(r.s || 'S'), pol = police(s), c = Array.from(r.c || []), pl = plein(r);
         if(pl && !(enBloc && suiteDe(r))) tete = s; enBloc = pl || (enBloc && det(r));
-        if(D.zebra && !info && !nuit && i % 2 === 0) cx.rect(X0, T(y + rh), W, rh, { fond:GRIS });   /* une rangée sur deux (modèle 24PRC) ; plus sur la page Information (demande de Paulo, 08.11.2026) */
+        if(D.zebra && !info && !nuit && i % 2 === 0) cx.rect(X0, T(y + rh), W, rh, { fond:GRIS });   /* une rangée sur deux (modèle [affaire F]) ; plus sur la page Information (demande de Paulo, 08.11.2026) */
         if(!info && !nuit && !r.k && (s === 'O' || s === 'F' || s === 'T') && pl) cx.rect(X0, T(y) - 0.375, W, 0.75, { fond:C.N });
         if(nuit && s === 'T' && pl) cx.rect(XB, T(y + rh), WB, rh, { fond:NUIT });   /* total : bande bleu nuit, texte blanc */
         /* Bleu nuit : un filet fin sous chaque position, après ses lignes de calcul et son descriptif (rien entre une position et ses détails) ; filet bleu nuit sous les CFC à 1 chiffre */
@@ -1774,7 +1774,7 @@ async function sgDsPdf(R, rep, o){
     if(!cx.pages.length) page(titreDocument, false);
     cx.y = cx.Z.bas;
   };
-  /* ── Devis descriptif au dessin du descriptif du bureau (modèle 17QUE_DESCRIPTIF_230619 ; Paulo, 08.11.2026 : « voici à quoi doit ressembler le descriptif,
+  /* ── Devis descriptif au dessin du descriptif du bureau (modèle [affaire C]_DESCRIPTIF_230619 ; Paulo, 08.11.2026 : « voici à quoi doit ressembler le descriptif,
      reproduis celui-ci ici ») — o.descDG = { couverture:{ statut, num, titre, sous, filtre, rub:[{ lib, nom, adr }], sig:[libellés] },
      items:[{ t:'h1'|'h2', n, txt, mt } | { t:'f', n, txt, mt, lignes:[{ k:'txt'|'sub'|'ouv'|'vide', txt, mt }] }], montants } (pt depuis le haut, portrait) ── */
   const contenuDescDG = (cx) => {
@@ -2452,7 +2452,7 @@ if(typeof SG_DOM!=='undefined'&&typeof VIEWS==='object'&&VIEWS){
   const SGDS_REGLES=[
     [/^(bankList|contact)/,'Adresses','Contacts'],
     [/^(managementBuilder|managementProject|projectList)/,'Affaires et maîtres d’ouvrage','Affaires ▸ listes, Administration'],
-    [/^(projectContract|projectFeeCalculation|projectInvoice)/,'Honoraires et factures','Honoraires / Facturation (ancien)'],
+    [/^(projectContract|projectFeeCalculation|projectInvoice)/,'Honoraires et factures','Honoraires et factures (modèles repris)'],
     [/^management(Contracts|Invoice)/,'Contrats, encaissements et factures','Administration ▸ Facturation, Finances'],
     [/^(time|expensesReport)/,'Heures et notes de frais','Heures, Notes de frais'],
     [/^project(ProjectCost|TimeLog)/,'Heures et frais du projet','Administration ▸ Contrôle des heures / des frais'],

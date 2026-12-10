@@ -57,9 +57,9 @@ function dessiner(u){ const p=DS.get('project',u.p.ID)||u.p, v=val(p), ok=peut(p
     +(ok?'<input type="text" inputmode="decimal" data-k="vb" value="'+E(v.src==='module'?mille(v.vb):'')+'" placeholder="'+E(v.src==='affaire'?mille(v.vb):'')+'" aria-label="Volume bâti SIA 416, en mètres cubes"><span class="u">m³</span><button class="nx-btn" data-a="ok">Enregistrer</button>'
         :'<span class="grand">'+(v.vb?E(mille(v.vb)):'—')+'</span><span class="u">'+(v.vb?'m³':'')+'</span>')
     +'</div></div>'
-    +(v.src==='affaire'?'<p class="sgsf-note av">Valeur reprise des caractéristiques de l’affaire (ancien logiciel) : '+E(mille(vu))+' m³. Enregistrez-la ici pour la garder.</p>':'')
+    +(v.src==='affaire'?'<p class="sgsf-note av">Valeur reprise des caractéristiques de l’affaire : '+E(mille(vu))+' m³. Enregistrez-la ici pour la garder.</p>':'')
     +(!v.vb?'<p class="sgsf-note">Aucun volume pour ce projet.</p>':'')
-    +(v.src==='module'&&vu&&Math.abs(vu-v.vb)>0.5?'<p class="sgsf-note">Caractéristiques de l’affaire (ancien logiciel) : '+E(mille(vu))+' m³.</p>':'')
+    +(v.src==='module'&&vu&&Math.abs(vu-v.vb)>0.5?'<p class="sgsf-note">Caractéristiques de l’affaire (valeur reprise) : '+E(mille(vu))+' m³.</p>':'')
     +'</section>';
   h+='<section class="sgsf-sec"><div class="sgsf-sh"><h3>Utilisé par</h3></div><ul class="sgsf-ul"><li>Devis général : prix au m³ SIA 416 des récapitulatifs <span>(CFC 2 et CFC 1 à 9)</span></li></ul></section>';
   h+='<section class="sgsf-sec"><div class="sgsf-sh"><h3>À venir</h3></div><p class="sgsf-note" style="font-size:13px">Surfaces SIA 416, calcul des volumes et métrés : ce module sera complété.</p></section></div>';

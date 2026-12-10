@@ -61,7 +61,7 @@ const filtreTxt=ctx=>{ const st=ecElState(), v=[...st.fv].join(', '); return [st
 /* ── données du document : liste filtrée de l'éditeur (mêmes règles que ecSectionElements : filtre d'ouvrage recalculé, filtre de groupe et zoom sans recalcul, totaux du document entier) ── */
 /* arrondi 1 / 100 / 1000 de l'impression : recalcul sur une copie, le moteur n'est pas touché : coûts saisis (ni générés, ni sous un niveau fixé, ni déjà fixés) posés en coût fixé,
    arrondis vers le haut. La formule d'origine rendrait 0 pour -1500 à 1000 : une déduction reste une déduction. Seuls Vue d'ensemble et Eléments lisent ce calcul (D.rd = {P, res, E}) ;
-   page de garde, quantités, CFC, chiffres-clés et écologie restent sur le calcul exact (D.P, D.res, D.E), comme ElementsReportData.getTableContent. */
+   page de garde, quantités, CFC, chiffres-clés et écologie restent sur le calcul exact (D.P, D.res, D.E), comme le document d'origine. */
 const ceilN=(v,N)=>{ const i=Math.trunc(+v||0), r=i%N; return r===0?i:(i<0?i-r:i+N-r); };
 function arrondir(P0,N){ const Q=ecClone(P0), C=[]; ecEngine(Q,{copie:false});
   Q.elements.forEach(e=>{ if((e.genere&&!e.niveauFixe)||ecBlockedBy(Q.elements,e)) return; const L=ecL(e,'parOuvrage'); (L.length?L:[e]).forEach(x=>{ if(!+x.coutFixe) C.push(x); }); });
@@ -82,14 +82,14 @@ function tQuantites(D){ const {P,res,o,arr}=D, rows=[], couts=(c,C)=>{ c[9]=C?n(
     const b=r.b, q=r.o, c=[b.code,b.libelle||'',r.t==='O'?ecOgCode(r.x):'',n(q.quantite),b.unite||'',!!q.definitif,q.remarque||'',q.noteInterne||'','','','',''];
     rows.push({c:couts(c,ecqCostPerQ(r.t==='O'?ecqOuvT(res,r.x):res.T,q.quantite,arr)),st:r.t==='O'?'c3a':'c3'}); });
   return {rows:rows.length?[{st:'space'},...rows]:rows}; }
-/* liste filtrée : lignes du document entier (Coût réalisation % et Coût de l'ouvrage % sur tout le document, comme OverviewTable.fillTable) réduites à la liste ; plages sur la liste seule */
+/* liste filtrée : lignes du document entier (Coût réalisation % et Coût de l'ouvrage % sur tout le document, comme le document d'origine) réduites à la liste ; plages sur la liste seule */
 function tApercu(D,m){ const {P,res,E}=D.rd, ctx=D.ctx, k=i=>prop(m,i,i<3), rows=[], opt={cfcText:x=>ecCfcText(ctx,x),ogCode:ecOgCode}, M=ecaOverview(P,res,opt), Mf=D.fEl?ecaOverview(Object.assign({},P,{elements:E}),res,opt):M, dans=new Set(E.map(e=>String(e.code)));
   const cf=D.N?v=>num(v,0):v=>num(v), pc2=x=>x===''||x==null?'':(x&&Math.abs(x)<.01?'<0.01 %':ecaPctS(x)+' %'), p3=x=>x===''||x==null?'':(x&&Math.abs(x)<.01?'<0.01':ecaPctS(x));
   const L=(r,st)=>{ const c=vide(13); c[0]=r.code||''; c[1]=r.txt||''; c[2]=r.ouv||''; c[3]=r.abr||''; c[4]=num(r.q); c[5]=r.un||''; c[6]=num(r.prix); c[7]=r.pu||''; c[8]=cf(r.cout); c[9]=pc2(r.p0); c[10]=pc2(r.p1); c[11]=pc2(r.p2); c[12]=p3(r.p3); rows.push({c,st}); };
   const T1=t=>{ const c=vide(13); c[1]=t; rows.push({st:'space'}); rows.push({c,st:'ch'}); }; let garde=false;
   const G=M.rows.filter(r=>{ if(r.t==='G') garde=dans.has(r.code); return garde&&(r.t==='G'||r.t==='D'); });
   if(!G.length&&!M.t09) return {rows:[]};
-  if(k(0)&&G.length){ T1('Coût total selon eCCC'); G.forEach(r=>{ if(r.t==='G') L(r,'c3'); else if(k(3)&&r.cout) L(r,'c3a'); }); }
+  if(k(0)&&G.length){ T1('Coût total par éléments'); G.forEach(r=>{ if(r.t==='G') L(r,'c3'); else if(k(3)&&r.cout) L(r,'c3a'); }); }
   if(k(2)){ let pris=false; Mf.rows.forEach(r=>{ if(r.t!=='S'&&r.t!=='SO') return; if(D.fEl&&!r.cout) return; if(r.t==='SO'&&!k(3)) return; if(!pris){ rows.push({st:'space'}); pris=true; }
       const c=vide(13); c[7]='CHF'; c[8]=cf(r.cout); c[12]=p3(r.p3); if(r.t==='S'){ c[1]=r.txt+' ('+r.code+')'; rows.push({c,st:r.code==='A - Z'?'ct':'c3'}); } else { c[2]=r.ouv||''; rows.push({c,st:'c3a'}); } }); }
   if(k(1)&&M.t19){ T1('Coût de l’ouvrage selon CFC'); M.rows.forEach(r=>{ const c=vide(13); if(r.t==='C'){ c[0]=r.code; c[1]=r.txt||''; c[7]='CHF'; c[8]=cf(r.cout); c[9]=pc2(r.p0); rows.push({c,st:'c3'}); }
@@ -104,7 +104,7 @@ function tElements(D,m){ const {P,res,E}=D.rd, o=D.o, A=P.affichage||{}, k0=prop
   const titre=(t,v)=>{ const a=vide(19), b=vide(19); a[3]=t; b[3]=v; rows.push({c:a,st:'cd'}); rows.push({c:b,st:'cda'}); };
   const kag=(no,m,g)=>{ const c=vide(19); c[3]=('CFC : '+no+' '+D.cfcTxt(no)).trim(); c[9]='CHF'; c[10]=n(m); c[11]=g?ecPctFmt(100*(+m||0)/g):''; rows.push({c,st:'cda'}); };
   const pieces=Dc=>{ if(!Dc.length) return; const c=vide(19); c[3]='Documents complémentaires'; rows.push({c,st:'cd'}); Dc.forEach(z=>{ const l=vide(19); l[0]='DOC'; l[3]=z.fichier||z.nom||''; rows.push({c:l,st:'c3'}); }); blanc(); };
-  /* lignes filles : CFC (ligne vide après elles s'il n'y a pas de documents), descriptif, réalisation, documents ; d'un composant : CFC, descriptif, documents (ElementTable.fillTable @6465-6641) */
+  /* lignes filles : CFC (ligne vide après elles s'il n'y a pas de documents), descriptif, réalisation, documents ; d'un composant : CFC, descriptif, documents */
   const filles=x=>{ const C=ecL(x,'cfc'), g=ecGv(x), Dc=ecL(x,'documents');
     if(o.deuxiemeStructure&&C.length){ C.forEach(z=>kag(z.numero,z.montant,g)); if(!Dc.length) blanc(); }
     if(k2&&x.description){ aTexte=true; titre('Descriptif',x.description); } if(k1&&x.execution){ aTexte=true; titre('Réalisation',x.execution); }
@@ -124,7 +124,7 @@ function tElements(D,m){ const {P,res,E}=D.rd, o=D.o, A=P.affichage||{}, k0=prop
     ses(e,e); });
   return {rows,sansTexte:(k1||k2)&&!aTexte}; }
 /* liste CFC détaillée, TTC : le moteur (ecBooked) ne totalise que par 1er chiffre ; mêmes positions dans les mêmes cas (ses passes 1 et 2), ici par numéro complet, pour que le total reste celui du moteur :
-   TVA sauf éléments A et Z ; positions éventuelles exclues ; sous-élément en % : sans ouvrage, ses CFC seulement si aucun composant n'en a (@2545), à ouvrage toujours (@3532) ; élément en % de quantité :
+   TVA sauf éléments A et Z ; positions éventuelles exclues ; sous-élément en % : sans ouvrage, ses CFC seulement si aucun composant n'en a, à ouvrage toujours ; élément en % de quantité :
    sous-élément à prix unitaire passé par les deux passes, compté deux fois comme dans le moteur, à ouvrage d'abord sur son prix unitaire (brut) ; élément à 0 : seulement ses positions non nulles ;
    parents par préfixes 1, 2 et 3 caractères */
 function ec4Kag(E,res){ const vat=+res.T.taux||0, EX=!!res.exclue, arr=!!res.arrondir, L=new Map();
@@ -176,7 +176,7 @@ function champs(D,rep){ const {ctx,P,res,arr}=D, p=ctx.p, doc=ctx.doc||{}, T0=re
   return Object.assign(F,{docDate:P.date?{t:'date',v:P.date}:F.docDate,docTitle:String(rep.reportTitle||''),reportFilter:D.filtre,
     amountTotal:a(T0.inv),amountVat:a(T0.tva),amountTotalExcludedVat:a(T0.inv-T0.tva),constructionPriceIndex:ind(P.indice),projectBaseIndex:ind(p&&p.BASISINDEX),
     constructionPlanningStatus:String(P.etatPlanification||''),constructionCostEstimateProjectState:String(P.etatProjet||''),constructionCostEstimateAccuracy:String(P.precision||''),
-    costPlanReferenzSysem:(gc?'eCCC-GC':'eCCC-Bât')+(cat&&cat.VERSION?' ('+cat.VERSION+')':'')+'/'+(ref?'Grandeur référence A':'eCCC-GC : Grandeurs référentielles B'),
+    costPlanReferenzSysem:(gc?'Éléments GC':'Éléments Bât')+(cat&&cat.VERSION?' ('+cat.VERSION+')':'')+'/'+(ref?'Grandeur référence A':'Éléments GC : Grandeurs référentielles B'),
     projectMemberCostPlannerContact:m?svC(m.CONTACT_ID):null,projectMemberCostPlannerResponsible:m?svC(m.RESPCONTACT_ID):null}); }
 
 /* ── rendu : copie préparée, tableaux, sections sans donnée retirées (sur la copie, avant svDpHTML qui la garde en mémoire pour le PDF) ── */
@@ -357,7 +357,7 @@ const retablir=async d=>{ if(!d) return; if(!ecCanEdit(d)){ toast(EC_MSG_DROITS,
   try{ await DS.commit([{t:T_D,id:d.ID,val:{...d,ISMARKEDASDELETED:0},bseq:seq(T_D,d.ID)}]); toast('Estimation '+nomDe(d)+' rétablie.'); }catch(e){ console.error(e); } };
 const fnG=n=>typeof globalThis[n]==='function'?globalThis[n]:null;
 const colsListe=G=>[...(G?[{k:'pn',t:'N° d’affaire',f:d=>E(prj(d).NUMBER||'')}]:[]),{k:'VERSION',t:'Version'},{k:'VERSIONNUMBER',t:'N° de version'},{k:'st',t:'Statut',f:d=>E(etat(d.STATECODE))},{k:'NOTE',t:'Note'},
-  {k:'inv',t:'Coût d’investissement',f:d=>{ const t=totaux(d); return t?E(num(z(t.inv))):''; }},{k:'dt',t:'Modifié',f:d=>E(dfr(d.CHANGEDDATE))},{k:'USERID',t:'Par'}];
+  {k:'inv',t:'Coût d’investissement',f:d=>{ const t=totaux(d); return t?E(num(z(t.inv))):''; }},{k:'dt',t:'Modifié',f:d=>E(dfrT(d.CHANGEDDATE))},{k:'USERID',t:'Par'}];
 /* colonnes de la liste (bloc 57, catalogues « estim » / « estimg », 15.11.2026) : en-tête de l'estimation (champs de l'ancien logiciel) et coûts calculés */
 const catEstim=()=>{ if(SGTAB.def.estim) return; const C=sgtabColsDoc({statut:d=>etat(d.STATECODE),
     tags:d=>(+d.ISAPPLYSUBPROJECTS?'<span class="sgee-tag">subdivisions</span>':'')+(+d.ISMARKEDASDELETED?'<span class="sgee-tag">supprimée</span>':'')});
@@ -370,7 +370,7 @@ const catEstim=()=>{ if(SGTAB.def.estim) return; const C=sgtabColsDoc({statut:d=
   sgtabDef('estimg',{titre:'Estimations des coûts · tous les projets',std:['projet','version','num','statut','note','inv','modifie','par'],cat:C}); };
 const ESTIM={
   rendre(I){ cssE(); catEstim(); const p=I.p, u=I.u, G=!!p.GLOBAL, ec=ecrit();
-    const tous=(G?DS.all(T_D):DS.by(T_D,'PROJECT_ID',p.ID)).filter(d=>!G||!u.mine||d.USERID===ME.id), vivant=tous.filter(d=>!+d.ISMARKEDASDELETED), base=u.supp?tous:vivant, parSt=[...new Set(base.map(d=>+d.STATECODE||0))].sort();
+    const tous=(G?sgDocsPermis(DS.all(T_D)):DS.by(T_D,'PROJECT_ID',p.ID)).filter(d=>!G||!u.mine||d.USERID===ME.id), vivant=tous.filter(d=>!+d.ISMARKEDASDELETED), base=u.supp?tous:vivant, parSt=[...new Set(base.map(d=>+d.STATECODE||0))].sort();
     if(u.statut!=null&&!parSt.includes(u.statut)) u.statut=null;
     const st=u.statut??null, recent=(a,b)=>cmp(b.CHANGEDDATE,a.CHANGEDDATE)||(+b.VERSIONNUMBER||0)-(+a.VERSIONNUMBER||0)||(+b.ID-+a.ID);
     const R=base.filter(d=>(st==null||(+d.STATECODE||0)===st)&&trouve(u.q,d.VERSION,d.NOTE,d.USERID,d.VERSIONNUMBER,etat(d.STATECODE),G?prj(d).NUMBER:'',G?prj(d).TITLE:'')).sort(recent); I.R=R;
@@ -441,7 +441,7 @@ function habiller(m,id,R){ cssE(); const ctx=R&&R.ctx; if(!ctx) return;
     bPlein.title=ED.plein?'Quitter le plein écran (Échap)':'Plein écran'; bPlein.setAttribute('aria-label',bPlein.title); };
   const prec=t=>{ t=String(t||'').trim(); return !t||/^\[\.\.\.\]/.test(t)?'':t; };
   const entete=()=>{ const d=ctx.doc; if(!d) return; const p=ctx.p||{}, mo=moT(p), P=ctx.P||{}, res=ctx.res||{}, T=res.T||{}, a=!!P.arrondir, et=etat(d.STATECODE), cr=P.coutRealisation||{}, co=P.coutOuvrage||{};
-    hd.innerHTML=tete(p.NUMBER||'','Estimation des coûts'+(et?' · '+et:''),d.VERSION||'(sans titre)',[p.TITLE,mo?'Maître de l’ouvrage : '+mo:'',d.VERSIONNUMBER!=null&&d.VERSIONNUMBER!==''?'version '+d.VERSIONNUMBER:'',d.CHANGEDDATE?'modifié le '+dfr(d.CHANGEDDATE)+(d.USERID?' par '+d.USERID:''):''].filter(Boolean).join(' · '),
+    hd.innerHTML=tete(p.NUMBER||'','Estimation des coûts'+(et?' · '+et:''),d.VERSION||'(sans titre)',[p.TITLE,mo?'Maître de l’ouvrage : '+mo:'',d.VERSIONNUMBER!=null&&d.VERSIONNUMBER!==''?'version '+d.VERSIONNUMBER:'',d.CHANGEDDATE?'modifié le '+dfrT(d.CHANGEDDATE)+(d.USERID?' par '+d.USERID:''):''].filter(Boolean).join(' · '),
       (ctx.canEdit()?'':'<span class="sgee-ro" title="'+E(EC_MSG_DROITS)+'">Lecture seule</span>')+'<button class="nx-btn" data-a="liste" title="Retour aux estimations du projet">‹ Estimations du projet</button>');
     const inv=+T.inv||0, cfc=res.cfc?+res.cfc.total||0:0, inc=typeof ecCfcIncomplete==='function'&&ecCfcIncomplete(res), pr=prec(P.precision);
     kp.innerHTML=kpi('Précision',pr?E(pr):'—','','','Marge d’approximation de l’estimation (Paramètres ▸ Document)')
@@ -456,7 +456,7 @@ function habiller(m,id,R){ cssE(); const ctx=R&&R.ctx; if(!ctx) return;
       [...tools.querySelectorAll('button.ib')].forEach(b=>{ const o=b._sgB; if(!o||b._sgee) return;
         if(o.t==='Affichage…'){ b.remove(); return; }
         if(o.t==='Affichage du tableau'){ const l=b.querySelector('.lb'); if(l) l.textContent='Affichage'; b._sgee=1; return; }
-        if((o.t==='Documents'||o.t==='Liste')&&typeof o.menu==='function'){ const nb=ibtn({i:'print',t:'Imprimer',menu:()=>propre(o.menu()).map(x=>x==='-'?x:Object.assign({},x,{t:String(x.t||'').replace(/…?\s*\[Ancien document\]\s*$/,' (PDF)')}))}); nb._sgee=1; b.replaceWith(nb); } });
+        if((o.t==='Documents'||o.t==='Liste')&&typeof o.menu==='function'){ const nb=ibtn({i:'print',t:'Imprimer',menu:()=>propre(o.menu()).map(x=>x==='-'?x:Object.assign({},x,{t:String(x.t||'').replace(/…?\s*\(mise en page simple\)\s*$/,' (PDF)')}))}); nb._sgee=1; b.replaceWith(nb); } });
     }catch(e){ console.error(e); } };
   new MutationObserver(()=>{ if(box.isConnected) deco(); }).observe(main,{childList:true});
   body.classList.add('sgee-corps'); bar.classList.add('sgee-x'); od.append(bPar,bPlein); ong.append(ongL,od);

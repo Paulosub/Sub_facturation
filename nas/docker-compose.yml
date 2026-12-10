@@ -3,23 +3,43 @@
 # sauvegardes/ (copie horaire de la base, 48 dernières), certificats/ (certificat HTTPS + jeton Infomaniak, privés).
 # Réseau « host » : le serveur voit l'adresse réelle des postes et n'accepte que le réseau local et le VPN.
 # Adresse des postes : https://gestion.substances.ch:7443 (http://192.168.1.100:7790 y renvoie dès que le certificat existe).
+# Sécurité (09.12.2026) : le serveur tourne SANS les droits root (utilisateur SUBGESTION_UID:SUBGESTION_GID, 1026:100 par défaut =
+# premier compte DSM, groupe « users »), système de fichiers du conteneur en lecture seule, aucune capacité Linux ; images figées
+# sur une version (voir nas/LISEZMOI.md ▸ Mise à jour de sécurité : propriétaire des dossiers, empreinte des images).
+# « python3 -B » : aucun fichier .pyc écrit (dossier /app monté en lecture seule).
 services:
   subgestion:
-    image: python:3.12-slim
+    image: python:3.12.11-slim-bookworm
     container_name: subgestion
     restart: unless-stopped
     network_mode: host
+    user: "${SUBGESTION_UID:-1026}:${SUBGESTION_GID:-100}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     working_dir: /app
-    command: ["python3", "-u", "/app/serveur_deltasub.py", "--port", "7790"]
+    command: ["python3", "-u", "-B", "/app/serveur_deltasub.py", "--port", "7790"]
     environment:
+      # base du bureau : ouverture de session toujours exigée (ne dépend pas du nom de la page servie)
+      DELTASUB_MODE: bureau
       DELTASUB_DB: /donnees/deltasub.sqlite
       DELTASUB_PAGE: SUBGestion3.html
       DELTASUB_APP: /app
       DELTASUB_SAUVEGARDES: /sauvegardes
-      DELTASUB_TLS_CERT: /certificats/gestion.substances.ch/fullchain.cer
-      DELTASUB_TLS_KEY: /certificats/gestion.substances.ch/gestion.substances.ch.key
+      DELTASUB_TLS_CERT: /certificats/installe/chaine.pem
+      DELTASUB_TLS_KEY: /certificats/installe/cle.pem
       DELTASUB_TLS_PORT: "7443"
       DELTASUB_URL: https://gestion.substances.ch:7443
+      # noms sous lesquels les postes ouvrent l'app (contrôle de l'en-tête Host) ; les adresses IP du réseau local et du VPN
+      # (192.168.1.100, 100.x.y.z) sont admises d'office. Ajouter ici tout autre nom employé.
+      DELTASUB_HOTES: "gestion.substances.ch,nas-substances.tail7f12b9.ts.net,nas-substances,nas-substances.local"
+      # comptes qui ne doivent jamais se connecter (noms séparés par des virgules), à écrire dans app/.env ; vide par défaut
+      DELTASUB_COMPTES_BLOQUES: "${SUBGESTION_COMPTES_BLOQUES:-}"
+      HOME: /tmp
     volumes:
       - ./:/app:ro
       - ../donnees:/donnees
@@ -29,14 +49,19 @@ services:
 
   # Certificat Let's Encrypt de gestion.substances.ch, validé par la zone DNS chez Infomaniak (aucun port ouvert vers
   # Internet) et renouvelé automatiquement (tous les ~60 jours). Jeton API : ../certificats/infomaniak.env (jamais dans git).
+  # Réseau séparé (pas « host ») : ce conteneur n'atteint pas le serveur SUBGestion par 127.0.0.1. Le certificat et la clé sont
+  # recopiés dans certificats/installe/ (clé lisible par l'utilisateur du serveur seulement), à chaque démarrage et à chaque
+  # renouvellement (--install-cert … --reloadcmd).
   certificat:
-    image: neilpang/acme.sh:latest
+    image: neilpang/acme.sh:3.1.0
     container_name: subgestion-certificat
     restart: unless-stopped
-    network_mode: host
     env_file: ../certificats/infomaniak.env
     environment:
       DOMAINE: gestion.substances.ch
+      PROPRIETAIRE: "${SUBGESTION_UID:-1026}:${SUBGESTION_GID:-100}"
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - ../certificats:/acme.sh
       - /etc/localtime:/etc/localtime:ro
@@ -46,5 +71,11 @@ services:
         acme.sh --set-default-ca --server letsencrypt
         if [ -n "$$INFOMANIAK_API_TOKEN" ] && [ ! -s "/acme.sh/$$DOMAINE/fullchain.cer" ]; then
           acme.sh --issue --dns dns_infomaniak -d "$$DOMAINE" --keylength 2048 || echo "Certificat non obtenu : vérifier le jeton et la zone DNS"
+        fi
+        if [ -s "/acme.sh/$$DOMAINE/fullchain.cer" ]; then
+          mkdir -p /acme.sh/installe
+          acme.sh --install-cert -d "$$DOMAINE" --key-file /acme.sh/installe/cle.pem --fullchain-file /acme.sh/installe/chaine.pem \
+            --reloadcmd "chown $$PROPRIETAIRE /acme.sh/installe/cle.pem /acme.sh/installe/chaine.pem && chmod 600 /acme.sh/installe/cle.pem && chmod 644 /acme.sh/installe/chaine.pem" \
+            || echo "Installation du certificat impossible"
         fi
         exec /entry.sh daemon

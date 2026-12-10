@@ -1,9 +1,11 @@
-import os, http.server, socketserver
-os.chdir("/Volumes/SUBSTANCES ARCHITECTES/00-ADMIN/01-FACTURATION/99_applucation facturation in progress")
-class Handler(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *a): pass
-    def do_GET(self):
-        if self.path == '/': self.path = '/Facturation.html'
-        return super().do_GET()
-with socketserver.TCPServer(("", 7654), Handler) as httpd:
-    httpd.serve_forever()
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Ancien serveur d'aperçu (il publiait tout le dossier de l'app sur le réseau) : remplacé par serve_facturation.py.
+
+Ce fichier ne fait plus que lancer serve_facturation.py : 127.0.0.1 seulement, la page Facturation.html seule.
+Lancement : python3 -I serve.py
+"""
+import os
+import runpy
+
+runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "serve_facturation.py"), run_name="__main__")

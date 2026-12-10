@@ -259,7 +259,7 @@ function dessiner(u){ const box=u.box; if(!box||!box.isConnected) return;
 function dessiner0(u){ const box=u.box, p=DS.get('project',u.pid)||u.p, S=SORTES[u.type], rec=recDe(u.pid,u.type);
   const gr0=box.querySelector('.sgpl-gr'); if(gr0) u.sx=gr0.scrollLeft;
   fermerVm();
-  u.p=p; u.rec=rec; u.peutBase=peut(p); u.R=reel(p);
+  u.p=p; u.rec=rec; u.seq=rec?ver(u.pid+':'+u.type):0; u.peutBase=peut(p); u.R=reel(p);   /* version lue avec les lignes affichées : envoyée telle quelle (09.12.2026) */
   /* versions : indices émis, copies automatiques ; une archive ouverte s'affiche en lecture seule */
   u.idx=indices(u.pid,u.type); u.cop=copies(u.pid,u.type); u.n=prochain(u.idx);
   u.arch=u.vue?DS.get(TA,u.vue):null; if(!u.arch) u.vue=null;
@@ -289,7 +289,7 @@ function dessiner0(u){ const box=u.box, p=DS.get('project',u.pid)||u.p, S=SORTES
       +(L.length?'<button class="nx-btn" data-a="imprimer" title="Imprimer le planning (tableau des étapes et diagramme)">'+nxSvg('print')+'Imprimer</button>':'')+'</div></div>';
   if(a){ const det=a.SORTE==='indice'?[a.MOTIF?'Motif : '+a.MOTIF:'',a.DEST?'Destinataire : '+a.DEST:'',a.REM||'',a.EMIS?'émis le '+dfr(jourLoc(a.EMIS)):''].filter(Boolean).join(' · ')
       :'Copie faite d’elle-même le '+dfr(jourLoc(a.CREE))+', avant une modification ; gardée 3 mois.';
-    html+='<div class="sgpl-arch"><div class="tx"><b>Archive · '+E(a.SORTE==='indice'?'Indice '+a.INDICE+' du '+dfr(a.DATE):'État du '+dfr(a.DATE))+'</b> — lecture seule.'+(det?'<br>'+E(det):'')+'</div>'
+    html+='<div class="sgpl-arch"><div class="tx"><b>Archive · '+E(a.SORTE==='indice'?'Indice '+a.INDICE+' du '+dfrT(a.DATE):'État du '+dfrT(a.DATE))+'</b> — lecture seule.'+(det?'<br>'+E(det):'')+'</div>'
       +'<div class="dr"><button class="nx-btn pri" data-a="cours">Revenir à la version en cours</button>'+(u.peutBase?'<button class="nx-btn" data-a="repartir" title="La version en cours est d’abord gardée dans les copies automatiques">Repartir de cette version…</button>':'')+'</div></div>'; }
   if(!L.length){ html+=(a?'<div class="sgpl-vide">Cette version ne contient aucune étape.</div>':vide(u))+delais(u)+'</div>'; box.innerHTML=html; brancher(u,null); return; }
   html+=chiffres(u,G);
@@ -374,7 +374,7 @@ function diagramme(u,G){ const L=u.L, x=n=>Math.round((n-G.a)*G.ppd), en=entete(
     const r=u.reel&&l.pp&&u.R[l.pp];
     if(r&&l.t!=='titre') b+='<div class="sgpl-re" style="left:'+x(r.a)+'px;width:'+Math.max(3,x(r.b+1)-x(r.a))+'px"></div>';
     return '<div class="sgpl-rr t-'+l.t+'" data-i="'+i+'">'+b+'</div>'; }).join('');
-  const aujL=auj>=G.a&&auj<=G.b?'<div class="sgpl-auj" style="left:'+Math.round((auj-G.a+.5)*G.ppd)+'px"><b>'+E(dfr(ISO(auj)).slice(0,5))+'</b></div>':'';
+  const aujL=auj>=G.a&&auj<=G.b?'<div class="sgpl-auj" style="left:'+Math.round((auj-G.a+.5)*G.ppd)+'px"><b>'+E(dfrT(ISO(auj)).slice(0,5))+'</b></div>':'';
   return '<div class="sgpl-g"><div class="sgpl-gl"><div class="sgpl-h">Étapes</div>'+gauche+'</div>'
     +'<div class="sgpl-gr"><div class="sgpl-gt" style="width:'+G.W+'px"><div class="sgpl-h">'+en.h+'</div><div class="sgpl-gb">'+en.v+aujL+droite+'</div></div></div></div>'; }
 /* rappel des délais du planning d'intention des contrats (texte du contrat) */
@@ -440,8 +440,10 @@ const propre=x=>{ const o={id:x.id||nouvId(),t:['tache','jalon','titre'].include
 async function sauver(u,L,msg,o){ if(!u.peut){ dire('Lecture seule : votre profil ne permet pas de modifier le planning de ce projet.',true); return false; }
   if(u.enCours) return false;
   const id=u.pid+':'+u.type, r0=DS.get(T,id), now=new Date().toISOString();
-  const val=Object.assign(r0?Object.assign({},r0):{ID:id,PROJECT_ID:u.p.ID,TYPE:u.type},{LIGNES:L.map(propre),MODIFIE:now,PAR:moi()||null});
-  const ops=[{t:T,id,val,bseq:r0?ver(id):0}];
+  /* base = l'enregistrement LU avec les lignes affichées (u.rec, u.seq) : si un autre poste l'a modifié depuis, le serveur refuse (conflit)
+     au lieu d'écraser ses étapes (09.12.2026 ; avant : version relue au moment de l'envoi) */
+  const rb=u.rec||null, val=Object.assign(rb?Object.assign({},rb):{ID:id,PROJECT_ID:u.p.ID,TYPE:u.type},{LIGNES:L.map(propre),MODIFIE:now,PAR:moi()||null});
+  const ops=[{t:T,id,val,bseq:rb?(u.seq||0):0}];
   /* copie automatique de l'état précédent : à la première modification d'une journée, et avant d'effacer ou de repartir d'une archive ;
      pas de copie si cet état est déjà le dernier indice émis ou la dernière copie */
   const L0=(r0&&r0.LIGNES)||[], j0=r0?jourLoc(r0.MODIFIE):'';
@@ -454,7 +456,8 @@ async function sauver(u,L,msg,o){ if(!u.peut){ dire('Lecture seule : votre profi
   const lim=ISO(AUJ()-AUTO_JOURS); copies(u.pid,u.type).filter(r=>String(r.DATE||'')<lim).forEach(r=>ops.push({t:TA,id:r.ID,val:null,bseq:verA(r.ID)}));
   u.enCours=true; let ok=false;
   try{ await DS.commit(ops); ok=true; }
-  catch(e){ if(!e||!e.conflict) console.error(e); }   /* message déjà affiché par la base (conflit, droits, serveur) */
+  catch(e){ if(!e||!e.conflict) console.error(e);   /* message déjà affiché par la base (conflit, droits, serveur) */
+    else if(e.message==='conflit'&&(!r0||ver(id)!==u.seq)) dire('Planning modifié sur un autre poste : votre dernière modification n’a pas été enregistrée. Le planning à jour est affiché.',true); }
   finally{ u.enCours=false; }
   if(ok&&msg) dire(msg);
   dessiner(u); return ok; }
@@ -542,7 +545,7 @@ function emettre(u,o){ if(!u.peut||!u.L.length) return; const n=u.n, S=SORTES[u.
   const k1='sgpl-m-'+nouvId(), k2='sgpl-d-'+nouvId(), body=document.createElement('div'); body.className='sgpl-dlg';
   const motifs=['Planning initial','Mise à jour','Demande du maître de l’ouvrage','Retard du permis de construire','Adjudication des travaux','Avancement du chantier','Retard d’une entreprise'];
   body.innerHTML='<p class="w" style="grid-column:1/-1;margin:0;font-size:12.5px;line-height:1.5;color:var(--s-noir)">Le '+E(S.lib.toLowerCase())+' actuel est figé sous l’<b>indice '+n+'</b> et archivé : il ne pourra plus être modifié ni supprimé. Vous continuez ensuite à travailler sur l’indice '+(n+1)+'.'
-      +(meme?'<br><b>Le planning n’a pas changé depuis l’indice '+der.INDICE+' du '+E(dfr(der.DATE))+'.</b>':'')+'</p>'
+      +(meme?'<br><b>Le planning n’a pas changé depuis l’indice '+der.INDICE+' du '+E(dfrT(der.DATE))+'.</b>':'')+'</p>'
     +'<label>Date de l’indice<input type="date" data-k="date" value="'+E(diso(new Date()))+'"></label>'
     +'<label style="grid-column:span 2">Motif<input data-k="motif" list="'+k1+'" maxlength="160" value="'+E(n===1?'Planning initial':'')+'" placeholder="Ex. Retard du permis de construire"><datalist id="'+k1+'">'+motifs.map(m=>'<option value="'+E(m)+'">').join('')+'</datalist></label>'
     +'<label class="w">Destinataire (facultatif)<input data-k="dest" list="'+k2+'" maxlength="160" placeholder="Ex. maître de l’ouvrage, entreprises"><datalist id="'+k2+'">'+membresProjet(u.p).map(m=>'<option value="'+E(m)+'">').join('')+'</datalist></label>'
@@ -574,7 +577,7 @@ function repartir(u){ const a=u.arch; if(!a||!u.peutBase) return; const lib=a.SO
 function imprimerDemande(u,G){ if(!G) return; const der=u.idx[u.idx.length-1];
   if(u.arch||!u.peut||(der&&memes(u.L,der.LIGNES))){ imprimer(u,G); return; }
   const body=document.createElement('div'); body.style.cssText='max-width:480px;font-size:13px;line-height:1.55';
-  body.textContent=(der?'Le planning a changé depuis l’indice '+der.INDICE+' du '+dfr(der.DATE)+'.':'Le planning n’a pas encore d’indice.')+' Pour garder une trace de la version envoyée, émettez l’indice '+u.n+' avant d’imprimer.';
+  body.textContent=(der?'Le planning a changé depuis l’indice '+der.INDICE+' du '+dfrT(der.DATE)+'.':'Le planning n’a pas encore d’indice.')+' Pour garder une trace de la version envoyée, émettez l’indice '+u.n+' avant d’imprimer.';
   dialog({title:'Imprimer le planning',width:'540px',body,buttons:[{t:'Annuler'},{t:'Imprimer sans émettre',fn:()=>{ imprimer(u,G); }},{t:'Émettre l’indice '+u.n+'…',pri:true,fn:()=>{ setTimeout(()=>emettre(u,{imprimer:true}),0); }}]}); }
 
 /* ── création ── */

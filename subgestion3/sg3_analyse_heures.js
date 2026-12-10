@@ -23,7 +23,8 @@
    avec Oui / Non à la place des signes ✔ ✕ (absents de la police des documents) et sans les colonnes vides sur toutes les lignes.
    Droits = ceux du Controlling : jamais le profil collaborateur ; heures (ou notes de frais) « de ses projets » au moins ; périmètre = sgProjetsVisibles() sauf
    « toutes les heures » / « tous les frais » et l'administrateur (appliqué aux listes, aux chiffres et aux écritures) ; contrôle et modification seulement avec le
-   droit d'origine (ctlCan : projectTime, projectCosts) — sinon lecture seule (ni cases, ni boutons, ni double-clic) ; coût de revient et document d'analyse des
+   droit d'origine (ctlCan : projectTime, projectCosts ; administrateur : toujours) — sinon lecture seule (ni cases, ni boutons, ni double-clic) ; par position :
+   ecritLigne (état, facturable, facturé) et ecritContenu (double-clic), règles du serveur ; coût de revient et document d'analyse des
    collaborateurs seulement si sgTauxVisibles(). Pas de colonne Honoraires, pas de « tout approuver jusqu'au … » (questions restées sans réponse le 15.11.2026).
    Chapitre Heures : pas protégé par le code d'accès (comme la Feuille d'heures).
    Styles <style id="sgah-css">, classes sgah-*. Débogage : window.SGAH. ═══ */
@@ -194,17 +195,26 @@ const lb=(tb,id,f)=>{ const x=id!=null&&id!==''?DS.get(tb,id):null; return x?Str
 const phL=id=>lb('projectphase',id,ctlPhLbl), spL=id=>lb('projectsubphase',id,ctlPhLbl), acL=id=>lb('projectactivity',id,nm), agL=id=>lb('projectactivitygroup',id,nm);
 const ccL=id=>lb('projectcostcategory',id,nm), cgL=id=>lb('projectcostcategorygroup',id,nm), suL=id=>lb('subproject',id,ctlSub);
 const cmpN=(a,b)=>String(a).localeCompare(String(b),'fr',{numeric:true});
-/* droits : périmètre (null = tout), contrôle possible, frais visibles */
-const peutVoir=dom=>{ try{ return sgAdmin()||(SG_ACC.profil!=='collab'&&sgDroit(dom==='h'?'heures':'frais','projets')); }catch(_){ return false; } };
-const perim=dom=>{ try{ if(sgAdmin()||sgDroit(dom==='h'?'heures':'frais',dom==='h'?'toutes':'tous')) return null; return new Set(sgProjetsVisibles().map(p=>String(p.ID))); }catch(_){ return new Set(); } };
+/* droits : règle commune de la coquille (sg3_plus.js, sgControle…) — positions visibles, périmètre (null = tout), contrôle possible */
+const peutVoir=sgControleVoir, perim=sgControlePerim, ecrit=sgControlePeut;
 const dansP=(V,id)=>!V||V.has(String(id));
-const ecrit=dom=>{ try{ return peutVoir(dom)&&(typeof ctlCan!=='function'||ctlCan(dom==='h'?'projectTime':'projectCosts')); }catch(_){ return false; } };
-/* période bloquée = règle de hsFrozen du moteur (collaborateur « saisie bloquée jusqu'au … », date de l'inscription ≤ cette date), lue sur une table par collaborateur */
+/* contrôle d'UNE position : sgControleLigne, avec le périmètre gardé en mémoire (des milliers de lignes). ⚠ JUMELLE de sg_controleur (serveur_deltasub.py) :
+   les modifier ensemble. La période bloquée (bloquee) s'y ajoute pour l'état et le contenu ; « facturable » et « facturé » restent possibles (la facture est faite après la
+   clôture des heures), comme sur le serveur (sg_refus_bloquee) */
+const perimM=dom=>memo('pm'+dom,()=>perim(dom));
+const ecritLigne=(dom,r)=>sgControleLigne(dom,r,perimM(dom));
+/* contenu d'UNE position (double-clic = modifier) : en plus, sans « toutes », la sienne ou un projet modifiable par le profil.
+   ⚠ JUMELLE de sg_refus_ecriture (serveur_deltasub.py, heures et notes de frais) : les modifier ensemble */
+const ecritContenu=(dom,r)=>{ if(!ecritLigne(dom,r)) return false; if(!perimM(dom)) return true;
+  if(sgMesFiches().some(s=>String(s.ID)===String(r.STAFF_ID))) return true;
+  return memo('mod'+r.PROJECT_ID,()=>sgProjetModifiable(Pj(r.PROJECT_ID))); };
+const HORS='Ces positions ne font pas partie de vos affaires : elles ne sont pas modifiées.';
+/* période bloquée = règle de hsFrozen du moteur ⚠ JUMELLE de sg_heures_bloquees (serveur_deltasub.py) (collaborateur « saisie bloquée jusqu'au … », date de l'inscription ≤ cette date), lue sur une table par collaborateur */
 const gelMap=()=>memo('gel',()=>{ const M=new Map(); DS.all('staff').forEach(s=>{ if(!s.ISTIMELOGFROZEN||!s.TIMELOGFREEZINGDATE) return; const x=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s.TIMELOGFREEZINGDATE)); if(x) M.set(String(s.ID),(+x[1])*10000+(+x[2]-1)*100+(+x[3])); }); return M; });
 const bloquee=r=>{ const g=gelMap().get(String(r.STAFF_ID)); return !!g&&tlKey(r)<=g; };
 let VER=0; try{ DS.on(()=>{ VER++; }); }catch(_){ }
-/* calculs gardés tant que la base, le profil et ses droits sur les heures et les frais ne changent pas */
-let MV=-1, MQ=''; const MEMO=new Map(), memo=(k,f)=>{ let q=''; try{ q=SG_ACC.profil+'|'+SG_ACC.droits.heures+'|'+SG_ACC.droits.frais+'|'+SG_ACC.droits.projets_voir; }catch(_){ }
+/* calculs gardés tant que la base, le profil, ses droits (heures, frais, projets) et la personne ne changent pas */
+let MV=-1, MQ=''; const MEMO=new Map(), memo=(k,f)=>{ let q=''; try{ q=SG_ACC.profil+'|'+SG_ACC.droits.heures+'|'+SG_ACC.droits.frais+'|'+SG_ACC.droits.projets_voir+'|'+SG_ACC.droits.projets_modifier+'|'+(ME.staff?ME.staff.ID:''); }catch(_){ }
   if(MV!==VER||MQ!==q){ MEMO.clear(); MV=VER; MQ=q; } let v=MEMO.get(k); if(v===undefined){ v=f(); MEMO.set(k,v); } return v; };
 const TL=()=>memo('tl',()=>{ const V=perim('h'); return DS.all('timelog').filter(r=>!r.ISHOLIDAY&&r.PROJECT_ID!=null&&dansP(V,r.PROJECT_ID)); });
 const PC=()=>memo('pc',()=>{ const V=perim('f'); return DS.all('projectcost').filter(r=>r.PROJECT_ID!=null&&dansP(V,r.PROJECT_ID)); });
@@ -340,13 +350,13 @@ const catAh=()=>{ if(SGTAB.def.ahh) return; const ouiT=v=>v?'Oui':'Non';
     etat:{t:'État',cat:'Contrôle',nw:1,f:r=>{ const e=etC(r); return pill(e)+' <span style="font-size:11.5px;color:var(--s-gris)">'+E(TSTATE[e]||'')+'</span>'; },v:r=>TSTATE[etC(r)]||''}}}); };
 const tabHeures=(L,o)=>{ o=o||{}; catAh(); const n=L.length, V=L.slice().sort((a,b)=>tlKey(b)-tlKey(a)||tlT1(b)-tlT1(a)).slice(0,MAXL), ec=ecrit('h'); if(!n) return '<div class="sgah-vide">'+E(o.vide||'Aucune inscription.')+'</div>';
   return '<div class="sgah-x">'+sgtabTableauX(o.cle||'ahh',V,null,{cls:'sgah-tb',attr:' data-dom="h"',tot:{lib:'Total'},totLignes:L,
-      tr:r=>{ const id=String(r.ID); return ' data-id="'+E(id)+'" class="'+(ST.sel.has(id)?'on':'')+'" '+(ec?' title="Double-clic : modifier l’inscription"':''); },
+      tr:r=>{ const id=String(r.ID); return ' data-id="'+E(id)+'" class="'+(ST.sel.has(id)?'on':'')+'" '+(ecritContenu('h',r)?' title="Double-clic : modifier l’inscription"':''); },
       avant:o.ck?{th:'<th class="ck"></th>',tot:'<td></td>',td:r=>{ const id=String(r.ID); return '<td class="ck"><input type="checkbox" data-ck="'+E(id)+'"'+(ST.sel.has(id)?' checked':'')+' aria-label="Choisir"></td>'; }}:null,
       apres:o.act?{th:'<th></th>',tot:'<td></td>',td:r=>{ const e=etT(r), bl=bloquee(r); return '<td class="r">'+acts('h',r,e,!ec||bl,bl?'Période bloquée pour ce collaborateur : l’état n’est plus modifiable':'')+'</td>'; }}:null})+'</div>'
     +(n>MAXL?'<div class="sgah-note">'+num(MAXL,0)+' inscriptions affichées sur '+num(n,0)+' (les plus récentes) ; les documents, la copie et le CSV les contiennent toutes.</div>':''); };
 const tabFrais=(L,o)=>{ o=o||{}; catAh(); const n=L.length, V=L.slice().sort((a,b)=>kC(b)-kC(a)).slice(0,MAXL), ec=ecrit('f'); if(!n) return '<div class="sgah-vide">'+E(o.vide||'Aucune note de frais.')+'</div>';
   return '<div class="sgah-x">'+sgtabTableauX('ahf',V,null,{cls:'sgah-tb',attr:' data-dom="f"',tot:{lib:'Total'},totLignes:L,
-      tr:r=>{ const id=String(r.ID); return ' data-id="'+E(id)+'" class="'+(ST.sel.has(id)?'on':'')+'" '+(ec?' title="Double-clic : modifier la note de frais"':''); },
+      tr:r=>{ const id=String(r.ID); return ' data-id="'+E(id)+'" class="'+(ST.sel.has(id)?'on':'')+'" '+(ecritContenu('f',r)?' title="Double-clic : modifier la note de frais"':''); },
       avant:o.ck?{th:'<th class="ck"></th>',tot:'<td></td>',td:r=>{ const id=String(r.ID); return '<td class="ck"><input type="checkbox" data-ck="'+E(id)+'"'+(ST.sel.has(id)?' checked':'')+' aria-label="Choisir"></td>'; }}:null,
       apres:o.act?{th:'<th></th>',tot:'<td></td>',td:r=>'<td class="r">'+acts('f',r,etC(r),!ec)+'</td>'}:null})+'</div>'
     +(n>MAXL?'<div class="sgah-note">'+num(MAXL,0)+' notes de frais affichées sur '+num(n,0)+' (les plus récentes) ; les documents, la copie et le CSV les contiennent toutes.</div>':''); };
@@ -413,10 +423,10 @@ const listes=(dom,pid)=>{ const tl=dom==='h', C=ST.crit[dom];
 
 /* ── écritures : état des inscriptions et des notes de frais (un seul DS.commit), jamais en période bloquée, jamais hors du périmètre ── */
 const SV={cours:false};
-async function etat(dom,rows,v){ const tl=dom==='h', T=tl?'timelog':'projectcost', F=tl?'TIMELOGSTATECODE':'PROJECTCOSTSTATECODE', Vp=perim(dom), quoi=n=>tl?(n>1?'inscriptions':'inscription'):(n>1?'notes de frais':'note de frais');
+async function etat(dom,rows,v){ const tl=dom==='h', T=tl?'timelog':'projectcost', F=tl?'TIMELOGSTATECODE':'PROJECTCOSTSTATECODE', quoi=n=>tl?(n>1?'inscriptions':'inscription'):(n>1?'notes de frais':'note de frais');
   if(!ecrit(dom)){ toast('Lecture seule : votre profil ne permet pas de contrôler '+(tl?'les heures':'les frais')+'.',true); return false; }
-  const L0=[...new Set(rows.map(r=>r&&String(r.ID)))].map(id=>id==null?null:DS.get(T,id)).filter(r=>r&&dansP(Vp,r.PROJECT_ID)), blo=new Set(tl?L0.filter(bloquee):[]), L=L0.filter(r=>!blo.has(r)&&(+r[F]||0)!==v);
-  if(!L0.length){ toast('Ces positions ne font pas partie de vos affaires : elles ne sont pas modifiées.',true); return false; }
+  const L0=[...new Set(rows.map(r=>r&&String(r.ID)))].map(id=>id==null?null:DS.get(T,id)).filter(r=>ecritLigne(dom,r)), blo=new Set(tl?L0.filter(bloquee):[]), L=L0.filter(r=>!blo.has(r)&&(+r[F]||0)!==v);
+  if(!L0.length){ toast(HORS,true); return false; }
   if(!L.length){ toast(blo.size?(blo.size>1?blo.size+' inscriptions en période bloquée : elles ne sont pas modifiées.':'Inscription en période bloquée : elle n’est pas modifiée.'):'Rien à modifier : '+(L0.length>1?'elles sont':'elle est')+' déjà « '+String(TSTATE[v]||'').toLowerCase()+' ».',!!blo.size); return false; }
   if(SV.cours) return false; SV.cours=true;
   try{ await DS.commit(L.map(r=>({t:T,id:r.ID,val:{...r,[F]:v}}))); }catch(e){ if(!(e&&e.conflict)) console.error(e); redess(); return false; } finally{ SV.cours=false; }
@@ -476,12 +486,14 @@ function dessiner(m){ let R; try{ R=PAGES[CUR.mod](); }catch(e){ console.error(e
   pg.addEventListener('contextmenu',e=>{ if(e.altKey||e.defaultPrevented) return; const tr=e.target.closest&&e.target.closest('tr[data-id]'), tb=tr&&tr.closest('table[data-dom]');
     if(!tb||!pg.contains(tb)||!tr.querySelector('input[data-ck]')) return; const d=tb.dataset.dom, id=String(tr.dataset.id);
     if(!ST.sel.has(id)){ ST.sel.clear(); ST.sel.add(id); ST.dern=id; tb.querySelectorAll('input[data-ck]').forEach(c=>{ const on=c.dataset.ck===id; c.checked=on; const r=c.closest('tr'); if(r) r.classList.toggle('on',on); }); majSel(pg); }
-    const T=d==='h'?'timelog':'projectcost', S=selRows(d), n=S.length, ec=ecrit(d), o={selSet:new Set(S.map(r=>r.ID))};
+    const T=d==='h'?'timelog':'projectcost', S=selRows(d), n=S.length, ec=ecrit(d)&&S.every(r=>ecritLigne(d,r)), o={selSet:new Set(S.map(r=>r.ID))};
     e.preventDefault(); sgMenuAt(e.clientX,e.clientY,[{t:'Modifier le statut « Facturable » …',dis:!n||!ec,fn:()=>ctlFlag(T,o,'ISCHARGEABLE')},{t:'Modifier le statut « Facturé » …',dis:!n||!ec,fn:()=>ctlFlag(T,o,'ISCHARGED')}],tr); });
   pg.addEventListener('dblclick',e=>{ const t=e.target.closest&&e.target.closest('tr[data-dbl]'); if(!t||!pg.contains(t)) return; e.preventDefault(); try{ const s=window.getSelection&&window.getSelection(); if(s) s.removeAllRanges(); }catch(_){ } if(t.dataset.sid!=null) ouvrirCtlC(t.dataset.sid); else ouvrirAna(t.dataset.id); });
   pg.addEventListener('dblclick',e=>{ if(e.target.closest('button,input,a,select,label')) return; const tr=e.target.closest('tr[data-id]'), tb=tr&&tr.closest('table[data-dom]'); if(!tb) return; const dom=tb.dataset.dom, r=rec(dom,tr.dataset.id); if(!r) return;
     try{ const s=window.getSelection&&window.getSelection(); if(s) s.removeAllRanges(); }catch(_){ }
     if(!ecrit(dom)){ toast('Lecture seule : votre profil ne permet pas de modifier '+(dom==='h'?'les heures':'les frais')+' des affaires.',true); return; }
+    if(!ecritLigne(dom,r)){ toast(HORS,true); return; }
+    if(!ecritContenu(dom,r)){ toast('Projet non modifiable avec votre profil : '+(dom==='h'?'l’inscription':'la note de frais')+' d’un autre collaborateur ne se modifie pas (son statut, oui).',true); return; }
     if(dom==='h') hsEdit(r); else editCost(r,{staff:r.STAFF_ID}); });
   const q=pg.querySelector('#sgah-q'); if(q){ const fl=()=>{ const s=q.value.trim().toLowerCase(); let n=0; const qc=!!pg.querySelector('[data-qc]'); pg.querySelectorAll('[data-q]').forEach(x=>{ const ok=!s||x.dataset.q.includes(s); x.style.display=ok?'':'none'; if(ok&&(!qc||x.dataset.qc)) n++; }); const c=pg.querySelector('#sgah-qn'); if(c) c.textContent=n+(qc?' collaborateur':' affaire')+(n>1?'s':''); };
     q.oninput=()=>{ ST.q=q.value; fl(); }; fl(); } }
@@ -914,5 +926,5 @@ const vue=mod0=>({ render(m,arg){ css(); CUR.m=m; let mod=mod0;
 VIEWS[VE]=vue('entree'); VIEWS[VF]=vue('fentree'); VIEWS[VC]=vue('centree'); Object.keys(VM).forEach(k=>{ VIEWS[VM[k]]=vue(k); });
 /* les quatre anciennes entrées d'Administration (session, historique, liens) mènent aux modules */
 { const g0=go; go=function(v,arg){ if(REDIR[v]){ v=REDIR[v]; arg=undefined; } return g0.call(this,v,arg); }; }
-window.SGAH={ST,CUR,CTX,VE,VF,VC,VM,REDIR,IDS,etat,approuverLot,filtrer,grouper,statsAff,periode,perim,peutVoir,ecrit,bloquee,grille,choisir,redess,colL,presta:prestaL};
+window.SGAH={ST,CUR,CTX,VE,VF,VC,VM,REDIR,IDS,etat,approuverLot,filtrer,grouper,statsAff,periode,perim,peutVoir,ecrit,ecritLigne,bloquee,grille,choisir,redess,colL,presta:prestaL};
 })();

@@ -1,0 +1,49 @@
+# -*- coding: utf-8 -*-
+"""Couture (1) serveur du NAS par HTTP (copie locale, base fictive) + couture (3) l'app dans un Chrome sans fenêtre, connectée comme un poste du
+bureau. Spec R9 (droits cohérents dans le menu, les écrans et le serveur) : à qui et à quels projets la page rattache l'utilisateur."""
+import os, sys, unittest
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import outillage
+
+
+class SaisieRapide(unittest.TestCase):
+    """⌘K ▸ « Saisie de temps rapide » : les membres proposés sont ceux de la feuille d'heures — soi seulement, sauf pour l'administrateur."""
+
+    def membres(self, cle):
+        p = outillage.PosteBureau(outillage.base_controleur()).demarrer()
+        self.addCleanup(p.arreter)
+        if cle != "admin":
+            p.compte(cle, cle)
+        p.connecter(cle)
+        p.ouvrir_par_la_recherche("Saisie de temps rapide")
+        return p.geste("const d=await G.trouve('.dlg','Commentaire'); return [...d.querySelector('select').options].map(o=>+o.value).sort();")
+
+    def test_chef_de_projet_meme_avec_le_controle_saisit_pour_lui(self):
+        self.assertEqual(self.membres("cdp"), [outillage.STAFF_FH])
+
+
+class CompteLieADeuxFiches(unittest.TestCase):
+    """Compte lié à deux fiches de collaborateur (deux engagements) : « ses projets » sont ceux des deux, comme pour le serveur."""
+
+    @classmethod
+    def setUpClass(cls):
+        b = outillage.base_feuille("cdp")
+        outillage.ajouter(b, "staff", {"ID": 9507, "INITIALS": "EF2", "ISACTIVE": 1, "PERSON_ID": 9557, "SORTORDER": 2})
+        outillage.ajouter(b, "appuser_staff", {"ID": 9909, "APPUSER_ID": outillage.COMPTES_FICTIFS["cdp"]["ID"], "STAFFS_ID": 9507})
+        outillage.ajouter(b, "project", {"ID": 9706, "NUMBER": "88DEU", "TITLE": "Affaire de la seconde fiche", "PROJECTSTATECODE": 2})
+        outillage.ajouter(b, "projectmember", {"ID": 9940, "PROJECT_ID": 9706, "TEAMROLECODE": 12, "RESPCONTACT_ID": 9557, "CONTACT_ID": 9557})
+        cls.p = outillage.PosteBureau(b).demarrer("cdp")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.p.arreter()
+
+    def test_mes_projets_reunit_les_projets_des_deux_fiches(self):
+        self.p.ouvrir_par_le_menu("nx-mesprojets")
+        t = self.p.texte("88DEU")
+        self.assertIn("88ESS", t)
+        self.assertIn("88DEU", t)
+
+
+if __name__ == "__main__":
+    unittest.main()

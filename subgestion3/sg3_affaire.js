@@ -26,7 +26,7 @@
      placer <div class="sg-epo" data-epo="phases|activites|tarifs"></div> dans la page, puis ORG.brancher(conteneur, fenêtre {bd}) ;
      à l'enregistrement : if(!ORG.valider()) return false ; ops.push(...ORG.ops(idProjet)) avant DS.commit(ops) ;
      ORG.majEquipe() quand l'équipe change, ORG.majNumero() quand le numéro d'une nouvelle affaire change.
-   Essais faits le 23.10.2026 (base de test, 24SLC puis affaire d'essai supprimée) : enregistrer sans rien changer = aucune écriture ; reprise
+   Essais faits le 23.10.2026 (base de test, [affaire A] puis affaire d'essai supprimée) : enregistrer sans rien changer = aucune écriture ; reprise
    du contrat, verrou, suppressions refusées, activités du dossier standard, autorisations, taux datés et création d'une affaire corrects. ═══ */
 function sgEpOrga(p,o){ const E=nxE, pid=p?p.ID:null, AUJ=today(), S=x=>String(x), cp=r=>Object.assign({},r);
   let seq=0, repris=false, flash=null, tarifNet=null, corps=null, D=null, foc=null;

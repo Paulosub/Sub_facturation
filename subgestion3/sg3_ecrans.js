@@ -169,7 +169,10 @@ if(typeof domainView==='function'&&window.SGSV&&SGSV.outils){ const dv0=domainVi
     C.innerHTML=''; const hd=document.createElement('div'); hd.className='sgmv-dom';
     hd.innerHTML=sgTete(dom,nxE(p.TITLE||p.NUMBER||''),moT(p)?'Maître de l’ouvrage : '+nxE(moT(p)):'',f?'<div class="sg-figs">'+f+'</div>':'',p.NUMBER||'');
     const corps=document.createElement('div'); corps.className='sgmv-corps'; C.append(hd,corps);
-    return dv0.call(this,corps,p,dom); }; }
+    /* lecture seule selon le profil (09.12.2026) : intervenants et adresses = projet modifiable ; soumissionnaires = en plus « chantier : écriture » */
+    let ecr=true; try{ ecr=sgProjetModifiable(p)&&(dom!=='Soumissionnaires'||sgAdmin()||sgDroit('chantier','ecriture')); }catch(_){}
+    const r=dv0.call(this,corps,p,dom); if(!ecr) try{ sgLectureSeule(corps,'Lecture seule : votre profil ne permet pas de modifier '+(dom==='Soumissionnaires'?'les soumissionnaires':'les intervenants')+' de ce projet.'); }catch(_){}
+    return r; }; }
 
 /* ── Équipe ▸ Membres, Tous les membres, Anciens membres (collab-actuels, collab-tous, collab-anciens ; lot 3, 15.11.2026) : la liste du moteur (barre d'icônes + grille)
    devient la page des listes de l'app (SGSV.outils.monter) — bandeau, chiffres (membres actuels, anciens, arrivées et départs de l'année), choix Actuels · Tous · Anciens
@@ -187,7 +190,7 @@ if(window.SGSV&&SGSV.outils&&typeof VIEWS!=='undefined'&&VIEWS['collab-actuels']
   const vueOk=v=>{ try{ return typeof sgVueOk!=='function'||sgVueOk(v); }catch(_){ return true; } };
   const tel=(c,n)=>{ try{ return phone(c,n)||''; }catch(_){ return ''; } }, app=c=>{ try{ return ownerName(relOf(c),true)||''; }catch(_){ return ''; } };
   const colsX=[{k:'n',t:'Collaborateur',f:s=>E(staffName(s))},{k:'fn',t:'Fonction',f:s=>E(pers(s).COMPANYROLE||'')},{k:'INITIALS',t:'Abréviation'},{k:'rel',t:'Appartient à',f:s=>E(app(pers(s)))},
-    {k:'tel',t:'Téléphone',f:s=>E(tel(pers(s),1))},{k:'mob',t:'Téléphone mobile',f:s=>E(tel(pers(s),2))},{k:'mail',t:'Courriel',f:s=>E(pers(s).EMAIL1||'')},{k:'JOININGDATE',t:'Engagement',f:s=>E(dfr(s.JOININGDATE))},{k:'QUITTINGDATE',t:'Départ',f:s=>E(dfr(s.QUITTINGDATE))}];
+    {k:'tel',t:'Téléphone',f:s=>E(tel(pers(s),1))},{k:'mob',t:'Téléphone mobile',f:s=>E(tel(pers(s),2))},{k:'mail',t:'Courriel',f:s=>E(pers(s).EMAIL1||'')},{k:'JOININGDATE',t:'Engagement',f:s=>E(dfrT(s.JOININGDATE))},{k:'QUITTINGDATE',t:'Départ',f:s=>E(dfrT(s.QUITTINGDATE))}];
   const EQUIPE={
     rendre(I){ const u=I.u, v=I.p.VUE, f=FIL[v]||FIL['collab-actuels'], A=DS.all('staff'), y=String(new Date().getFullYear());
       const base=A.filter(f[2]).sort((a,b)=>cmp(+a.SORTORDER||0,+b.SORTORDER||0)||cmp(staffName(a),staffName(b)));

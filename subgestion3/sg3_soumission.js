@@ -176,7 +176,7 @@ const catSoum=()=>{ if(SGTAB.def.soum) return; const rs=(d,x)=>(x&&x.Rs&&x.Rs.ge
   sgtabDef('soum',{titre:'Soumissions',std:['cfc','lot','version','stade','statut','ent','prop','net','modifie','par'],cat:C});
   sgtabDef('soumg',{titre:'Soumissions · tous les projets',std:['projet','cfc','lot','version','stade','statut','ent','prop','net','modifie','par'],cat:C}); };
 const SOUM={
-  rendre(I){ catSoum(); const p=I.p, u=I.u, G=!!p.GLOBAL, pr=d=>DS.get('project',d.PROJECT_ID)||{}, tous=(G?DS.all('devisdocument'):DS.by('devisdocument','PROJECT_ID',p.ID)).filter(d=>!G||!u.mine||svIsMine(d)), vivant=tous.filter(d=>!+d.ISMARKEDASDELETED), base=u.supp?tous:vivant, st=u.stade??null;
+  rendre(I){ catSoum(); const p=I.p, u=I.u, G=!!p.GLOBAL, pr=d=>DS.get('project',d.PROJECT_ID)||{}, tous=(G?sgDocsPermis(DS.all('devisdocument')):DS.by('devisdocument','PROJECT_ID',p.ID)).filter(d=>!G||!u.mine||svIsMine(d)), vivant=tous.filter(d=>!+d.ISMARKEDASDELETED), base=u.supp?tous:vivant, st=u.stade??null;
     const R=base.filter(d=>(st==null||+d.DOCUMENTSTATECODE===st)&&trouve(u.q,d.BKP,d.AWARDINGTEXT,d.VERSION,d.NOTE,d.USERID,G?pr(d).NUMBER:'',G?pr(d).TITLE:'')).sort((a,b)=>G?cmp(pr(b).NUMBER,pr(a).NUMBER)||cmp(a.BKP,b.BKP):cmp(a.BKP,b.BKP)||cmp(b.CHANGEDDATE,a.CHANGEDDATE));
     I.R=R; const Rs=new Map(base.map(d=>[d.ID,resume(d)])), stades=SV_STADE.filter(([c])=>base.some(d=>+d.DOCUMENTSTATECODE===c)), adj=[2,3,4,5,6], nAdj=vivant.filter(d=>adj.includes(+d.DOCUMENTSTATECODE)).length, ent=vivant.reduce((n,d)=>n+Rs.get(d.ID).n,0), tot=vivant.reduce((n,d)=>n+Rs.get(d.ID).net,0), mo=moT(p);
     const acts=btn('new','Nouvelle soumission','plus',1)+sgtabBoutons(btn)+'<button class="nx-btn" data-a="menu" title="Autres actions" aria-label="Autres actions">⋯</button>'; I.Rs=Rs;
@@ -223,7 +223,7 @@ function chiffres(X){ const S=X.S, des=S.mode==='descriptif', ao=S.appelOffres||
   let nomP=''; if(pr){ const c=DS.get('contact',pr.contactId); nomP=pr.abreviation||(c&&c.NAME1)||''; }
   let peutDG=false; try{ peutDG=!X.ro&&svCanEdit(X.doc)&&typeof svDlgMontantDG==='function'; }catch(_){}
   const K=[kpi('Devis général',dg?num2(dg):'—',dg?'montant du lot':(peutDG?lien('dg','définir','Saisir le montant du devis général pour ce lot'):''),'','Montant du devis général pour ce lot'),
-    kpi('Appel d’offres',n1?E(pl(n1,des?'ligne':'article')):'—',E(ao.dateDepot?'dépôt le '+dfr(ao.dateDepot):n1?(des?'descriptif':'date de dépôt à fixer'):'descriptif à écrire'),'',des?'Lignes du descriptif de l’appel d’offres ; date de dépôt des offres':'Articles de l’appel d’offres qui portent une quantité ; date de dépôt des offres'),
+    kpi('Appel d’offres',n1?E(pl(n1,des?'ligne':'article')):'—',E(ao.dateDepot?'dépôt le '+dfrT(ao.dateDepot):n1?(des?'descriptif':'date de dépôt à fixer'):'descriptif à écrire'),'',des?'Lignes du descriptif de l’appel d’offres ; date de dépôt des offres':'Articles de l’appel d’offres qui portent une quantité ; date de dépôt des offres'),
     kpi('Entreprises',Le.length?String(Le.length):'—',Le.length?(nO?pl(nO,'offre'):'offres à saisir'):'à choisir','','Entreprises consultées ; offres dont le montant est saisi'),
     kpi('Offre proposée',net?num2(net):'—',pr?E(nomP||'entreprise proposée'):'aucune entreprise proposée','','Montant net de l’offre de l’entreprise proposée (négocié s’il existe)'),
     kpi('Écart au devis',ec==null?'—':signe(ec),ec==null?'':pc(ec,dg)+' du devis général',ec==null?'':clsE(ec),'Offre proposée moins devis général du lot : positif = dépassement (rouge), négatif = économie (vert)')];
@@ -265,7 +265,7 @@ function habiller(m,id){ const X=SV_UI.ed&&SV_UI.ed.X, d=DS.get('devisdocument',
   subL.onclick=e=>{ const b=e.target.closest('[data-n]'); if(b&&!b.disabled) X.go(b.dataset.n); };
   const maj=()=>{ const x=DS.get('devisdocument',id)||d, S=X.S, cur=svStepOf(X.node||SV_UI.node)||SV_TREE[0], mo=moT(p);
     hd.innerHTML=tete(p.NUMBER||'','Soumission'+[SV_STADE_L[x.DOCUMENTSTATECODE],SV_STATE[x.STATECODE]].filter(Boolean).map(t=>' · '+t).join(''),[x.BKP,x.AWARDINGTEXT].filter(Boolean).join(' ')||'(sans titre)',
-      [p.TITLE,mo?'Maître de l’ouvrage : '+mo:'',x.VERSION?'version '+x.VERSION:'',x.CHANGEDDATE?'modifié le '+dfr(x.CHANGEDDATE)+(x.USERID?' par '+x.USERID:''):''].filter(Boolean).join(' · '),   /* dépôt des offres : dans les chiffres */
+      [p.TITLE,mo?'Maître de l’ouvrage : '+mo:'',x.VERSION?'version '+x.VERSION:'',x.CHANGEDDATE?'modifié le '+dfrT(x.CHANGEDDATE)+(x.USERID?' par '+x.USERID:''):''].filter(Boolean).join(' · '),   /* dépôt des offres : dans les chiffres */
       (X.ro?'<span class="sgsm-ro" title="'+E(SV_UI.roMsg||'Document ouvert en lecture seule')+'">Lecture seule</span>':'')+'<button class="nx-btn" data-a="liste" title="Retour aux soumissions du projet">‹ Soumissions du projet</button>');
     try{ kp.innerHTML=chiffres(X); }catch(e){ console.error(e); }
     ongL.innerHTML=SV_TREE.map(st=>{ const v=etVide(S,st); return '<button data-s="'+E(st.k)+'" class="'+(st===cur?'on':'')+(v?' vide':'')+'"'+(noeudPrincipal(st)?'':' disabled')+(v?' title="Pas encore créé"':'')+'>'+E(st.t)+'</button>'; }).join('');
@@ -368,7 +368,7 @@ window.SGSM={resume,habiller,chiffres,ed:ED};
    Saisie dans le tableau : X.touch() à chaque changement (date choisie, case cochée). DeltaSub.html seul garde le tableau d'origine. Styles #sgts-css. */
 (function(){
 if(typeof svTenderingEdit!=='function'||typeof grid!=='function') return;
-const E=s=>esc(String(s==null?'':s)), auj=()=>today(), dmy=d=>d?dfr(d):'';
+const E=s=>esc(String(s==null?'':s)), auj=()=>today(), dmy=d=>d?dfrT(d):'';
 const CSS=`
 .sgts-res{display:flex;flex-wrap:wrap;gap:4px 18px;padding:8px 2px 10px;font-size:12.5px;color:var(--s-gris)}
 .sgts-res b{color:var(--s-noir);font-weight:700}

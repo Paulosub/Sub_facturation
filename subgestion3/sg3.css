@@ -430,21 +430,8 @@ html body *,html body svg text{font-family:var(--s-font)!important}
 .menu.sg-cmenu div.danger:hover{background:#f7e3e8;color:var(--s-rouge)}
 .menu.sg-cmenu div.dis{color:var(--s-gris3)}
 
-/* ═══ Chapitre provisoire « Honoraires (ancien) » (13.10.2026, bloc 18 de sg3_plus.js) ═══ */
+/* étiquette « prov. » d’un chapitre provisoire du menu (aucun chapitre provisoire depuis le 09.12.2026) */
 .nx-gt .sg-prov{font-style:normal;font-weight:700;font-size:8.5px;letter-spacing:.02em;background:var(--s-jaune);color:var(--s-noir);padding:0 2px;margin-left:4px;vertical-align:1px;white-space:nowrap}
-.sg-anc-bar{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:8px 20px;background:var(--s-jaune2);border-bottom:2px solid var(--s-noir);font-size:12.5px;color:var(--s-noir)}
-.sg-anc-bar b{font-weight:700;text-transform:uppercase;letter-spacing:.05em;font-size:10.5px}
-.sg-anc-bar a{color:var(--s-nuit);font-weight:700;text-decoration:underline;text-underline-offset:2px}
-.sg-anc-bar a.r{margin-left:auto}
-.nx-tbl.sg-anc-t td{vertical-align:top}
-.nx-tbl.sg-anc-t td:nth-child(1){width:150px}
-.nx-tbl.sg-anc-t td:nth-child(2),.nx-tbl.sg-anc-t td:nth-child(3){width:150px}
-.nx-tbl.sg-anc-t td .nx-btn{display:flex;width:100%;height:auto;min-height:30px;margin:0 0 5px;padding:5px 8px;font-size:12px;justify-content:flex-start;text-align:left;white-space:normal;line-height:1.25}
-.nx-tbl.sg-anc-t td.c{font-weight:300;line-height:1.5;min-width:240px}
-.nx-tbl.sg-anc-t td:last-child{width:28%;min-width:220px}
-.nx-tbl.sg-anc-t textarea,.sg-anc-t+textarea,.nx-card textarea[data-note]{width:100%;box-sizing:border-box;resize:vertical;font:inherit;font-size:12.5px;line-height:1.45;min-height:64px}
-.sg-anc-m{font-size:11px;color:var(--s-gris);margin-top:3px;min-height:14px}
-.sg-anc-no{color:var(--s-gris);font-style:italic}
 
 /* ═══ Menus latéraux des écrans du moteur (contrôle des coûts, devis, réglages…) : survol et ligne choisie (13.10.2026 —
    la feuille de style d'origine du moteur, remplacée par celle-ci, les dessinait ; aux couleurs de la charte) ═══ */
@@ -735,9 +722,10 @@ html body .sg-intro .sg-frise{width:120px}   /* « html body » : plus fort que 
 .nx-hero:has(>.sg-pnum) .sg-mandat{margin-bottom:14px}
 .nx-hero:has(>.sg-pnum)+.sg-onglets{margin-top:0}
 /* onglet Factures : tuiles sur deux lignes de quatre (20.10.2026) */
+.sg-fkpis.sg-f4{grid-template-columns:repeat(4,minmax(0,1fr))}   /* sans « Facturé / consommé » : huit tuiles (10.12.2026) */
 .sg-fkpis{grid-template-columns:repeat(5,minmax(0,1fr))}   /* 5 colonnes depuis « À facturer selon les heures » (20.10.2026) */
-@container (max-width:1000px){.sg-fkpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@container (max-width:760px){.sg-fkpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:1000px){.sg-fkpis,.sg-fkpis.sg-f4{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container (max-width:760px){.sg-fkpis,.sg-fkpis.sg-f4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* tuiles de l'onglet Factures : libellé, chiffre, texte et jauge alignés d'une tuile à l'autre de la même rangée, même quand un libellé passe à la
    ligne (« Délai moyen de paiement 2024 », année choisie) — grille partagée (subgrid), 4 lignes par tuile (20.10.2026) */
 .sg-fkpis>.nx-kpi{display:grid;grid-row:span 4;grid-template-rows:subgrid;align-content:start}

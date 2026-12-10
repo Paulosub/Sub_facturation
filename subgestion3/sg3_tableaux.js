@@ -117,7 +117,7 @@ function sgtabCsv(cle,lignes,ctx,nom){ const D=SGTAB.def[cle]; if(!D) return; co
 /* ── 4. Catalogues de colonnes ──
    « affaires » : Liste des affaires (Affaires ▸ Liste des affaires). Champs d'une affaire dans les données reprises (même modèle de données que l'ancien
    logiciel, libellés de sa fiche « Éditer l'affaire ») et colonnes calculées par l'app (phase actuelle, heures, activité). ctx : {ix, phL, catL, hp}. */
-{ const dt=v=>v?dfr(v):'', adr=id=>{ const c=id!=null&&DS.get('contact',id); if(!c) return ''; const n=contactName(c)||'', l=typeof locality==='function'?locality(c):''; return [n,l].filter(Boolean).join(', '); };
+{ const dt=v=>v?dfrT(v):'', adr=id=>{ const c=id!=null&&DS.get('contact',id); if(!c) return ''; const n=contactName(c)||'', l=typeof locality==='function'?locality(c):''; return [n,l].filter(Boolean).join(', '); };
   const memb=(p,role)=>[...new Set(DS.by('projectmember','PROJECT_ID',p.ID).filter(m=>+m.TEAMROLECODE===role).map(m=>{ const o=m.RESPCONTACT_ID!=null&&DS.get('contactowner',m.RESPCONTACT_ID);
     return o?ownerName(o,true):contactName(DS.get('contact',m.CONTACT_ID))||''; }).filter(Boolean))].join(', ');
   const nb=(v,d)=>v||v===0?num(+v,d||0):'';
@@ -133,7 +133,7 @@ function sgtabCsv(cle,lignes,ctx,nom){ const D=SGTAB.def[cle]; if(!D) return; co
     monnaie:{t:'Monnaie',l:'Monnaie',cat:'Affaire',v:p=>p.CURRENCY||''},
     phase:{t:'Phase actuelle',l:'Phase actuelle (d’après la feuille d’heures)',cat:'Suivi',w:110,v:(p,x)=>x.phL(p)},
     phen:{t:'Phase en cours',l:'Phase en cours (fiche de l’affaire)',cat:'Suivi',v:p=>{ const f=p.CURRENTPROJECTPHASE_ID!=null&&DS.get('projectphase',p.CURRENTPROJECTPHASE_ID); return f?nm(f):''; }},
-    der:{t:'Dernière saisie',l:'Date de la dernière heure saisie',cat:'Suivi',nw:1,v:(p,x)=>{ const d=x.ix(p).derD; return d?dfr(diso(d)):''; }},
+    der:{t:'Dernière saisie',l:'Date de la dernière heure saisie',cat:'Suivi',nw:1,v:(p,x)=>{ const d=x.ix(p).derD; return d?dfrT(diso(d)):''; }},
     h30:{t:'Heures 30 j',l:'Heures saisies ces 30 derniers jours',cat:'Suivi',r:1,v:(p,x)=>x.ix(p).h30?nxH(x.ix(p).h30):''},
     act:{t:'Activité',l:'Activité (heures saisies ces 30 jours)',cat:'Suivi',c:1,f:(p,x)=>x.ix(p).h30?'<i class="sg-ag-pt on" title="Heures saisies ces 30 jours"></i>':'<i class="sg-ag-pt" title="Aucune heure saisie ces 30 jours"></i>',v:(p,x)=>x.ix(p).h30?'oui':''},
     htot:{t:'Heures saisies',l:'Heures saisies depuis le début',cat:'Suivi',r:1,v:(p,x)=>x.ix(p).tot?nxH(x.ix(p).tot):''},
@@ -193,7 +193,7 @@ function sgtabColsDoc(o){ const E=nxE, prj=d=>DS.get('project',d.PROJECT_ID)||{}
     statut:{t:'Statut',cat:'Document',nw:1,v:d=>o.statut(d)||''},
     note:{t:o.note||'Note',cat:'Document',f:d=>'<span class="sgtab-note" title="'+E(d.NOTE||'')+'">'+E(d.NOTE||'')+'</span>',v:d=>d.NOTE||''},
     supp:{t:'Supprimé',l:'Document supprimé (corbeille)',cat:'Document',nw:1,v:d=>+d.ISMARKEDASDELETED?'Oui':''},
-    modifie:{t:'Modifié',l:'Date de modification',cat:'Suivi',nw:1,v:d=>dfr(d.CHANGEDDATE)},par:{t:'Par',l:'Modifié par (utilisateur)',cat:'Suivi',nw:1,v:d=>d.USERID||''}}; }
+    modifie:{t:'Modifié',l:'Date de modification',cat:'Suivi',nw:1,v:d=>dfrT(d.CHANGEDDATE)},par:{t:'Par',l:'Modifié par (utilisateur)',cat:'Suivi',nw:1,v:d=>d.USERID||''}}; }
 /* colonne d'un tableau du moteur ({k,t,cls,f,v} : colonnes de l'ancien logiciel déjà reproduites) → colonne d'un catalogue ; texte = ce qui est affiché */
 const sgtabMoteur=(c,cat,o)=>Object.assign({t:c.t,cat,f:r=>c.f?c.f(r):nxE(r[c.k]==null?'':String(r[c.k])),v:r=>c.f?sgtabBrut(c.f(r)):(r[c.k]==null?'':String(r[c.k])),r:c.cls==='r'?1:0,c:c.cls==='c'?1:0},o||{});
 /* contexte commun des listes de projets : heures par projet (total, 30 jours, dernière saisie, par collaborateur), phase actuelle, catégorie, heures prévues */
@@ -240,15 +240,15 @@ if(typeof ACOL==='object'&&ACOL){ const C={}, m=(k,cat,o)=>{ if(ACOL[k]) C[k]=Ob
     tri:{t:'Ordre',l:'Ordre dans les listes',cat:'Membre',r:1,v:s=>s.SORTORDER==null?'':String(s.SORTORDER)},
     tel:{t:'Téléphone',cat:'Communication',nw:1,v:s=>tel(pers(s),1)},mob:{t:'Mobile',l:'Téléphone mobile',cat:'Communication',nw:1,v:s=>tel(pers(s),2)},
     mail:{t:'Courriel',cat:'Communication',v:s=>pers(s).EMAIL1||''},
-    debut:{t:'Engagement',l:'Date d’engagement',cat:'Engagement',nw:1,v:s=>dfr(s.JOININGDATE)},fin:{t:'Départ',l:'Date de départ',cat:'Engagement',nw:1,v:s=>dfr(s.QUITTINGDATE)},
-    gel:{t:'Heures bloquées',l:'Saisie des heures bloquée jusqu’au',cat:'Heures',nw:1,v:s=>+s.ISTIMELOGFROZEN&&s.TIMELOGFREEZINGDATE?'jusqu’au '+dfr(s.TIMELOGFREEZINGDATE):''},
-    compl:{t:'Heures complètes',l:'Heures complètes jusqu’au',cat:'Heures',nw:1,v:s=>s.TIMELOGCOMPLETEDDATE?'jusqu’au '+dfr(s.TIMELOGCOMPLETEDDATE):''},
+    debut:{t:'Engagement',l:'Date d’engagement',cat:'Engagement',nw:1,v:s=>dfrT(s.JOININGDATE)},fin:{t:'Départ',l:'Date de départ',cat:'Engagement',nw:1,v:s=>dfrT(s.QUITTINGDATE)},
+    gel:{t:'Heures bloquées',l:'Saisie des heures bloquée jusqu’au',cat:'Heures',nw:1,v:s=>+s.ISTIMELOGFROZEN&&s.TIMELOGFREEZINGDATE?'jusqu’au '+dfrT(s.TIMELOGFREEZINGDATE):''},
+    compl:{t:'Heures complètes',l:'Heures complètes jusqu’au',cat:'Heures',nw:1,v:s=>s.TIMELOGCOMPLETEDDATE?'jusqu’au '+dfrT(s.TIMELOGCOMPLETEDDATE):''},
     vac:{t:'Vacances (h)',l:'Droit annuel aux vacances (heures)',cat:'Vacances',r:1,ok:rh,v:s=>s.HOLIDAYS==null||s.HOLIDAYS===''?'':num(+s.HOLIDAYS,2)},
     solde:{t:'Solde de vacances',l:'Solde de vacances reporté (heures)',cat:'Vacances',r:1,ok:rh,v:s=>s.HOLIDAYBALANCE==null||s.HOLIDAYBALANCE===''?'':num(+s.HOLIDAYBALANCE,2)+(s.HOLIDAYBALANCEYEAR?' ('+s.HOLIDAYBALANCEYEAR+')':'')},
     rem:{t:'Remarque',cat:'Divers',ok:rh,v:s=>s.REMARK||''}}}); }
 /* « taches » / « tachesreg » (Projets ▸ Tâches : en cours et urgentes / réglées) : lignes = tâches (projecttask). Colonnes de la liste des tâches de l'ancien logiciel
    (reproduites par le moteur : PTC) et colonnes de l'app (projet, tâche avec le début de sa description). */
-if(typeof PTC==='object'&&PTC){ const prj=t=>DS.get('project',t.PROJECT_ID)||{}, ret=t=>!t.DONEDATE&&t.DEADLINE&&String(t.DEADLINE).slice(0,10)<diso(new Date());
+if(typeof PTC==='object'&&PTC){ const prj=t=>DS.get('project',t.PROJECT_ID)||{}, ret=t=>sgTacheOuverte(t)&&t.DEADLINE&&String(t.DEADLINE).slice(0,10)<diso(new Date());   /* en retard : tâche ouverte (sgTacheOuverte, sg3.js : état 1, pas la date de réglage) au délai passé (10.12.2026) */
   const C={
     projet:{t:'Projet',l:'Numéro du projet',cat:'Tâche',nw:1,f:t=>{ const p=prj(t); return '<b title="'+nxE(p.TITLE||'')+'">'+nxE(p.NUMBER||'')+'</b>'; },v:t=>prj(t).NUMBER||''},
     projetd:{t:'Désignation du projet',cat:'Tâche',v:t=>prj(t).TITLE||''},
@@ -259,7 +259,7 @@ if(typeof PTC==='object'&&PTC){ const prj=t=>DS.get('project',t.PROJECT_ID)||{},
   m('s','Tâche',{t:'Objet',l:'Objet de la tâche (« Concerne »)'}); m('de','Tâche'); m('st','Tâche',{nw:1}); m('pr','Tâche',{nw:1});
   C.urg={t:'Urgente',cat:'Tâche',nw:1,v:t=>t.ISURGENT?'Oui':''}; C.nonlu={t:'Non lue',l:'Tâche pas encore ouverte',cat:'Tâche',nw:1,v:t=>t.ISUNTOUCHED?'Oui':''};
   m('r','Personnes'); m('c','Personnes'); m('by','Personnes',{t:'Créée par',nw:1}); m('o','Projet');
-  m('d','Dates',{t:'Début',nw:1}); C.dl={t:'Délai',cat:'Dates',nw:1,f:t=>{ const v=dfr(t.DEADLINE); return ret(t)?'<span class="sgsv-ret">'+nxE(v)+'</span>':nxE(v); },v:t=>dfr(t.DEADLINE)}; m('dd','Dates',{t:'Réglée le',nw:1});
+  m('d','Dates',{t:'Début',nw:1}); C.dl={t:'Délai',cat:'Dates',nw:1,f:t=>{ const v=dfrT(t.DEADLINE); return ret(t)?'<span class="sgsv-ret">'+nxE(v)+'</span>':nxE(v); },v:t=>dfrT(t.DEADLINE)}; m('dd','Dates',{t:'Réglée le',nw:1});
   sgtabDef('taches',{titre:'Tâches',std:['projet','tache','c','pr','debut','dl','by'],cat:C});
   sgtabDef('tachesreg',{titre:'Tâches réglées',std:['projet','tache','c','pr','debut','dd','by'],cat:C}); }
 /* « renta » (Finances ▸ Rentabilité des projets) : lignes = résultat de sgRenta (projet, heures, coût de revient, honoraires, facturé, encaissé, marge, alertes) */
@@ -289,9 +289,9 @@ if(typeof PTC==='object'&&PTC){ const prj=t=>DS.get('project',t.PROJECT_ID)||{},
 { const sumT=t=>t?[...Array(12)].reduce((a,_,i)=>a+(+t['TARGETHOURS'+i]||0),0):null, M=(typeof MOIS!=='undefined'&&MOIS)||['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc'];
   const C={coll:{t:'Collaborateur',cat:'Collaborateur',w:150,f:x=>'<b>'+nxE(staffName(x.s))+'</b>',v:x=>staffName(x.s)},
     occ:{t:'Occupation %',l:'Taux d’occupation (saisie)',cat:'Collaborateur',f:x=>'<input class="inp" type="number" step="5" min="0" max="100" data-occ="'+x.s.ID+'" value="'+Math.round(x.c.occ*100)+'" style="width:70px;text-align:right">',v:x=>Math.round(x.c.occ*100)+' %'},
-    nais:{t:'Naissance',l:'Date de naissance (saisie)',cat:'Collaborateur',f:x=>'<input class="inp" type="date" data-nais="'+x.s.ID+'" value="'+(x.c.nais||'')+'" style="width:140px">',v:x=>x.c.nais?dfr(x.c.nais):''},
+    nais:{t:'Naissance',l:'Date de naissance (saisie)',cat:'Collaborateur',f:x=>'<input class="inp" type="date" data-nais="'+x.s.ID+'" value="'+(x.c.nais||'')+'" style="width:140px">',v:x=>x.c.nais?dfrT(x.c.nais):''},
     age:{t:'Âge au 31.12',cat:'Collaborateur',r:1,v:x=>x.c.age==null?'—':String(x.c.age)},
-    eng:{t:'Engagement',l:'Période d’engagement',cat:'Collaborateur',nw:1,v:x=>(x.c.deb?dfr(x.c.deb):'')+(x.c.fin?' → '+dfr(x.c.fin):'')},
+    eng:{t:'Engagement',l:'Période d’engagement',cat:'Collaborateur',nw:1,v:x=>(x.c.deb?dfrT(x.c.deb):'')+(x.c.fin?' → '+dfrT(x.c.fin):'')},
     du:{t:'Heures dues',l:'Heures dues de l’année',cat:'Heures dues',r:1,nw:1,f:x=>'<b>'+nxH(x.c.an)+'</b>',v:x=>nxH(x.c.an),sum:L=>nxH(L.reduce((a,x)=>a+(+x.c.an||0),0))},
     vj:{t:'Vacances (jours)',cat:'Vacances',r:1,nw:1,v:x=>num(x.c.vacJours,1)},vh:{t:'Vacances (heures)',cat:'Vacances',r:1,nw:1,v:x=>nxH(x.c.vacHeures),sum:L=>nxH(L.reduce((a,x)=>a+(+x.c.vacHeures||0),0))},
     enr:{t:'Enregistré',l:'Heures dues enregistrées (orange : différentes du calcul CCT)',cat:'Heures dues',r:1,nw:1,cl:x=>{ const e=sumT(x.t); return e==null||Math.abs(e-x.c.an)>0.05?'sgtab-orange':''; },v:x=>{ const e=sumT(x.t); return e==null?'—':nxH(e); }}};
@@ -314,8 +314,8 @@ if(typeof PTC==='object'&&PTC){ const prj=t=>DS.get('project',t.PROJECT_ID)||{},
   const cat=c=>c?(((typeof SG_GRILLE!=='undefined'&&SG_GRILLE.cat[c.CATEGORIE])||{}).t||''):'';
   sgtabDef('ctr',{titre:'Contrats de travail',std:['coll','fonction','taux','salaire','statut'],cat:{
     coll:{t:'Collaborateur',l:'Collaborateur, entrée et fin',cat:'Collaborateur',w:170,f:s=>{ const f=fin(s); return '<b>'+nxE(staffName(s))+'</b><br><span style="font-size:11.5px;color:var(--s-gris)">'+(s.JOININGDATE?'entrée '+dfr(String(s.JOININGDATE).slice(0,10)):'')+(f&&f.FIN?' · fin '+dfr(f.FIN):'')+'</span>'; },v:s=>staffName(s)},
-    nom:{t:'Nom',cat:'Collaborateur',v:s=>staffName(s)},entree:{t:'Entrée',cat:'Collaborateur',nw:1,v:s=>s.JOININGDATE?dfr(String(s.JOININGDATE).slice(0,10)):''},
-    fin:{t:'Fin',l:'Fin des rapports de travail',cat:'Collaborateur',nw:1,v:s=>{ const f=fin(s); return f&&f.FIN?dfr(f.FIN):''; }},
+    nom:{t:'Nom',cat:'Collaborateur',v:s=>staffName(s)},entree:{t:'Entrée',cat:'Collaborateur',nw:1,v:s=>s.JOININGDATE?dfrT(String(s.JOININGDATE).slice(0,10)):''},
+    fin:{t:'Fin',l:'Fin des rapports de travail',cat:'Collaborateur',nw:1,v:s=>{ const f=fin(s); return f&&f.FIN?dfrT(f.FIN):''; }},
     fonction:{t:'Fonction',l:'Fonction et catégorie (contrat en vigueur)',cat:'Contrat',f:s=>{ const c=cv(s); return c?nxE(c.FONCTION||'')+'<br><span style="font-size:11.5px;color:var(--s-gris)">'+nxE(cat(c))+'</span>':'—'; },v:s=>{ const c=cv(s); return c?(c.FONCTION||''):''; }},
     categorie:{t:'Catégorie',l:'Catégorie de la grille CCT',cat:'Contrat',v:s=>cat(cv(s))},
     taux:{t:'Taux',l:'Taux d’activité',cat:'Contrat',r:1,nw:1,v:s=>{ const c=cv(s); return c?num(+c.OCC,0)+' %':'—'; }},
@@ -337,7 +337,7 @@ if(typeof PTC==='object'&&PTC){ const prj=t=>DS.get('project',t.PROJECT_ID)||{},
     mail:{t:'Courriel',cat:'Coordonnées',v:u=>u.EMAIL||''},tel:{t:'Téléphone',cat:'Coordonnées',nw:1,v:u=>u.PHONE||''},
     titre:{t:'Titre',l:'Titre (fonction)',cat:'Fonction',v:u=>u.JOBTITLE||''},fonction:{t:'Fonction',cat:'Fonction',v:u=>u.JOBFUNCTION||''},
     langue:{t:'Langue',cat:'Compte',nw:1,v:u=>(typeof LANG_T!=='undefined'&&LANG_T[u.LANGUAGECODE])||''},
-    conn:{t:'Dernière connexion',cat:'Connexion',nw:1,v:u=>u.LOGINTIMESTAMP?dfr(String(u.LOGINTIMESTAMP).slice(0,10))+' '+String(u.LOGINTIMESTAMP).slice(11,16):''},
+    conn:{t:'Dernière connexion',cat:'Connexion',nw:1,v:u=>u.LOGINTIMESTAMP?dfrT(String(u.LOGINTIMESTAMP).slice(0,10))+' '+String(u.LOGINTIMESTAMP).slice(11,16):''},
     poste:{t:'Poste',l:'Poste de la dernière connexion',cat:'Connexion',v:u=>u.LOGINLOCALHOST||''}}}); }
 /* ── 5. Écrans repris de l'ancien logiciel (grilles du moteur) : menu Présentation automatique (15.11.2026, lot 5) ──
    Toute grille dessinée dans un écran du moteur habillé (SGMV.LISTE : Équipe ▸ Temps de l'équipe, Ressources humaines ▸ Suivi RH, Finances ▸ Controlling,

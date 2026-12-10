@@ -356,8 +356,6 @@ html:is([data-visuel="papier"],[data-visuel="brume"],[data-visuel="signaletique"
   & .sg-tl button svg{color:var(--p-bk)}
   & .sg-tl button:hover{background:var(--p-g1)}
   & .sg-dom-chk svg{color:var(--p-bk)}
-  & .sg-anc-bar{background:var(--p-g1);border-bottom:1px solid var(--p-bk)}
-  & .sg-anc-bar a{color:var(--p-bk)}
   & .sg-visu-bar{border-top:1px solid var(--p-bk)}
 
   /* couleurs écrites dans le code des écrans (états, graphiques) → noir, gris, rouge */

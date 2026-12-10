@@ -1,5 +1,5 @@
 /* ═══ SOUMISSION SOUS FORME DE DESCRIPTIF (06.11.2026, bloc 40 ; demande de Paulo : « créer la possibilité de créer une soumission sur la base d'articles de soumission et la
-   possibilité de créer une soumission sous forme de descriptif ; voici un descriptif possible que je souhaiterais éditer ici pour le sanitaire », fichier 23JOG_descriptif_250 sanitaire.pdf) ═══
+   possibilité de créer une soumission sous forme de descriptif ; voici un descriptif possible que je souhaiterais éditer ici pour le sanitaire », fichier [affaire D]_descriptif_250 sanitaire.pdf) ═══
    « Nouvelle soumission » (svNew enveloppé) : choix Par articles (le moteur, inchangé) ou Sous forme de descriptif. Mode dans le contenu : S.mode='descriptif', S.descriptif =
    {entete:{g1,g2,d1,d2}, lettre, titre, blocs:[{id, t, x, b}]} ; t = sec (titre du lot), sou (rubrique soulignée), gr (groupe), txt (texte), pu (tiret), pjt (petit titre), pj (petit tiret) ; b = emphase.
    Éditeur (svNodeFn('tenderEdit') enveloppé) : la feuille elle-même, sans fenêtre, comme le document : Entrée = ligne suivante, Retour arrière en début de ligne = fusion, ↑ ↓ passent d'une ligne à l'autre,
@@ -98,11 +98,11 @@ function modele(X){ const d=X.doc||{}, c=String(d.BKP||'').trim(), t=[c?(/\./.te
       ['Sauf changement, l’adjudication sera faite à prix unitaire, c’est-à-dire que la facturation finale se fera selon un décompte précis des travaux effectués et sur la base des prix unitaires dans l’offre.'],['Aucune plus-value ne sera acceptée durant le chantier sans validation préalable par la DT.'],
       ['Les conditions générales (jointes à ce document) doivent être signées et approuvées par l’entreprise pour que son offre soit valable.',1],['Les conditions générales de l’entreprise ne sont pas prises en considération.',1],['Ce document fait partie de l’adjudication.',1],
       ['Une séance de pré adjudication sera possiblement sollicitée par la DT. Le PV de cette séance fera partie de l’adjudication.']].map(([x,b])=>nouv('pu',x,b)),nouv('sou','Général'),nouv('pu','')]; }
-/* ── conditions de l'appel d'offres : modèle du bureau (07.11.2026, repris du cahier 23JOG 250 Sanitaire du 06.11.2026, Paulo : « toutes les soumissions ») ──
+/* ── conditions de l'appel d'offres : modèle du bureau (07.11.2026, repris du cahier [affaire D] 250 Sanitaire du 06.11.2026, Paulo : « toutes les soumissions ») ──
    [type, texte, options] ; types : auto (pièce remplie d'office : garde, entreprise, resume, orga), ban (section : lettre, chiffre, titre), sec (à remplir / à signer), sou (rubrique),
    gr (titre), txt (texte ; « 1. » en tête = numéroté), pu (tiret), kv (« libellé : valeur »), fl (ligne à remplir), cad (encadré), sig (signature), saut (saut de page),
    annexe (plan joint) ; r = retrait (sous un titre numéroté). Jetons remplacés à l'impression : {commune}, {rue}, {parcelle}, {bureau}, {dt}, {mo}, {ouvrage}, {projet}, {cfc}, {lot}.
-   Ce que le cahier 23JOG avait de propre à l'affaire (description du projet, valeurs du site) est laissé à compléter ou rempli d'office. */
+   Ce que le cahier [affaire D] avait de propre à l'affaire (description du projet, valeurs du site) est laissé à compléter ou rempli d'office. */
 const MODELE_CG=[
  ['auto','garde'],
  ['txt','L’offre et ses annexes, dûment remplie et signée, sera déposée ou envoyée à l’adresse de retour mentionnée et dans les délais prescrits. Le timbre postal ne fait pas foi.'],
@@ -539,7 +539,7 @@ const rw0=svcStepRows; svcStepRows=function(et){ const L=rw0(et); if(et==='B') L
    besoin (les lignes gardent leur identifiant) puis l'écart dans S.conditionsGenerales = {v:2, modifs {id: ligne}, suppr [id], ajouts {id d'ancrage ('' = en tête): [lignes]}} (diffCG) :
    une modification de la base s'applique à toutes les soumissions, sauf sur les lignes modifiées, retirées ou déplacées dans un CFC (resoudreCG). Ancien format (feuille complète, première
    version du 07.11.2026) : gardé comme conditions propres au CFC. Lignes propres au CFC surlignées ; « Rétablir la ligne du projet », « Revenir aux conditions du projet ». */
-const CGP_T='sgcgprojet', BRP={}, ETB={rec:{},t:{},cours:{},encore:{},ed:new Set()};
+const CGP_T='sgcgprojet', BRP={}, ETB={rec:{},t:{},cours:{},encore:{},ed:new Set(),seq:{}};   /* seq : version de l'enregistrement copié dans ETB.rec (envoyée telle quelle, 09.12.2026) */
 const peutP=p=>{ try{ return !!p&&!!((sgAdmin()||sgDroit('projets_modifier','tous')||(sgDroit('projets_modifier','siens')&&sgMesProjets().has(String(p.ID))))&&(sgAdmin()||sgDroit('chantier','ecriture'))); }catch(_){ return false; } };
 const enteteProjet=p=>{ const a=adrAffaire(p); return {g1:(p&&p.NUMBER)||'',g2:[p&&p.TITLE,dfr(today())].filter(Boolean).join(' – '),d1:a.rue,d2:a.loc||((p&&p.LOCATION)||'')}; };
 const baseRec=p=>p&&p.ID!=null&&DS.loaded.has(CGP_T)?DS.get(CGP_T,String(p.ID)):null;
@@ -548,13 +548,13 @@ const seqB=id=>(DS.S[CGP_T]||{})[id]||0;
 /* modèle du bureau changé : les brouillons qui le reprenaient (projets consultés sans être modifiés) sont oubliés, ils seront refaits du nouveau modèle */
 const oublierModele=sauf=>{ Object.keys(BRP).forEach(k=>delete BRP[k]); Object.keys(ETB.rec).forEach(k=>{ const r=ETB.rec[k]; if(r&&r.brouillon&&String(k)!==String(sauf)&&!ETB.t[k]&&!ETB.cours[String(k)]) delete ETB.rec[k]; }); };
 async function envoiBase(p){ const id=String(p.ID); if(ETB.cours[id]){ ETB.encore[id]=true; return; } ETB.cours[id]=true;
-  try{ do{ ETB.encore[id]=false; const r=ETB.rec[p.ID]; if(!r) break; const val=JSON.parse(JSON.stringify(r)); delete val.brouillon; await DS.commit([{t:CGP_T,id,val,bseq:seqB(id)}]); delete r.brouillon; delete BRP[p.ID]; }while(ETB.encore[id]); }
-  catch(e){ if(e&&e.conflict){ ETB.rec[p.ID]=null; toast('Conditions du projet modifiées sur un autre poste : la version à jour est affichée.',true); const m=document.querySelector('.sgcgm'); if(m&&m._redessiner) m._redessiner(); } else toast('Conditions du projet non enregistrées : '+(e&&e.message||e),true); }
+  try{ do{ ETB.encore[id]=false; const r=ETB.rec[p.ID]; if(!r) break; const val=JSON.parse(JSON.stringify(r)); delete val.brouillon; await DS.commit([{t:CGP_T,id,val,bseq:ETB.seq[p.ID]!=null?ETB.seq[p.ID]:seqB(id)}]); ETB.seq[p.ID]=seqB(id); delete r.brouillon; delete BRP[p.ID]; }while(ETB.encore[id]); }
+  catch(e){ if(e&&e.conflict){ ETB.rec[p.ID]=null; delete ETB.seq[p.ID]; if(e.message!=='essai') toast('Conditions du projet modifiées sur un autre poste : la version à jour est affichée.',true); const m=document.querySelector('.sgcgm'); if(m&&m._redessiner) m._redessiner(); } else toast('Conditions du projet non enregistrées : '+(e&&e.message||e),true); }
   finally{ ETB.cours[id]=false; } }
 const planifBase=p=>{ const r=ETB.rec[p.ID]; if(!r) return; r.MODIFIE=new Date().toISOString().slice(0,16).replace('T',' '); r.PAR=(typeof ME!=='undefined'&&ME&&ME.id)||''; clearTimeout(ETB.t[p.ID]); ETB.t[p.ID]=setTimeout(()=>{ ETB.t[p.ID]=null; envoiBase(p); },600); };
 const viderBase=async p=>{ if(ETB.t[p.ID]){ clearTimeout(ETB.t[p.ID]); ETB.t[p.ID]=null; await envoiBase(p); } while(ETB.cours[String(p.ID)]) await new Promise(z=>setTimeout(z,60)); };
 const enAttente=p=>!!(ETB.t[p.ID]||ETB.cours[String(p.ID)]);
-async function assurerBase(p){ await DS.need([CGP_T,MOD_T]).catch(()=>{}); if(baseRec(p)&&!enAttente(p)) return true; if(!ETB.rec[p.ID]) ETB.rec[p.ID]=JSON.parse(JSON.stringify(baseCG(p))); planifBase(p); await viderBase(p); return !!baseRec(p); }
+async function assurerBase(p){ await DS.need([CGP_T,MOD_T]).catch(()=>{}); if(baseRec(p)&&!enAttente(p)) return true; if(!ETB.rec[p.ID]) (ETB.seq[p.ID]=seqB(String(p.ID)),ETB.rec[p.ID]=JSON.parse(JSON.stringify(baseCG(p)))); planifBase(p); await viderBase(p); return !!baseRec(p); }
 /* écart d'un CFC : lignes comparées sans leur marque d'affichage */
 const pur=b=>{ const o={t:b.t,x:String(b.x==null?'':b.x)}; if(b.b) o.b=1; if(b.r) o.r=1; if(b.v&&Object.keys(b.v).length) o.v=JSON.parse(JSON.stringify(b.v)); if(b.f) o.f=JSON.parse(JSON.stringify(b.f)); return o; };
 function resoudreCG(base,ov){ ov=ov||{}; const sup=new Set(ov.suppr||[]), M=ov.modifs||{}, A=ov.ajouts||{}, ids=new Set(base.map(b=>b.id)), out=[], loc=b=>Object.assign({},b,{loc:1});
@@ -602,9 +602,9 @@ function rendreCG(X){ css(); SGCP.surRedraw(X); surRedrawD(X); const p=X.p||{}, 
   el.append(ban,bar,zone); majLoc();
   const m=ETAT.mem; ETAT.mem=null; if(m){ zone.scrollTop=m.y; const f=m.id&&F.ligne(m.id); if(f&&ed&&!document.querySelector('.ov')){ poserCurseur(f,m.a||0); zone.scrollTop=m.y; } } F.barre(); }
 /* Page du projet ▸ Chantier ▸ Conditions générales : la base du projet */
-function moduleCG(C,p){ const O=window.SGSV&&SGSV.outils, ec=peutP(p); if(!ETB.rec[p.ID]||(!enAttente(p)&&!(C.contains(document.activeElement)))){ ETB.rec[p.ID]=null; ETB.rec[p.ID]=JSON.parse(JSON.stringify(baseCG(p))); } const rec=ETB.rec[p.ID];   /* rien en attente : relu de la base (ou du modèle du bureau à jour) */
+function moduleCG(C,p){ const O=window.SGSV&&SGSV.outils, ec=peutP(p); if(!ETB.rec[p.ID]||(!enAttente(p)&&!(C.contains(document.activeElement)))){ ETB.rec[p.ID]=null; (ETB.seq[p.ID]=seqB(String(p.ID)),ETB.rec[p.ID]=JSON.parse(JSON.stringify(baseCG(p)))); } const rec=ETB.rec[p.ID];   /* rien en attente : relu de la base (ou du modèle du bureau à jour) */
   const docs=DS.by('devisdocument','PROJECT_ID',p.ID).filter(d=>!+d.ISMARKEDASDELETED).sort((a,b)=>String(a.BKP||'').localeCompare(String(b.BKP||''),'fr',{numeric:true})), nb=new Map(docs.map(d=>[d.ID,etatCfc(d)])), nLoc=[...nb.values()].filter(x=>x!==0).length;
-  const sous=[O.pl(docs.length,'soumission'),nLoc?nLoc+' avec des modifications propres':'',rec.brouillon?'modèle du bureau, pas encore adapté au projet':(rec.MODIFIE?'modifiées le '+dfr(String(rec.MODIFIE).slice(0,10))+(rec.PAR?' par '+rec.PAR:''):'')].filter(Boolean).join(' · ');
+  const sous=[O.pl(docs.length,'soumission'),nLoc?nLoc+' avec des modifications propres':'',rec.brouillon?'modèle du bureau, pas encore adapté au projet':(rec.MODIFIE?'modifiées le '+dfrT(String(rec.MODIFIE).slice(0,10))+(rec.PAR?' par '+rec.PAR:''):'')].filter(Boolean).join(' · ');
   C.innerHTML='<div class="sgsv sgcgm">'+O.tete(p.NUMBER||'','Conditions générales',p.TITLE||'',sous,'')
     +'<p class="sgcgm-aide">Cahier de base de toutes les soumissions du projet : ce qui est modifié ici s’applique à chaque CFC, sauf aux lignes modifiées dans un CFC (Appel d’offres ▸ Conditions générales ▸ Modifier pour ce CFC).</p>'
     +(docs.length?'<table class="nx-tbl sgcgm-tb"><thead><tr><th>CFC</th><th>Lot</th><th>Conditions générales</th></tr></thead><tbody>'+docs.map(d=>{ const n=nb.get(d.ID); return '<tr data-d="'+E(d.ID)+'"><td class="nw"><b>'+E(d.BKP||'—')+'</b></td><td>'+E(d.AWARDINGTEXT||'')+'</td><td>'+(n<0?'<span class="sgcgm-loc">copie propre au CFC</span>':n?'<span class="sgcgm-loc">'+n+(n>1?' modifications propres':' modification propre')+'</span>':'celles du projet')+'</td></tr>'; }).join('')+'</tbody></table>':'')

@@ -13,6 +13,7 @@ Options :
     --extraction DOSSIER  extraction déjà faite par extraire.sh (au lieu de --sauvegarde)
     --sortie FICHIER      fichier produit (défaut : deltasub/subgestion_reprise_AAAAMMJJ_HHMM.json.gz)
     --seq-import A-B      plage des versions de la reprise précédente (détectée automatiquement)
+    --outil-extraction    affiche le chemin de l’outil d’extraction (rangé hors de git) et s’arrête
 
 Principe : la base exportée est chargée dans une base DeltaSub temporaire ; chaque enregistrement est marqué « import
 Deltaproject » s'il provient de la reprise précédente (version dans la plage de cette reprise), sinon « saisi dans
@@ -29,6 +30,13 @@ from urllib.parse import quote
 OUTILS = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(OUTILS)
 BACKUPS = "/Volumes/SUBSTANCES/Deltaproject/Backup"
+# outil d’extraction, rangé hors de git (09.12.2026) : SEUL endroit où son chemin est écrit ; importer_dans_deltasub.sh
+# le demande par « --outil-extraction ». Lancé par /bin/zsh : extraire.sh n’a pas le droit d’exécution (ses copies ne le gardent pas).
+EXTRAIRE = os.path.join(APP, "_hors_git", "outils_deltaproject", "extraire.sh")
+# noms du format d’export acceptés : celui des sources, et celui de la version servie par le NAS (nas/nettoyer.py,
+# LIBELLES pour la page et SERVEUR_REMPL pour le serveur : « deltasub-base » → « subgestion-base »). Le premier est écrit
+# par l’export de reprise. Noms des fichiers d’export (plus_recent, dans main) : « deltasub_base_ » → « sgbase_ » (LIBELLES).
+FORMATS_EXPORT = ("deltasub-base", "subgestion-base")
 IMPORT_WHO = "import Deltaproject"
 TABLES_CLES = [("project", "affaires"), ("contactowner", "entités"), ("contact", "adresses"), ("staff", "collaborateurs"),
                ("timelog", "saisies d’heures"), ("projectcost", "frais"), ("costestimate", "devis"), ("costcontrol", "contrôles des coûts"),
@@ -72,15 +80,19 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--base"); ap.add_argument("--sauvegarde"); ap.add_argument("--extraction"); ap.add_argument("--sortie")
     ap.add_argument("--seq-import")
+    ap.add_argument("--outil-extraction", action="store_true", help="affiche le chemin de l’outil d’extraction, puis s’arrête")
     a = ap.parse_args()
+    if a.outil_extraction:
+        print(EXTRAIRE); return
     quand = datetime.datetime.now().strftime("%Y%m%d_%H%M")
 
-    base_f = a.base or plus_recent(["~/Downloads/deltasub_base_*.json.gz", os.path.join(APP, "deltasub", "deltasub_base_*.json.gz")])
+    base_f = a.base or plus_recent(["~/Downloads/deltasub_base_*.json.gz", os.path.join(APP, "deltasub", "deltasub_base_*.json.gz"),
+                                    "~/Downloads/sgbase_*.json.gz", os.path.join(APP, "deltasub", "sgbase_*.json.gz")])
     if not base_f:
         sys.exit("Aucun export de SUBGestion : Réglages ▸ Données & sauvegarde ▸ Exporter, puis relancez (ou --base FICHIER).")
     print("Base SUBGestion : %s" % base_f)
     base = json.load(gzip.open(base_f, "rt", encoding="utf-8"))
-    if base.get("format") != "deltasub-base":
+    if base.get("format") not in FORMATS_EXPORT:
         sys.exit("Ce fichier n’est pas un export de base SUBGestion / DeltaSub.")
 
     extraction = a.extraction
@@ -92,7 +104,9 @@ def main():
         sauv = sauv.rstrip("/")
         extraction = os.path.join(APP, "extraction_deltaproject_" + quand)
         print("Sauvegarde Deltaproject : %s\nExtraction → %s" % (sauv, extraction))
-        subprocess.run(["/bin/zsh", os.path.join(OUTILS, "extraire.sh"), sauv, extraction], check=True)
+        if not os.path.isfile(EXTRAIRE):
+            sys.exit("Outil d’extraction introuvable (%s) : indiquez --extraction." % EXTRAIRE)
+        subprocess.run(["/bin/zsh", EXTRAIRE, sauv, extraction], check=True)
     if not os.path.isfile(os.path.join(extraction, "schema.txt")):
         sys.exit("Extraction incomplète (schema.txt absent) : %s" % extraction)
     print("Extraction Deltaproject : %s" % extraction)
@@ -144,8 +158,8 @@ def main():
     seq = sd.cur_seq(c); ids = {n[8:]: int(v) for n, v in c.execute("SELECT name, value FROM meta WHERE name LIKE 'next_id:%'")}
     n = 0
     with gzip.open(out, "wt", encoding="utf-8", compresslevel=6) as f:
-        f.write('{"format":"deltasub-base","version":1,"source":%s,"exported":%s,"seq":%d,"ids":%s,"tables":{'
-                % (json.dumps("reprise Deltaproject " + os.path.basename(extraction.rstrip("/"))), json.dumps(datetime.datetime.now().isoformat(timespec="seconds")), seq, json.dumps(ids)))
+        f.write('{"format":%s,"version":1,"source":%s,"exported":%s,"seq":%d,"ids":%s,"tables":{'
+                % (json.dumps(FORMATS_EXPORT[0]), json.dumps("reprise Deltaproject " + os.path.basename(extraction.rstrip("/"))), json.dumps(datetime.datetime.now().isoformat(timespec="seconds")), seq, json.dumps(ids)))
         cur_t = None
         for t, i, val, s in c.execute("SELECT t, id, val, seq FROM rec WHERE val IS NOT NULL ORDER BY t"):
             if t != cur_t:

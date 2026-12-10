@@ -103,7 +103,7 @@ function sgaProjTable(prj,max){ const L=max?prj.slice(0,max):prj; if(!L.length) 
 function sgaNotesHtml(notes,max){ const L=max?notes.slice(0,max):notes; if(!L.length) return '<div class="nx-empty">Aucune note.</div>'; const ed=sgaPeut('contactEdit');
   return L.map(({n,c})=>'<div class="sga-note"><div><b>'+nxE(n.SUBJECT||'Note')+'</b>'+(n.CONTENT?'<br>'+nxE(n.CONTENT).replace(/\n/g,'<br>'):'')+'</div>'
     +(ed&&!max?'<span class="sga-ic"><button data-fn="note-mod" data-id="'+n.ID+'" title="Modifier la note">'+nxSvg('edit')+'</button><button data-fn="note-sup" data-id="'+n.ID+'" title="Supprimer la note">'+nxSvg('trash')+'</button></span>':'<span></span>')
-    +'<small>'+nxE([n.OWNER,dfr(n.CHANGEDDATE),+n.ISPUBLIC?'':'privée',sgaAdrLib(c)].filter(Boolean).join(' · '))+'</small></div>').join(''); }
+    +'<small>'+nxE([n.OWNER,dfrT(n.CHANGEDDATE),+n.ISPUBLIC?'':'privée',sgaAdrLib(c)].filter(Boolean).join(' · '))+'</small></div>').join(''); }
 function sgaTagsHtml(props,modif){ if(!props.length) return '<div class="nx-empty">Aucune catégorie.</div>'; const G=new Map();
   props.forEach(({p,c})=>{ const g=nm(propGroup(p))||'Catégories'; (G.get(g)||G.set(g,[]).get(g)).push({p,c}); });
   return [...G].map(([g,L])=>'<div class="sga-grp">'+nxE(g)+'</div><div class="sga-tags">'+L.map(({p,c})=>'<span class="nx-tag" title="'+nxE(sgaAdrLib(c))+'">'+nxE(nm(p))
@@ -124,7 +124,7 @@ function sgaOnglet(ong,ix,o,D){ const {cs,c0,pers,prj,soum,notes,props}=D, nw=sg
   if(ong==='adr') return '<div class="sg-htls sg-iacts sga-barre-ong">'+(nw?sgaBtn('nadr','plus','Nouvelle adresse','Ajouter une adresse à cette entité'):'')+(nw?sgaBtn('lier','person','Rattacher…','Rattacher une personne ou une entité à celle-ci'):'')+'</div>'
     +'<div class="sga-grille">'+(cs.length?cs.map(c=>nxCard('',nxE(ADR_T[c.ADDRESSTYPECODE]||'Adresse'),'<div class="b">'+sgaCoord(c,o)+'</div><div class="sg-htls sg-iacts sga-adr-acts">'
       +(ed?sgaBtn('adr-mod','edit','Modifier','Modifier l’adresse',' data-id="'+c.ID+'"'):'')+sgaBtn('adr-copie','dup','Copier','Copier l’adresse',' data-id="'+c.ID+'"')
-      +sgaBtn('adr-fav','star','Mes favoris','Ajouter l’adresse à « Mes favoris »',' data-id="'+c.ID+'"')+sgaBtn('adr-liste','mail','Liste…','Ajouter à une liste de diffusion',' data-id="'+c.ID+'"')
+      +(ed?sgaBtn('adr-fav','star','Mes favoris','Ajouter l’adresse à « Mes favoris »',' data-id="'+c.ID+'"')+sgaBtn('adr-liste','mail','Liste…','Ajouter à une liste de diffusion',' data-id="'+c.ID+'"'):'')
       +(del?sgaBtn('adr-sup','trash','Supprimer','Supprimer l’adresse',' data-id="'+c.ID+'"'):'')+'</div>')).join(''):'<div class="nx-empty">Aucune adresse.</div>')+'</div>';
   if(ong==='pers') return (nw?'<div class="sg-htls sg-iacts sga-barre-ong">'+sgaBtn('lier','person','Rattacher…','Rattacher une personne ou une entité à celle-ci')+'</div>':'')+nxCard('','Personnes rattachées','<div class="b flush">'+sgaPersTable(ix,pers)+'</div>','<span class="n">'+pers.length+'</span>');
   if(ong==='proj') return nxCard('','Projets','<div class="b flush">'+sgaProjTable(prj)+'</div>','<span class="n">'+prj.length+'</span>');
@@ -142,7 +142,7 @@ function sgaPage(ix,o,D){ const {cs,c0,pers,prj,soum,notes,props}=D, nw=sgaPeut(
   /* actions de chaque adresse : barre en texte sous l'adresse (comme les autres pages), Supprimer à droite */
   const tb=(fn,ico,t,ti,id,cl)=>'<button type="button" class="sg-tb'+(cl?' '+cl:'')+'" data-fn="'+fn+'" data-id="'+id+'" title="'+nxE(ti)+'">'+nxSvg(ico)+'<span>'+nxE(t)+'</span></button>';
   const actsAdr=c=>'<div class="sg-tbar sga-adr-tbar">'+(ed?tb('adr-mod','edit','Modifier','Modifier l’adresse',c.ID):'')+tb('adr-copie','dup','Copier','Copier l’adresse',c.ID)
-    +tb('adr-fav','star','Mes favoris','Ajouter l’adresse à « Mes favoris »',c.ID)+tb('adr-liste','mail','Liste…','Ajouter à une liste de diffusion',c.ID)
+    +(sgaPeut('contactEdit')?tb('adr-fav','star','Mes favoris','Ajouter l’adresse à « Mes favoris »',c.ID)+tb('adr-liste','mail','Liste…','Ajouter à une liste de diffusion',c.ID):'')
     +'<span class="sg-tfin"></span>'+(del?tb('adr-sup','trash','Supprimer','Supprimer l’adresse',c.ID,'danger'):'')+'</div>';
   const lienT=(fn,t,ti)=>'<a class="a" data-fn="'+fn+'"'+(ti?' title="'+nxE(ti)+'"':'')+'>'+nxE(t)+'</a>';
   return '<div class="nx-kpis sg-pkpis">'+sgaTuile(prj.length?'o_proj':'','folder','Projets',String(prj.length),enCours+' en cours')
@@ -184,8 +184,8 @@ function sgaMenu(anc,sections,pos){ closeMenus(); const m=h('div',{class:'menu s
 function sgaSections(o,ix,ouvrir){ const cs=sgaAdrs(ix,o), c0=cs[0]||null, nw=sgaPeut('contactNew'), ed=sgaPeut('contactEdit'), del=sgaPeut('contactDelete');
   return [ouvrir?{items:[{ico:'arrow',t:'Ouvrir la fiche',fn:()=>sgaOuvrir(o.ID)},ed&&{ico:'edit',t:'Modifier l’entité…',fn:()=>editOwner(o,o.TYPECODE)}]}:null,ouvrir?'-':null,
     {s:'Coordonnées',items:[nw&&{ico:'plus',t:'Nouvelle adresse',fn:()=>editContact(null,o,null)},nw&&{ico:'person',t:'Rattacher une personne ou une entité',fn:()=>sgaRattacher(o)},
-      ed&&{ico:'wallet',t:'Coordonnées bancaires…',fn:()=>bankDlg(o)},c0&&{ico:'dup',t:'Copier l’adresse',fn:()=>ctCopy(adrLines(c0).join('\n'),'Adresse copiée.')}]},
-    {s:'Classer',items:[c0&&{ico:'star',t:'Ajouter l’adresse à « Mes favoris »',fn:()=>addToGroup(favGroup(true),[c0])},c0&&{ico:'mail',t:'Ajouter à une liste de diffusion…',fn:()=>pickGroup(g=>addToGroup(g,[c0]))},
+      ed&&(typeof sgBancaireVisible!=='function'||sgBancaireVisible())&&{ico:'wallet',t:'Coordonnées bancaires…',fn:()=>bankDlg(o)},c0&&{ico:'dup',t:'Copier l’adresse',fn:()=>ctCopy(adrLines(c0).join('\n'),'Adresse copiée.')}]},
+    {s:'Classer',items:[c0&&ed&&{ico:'star',t:'Ajouter l’adresse à « Mes favoris »',fn:()=>addToGroup(favGroup(true),[c0])},c0&&ed&&{ico:'mail',t:'Ajouter à une liste de diffusion…',fn:()=>pickGroup(g=>addToGroup(g,[c0]))},
       c0&&ed&&{ico:'tag',t:'Catégories…',fn:()=>sgaChoisirAdr(cs,'Catégories : adresse',c=>pickProps(ps=>addProps([c],ps)))}]},
     {s:'Afficher',items:[{ico:'ruler',t:'CFC de toutes les adresses',fn:()=>ownerInfo(o,'CFC')},{ico:'list',t:'Propriétés de toutes les adresses',fn:()=>ownerInfo(o,'Propriétés')},
       {ico:'folder',t:'Projets comme intervenant',fn:()=>ownerInfo(o,'Intervenants')}]},
@@ -210,7 +210,7 @@ function sgaImprimer(o){ const ix=sgaIndex(), cs=sgaAdrs(ix,o), pers=sgaPersonne
     +(pers.length?'<h2>PERSONNES</h2><table><tr><th>Nom</th><th>Fonction</th><th>Téléphone</th><th>Courriel</th></tr>'+pers.map(x=>'<tr><td>'+E(sgaNom(x.o))+'</td><td>'+E(x.c.COMPANYROLE||x.c.PROFESSION||'')+'</td><td>'+E(nxPhone(x.c,1)||nxPhone(x.c,2))+'</td><td>'+E(x.c.EMAIL1||'')+'</td></tr>').join('')+'</table>':'')
     +(prj.length?'<h2>PROJETS</h2><table><tr><th>N°</th><th>Projet</th><th>Rôle</th><th>État</th></tr>'+prj.map(x=>'<tr><td>'+E(x.p.NUMBER||'')+'</td><td>'+E(x.p.TITLE||'')+'</td><td>'+E([...x.r].join(', '))+'</td><td>'+E(projState(x.p))+'</td></tr>').join('')+'</table>':'');
   sgDocOuvrir('Fiche contact — '+sgaNom(o),corps,'Fiche contact '+sgaNom(o)+'.html'); }
-function sgaCsv(){ const ix=sgaIndex(), L=sgaListe(ix), q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+function sgaCsv(){ const ix=sgaIndex(), L=sgaListe(ix), q=v=>'"'+sgCsvSur(v).replace(/"/g,'""')+'"';
   const rows=[['Nom','Type','Rue','NPA','Localité','Téléphone','Mobile','Courriel','Site internet','CFC','Rôles','Projets']].concat(L.map(o=>{ const c=sgaAdrs(ix,o)[0]||{};
     return [sgaNom(o),OWNER_T[o.TYPECODE]||'',c.STREET,c.POSTALCODE,c.LOCATION,nxPhone(c,1),nxPhone(c,2),c.EMAIL1,c.INTERNET,sgaCfc(ix,o).join(' '),sgaRoles(ix,o).join(', '),(ix.prj.get(String(o.ID))||new Set()).size]; }));
   const b=new Blob(['﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}), a=h('a',{href:URL.createObjectURL(b),download:'Annuaire_'+today()+'.csv'});
@@ -266,7 +266,7 @@ function sgaRendre(m,arg,vue,garder){ const ix=sgaIndex(); let o=arg!=null&&arg!
 function sgaClic(e,w,o){ const b=e.target.closest('[data-fn],[data-ref]'); if(!b||b.disabled) return; const f=b.dataset.fn, ix=()=>sgaIndex(), cs=()=>o?sgaAdrs(ix(),o):[], adr=()=>DS.get('contact',b.dataset.id);
   if(!f&&b.dataset.ref){ const [k,id]=String(b.dataset.ref).split(':'); if(k==='c') sgaOuvrir(id); else nxOpenRef(b.dataset.ref); return; }
   if(f==='tiroir') sgaTiroir(w,true); else if(f==='prec') sgaVoisin(-1); else if(f==='suiv') sgaVoisin(1); else if(f==='nouveau') sgaNouveau(b);
-  else if(f==='lien'){ e.preventDefault(); const u=b.dataset.href; if(/^https?:/i.test(u)) window.open(u,'_blank','noopener'); else location.href=u; }
+  else if(f==='lien'){ e.preventDefault(); const u=String(b.dataset.href||''); if(/^https?:\/\//i.test(u)) window.open(u,'_blank','noopener,noreferrer'); else if(/^(mailto|tel):/i.test(u)) location.href=u; }   /* aucun autre schéma (javascript:…) */
   else if(!o) return;
   else if(f.startsWith('o_')){ const t=w.querySelector('[data-sga-sec="'+f.slice(2)+'"]'); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); }   /* plus d'onglets : le chiffre descend à sa partie */
   else if(f==='pin'){ const on=nxTogglePin('c',o.ID); b.classList.toggle('on',on); try{ sgSide(); }catch(_){} }

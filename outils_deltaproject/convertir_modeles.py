@@ -222,7 +222,7 @@ def element(o):
     elif cls == "TableField":
         f = o.get("field") or {}
         e.update(t="tableau", champ=f.get("type"), texte=txt, nom=o.get("name"))
-        for src in (f, o):        # propriétés d'affichage portées par le champ (aq.form.fields.TableField) ou le composant
+        for src in (f, o):        # propriétés d'affichage portées par le champ de tableau ou le composant
             for k_src, k in (("rowHeight", "hauteurLigne"), ("displayStripes", "rayures"), ("horizontalLine", "traitsH"),
                              ("verticalLine", "traitsV"), ("columnWidths", "largeursColonnes"), ("headerHeight", "hauteurEntete"),
                              ("lineColor", "couleurTrait")):

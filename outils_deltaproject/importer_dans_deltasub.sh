@@ -8,6 +8,9 @@ HERE=${0:A:h}; APP=${HERE:h}
 BK=$(ls -d /Volumes/SUBSTANCES/Deltaproject/Backup/*/ | sort | tail -1)
 OUT=$APP/extraction_deltaproject
 echo "Sauvegarde Deltaproject utilisée : $BK"
-$HERE/extraire.sh "${BK%/}" "$OUT"
+# outil d’extraction : son chemin n’est écrit que dans reprise_subgestion.py (EXTRAIRE), qui le donne ici
+EXTRAIRE=$(python3 -I "$HERE/reprise_subgestion.py" --outil-extraction)
+[ -f "$EXTRAIRE" ] || { echo "Outil d’extraction introuvable : $EXTRAIRE" >&2; exit 1; }
+/bin/zsh "$EXTRAIRE" "${BK%/}" "$OUT"   # par zsh : extraire.sh n’a pas le droit d’exécution (ses copies ne le gardent pas)
 python3 "$APP/serveur_deltasub.py" --importer-deltaproject "$OUT" --force
 echo "Terminé. Rechargez DeltaSub sur les postes ouverts."

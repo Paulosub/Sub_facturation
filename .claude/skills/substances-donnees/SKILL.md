@@ -14,15 +14,21 @@ description: "Données des apps de bureau de Substances Architectes — où elle
   SUBGestion*.html). Ne jamais les modifier pour un test : travailler dans l'aperçu (origine localhost séparée) avec une
   base de test. Une opération sur les vraies données se fait par Paulo, ou avec son accord explicite au moment même.
 - **Jamais de données clients dans git** : `deltasub/`, `extraction_deltaproject*/`, `Sauvegarde DeltaSub/`,
-  `Sauvegarde Facturation/`, `facturation_data_*.json`, PDF réels sont ignorés — vérifier avec `git check-ignore` avant
-  tout commit qui ajoute des fichiers.
+  `Sauvegarde Facturation/`, `facturation_data_*.json`, PDF réels, `nas/controle_donnees.txt` (liste locale des données
+  interdites dans la version servie) et `_hors_git/` sont ignorés — vérifier avec `git check-ignore` avant tout commit qui
+  ajoute des fichiers. Les tests (`tests/`) fabriquent des données fictives ou lisent la base de test hors du dépôt.
 
 ## Où sont les données
 
 | App | Stockage | Sauvegarde |
 |---|---|---|
-| Facturation (et cadre de SUBGestion 1/3) | `localStorage` `sa_*` (+ données de départ dans le HTML) | Import / Export (JSON) ; sauvegarde auto sur disque via `fact_backup_server.py` (port 7788) |
+| Facturation (et cadre de SUBGestion 1/3) | `localStorage` `sa_*` (plus de données de départ dans le HTML depuis le 09.12.2026 : app neuve = vide) | Import / Export (JSON) ; sauvegarde auto sur disque via `fact_backup_server.py` (port 7788, page appairée par clé) |
 | Moteur de gestion (DeltaSub, SUBGestion) | IndexedDB « DeltaSub » | Réglages ▸ Données & sauvegarde ▸ Exporter / Importer (`deltasub_base_*.json.gz`) |
+| Base du bureau (NAS) | SQLite du serveur ; Facturation partagée par `/api/kv` | sauvegarde horaire du serveur + Hyper Backup ; export / import : administrateur seulement |
+
+Anciennes données de départ de Facturation : `facturation_data_depart_20261209.json` (dossier de l'app, hors git), à importer
+comme un export si besoin. En mode bureau, « Se déconnecter » et la fin d'une session effacent du poste les données du compte
+(`sgPurgerPoste`) : rien n'est perdu côté serveur, sauf une modification Facturation pas encore envoyée (la page le signale).
 
 Transfert entre machines : exporter sur l'une, importer sur l'autre (git ne transporte que le code).
 
@@ -35,7 +41,10 @@ injoignable — le dire et préparer la suite plutôt que d'improviser).
 1. Paulo exporte la base depuis SUBGestion (Réglages ▸ Données & sauvegarde ▸ Exporter).
 2. `python3 outils_deltaproject/reprise_subgestion.py` — prend l'export le plus récent (Téléchargements) et la dernière
    sauvegarde Deltaproject (ou `--extraction <dossier>` / `--sauvegarde <dossier>`), extrait en **lecture seule**
-   (`extraire.sh`, Java embarqué dans DELTAproject.app), fusionne, et écrit `deltasub/subgestion_reprise_<date>.json.gz`.
+   (`_hors_git/outils_deltaproject/extraire.sh`, hors git depuis le 09.12.2026 ; sans lui, passer `--extraction`). Son chemin n'est
+   écrit que dans `reprise_subgestion.py` (constante `EXTRAIRE`) ; il est lancé par `/bin/zsh` parce qu'il n'a pas le droit d'exécution
+   (ses copies ne le gardent pas) ; `importer_dans_deltasub.sh` le demande par `python3 -I reprise_subgestion.py --outil-extraction`. Puis le script fusionne, et
+   écrit `deltasub/subgestion_reprise_<date>.json.gz`.
 3. Paulo importe ce fichier dans SUBGestion (Réglages ▸ Données & sauvegarde ▸ Importer).
 
 Ce qui est conservé : collections saisies dans l'app (honoraires, contrats, factures, encaissements, QR, tâches,

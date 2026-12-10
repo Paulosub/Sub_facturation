@@ -40,6 +40,7 @@ function sgdPage(V,m,o){ const w=h('div',{class:'sgd'}); m.append(w);
   /* sans le droit « Modifier l'adresse » (contactEdit, ou profil sans « contacts : écriture ») : le double-clic de la liste du moteur — et « Ouvrir »
      du clic droit, qui l'envoie — n'ouvre pas la fenêtre de modification ; boutons d'écriture du détail (catégories, notes) masqués */
   if(!sgaPeut('contactEdit')){ tab.classList.add('sgd-lecture');
+    try{ sgLectureSeule(tab,'Lecture seule : votre profil ne permet pas de modifier les adresses.',{dbl:false}); }catch(_){}   /* bouton « Modifier l'adresse » de la barre grisé aussi (09.12.2026) */
     tab.addEventListener('dblclick',e=>{ if(e.target.closest('table.g')){ e.stopPropagation(); e.preventDefault(); } },true); }
   V.peindre(); V.tableau();
   const on=col.querySelector('.sgd-it.on'); if(on) on.scrollIntoView({block:'nearest'});
@@ -58,7 +59,7 @@ function sgdCriteres(g){ const cl=DS.by('contactqueryclause','CONTACTQUERY_ID',g
     if(P===5) return 'CFC '+(SMART_OP[op]||'')+' '+v(x.PATTERN1);
     if(P===6) return 'NPA '+['compris entre '+(x.PATTERN1||'')+' et '+(x.PATTERN2||''),'= '+(x.PATTERN1||''),'> '+(x.PATTERN1||''),'< '+(x.PATTERN1||'')][op];
     if(P===7) return 'Statut '+(op?'n’est pas ':'est ')+v(nm(DS.get('contactstate',x.PATTERN1)));
-    if(P===8||P===9) return (P===8?'Dernière modification ':'Création ')+['le '+dfr(x.PATTERN1),'avant le '+dfr(x.PATTERN1),'après le '+dfr(x.PATTERN1),'entre le '+dfr(x.PATTERN1)+' et le '+dfr(x.PATTERN2)][op];
+    if(P===8||P===9) return (P===8?'Dernière modification ':'Création ')+['le '+dfrT(x.PATTERN1),'avant le '+dfrT(x.PATTERN1),'après le '+dfrT(x.PATTERN1),'entre le '+dfrT(x.PATTERN1)+' et le '+dfrT(x.PATTERN2)][op];
     if(P===10){ const a=pn(x.PATTERN1), b=pn(x.PATTERN2); return [a?(op?'toutes les catégories ':'une des catégories ')+a:'',b?'sans '+b:''].filter(Boolean).join(', '); }
     return ''; }).filter(Boolean);
   return T.length?T.join(q.ISANDOPERATOR?' et ':' ou '):'aucun critère actif'; }
@@ -67,7 +68,7 @@ VIEWS['adr-groupes']={
     if(SGD.dif&&SGD.dif!=='0'&&!cur()) sgdGarder('dif',null);
     const nb=g=>groupMembers(g).filter(c=>c&&!c.ISHIDDEN).length;
     sgdPage(V,m,{
-      col:()=>{ const it=g=>({id:g.ID,nom:g.NAME,ini:sgdIni(g.NAME),sous:sgdAdr(nb(g))+(g.SORTDATE?' · '+dfr(g.SORTDATE):'')});
+      col:()=>{ const it=g=>({id:g.ID,nom:g.NAME,ini:sgdIni(g.NAME),sous:sgdAdr(nb(g))+(g.SORTDATE?' · '+dfrT(g.SORTDATE):'')});
         const Ls=sgdListes();
         return sgdColonne('Listes de diffusion',Ls.length+' liste'+(Ls.length>1?'s':''),[
           {t:'',items:[{id:0,nom:'Toutes les adresses',ini:'TA',sous:sgdAdr(DS.all('contact').filter(c=>!c.ISHIDDEN).length),titre:'Toutes les adresses de l’annuaire : pour les ajouter à une liste statique (Fonctions)'},
@@ -80,7 +81,7 @@ VIEWS['adr-groupes']={
           +(g&&nw?sgdBtn('mod','edit','Modifier la liste'):'')+(g&&del?sgdBtn('sup','minus','Supprimer la liste','danger','Supprimer la liste (les adresses ne sont pas supprimées)'):'');
         if(!g) return sgdTete('TA','Listes de diffusion','Toutes les adresses','Toutes les adresses de l’annuaire · sélectionnez des adresses puis Fonctions ▸ « Ajouter à un groupe d’adresses » pour remplir une liste statique',btns);
         return sgdTete(sgdIni(g.NAME),+g.ISSMART?'Liste intelligente':'Liste statique',g.NAME,
-          [+g.ISSMART?'Adresses qui remplissent les critères : '+sgdCriteres(g):'Adresses ajoutées une à une (Fonctions ▸ « Ajouter à un groupe d’adresses », « Retirer du groupe »)',g.SORTDATE?'créée le '+dfr(g.SORTDATE):''].filter(Boolean).join(' · '),btns); },
+          [+g.ISSMART?'Adresses qui remplissent les critères : '+sgdCriteres(g):'Adresses ajoutées une à une (Fonctions ▸ « Ajouter à un groupe d’adresses », « Retirer du groupe »)',g.SORTDATE?'créée le '+dfrT(g.SORTDATE):''].filter(Boolean).join(' · '),btns); },
       rows:()=>groupMembers(cur()),
       opt:()=>({group:cur()||SGD_TOUTES}),
       choisir:id=>sgdGarder('dif',id),
@@ -157,7 +158,7 @@ VIEWS['adr-liste']={
     const html='<div class="sg-split">'+sgTete('Contacts','Liste des adresses','Toutes les adresses de l’annuaire. Un clic ouvre la fiche du contact ; clic droit : modifier l’adresse, listes de diffusion, catégories, courriel.',
         sgKpis([sgKpi('Adresses',sgdN(L.length)),sgKpi('Sociétés',sgdN(nT('societe'))),sgKpi('Personnes',sgdN(nT('personne'))),sgKpi('Avec courriel',sgdN(nM),L.length?Math.round(nM/L.length*100)+' %':''),sgKpi('Sans courriel',sgdN(L.length-nM))])
         +sgPageNav({onglets:SGL_TYPES.map(([k,t])=>({t,arg:k,fn:'type',on:k===ty0})),choix:[{html:'<input class="inp" id="sgl-q" placeholder="Rechercher une adresse…" value="'+nxE(q0)+'" style="width:240px"><span class="sg-nn n"></span>'}],
-          gauche:[{t:'Présentation',i:'list',fn:'pres',dd:1,ti:'Colonnes du tableau : Standard, présentations de l’ancien logiciel (Coordonnées, Adresse, Communication…), Personnalisé …'},{t:'Imprimer',i:'print',fn:'impr',dd:1,ti:'Imprimer les adresses affichées'},...(F?[{t:'Courriel …',i:'mail',fn:'mail',ti:'Courriels des adresses affichées, à copier'}]:[])],
+          gauche:[{t:'Présentation',i:'list',fn:'pres',dd:1,ti:'Colonnes du tableau : Standard, présentations proposées (Coordonnées, Adresse, Communication…), Personnalisé …'},{t:'Imprimer',i:'print',fn:'impr',dd:1,ti:'Imprimer les adresses affichées'},...(F?[{t:'Courriel …',i:'mail',fn:'mail',ti:'Courriels des adresses affichées, à copier'}]:[])],
           droite:F?[{t:'Fonctions',i:'gear',fn:'fonctions',dd:1}]:[]}))
       +'<div>'+(L.length?'<table class="nx-tbl sgtab-t sgl-t sg-sanstot"><thead>'+sgtabEntete(cols)+'</thead><tbody>'+L.map(row).join('')+'</tbody></table>'
         :'<div class="nx-empty">Aucune adresse dans l’annuaire.</div>')+'</div></div>';

@@ -1,14 +1,15 @@
 # Architecture détaillée
 
-Sommaire : 1. Données et stockage · 2. Moteur DeltaSub · 3. Facturation · 4. SUBGestion 3 (référence) · 5. Constructeurs
+Sommaire : 1. Données et stockage · 2. Moteur DeltaSub · 3. Facturation · 4. SUBGestion 3 (référence) · 5. Constructeurs · 6. Profils d’accès… · 7. Sécurité
 
 ## 1. Données et stockage
 
 - Tout vit dans le navigateur. En `file://`, Chrome partage `localStorage` **et** IndexedDB entre tous les fichiers
   (vérifié) : `Facturation.html`, `DeltaSub.html` et les `SUBGestion*.html` d'un même Chrome voient les mêmes données.
 - **Facturation** : `localStorage` `sa_*` (`sa_contrats`, `sa_factures5`, `sa_affaires`, `sa_heures`, `sa_collaborateurs`,
-  `sa_adr`, `sa_pv_data`…) ; données de départ « cuites » dans le HTML (seed). Sauvegardes disque via
-  `fact_backup_server.py` (port 7788, 127.0.0.1) ; export/import JSON `facturation_data_*.json`.
+  `sa_adr`, `sa_pv_data`…) ; plus de données de départ dans le HTML (retirées le 09.12.2026, copie hors git
+  `facturation_data_depart_20261209.json`). Sauvegardes disque via `fact_backup_server.py` (port 7788, 127.0.0.1, clé
+  `X-SG-Cle` par origine, voir § 7) ; export/import JSON `facturation_data_*.json`.
 - **Moteur (DeltaSub)** : IndexedDB « DeltaSub », magasin `rec` clé `[t,id]` → `{t,id,s,v}` (index `t`), magasin `meta`
   (`info` {seq, source, imported}, `ids`, `tables`). Modèle = celui de Deltaproject : une collection par table Derby
   en minuscules (`project`, `contactowner`, `contact`, `staff`, `timelog`, `projectmember`, `projectphase`,
@@ -24,7 +25,8 @@ Sommaire : 1. Données et stockage · 2. Moteur DeltaSub · 3. Facturation · 4.
 - Données : `DS.all(t)`, `DS.get(t,id)`, `DS.by(t,champ,valeur)` (index mis en cache), `DS.save(t,rec)`, `DS.del(t,id)`,
   `DS.commit(ops)`, `await DS.need([tables])` pour les collections lourdes (`HEAVY` : costestimate, costcontrol,
   costplanning, modele, modeledocument, image, arriereplan…), `DS.on(fn(tables))` pour réagir aux changements,
-  `DS.seq`, `DS.linfo`. Import/export : `lbImport(file)`, `lbImportDlg(first)`, `lbExport()`.
+  `DS.seq`, `DS.linfo`. Base du bureau (`DSB`) : seuls le premier chargement et le relevé (`poll`) avancent `DS.seq` ; `DS.need` ne le touche
+  pas, sinon les modifications des autres postes seraient perdues. Import/export : `lbImport(file)`, `lbImportDlg(first)`, `lbExport()`.
 - Navigation : `go(id, arg)` ; `VIEWS[id] = {render(main, arg, id), refresh(tables), leave(), tools(), search(q)}` ;
   `VIEW = {id, v, arg}` (vue courante) ; `NAV` (arbre d'origine, masqué dans SUBGestion).
 - Composants : `h(tag, attrs, ...enfants)`, `esc`, `num(v, déc)` (1'234.50), `dfr` (JJ.MM.AAAA), `diso`, `today()`,
@@ -40,6 +42,7 @@ Sommaire : 1. Données et stockage · 2. Moteur DeltaSub · 3. Facturation · 4.
 - **Base du bureau (NAS, 07.10.2026)** : si la page est servie par `serveur_deltasub.py` (`/api/ping` → `bureau:true`),
   `dsBureau()` remplace les méthodes de `DS` par `DSB` (serveur partagé, conflits 409, `DS.poll` toutes les 4 s, comptes CH-08) ;
   tester avec `dsEstBureau()`. SUBGestion 3 : `SGKV` (fin de `sg3_plus.js`) synchronise les données Facturation (`/api/kv`).
+  Depuis le 09.12.2026, ouverture de session toujours exigée pour la base du bureau (§ 7).
   Installation et exploitation : `nas/LISEZMOI.md`. Test local : config `nas-test` (port 7796, base dans /tmp/nas_test).
 - Restes « serveur » : verrous `POST /api/commit` (CH-10c), dépôt de fichiers `/api/file`, PDF `/api/pdf`, modèles
   `/api/modeles/zip` — inactifs en mode local (erreurs 501 en aperçu http : préexistantes).
@@ -123,11 +126,10 @@ Sommaire : 1. Données et stockage · 2. Moteur DeltaSub · 3. Facturation · 4.
 - `sg3_impressions.js` (bloc 31, après `sg3_docsub.js`) : impressions au papier des contrats. Enveloppe `svDpHTML` (repère `/*sgimp:<id>*/`,
   `SGIMP.memo`), `ch03bView` (PDF dans le cadre), `ch03aApi('/api/pdf')` (PDF du document repéré), `svDpPrint`, `svbDpPrint`, `mgPrint` ;
   `sgImpPreparer` met les valeurs en texte dans l'app, `sgDsPdf` dessine. La vue `tpl-documents` n'est pas touchée.
-- `sg3_avancement.js` (Avancement des prestations, `imDomain` enveloppé ; `anc-avancement` garde l'original) puis `sg3_offres.js` (bloc 32,
+- `sg3_avancement.js` (Avancement des prestations, `imDomain` enveloppé) puis `sg3_offres.js` (bloc 32,
   concaténé en dernier) : page du projet ▸ Offres d'honoraires (toutes les offres de Facturation de l'affaire), Contrats honoraires (signés
-  seulement), Factures (factures de l'affaire, chiffres, situation par rapport aux heures → « Préparer la facture » `fx-saisie nfp:<contrat>`,
-  `ff_<k>` reportés ; PDF d'une facture `fx-factures fv:<id>`). `feDomain`, `ctDomain`, `ivDomain` enveloppés ; `anc-offres`, `anc-contrats`,
-  `anc-factures` gardent les écrans du moteur. Créer un contrat = `fx-calchono newaff:<n°>` (jamais `ctEdit`). `window.SGOF`.
+  seulement), Factures (factures de l'affaire, chiffres, situation par rapport aux heures en lecture seule ; PDF d'une facture
+  `fx-factures fv:<id>`). `feDomain`, `ctDomain`, `ivDomain` enveloppés (écrans d'origine `anc-*` retirés le 09.12.2026, données gardées dans la base). Créer un contrat = `fx-calchono newaff:<n°>` (jamais `ctEdit`). `window.SGOF`.
   ⚠ `c.hht` d'un contrat de Facturation est NET (rabais et arrondi compris) ; `calcF` (saisie de facture) applique encore `c.rabais`.
   Depuis le 01.11.2026 au soir, ces actions posent le cadre Facturation SUR la page du projet (`allerFx` → `dans` : `#fx-layer.sgof-dans`
   placé sous une barre `.sgof-emb-bar`, état `EMB`) au lieu d'ouvrir les écrans fx-* ; `go`, `sgFxOnTab`, `sgFxHome`, `sgVerrouiller` enveloppés
@@ -155,14 +157,15 @@ d'ancrage a disparu (la source a changé), puis écrit le fichier généré à l
 
 - `sg3_plus.js` bloc 11 : `SG_DROITS` / `SG_DEFAUTS` (⚠ identiques à `serveur_deltasub.py`), `SG_ACC` (profil de la session,
   `/api/session` → `acces`), `sgDroit(k, niveau)`, `sgAdmin()`, `sgVueOk(v)` (menu, palette, et remplace `ch08bViewOk`
-  quand les profils sont actifs), `sgMesProjets()`, `SG_COUTS` (`/api/couts`), validation (`sgEnAttente`, `sgDecider`,
+  quand les profils sont actifs), `sgMesProjets()`, `sgSalairesVisibles()` / `sgBancaireVisible()` / `sgSelonCout(avec, sans)` (montants liés aux salaires,
+  IBAN : règle dans `CLAUDE.md`, « Sécurité et données »), `sgControleVoir|Perim|Peut|Ligne` (contrôle des heures et des frais), validation (`sgEnAttente`, `sgDecider`,
   `nx-valider`, `sgFxValidation` dans le cadre), `nx-situation`, `nx-profils`, `sgCouleur`, `sgPvAuteur`.
   Bloc 12 : coût de revient (`sgCrParam`, `sgCrStaff`, `sgCrTout`, `nx-coutrevient`). Bloc 13 : CCT vaudoise (`SG_CCT`,
   `SG_FERIES_VD`, `sgFeriesVd`, `sgCctAnnee`, `sgCctAuto`, `nx-cct`, `sgBoucler`, `nx-bouclement`).
-- Serveur NAS (`serveur_deltasub.py`, section « Profils d'accès SUBGestion ») : `sg_contexte(h, c)` (None = admin ou
-  sans ouverture de session), `SG_IDX` (enregistrement → projet / collaborateur, tenu à jour dans `commit()`),
+- Serveur NAS (`serveur_deltasub.py`, section « Profils d'accès SUBGestion ») : `sg_contexte(h, c)` (None = administrateur, ou
+  base d'essai du Mac sans mot de passe), `SG_IDX` (enregistrement → projet / collaborateur, tenu à jour dans `commit()`),
   `sg_garder` (filtre de `dump_json(…, garder=)`), `sg_refus_ecriture`, `sg_kv_lire` / `sg_kv_ecrire` (fusion hors
-  périmètre, `_validation`), `sg_valider`, `sg_couts`. Collections réservées : `SG_T_TAUX`, `SG_T_SALAIRES`.
+  périmètre, `_validation`), `sg_valider`, `sg_couts` (administrateur seulement). Collections réservées : `SG_T_SALAIRES`, `SG_T_COUTS` (champs), `SG_T_BANQUE`, `SG_T_BANQUE_DOC`.
 - Bloc 14 : contrats de travail (`sgCtrAll`, `sgCtrEnVigueur`, `sgOccAu`, `sgPreavis`, `sgDecompteSortie`, documents).
   Bloc 15 : domaine « Ressources humaines » (`SG_DOM` « rh », protégé par le code : « rh » dans `SG_ACC_DEF`, `rhVu`) —
   `sgEngagement`, `sgEngageAu`, `sgOccMois`, `sgRhEcheances`, `sgRhChiffres` (vue d'ensemble), `nx-occupation`.
@@ -199,27 +202,24 @@ d'ancrage a disparu (la source a changé), puis écrit le fichier généré à l
   `isEvalSupported:false` + worker partagé + `pdf.destroy()` après chaque aperçu), `nas/nettoyer.py` (`RETRAITS`, `RENOMMAGES`, `controle_traces`, `HOTES_ADMIS`), serveur `ip_client` / `acces_ok` /
   `relais_https`. Vérifier la page NETTOYÉE (et pas seulement la source) : sonde file:// + aperçu + balayage sur
   `/tmp/subgestion_apercu/SUBGestion3_nas.html`.
-- Bloc 18 (13.10.2026, provisoire) : chapitres « Honoraires (ancien) » (`ancien`) et « Facturation (ancien) » (`ancienf`) — `SG_ANC`,
-  `SG_ANC_CH`, `SG_ANC_THEMES` (champ `ch` : h / f), `SG_ANC_EQ`, `sgAncBandeau`, `sgAncChDe(vue)`, `sgAncProjet(domaine)` (liste des projets +
-  `domainView`), vues `anc-*` (alias des vues du moteur par `Object.create`), `sgAncComparer(ch)` → `anc-comparer` / `ancf-comparer`
-  (notes `sganalyse`). Bloc 19 : clic droit — `sgMenuAt(x, y, items, ligne)`, `sgMenuPanneau(items)` (items `{t, fn, dis, chk, danger,
+- Bloc 18 : vidé le 09.12.2026 (chapitres provisoires « (ancien) » retirés ; la collection `sganalyse` reste dans la base). Bloc 19 : clic droit — `sgMenuAt(x, y, items, ligne)`, `sgMenuPanneau(items)` (items `{t, fn, dis, chk, danger,
   sub}`), `sgCtxMenuDe(cible)`, `sgCtxBarre`, `sgCtxBoutons`, `sgCtxActionsLigne`, `sgCtxRef`, `sgCtxCopie`, `sgCtxCadre(w)` ; `ibtn`
   enveloppé (`el._sgB` = définition du bouton) ; `closeMenus` enveloppé (retire le contour de la ligne).
 - 19.10.2026 (`sg3_plus.js`) : vue d'ensemble Projets — menu déroulant « Tâches » (`.sg-pv-tk`, tuiles comme les modules, pastilles
   `sg-pt` verte / rouge, listes En cours / Urgent / Réglé) ; collaborateur : `sgCollabSeul()`, `SG_ETATS_COLLAB` (projets en cours seulement),
   `SG_ONGLETS_COLLAB` (onglets du tableau de bord) ; `sgPhaseActuelle(p)` / `sgPhaseLib` (phase d'après la feuille d'heures) ;
   `sgPhasesGraph(p)` (Vue d'ensemble : heures prévues / effectuées, échelle `sgEchelle`, libellés `sgPhNom`) ; `sgMoisGraph(months)` (heures par mois en HTML, moyenne) ; `sgHr` (heures entières) ; `sgContratParPhase(p)` (contrat HT / TTC par phase SIA, `sgSiaGroupe`) ;
-  onglet « Phases contrat » (`dessiner(C)` dans `sgOnglet`, marge, honoraires / h, coût de revient / h, comparaison `.sg-db`) ;
-  `sgMargeVisible`, `sgMargePct` ; « Français seulement » sans confirmation (`sgFrSeul`) ; `sg3.js` : dernier écran rouvert avec son
+  onglet « Phases contrat » (`dessiner(C)` dans `sgOnglet`, marge, honoraires / h, coût de revient / h, comparaison `.sg-db` ; coût et marge
+  selon `sgSalairesVisibles`) ; `sgMontantsVisibles` (honoraires, facturé, encaissé des cartes) ; « Français seulement » sans confirmation (`sgFrSeul`) ; `sg3.js` : dernier écran rouvert avec son
   paramètre (`sg3_vue_arg`).
 - Bloc 21 (20.10.2026) : page du projet ▸ modules **Projet** et **Faisabilité** (`SG_PMOD`, `SG_PMOD_G`, `sgPdomModules`, `sgPdomModuleCompte`,
   `sgPdomModulePage` → `sgOnglet(p,'projet'|'faisa')`, arg `<id>|Projet|<rubrique>`) ; **Parcelle & règlements** `nx-faisa` (arg = ID projet) :
-  collections `sgfaisa` (ID = ID projet) et `sgfaisatexte` (`<projet>:<source>`, dans `HEAVY`), `sgFzRec` / `sgFzSave`, relais `sgFzRelais` /
+  collections `sgfaisa` (ID = ID projet) et `sgfaisatexte` (`<projet>:<source>`, dans `HEAVY`), `sgFzRec` / `sgFzSave`, relais `sgFzRelaisFetch` (`/api/proxy` en mode bureau, sinon `/proxy` du Mac par `sgMac`) /
   `sgFzFetch` (direct pour *.geo.admin.ch), `sgFzChercherAdresse`, `sgFzIdentify`, `sgFzParcelle`, `sgFzGeoAdmin` (`SG_FZ_COUCHES`), `sgFzRdppf`
   (XML OeREB 2.0 : `sgFzXe/Xc/Xt/Lt`), `sgFzDocsRdppf`, `sgFzTelecharger(Dlg)`, `sgFzTraiterPdf` (dépôt `Faisabilité/Règlements` + `sgFzPdfTexte`
   par pdf.js du cadre), `sgFzArticles`, `sgFzScanner` / `sgFzPreRemplir` (`SG_FZ_MOTS`, `SG_FZ_RDPPF_TH`), `sgFzRechercher`, `sgFzContrainteDlg`,
-  `sgFzDessiner`, `sgFaisaFiche` (document `SG_FZ_DOC_CSS` → `sgDocOuvrir`). Serveurs : `proxy_lire` + `/proxy` (fact_backup_server.py) et
-  `/api/proxy` (serveur_deltasub.py), jumeaux ; `sg_refus_ecriture` : `sgfaisa` / `sgfaisatexte` = règle de `depotfichier`.
+  `sgFzDessiner`, `sgFaisaFiche` (document `SG_FZ_DOC_CSS` → `sgDocOuvrir`). Serveurs : `/proxy` (fact_backup_server.py, par `sgMac`) et
+  `/api/proxy` (serveur_deltasub.py), même bloc « relais commun » recopié à l'identique entre ses deux repères (`proxy_lire`) ; `sg_refus_ecriture` : `sgfaisa` / `sgfaisatexte` = règle de `depotfichier`.
 - Moteur : `nmFr`, `trFr`, `TRAD_FR` (français seulement) ; `frSeulOps()` → {ops, n} et `frSeul(ops)` (lots de 400) :
   nettoyage de la base (libellés, modèles, documents types, gabarits, catalogues ; `FR_CAT_DE` / `FR_CAT_NOM` pour eBKP-T) ;
   `holidayDate` TYPECODE 3 = Lundi du Jeûne fédéral ;
@@ -279,3 +279,35 @@ Cockpit = la poser dans `VIEWS['nx-home']` (avant `#sg-at`) puis retirer l'item 
 depuis une page de ce chapitre sans le dire à Paulo ; positions de la carte = cache du poste `sg3_carte_geo` (géocodage geo.admin.ch).
 Fond de la carte : « Encre » seul (`dessinerEncre` : couches WMS de swisstopo recolorées sur un canevas, eau hachurée en `BLEU_LAC` #1F5FA8), choisi par
 Paulo le 21.11.2026 parmi cinq fonds graphiques ; les autres fonds et la carte grise / photo aérienne du premier jet sont dans le commit ebc2462.
+
+## 7. Sécurité (audit du 09.12.2026)
+
+Règles et décisions : section « Sécurité et données » de `CLAUDE.md` ; contrats détaillés dans les docstrings des serveurs.
+- Serveur NAS : `MODE_BUREAU` (`DELTASUB_MODE=bureau` ou page ≠ `DeltaSub.html`) → session obligatoire ; réglages `CH08_*` (durées,
+  essais, code d'activation `CH08_CODE_*`), `CH08_BLOQUES` (`DELTASUB_COMPTES_BLOQUES`) ; routes `/api/login`, `/api/logout`,
+  `/api/session`, `/api/password`, `/api/activation[/code|/annuler]`, `/api/comptes`, `/api/sessions[/reject]`, `/api/journal` ;
+  commandes locales `--importer-base FICHIER [--remplacer]`, `--mot-de-passe USERID [--administrateur]`.
+- Coquille : `sgMac(chemin, init, o)` / `sgMacErreur(r)` (seule voie vers 7788 ; `o.auto` = jamais de nouvelle demande après un refus),
+  `sgSrv` lit `/info` ; « Accès des comptes » dans `nx-utilisateurs` (codes d'activation) ; `sgDeconnecter`, `sgPurgerPoste`,
+  `SG_POSTE_CLES` (clés effacées du poste), `sgKvAttente` ; essai : `sgCadreNe` (stockage du cadre enveloppé avant son code),
+  `sgKvLibreEssai`, `sgKvCadreEcrit` ; `NX_CMD_ADMIN`, `sgAdminHorsEssai` (commandes de base réservées), `NX_CMD_VUE`
+  (commande du moteur qui ouvre la fenêtre d'un écran de Réglages → droit de cet écran : y ajouter toute nouvelle commande de ce genre) ; `sgProfilDe` (profil d'un
+  compte, sans exception par nom) ; tâches `sgTacheOuverte` / `sgTacheReglee` (`sg3.js`, règle et usages dans leur commentaire) ; `sgKvEnvoi`
+  (suit `permanent` des refus de `/api/kv`).
+- Facturation : `srv7788(chemin, o)`, `srv7788Attente` (bandeau « En attente du Mac… Répondez à sa fenêtre s'il en ouvre une. », `#srv7788-attente`, 10.12.2026 ;
+  règle dans le commentaire de `srv7788`), `srv7788Toast`, `srv7788Rechoisir` ; échappement `escH`, `escJ`, `sanHtml`, `sansBalise`.
+- Moteur : `esc` ; dates `dfr` (HTML, valeur qui n'est pas une date échappée) / `dfrT` (texte brut ; règle dans le commentaire de `dfr`) ;
+  `ch03dAnnexeMac` ; mots de passe `CH08D_MDP_MIN` / `CH08D_MDP_MAX` (8 / 200), messages `CH08D_MDP_COURT`, `CH08D_MDP_DEUX`,
+  refus du serveur lus par `ch08dPwErr` (`old`, `new`, `identique`, `faible`, `droits`) ;
+  `hsControle` (approbation dans la feuille), `hsLigneControle` (par ligne : appelle `sgControleLigne` de la coquille ; DeltaSub.html seul : le contrôle suffit), `hsControleSel` ;
+  `ctlCan` (contrôler) / `ctlVoir` (voir les analyses), 6e élément de `CTL_TILES` = `'controle'` (`ctlCan`) | `'analyse'` (`ctlVoir`) ; verrous d'ouverture (CH-10c) pendant
+  l'essai d'un profil : `CH10C_MEM` (en mémoire de l'onglet), `CH10C_DIFF` (levées en attente), `ch10cSortieEssai` (par `ch10cAfterGo` : vrai verrou, sinon `ch10cFermer`),
+  `CH10C_DOCS` (`ouvert()` / `fermer()` par type de document : seul endroit où déclarer un document à verrou) —
+  règle : « Essai des profils » de `CLAUDE.md`.
+- Serveur du Mac : clés et chemins choisis dans `~/Library/Application Support/SUBGestion` (`SG_CLE_DIR`), `--oublier` ; dossiers
+  d'annexes `SG_ANNEXES_RACINES` ; origines d'essai `SG_ORIGINES` ; port d'essai `FACT_BACKUP_PORT`.
+- Version servie : `nas/nettoyer.py` (`controle_donnees`, `PDF_APPROUVES`, `--extraire-donnees`, `--empreintes-pdf`, `--serveur`, `--compose`,
+  `--relais`) ; `nas/preparer.sh` (`serveur_subgestion.py`, lanceur de transition, `--retirer-ancien`).
+- Tests : `tests/outillage.py` (`ServeurNAS`, `ServeurMac`, `App`, `Navigateur`, `PosteBureau`, `PageFacturation`, `ReseauSimule`,
+  `ServeurPages`, `AiguillageMac`),
+  `tests/lancer.py` ; mode d'emploi : `tests/LISEZMOI.md`.

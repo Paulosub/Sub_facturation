@@ -6,6 +6,7 @@
    Facturation.html embarqué, compressé dans #fx-src), piloté par goTab ; données inchangées (localStorage sa_*, IndexedDB). */
 'use strict';
 const NXI={
+  sortie:'<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>',
   home:'<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2Z"/>',briefcase:'<rect x="3" y="7" width="18" height="13"/><path d="M9 7V4.5h6V7M3 12.5h18M11 12.5v2h2v-2"/>',
   folder:'<path d="M3 6.5V19a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8.5a1 1 0 0 0-1-1h-8l-2-3H4a1 1 0 0 0-1 1Z"/>',
   crane:'<path d="M2 21h20M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6M9 11h6"/>',
@@ -74,9 +75,9 @@ Object.assign(NXI,{carte:'<path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 
 /* ── Domaines et modules (ordre de la barre principale) ── */
 const SG_DOM=[
   {k:'accueil',t:'Cockpit',ico:'home',items:[{v:'nx-home',t:'Aujourd’hui'}]},
-  /* Affaires (18.10.2026) : le module Affaires de l'ancien logiciel tel quel (liste | domaines d'affaire | contenu) ; écrans du moteur
-     repris sous affd-* (sg3_plus.js, bloc 20) pour que le menu reste distinct de Projets */
-  {k:'affaires',t:'Affaires',ico:'briefcase',d:'Le module Affaires de l’ancien logiciel : gestion des affaires — liste des affaires, domaines d’affaire et contenu.',items:[
+  /* Affaires (18.10.2026) : liste des affaires | domaines d'affaire | contenu ; écrans du moteur repris sous affd-* (sg3_plus.js, bloc 20)
+     pour que le menu reste distinct de Projets */
+  {k:'affaires',t:'Affaires',ico:'briefcase',d:'Gestion des affaires du bureau : liste des affaires, domaines d’affaire et contenu.',items:[
     {v:'affd-gestion',t:'Liste des affaires',ico:'list',d:'Créer, modifier et configurer les affaires : phases, activités, tarifs.'},   /* « Gestion » renommé « Liste des affaires » (23.10.2026, demande de Paulo) */
     /* « Controlling » (affd-controlling) déplacé dans Réglages ▸ Archives le 23.10.2026, à la demande de Paulo (gardé pour un usage ultérieur) */
     /* « Mes affaires » (affd-mes) retiré du chapitre le 23.10.2026, à la demande de Paulo (l'écran reste défini, hors menu) */
@@ -123,7 +124,7 @@ const SG_DOM=[
   /* Chantier : retiré du menu de gauche à la demande (20.10.2026, menu:0) ; ses modules restent ouverts par la page du projet,
      le tableau de bord du projet (onglet Chantier), la vue d'ensemble « dom-chantier » et ⌘K */
   {k:'chantier',t:'Chantier',ico:'crane',menu:0,d:'Du coût estimé au décompte final : estimations, devis, appels d’offres, contrôle des coûts et PV.',items:[
-    {v:'coplan',t:'Estimations',ico:'ruler',d:'Estimations du coût selon eCCC-Bât.'},
+    {v:'coplan',t:'Estimations',ico:'ruler',d:'Estimations du coût par éléments.'},
     {v:'devis',t:'Descriptifs & devis',ico:'doc',hero:1,d:'Devis descriptifs par CFC : positions, quantités et prix.'},
     {v:'soum',t:'Appels d’offres',ico:'mail',d:'Soumissions aux entreprises, offres et comparatifs.'},
     {v:'coco',t:'Contrôle des coûts',ico:'coins',d:'Budget, adjudications, avenants, factures et coût final prévisible.'},
@@ -133,11 +134,6 @@ const SG_DOM=[
   {k:'rh',t:'Ressources humaines',menu:0,ico:'rh',d:'Gestion du personnel : contrats de travail, occupation et effectif, heures dues et vacances, bouclement annuel, coût de revient et planification.',items:[]},   /* retiré du menu le 25.10.2026 : ses écrans sont dans Administration (sous-menu, dom:'rh') */
   {k:'facturation',t:'Facturation',menu:0,ico:'receipt',d:'Contrats d’honoraires SIA, factures et acomptes, documents PDF du bureau et cockpit.',items:[]},   /* retiré du menu le 25.10.2026 : ses écrans sont dans Administration (sous-menu, dom:'facturation') */
   {k:'finances',t:'Finances',menu:0,ico:'wallet',d:'Contrats et facturation des projets, rentabilité, clients et indicateurs du bureau.',items:[]},   /* retiré du menu le 25.10.2026 : ses écrans sont dans Administration (sous-menu, dom:'finances') */
-  /* Chapitres PROVISOIRES (13.10.2026) : les deux modules de l'ancien logiciel du bureau tels que le moteur les reproduit — offres
-     d'honoraires et contrats (« Honoraires (ancien) »), facturation (« Facturation (ancien) ») —, pour les comparer avec le chapitre
-     Facturation et décider des améliorations — bloc 18 de sg3_plus.js. Pour les retirer : supprimer ces deux domaines et le bloc 18. */
-  {k:'ancien',t:'Honoraires (ancien)',ico:'calc',prov:1,menu:0,d:'Chapitre provisoire : les offres d’honoraires, les contrats et l’avancement des prestations de l’ancien logiciel du bureau, tels qu’il les présentait, pour les comparer avec le chapitre Facturation et noter les améliorations à apporter.',items:[]},   /* retiré du menu le 24.10.2026 : ses écrans sont dans Archives (sous-menu, dom:'ancien') */
-  {k:'ancienf',t:'Facturation (ancien)',ico:'coins',prov:1,menu:0,d:'Chapitre provisoire : les factures, leur contrôle, les heures et frais à facturer et les rapports de l’ancien logiciel du bureau, tels qu’il les présentait, pour les comparer avec le chapitre Facturation et noter les améliorations à apporter.',items:[]},   /* retiré du menu le 24.10.2026 : ses écrans sont dans Archives (sous-menu, dom:'ancienf') */
   {k:'biblio',t:'Bibliothèque',ico:'library',d:'Modèles de documents, de projets, d’adresses et ressources graphiques.',items:[
     {v:'tpl-documents',t:'Documents types',ico:'doc',hero:1,d:'Modèles de lettres, factures et documents.'},
     {v:'tpl-projectTemplates',t:'Projets types',ico:'folder',d:'Modèles pour créer des projets.'},
@@ -254,19 +250,6 @@ const SG_DOM=[
     {v:'h-dispo',t:'Disponibilités',grp:'Heures',dom:'temps',ico:'cal',d:'Disponibilité des membres de l’équipe.'},
     /* « Notes de frais » (frais) : chapitre Notes de frais depuis le 25.11.2026 */
     {v:'frais-rapport',t:'Rapport des notes de frais',grp:'Heures',dom:'temps',ico:'analyse',d:'Rapport des notes de frais.'},
-    /* chapitres provisoires « Honoraires (ancien) » et « Facturation (ancien) » (Archives le 24.10.2026, demande de Paulo) : sous-menus ; dom garde
-       leurs droits (SG_VUE_DROIT), leur code d'accès (« ancien », « ancienf »), leur bandeau et « Comparer et noter » (sgAncChDe) */
-    {v:'anc-comparer',grp:'Honoraires (ancien)',dom:'ancien',t:'Comparer et noter',ico:'analyse',d:'Chaque fonction des honoraires de l’ancien logiciel face à son équivalent actuel, les écarts relevés et vos notes d’analyse (partagées avec le bureau).'},
-    {v:'anc-offres',grp:'Honoraires (ancien)',dom:'ancien',t:'Offres d’honoraires',ico:'calc',d:'Calcul des honoraires par projet : en-têtes et variantes, coût de l’ouvrage ou temps effectif, conditions, frais, document d’offre.'},
-    {v:'anc-contrats',grp:'Honoraires (ancien)',dom:'ancien',t:'Contrats honoraires',ico:'contrat',d:'Contrats d’honoraires du projet, sous-traitants, encaissements planifiés et reçus.'},
-    {v:'anc-avancement',grp:'Honoraires (ancien)',dom:'ancien',t:'Avancement des prestations',ico:'gauge',d:'État d’avancement des prestations du projet, à une date donnée.'},
-    {v:'anc-mg-contrats',grp:'Honoraires (ancien)',dom:'ancien',t:'Management · contrats',ico:'trend',d:'Contrats, sous-traitants, échéancier d’encaissements, encaissements planifiés et reçus, situation, avancement.'},
-    {v:'ancf-comparer',grp:'Facturation (ancien)',dom:'ancienf',t:'Comparer et noter',ico:'analyse',d:'Chaque fonction de la facturation de l’ancien logiciel face à son équivalent actuel, les écarts relevés et vos notes d’analyse (partagées avec le bureau).'},
-    {v:'anc-factures',grp:'Facturation (ancien)',dom:'ancienf',t:'Factures',ico:'receipt',d:'Factures du projet par contrat : positions, TVA, factures antérieures, statuts, encaissements, QR-facture.'},
-    {v:'anc-controle',grp:'Facturation (ancien)',dom:'ancienf',t:'Contrôle de factures',ico:'check',d:'Toutes les factures : planifiées, envoyées, rappel envoyé, payées ; transfert des heures et frais en facturation.'},
-    {v:'anc-heures',grp:'Facturation (ancien)',dom:'ancienf',t:'Heures et frais à facturer',ico:'clock',d:'Controlling du projet : heures et frais facturables, marqués « facturés » et transférés dans une facture.'},
-    {v:'anc-mg-factures',grp:'Facturation (ancien)',dom:'ancienf',t:'Management · factures',ico:'analyse',d:'Vue d’ensemble de l’année, factures selon statut et selon les dates, honoraires et frais.'},
-    {v:'anc-reglages',grp:'Facturation (ancien)',dom:'ancienf',t:'Réglages de facturation',ico:'settings',d:'Tarifs de facturation, gabarits de positions, comptes pour QR-facture.'},
     /* venus de Configuration le 24.10.2026 (demande de Paulo) : dom:'reglages' garde leurs droits (droit « Configuration »), leur code d'accès et
        leur visuel ; « Archives · » retiré des libellés */
     {v:'fx-carnet',dom:'reglages',t:'Carnet des PV',ico:'pv',reg:1,d:'Ancien carnet d’adresses de Facturation (remplacé par l’Annuaire).'},
@@ -277,7 +260,7 @@ const SG_DOM=[
     {v:'fx-affaires',dom:'reglages',t:'Projets · Facturation',ico:'folder',reg:1,d:'Registre des projets de l’app Facturation.'},
     {v:'fx-collaborateurs',dom:'reglages',t:'Collaborateurs · Facturation',ico:'users',reg:1,d:'Registre des collaborateurs (taux, objectifs).'},
     {v:'fx-heures',dom:'reglages',t:'Heures · Facturation',ico:'clock',reg:1,d:'Registre des heures importées.'},
-    {v:'fx-import-delta',dom:'reglages',t:'Import Deltaproject',ico:'import',reg:1,d:'Import des exports CSV de Deltaproject.'},
+    {v:'fx-import-heures',dom:'reglages',t:'Import des heures (CSV)',ico:'import',reg:1,d:'Import d’heures depuis un fichier CSV.'},
     {v:'fx-analyse-globale',dom:'reglages',t:'Analyse globale',ico:'analyse',reg:1,d:'Analyse globale des projets et des heures.'},
     {v:'fx-affaire-detail',dom:'reglages',t:'Analyse de projet',hide:1},{v:'fx-collab-detail',dom:'reglages',t:'Fiche collaborateur · Facturation',hide:1}]}
 ];
@@ -286,7 +269,7 @@ SG_DOM.forEach(d=>{ SG_D[d.k]=d; if(d.k!=='accueil') NX_VIEW['dom-'+d.k]={d,t:'V
 /* domaine d'un écran pour les droits, le code d'accès et le visuel : celui de son chapitre, sauf écran rangé ailleurs dans le menu (it.dom) */
 const nxDomVue=v=>{ const x=NX_VIEW[v]; return x?(x.it&&x.it.dom)||(x.d&&(x.d.k||x.d))||'':''; };
 NX_VIEW['nx-projet']={d:SG_D.projets,t:'Fiche projet',fiche:1}; NX_VIEW['nx-pdom']={d:SG_D.projets,t:'Projet',fiche:1}; NX_VIEW['nx-contact']={d:SG_D.contacts,t:'Fiche contact',fiche:1}; NX_VIEW['nx-collab']={d:SG_D.equipe,t:'Fiche membre',fiche:1};
-const NX_KW={'nx-mesprojets':'mes projets liste affaires','affd-mes':'mes affaires ancien','affd-toutes':'affaires ancien','affd-gestion':'affaires gestion ancien','affd-controlling':'controlling affaires','aff-mes':'affaires','aff-toutes':'affaires','aff-controlling':'controlling','aff-gestion':'affaires gestion','coplan':'eccc','devis':'cfc','soum':'soumissions','coco':'budget',
+const NX_KW={'nx-mesprojets':'mes projets liste affaires','affd-mes':'mes affaires','affd-toutes':'affaires','affd-gestion':'affaires gestion','affd-controlling':'controlling affaires','aff-mes':'affaires','aff-toutes':'affaires','aff-controlling':'controlling','aff-gestion':'affaires gestion','coplan':'estimations coûts éléments','devis':'cfc','soum':'soumissions','coco':'budget',
   'adr-entites':'adresses entités','h-saisie':'heures','h-journal':'heures journal semaine','h-rapport-adm':'rapport heures collaborateurs vacances heures supplementaires','frais-rapport-sg':'rapport notes de frais depenses journal','frais-rapport-sg-adm':'rapport notes de frais collaborateurs depenses','nx-ah':'controlling analyse heures affaires','nx-af':'controlling analyse frais notes affaires','nx-ah-ctlh':'controlling contrôle heures affaire approuver','nx-ah-anah':'controlling analyse heures affaire critères rapport','nx-ah-ctlf':'controlling contrôle frais affaire approuver','nx-ah-anaf':'controlling analyse frais affaire critères rapport','h-rapport':'heures','frais':'notes de frais','collab-actuels':'collaborateurs','mg-heures':'heures','mg-collab':'collaborateurs','mg-contrats':'honoraires',
   'mg-factures':'encaissements qr','mg-mo':'maître d’ouvrage','mg-reporting':'reporting','tpl-documents':'modèles','nx-data':'export import base','config':'administrateur paramètres',
   'fx-contrats':'contrats honoraires sia offre','fx-calchono':'nouveau contrat honoraires sia','fx-factures':'factures acomptes','fx-saisie':'nouvelle facture acompte','fx-backup':'export import facturation'};
@@ -330,11 +313,22 @@ function sgSide(){ const nav=document.getElementById('nx-nav'); if(!nav) return;
   const pins=nxLS.get('nx_pins3',[]).map(nxRef).filter(Boolean);
   if(pins.length) s+='<div class="nx-pins"><div class="nx-sep">Favoris</div>'+pins.map(r=>'<div class="nx-pin" data-ref="'+r.k+':'+r.id+'" title="'+nxE(r.t)+'">'+(r.tag?'<i>'+nxE(r.tag)+'</i>':nxSvg(r.ico))+'<span>'+nxE(r.t)+'</span></div>').join('')+'</div>';
   nav.innerHTML=s; const on=nav.querySelector('.nx-it.on'); if(on) on.scrollIntoView({block:'nearest'}); }
-/* modules d'un domaine dans le menu ; les modules d'un même groupe (it.grp) forment un sous-menu dépliable (18.10.2026) */
+/* tâches : une seule règle dans toute l'app, celle des listes Tâches du moteur (ptModuleRows) — tâche d'un projet en cours (état 2) ;
+   ouverte = « en traitement » (état 1), réglée = état 3 ; la date de réglage n'entre pas en compte (une date saisie sans changer l'état laisse
+   la tâche ouverte, comme dans les listes). Servent : Cockpit, « À traiter », vue d'ensemble Projets, colonne « Délai » (en retard) des listes
+   Tâches (sg3_tableaux.js) ; tuile « Tâches » de la page du projet : même état 1, sans le test « projet en cours » ; les pastilles du menu et le
+   profil collaborateur passent par ptModuleRows lui-même (sgTachesCompte), même règle (10.12.2026). Gardent encore l'ancienne règle (date de
+   réglage), sans être affichés : sgFigs('projets') (remplacé par VIEWS['dom-projets']), onglet « notes » retiré du tableau de bord du projet, ancienne fiche projet
+   de ce fichier (VIEWS['nx-projet'], remplacée dans sg3_plus.js), et
+   les propositions du Cockpit (sg3_cockpit_variantes.js, Concepteur seulement). */
+const sgTacheProjetEnCours=t=>+(DS.get('project',t.PROJECT_ID)||{}).PROJECTSTATECODE===2;
+const sgTacheOuverte=t=>+t.PROJECTTASKSTATECODE===1&&sgTacheProjetEnCours(t);
+const sgTacheReglee=t=>+t.PROJECTTASKSTATECODE===3&&sgTacheProjetEnCours(t);
 /* tâches de l'utilisateur (comme les listes du moteur : projets en cours, en traitement ; urgentes = marquées urgentes) */
 function sgTachesCompte(){ const me=ME.staff; if(!me||typeof ptModuleRows!=='function') return {u:0,p:0}; return {u:ptModuleRows('urgent',me.ID).length,p:ptModuleRows('pending',me.ID).length}; }
 /* pastille (18.10.2026) : rouge = tâches urgentes, verte = tâches en cours */
 const sgPastille=(n,cl,t)=>n?'<i class="sg-pt '+cl+'" title="'+nxE(t)+'">'+n+'</i>':'';
+/* modules d'un domaine dans le menu ; les modules d'un même groupe (it.grp) forment un sous-menu dépliable (18.10.2026) */
 function sgSideItems(d,its,c){ const sub=nxLS.get('nx_sub3',{}), tk=its.some(x=>x.grp==='Tâches')?sgTachesCompte():{u:0,p:0};
   const pt=it=>it.v==='taches-urgent'?sgPastille(tk.u,'r',tk.u+' tâche(s) urgente(s)'):it.v==='taches-encours'?sgPastille(tk.p,'v',tk.p+' tâche(s) en cours'):'';
   const one=(it,lb)=>'<div class="nx-it'+(c.id===it.v||(c.m&&c.m.it&&c.m.it.parent===it.v)?' on':'')+(it.reg?' reg':'')+'" data-go="'+it.v+'" title="'+nxE(it.t)+'">'+nxE(lb)+pt(it)+(it.reg?'<i>F</i>':'')+'</div>';
@@ -387,11 +381,18 @@ function nxNewMenu(el){ popMenu(el,[
   {t:'Projet',fn:()=>editProject()},{t:'Contact — société',fn:()=>editOwner(null,0)},{t:'Contact — personne',fn:()=>editOwner(null,1)},'-',
   {t:'Contrat d’honoraires',fn:()=>go('fx-calchono','new')},{t:'Facture ou acompte',fn:()=>go('fx-saisie','new')},'-',
   {t:'Saisie de temps',fn:()=>go('h-saisie')},{t:'Note de frais',fn:()=>go('frais')}]); }
-function nxMenuCmds(){ try{ return ch10aModel(ch10aCtx(false)).filter(m=>m.k!=='Edit'&&m.k!=='menuView')
-    .map(m=>({t:m.titre,items:m.items.filter(it=>it!=='-'&&!it.dis).map(it=>({t:String(it.t).replace(/\s*…$/,''),fn:()=>ch10aRun(it.act,it.arg)}))})).filter(m=>m.items.length); }
+/* commandes de base de données (export, import, modèles, export des données) : administrateur seulement, jamais pendant l'essai (09.12.2026) */
+const NX_CMD_ADMIN=/base locale|importer une base|export des données|importer les modèles/i;
+/* commandes qui ouvrent la fenêtre d'un écran de Réglages : même droit que cet écran (10.12.2026) — la recherche ⌘K les proposait encore à un chef de projet dont le compte
+   porte ces droits dans l'ancien modèle, alors que l'écran et le serveur les lui refusent */
+const NX_CMD_VUE={userAdmin:'nx-utilisateurs',systemPreferences:'nx-parametres'};
+const sgAdminHorsEssai=()=>typeof sgAdmin==='function'&&sgAdmin()&&!(typeof sgEssaiOn==='function'&&sgEssaiOn());
+function nxMenuCmds(){ try{ const adm=sgAdminHorsEssai(); return ch10aModel(ch10aCtx(false)).filter(m=>m.k!=='Edit'&&m.k!=='menuView')
+    .map(m=>({t:m.titre,items:m.items.filter(it=>it!=='-'&&!it.dis&&(adm||!NX_CMD_ADMIN.test(String(it.t||'')))&&(!NX_CMD_VUE[it.k]||typeof sgVueOk!=='function'||sgVueOk(NX_CMD_VUE[it.k]))).map(it=>({t:String(it.t).replace(/\s*…$/,''),fn:()=>ch10aRun(it.act,it.arg)}))})).filter(m=>m.items.length); }
   catch(e){ console.error(e); return []; } }
-function nxMoreMenu(el){ const its=[{t:'Configuration',fn:()=>go('dom-reglages')},{t:'Données & sauvegarde',fn:()=>go('nx-data')},{t:'Sauvegarde Facturation',fn:()=>go('fx-backup')},'-',
-    {t:'Exporter la base de gestion',fn:()=>lbExport()},{t:'Importer une base de gestion',fn:()=>lbImportDlg(false)}];
+function nxMoreMenu(el){ const adm=sgAdminHorsEssai();
+  const its=adm?[{t:'Configuration',fn:()=>go('dom-reglages')},{t:'Données & sauvegarde',fn:()=>go('nx-data')},{t:'Sauvegarde Facturation',fn:()=>go('fx-backup')},'-',
+    {t:'Exporter la base de gestion',fn:()=>lbExport()},{t:'Importer une base de gestion',fn:()=>lbImportDlg(false)}]:[];
   nxMenuCmds().forEach(m=>{ its.push('-'); m.items.forEach(x=>its.push({t:x.t,fn:x.fn})); });
   its.push('-',{t:'Raccourcis clavier',fn:nxKeysHelp}); popMenu(el,its); }
 function nxKeysHelp(){ dialog({title:'Raccourcis clavier',body:h('div',{html:'<dl class="nx-dl" style="font-size:13px;min-width:380px">'
@@ -422,6 +423,7 @@ function fxEnsure(){
     const html=await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
     const L=document.getElementById('fx-layer'); let f=document.getElementById('fx-frame'); if(f) f.remove();
     f=document.createElement('iframe'); f.id='fx-frame'; f.title='Facturation'; L.append(f);
+    try{ if(typeof window.sgCadreNe==='function') window.sgCadreNe(f.contentWindow); }catch(_){}   /* stockage du cadre enveloppé avant son code (sg3_essai.js) */
     const d=f.contentDocument; d.open(); d.write(html); d.close();
     const w=f.contentWindow; for(let i=0;i<200&&!(typeof w.goTab==='function'&&d.readyState!=='loading');i++) await new Promise(r=>setTimeout(r,30));
     await new Promise(r=>setTimeout(r,250)); FX.w=w; FX.ready=true; return w; })();
@@ -573,7 +575,8 @@ VIEWS['nx-home']={
     const titreP=enCours.length||!adm?'Mes projets en cours':'Projets en cours du bureau';
     if(!enCours.length&&adm) enCours=DS.all('project').filter(p=>+p.PROJECTSTATECODE===2&&!(typeof sgInterne==='function'&&sgInterne(p)));
     const myP=enCours.map(p=>({p,...(per[p.ID]||{h30:0,last:0})})).sort((a,b)=>b.h30-a.h30||b.last-a.last||cmp(a.p.NUMBER,b.p.NUMBER)), maxP=Math.max(1,...myP.map(x=>x.h30));
-    const mesStaffs=new Set(me?[String(me.ID)]:[]), tachesAll=DS.all('projecttask').filter(t=>!t.DONEDATE);
+    /* tâches ouvertes : sgTacheOuverte (règle des listes Tâches) ; jusqu'au 09.12.2026, toute tâche sans date de réglage */
+    const mesStaffs=new Set(me?[String(me.ID)]:[]), tachesAll=DS.all('projecttask').filter(sgTacheOuverte);
     const taches=tachesAll.filter(t=>mesStaffs.has(String(t.STAFF_ID))).sort((a,b)=>(+b.ISURGENT-+a.ISURGENT)||cmp(a.DEADLINE||'9999',b.DEADLINE||'9999'));
     const weeks=[]; for(let i=11;i>=0;i--){ const d=new Date(mon); d.setDate(d.getDate()-7*i); weeks.push({d,k:dayKey(d),ke:dayKey(new Date(d.getFullYear(),d.getMonth(),d.getDate()+6)),a:0,b:0}); }
     const wk0=weeks[0].k; (equipe?logs:mine).forEach(r=>{ const k=tlKey(r); if(k<wk0) return; const w=weeks.find(x=>k>=x.k&&k<=x.ke); if(!w) return; if(+r.ISCHARGEABLE) w.a+=+r.TIMEPERIOD||0; else w.b+=+r.TIMEPERIOD||0; });
@@ -593,7 +596,7 @@ VIEWS['nx-home']={
       +nxKpi('timer','Mon temps cette semaine',nxH(wk)+'<small>/ '+nxH(tWeek)+' h</small>',me?Math.round(wk/tWeek*100)+' % de l’objectif':'',tWeek?wk/tWeek*100:0,'h-saisie',1)
       +nxKpi('cal','Mon temps ce mois',nxH(mth)+'<small>/ '+nxH(tMonth)+' h</small>',MOISL[mo]+' '+y,tMonth?mth/tMonth*100:0,'h-rapport')
       +nxKpi('folder',titreP,String(enCours.length),'en cours',null,'nx-mesprojets')
-      +(equipe?nxKpi('users',adm?'Temps de l’équipe ce mois':'Temps sur mes projets ce mois',nxH(teamH)+'<small>h</small>',adm?(teamH?Math.round(teamC/teamH*100):0)+' % facturable':'',adm?(teamH?teamC/teamH*100:0):null,'mg-heures')   /* part facturable (texte et jauge) : administrateur seulement (05.12.2026, Paulo, essai « Chef de projet » : « supprimer chez collaborateur et chef de projet ») */
+      +(equipe?nxKpi('users',adm?'Temps de l’équipe ce mois':'Temps sur mes projets ce mois',nxH(teamH)+'<small>h</small>',adm?(teamH?Math.round(teamC/teamH*100):0)+' % facturable':'',adm?(teamH?teamC/teamH*100:0):null,(typeof sgVueOk!=='function'||sgVueOk('mg-heures'))?'mg-heures':null)   /* part facturable (texte et jauge) : administrateur seulement (05.12.2026, Paulo, essai « Chef de projet » : « supprimer chez collaborateur et chef de projet ») */
 
               :nxKpi('task','Mes tâches à exécuter',String(taches.length),taches.filter(t=>t.DEADLINE&&t.DEADLINE<today()).length+' en retard',null,'taches-encours'))
       +'</div><div class="nx-grid">'
@@ -638,7 +641,7 @@ async function sgFigs(k){ const n=t=>DS.all(t).length, f=(v,t)=>({v,t});
   if(k==='administration'){ if(typeof sgAdmin==='function'&&!sgAdmin()) return [];   /* chiffres du contrôle des heures : administrateur seulement */
     const now=new Date(), L=DS.all('timelog').filter(r=>+r.TIMEYEAR===now.getFullYear()&&+r.TIMEMONTH===now.getMonth()&&!+r.ISHOLIDAY);
     const c=s=>L.filter(r=>(+r.TIMELOGSTATECODE||0)===s).length;
-    return [f(nxH(L.reduce((t,r)=>t+(+r.TIMEPERIOD||0),0))+' h','heures du bureau ce mois'),f(c(0)+c(2),'inscriptions à contrôler ce mois'),f(c(1),'refusées ce mois')]; }
+    return [f(nxH(L.reduce((t,r)=>t+(+r.TIMEPERIOD||0),0))+' h','heures du bureau ce mois'),f(L.filter(r=>SGC_ETAT(r)==='ctl').length,'inscriptions à contrôler ce mois'),f(c(1),'refusées ce mois')]; }
   if(k==='admin'){ const U=typeof sgComptes==='function'?sgComptes():[], on=U.filter(u=>+u.ISENABLED), a=typeof sgAcces==='function'?sgAcces():{};
     return [f(on.length,'comptes activés'),f(typeof sgProfilDe==='function'?on.filter(u=>sgProfilDe(u)==='admin').length:'—','administrateurs'),f(a.hash?'Défini':'Aucun','code d’accès sur ce poste')]; }
   if(k==='equipe'){ const st=DS.all('staff'); return [f(st.filter(s=>+s.ISACTIVE).length,'membres actifs'),f(st.filter(s=>!+s.ISACTIVE).length,'anciens membres')]; }
@@ -692,7 +695,7 @@ VIEWS['nx-projet']={
       +nxCard('c7','Dernières saisies',last.length?'<div class="b flush"><table class="nx-tbl"><tr><th>Date</th><th>Membre</th><th>Activité</th><th class="r">Durée</th></tr>'+last.map(r=>{ const s=DS.get('staff',r.STAFF_ID), a=DS.get('projectactivity',r.ACTIVITY_ID)||DS.get('activity',r.ACTIVITY_ID);
           return '<tr><td>'+dfr(diso(tlDate(r)))+'</td><td>'+nxE(s?s.INITIALS||staffName(s):'')+'</td><td style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+nxE([nm(a),r.DESCRIPTION].filter(Boolean).join(' — '))+'</td><td class="r">'+nxH(r.TIMEPERIOD)+' h</td></tr>'; }).join('')+'</table></div>':'<div class="nx-empty">Aucune saisie.</div>','<span class="a" data-go="aff-controlling">Suivi & écarts</span>')
       +nxCard('c5','Notes & tâches','<div class="b flush">'+(notes.length||tasks.length?tasks.map(t=>'<div class="nx-row">'+nxSvg('task')+'<div class="t"><b>'+nxE(t.SUBJECT||'')+'</b><span>'+(t.DONEDATE?'Réglée le '+dfr(t.DONEDATE):t.DEADLINE?'Échéance '+dfr(t.DEADLINE):'')+'</span></div>'+(+t.ISURGENT&&!t.DONEDATE?'<span class="nx-tag urg">Urgent</span>':'')+'</div>').join('')
-          +notes.map(n=>'<div class="nx-row" style="cursor:default">'+nxSvg('doc')+'<div class="t"><b>'+nxE(n.SUBJECT||'Note')+'</b><span>'+nxE([n.OWNER,dfr(n.CHANGEDDATE),n.CONTENT].filter(Boolean).join(' · '))+'</span></div></div>').join(''):'<div class="nx-empty">Aucune note ni tâche.</div>')+'</div>')
+          +notes.map(n=>'<div class="nx-row" style="cursor:default">'+nxSvg('doc')+'<div class="t"><b>'+nxE(n.SUBJECT||'Note')+'</b><span>'+nxE([n.OWNER,dfrT(n.CHANGEDDATE),n.CONTENT].filter(Boolean).join(' · '))+'</span></div></div>').join(''):'<div class="nx-empty">Aucune note ni tâche.</div>')+'</div>')
       +nxCard('c12','Contrats et factures du bureau','<div class="b flush" id="sg-p-fx"><div class="nx-empty">Recherche dans la facturation…</div></div>','<span class="a" data-go="fx-contrats">Contrats d’honoraires</span>')
       +'</div>';
     const pg=nxPage(m,html);
@@ -703,8 +706,8 @@ VIEWS['nx-projet']={
     fxEnsure().then(()=>{ const box=document.getElementById('sg-p-fx'); if(!box) return; const D=fxData(); if(!D) return;
       const key=nxNorm(p.NUMBER), cs=D.c.filter(c=>nxNorm(c.affaire)===key||nxNorm(c.affaire).startsWith(key)), ids=new Set(cs.map(c=>c.id)), fs=D.f.filter(f=>ids.has(f.contrat_id)).sort((a,b)=>cmp(b.date,a.date));
       box.innerHTML=(cs.length||fs.length)?'<table class="nx-tbl"><tr><th>Document</th><th>Client</th><th>Date</th><th class="r">Montant TTC</th><th>État</th></tr>'
-        +cs.map(c=>'<tr class="nx-row" data-go="fx-calchono" data-arg="c:'+nxE(c.id)+'" style="display:table-row"><td><b>Contrat '+nxE(c.affaire||'')+'</b></td><td>'+nxE(c.nom||'')+'</td><td>'+nxE(c.date?dfr(c.date):'')+'</td><td class="r">'+(c.httc?nxCHF(c.httc):'')+'</td><td>'+(c.annule?'<span class="nx-tag s5">Annulé</span>':c.signe?'<span class="nx-tag s2">Signé</span>':c.envoye?'<span class="nx-tag s3">Envoyé</span>':'<span class="nx-tag">Brouillon</span>')+'</td></tr>').join('')
-        +fs.map(f=>'<tr class="nx-row" data-go="fx-saisie" data-arg="f:'+nxE(f.id)+'" style="display:table-row"><td>'+nxE(f.num||'')+' <span style="color:var(--s-gris)">'+nxE(f.type||'')+'</span></td><td>'+nxE(fxClient(D,f))+'</td><td>'+nxE(f.date?dfr(f.date):'')+'</td><td class="r">'+nxCHF((+f._ttc||0)+(+f._fttc||0))+'</td><td>'+(fxUnpaid(f)?'<span class="nx-tag s3">'+nxE(f.statut||'Ouverte')+'</span>':'<span class="nx-tag s2">Payée</span>')+'</td></tr>').join('')+'</table>'
+        +cs.map(c=>'<tr class="nx-row" data-go="fx-calchono" data-arg="c:'+nxE(c.id)+'" style="display:table-row"><td><b>Contrat '+nxE(c.affaire||'')+'</b></td><td>'+nxE(c.nom||'')+'</td><td>'+nxE(c.date?dfrT(c.date):'')+'</td><td class="r">'+(c.httc?nxCHF(c.httc):'')+'</td><td>'+(c.annule?'<span class="nx-tag s5">Annulé</span>':c.signe?'<span class="nx-tag s2">Signé</span>':c.envoye?'<span class="nx-tag s3">Envoyé</span>':'<span class="nx-tag">Brouillon</span>')+'</td></tr>').join('')
+        +fs.map(f=>'<tr class="nx-row" data-go="fx-saisie" data-arg="f:'+nxE(f.id)+'" style="display:table-row"><td>'+nxE(f.num||'')+' <span style="color:var(--s-gris)">'+nxE(f.type||'')+'</span></td><td>'+nxE(fxClient(D,f))+'</td><td>'+nxE(f.date?dfrT(f.date):'')+'</td><td class="r">'+nxCHF((+f._ttc||0)+(+f._fttc||0))+'</td><td>'+(fxUnpaid(f)?'<span class="nx-tag s3">'+nxE(f.statut||'Ouverte')+'</span>':'<span class="nx-tag s2">Payée</span>')+'</td></tr>').join('')+'</table>'
         :'<div class="nx-empty">Aucun contrat ni facture de l’app Facturation pour le projet '+nxE(p.NUMBER)+'.</div>'; }).catch(()=>{}); },
   refresh(ts){ if(hit(ts,'project','projectmember','projectphase','timelog','projectcost','projectcontract','projectnote','projecttask')) go('nx-projet',VIEW.arg); }
 };
@@ -736,7 +739,7 @@ VIEWS['nx-contact']={
       +nxCard('c7','Projets',plist.length?'<div class="b flush">'+plist.map(x=>'<div class="nx-row" data-ref="p:'+x.p.ID+'"><span class="nx-tag num">'+nxE(x.p.NUMBER)+'</span><div class="t"><b>'+nxE(x.p.TITLE)+'</b><span>'+nxE([...x.r].join(', '))+'</span></div>'+nxStateTag(x.p)+'</div>').join('')+'</div>':'<div class="nx-empty">Intervenant d’aucun projet.</div>','<span class="n">'+plist.length+'</span>')
       +(props.length?nxCard('c5','Catégories','<div class="b" style="display:flex;flex-wrap:wrap;gap:6px">'+props.map(x=>'<span class="nx-tag">'+nxE(x)+'</span>').join('')+'</div>'):'')
       +((notes.length||o.REMARK)?nxCard('c7','Notes','<div class="b flush">'+(o.REMARK?'<div class="nx-row" style="cursor:default">'+nxSvg('info')+'<div class="t"><b>Remarque</b><span style="white-space:normal">'+nxE(o.REMARK)+'</span></div></div>':'')
-        +notes.map(n=>'<div class="nx-row" style="cursor:default">'+nxSvg('doc')+'<div class="t"><b>'+nxE(n.SUBJECT||'Note')+'</b><span>'+nxE([n.OWNER,dfr(n.CHANGEDDATE),n.CONTENT].filter(Boolean).join(' · '))+'</span></div></div>').join('')+'</div>'):'')
+        +notes.map(n=>'<div class="nx-row" style="cursor:default">'+nxSvg('doc')+'<div class="t"><b>'+nxE(n.SUBJECT||'Note')+'</b><span>'+nxE([n.OWNER,dfrT(n.CHANGEDDATE),n.CONTENT].filter(Boolean).join(' · '))+'</span></div></div>').join('')+'</div>'):'')
       +'</div>';
     const pg=nxPage(m,html);
     Object.assign(pg._fn,{edit:()=>editOwner(o,o.TYPECODE),adr:()=>editContact(null,o),pin:b=>{ const on=nxTogglePin('c',o.ID); b.classList.toggle('on',on); }}); },
@@ -752,19 +755,22 @@ VIEWS['nx-collab']={
     let yr=0, yrC=0; logs.forEach(r=>{ if(+r.TIMEYEAR!==y) return; const v=+r.TIMEPERIOD||0; yr+=v; if(+r.ISCHARGEABLE){ yrC+=v; months[+r.TIMEMONTH].a+=v; } else months[+r.TIMEMONTH].b+=v; prj[r.PROJECT_ID]=(prj[r.PROJECT_ID]||0)+v; });
     const mth=months[mo].a+months[mo].b, tM=months[mo].t, tY=months.slice(0,mo+1).reduce((a,x)=>a+x.t,0);
     const pl=Object.entries(prj).map(([id,v])=>({p:DS.get('project',id),v})).filter(x=>x.p).sort((a,b)=>b.v-a.v).slice(0,10);
-    const c=DS.get('contact',s.PERSON_ID), o=c&&DS.get('contactowner',c.CONTACTOWNER_ID), rate=nxRate(s.ID,now), pin=nxPinned('s',s.ID);
+    /* droits (09.12.2026) : la fiche d'un autre membre ne montre que son identité et ses coordonnées professionnelles, sauf « équipe : taux » ou
+       administrateur ; taux interne : administrateur seulement (sgSalairesVisibles, 10.12.2026) ; solde de vacances : en plus, sa propre fiche */
+    const soi=!!(ME.staff&&String(ME.staff.ID)===String(s.ID)), rh=sgAdmin()||sgDroit('equipe','taux'), detail=rh||soi;
+    const c=DS.get('contact',s.PERSON_ID), o=c&&DS.get('contactowner',c.CONTACTOWNER_ID), rate=sgSalairesVisibles()?nxRate(s.ID,now):null, pin=nxPinned('s',s.ID);
     const html='<div class="nx-hero"><div class="ic">'+nxE(nxIni(name))+'</div><div class="tx"><h2>'+nxE(name)+'</h2><div class="meta">'+(s.INITIALS?'<span class="nx-tag num">'+nxE(s.INITIALS)+'</span>':'')
       +'<span class="nx-tag '+(+s.ISACTIVE?'s2':'s5')+'">'+(+s.ISACTIVE?'Actif':'Ancien membre')+'</span>'+(s.JOININGDATE?'<span>'+nxSvg('cal')+'Depuis le '+dfr(s.JOININGDATE)+(s.QUITTINGDATE?' · jusqu’au '+dfr(s.QUITTINGDATE):'')+'</span>':'')
       +(c&&c.EMAIL1?'<span>'+nxSvg('mail')+'<a href="mailto:'+nxE(c.EMAIL1)+'" style="color:inherit">'+nxE(c.EMAIL1)+'</a></span>':'')+'</div></div>'
       +'<div class="nx-acts"><button class="nx-btn'+(pin?' on':'')+'" data-fn="pin">'+nxSvg('pin')+'Favori</button>'+(o?'<button class="nx-btn" data-ref="c:'+o.ID+'">'+nxSvg('contacts')+'Coordonnées</button>':'')
-      +'<button class="nx-btn" data-go="h-rapport">'+nxSvg('analyse')+'Rapports</button><button class="nx-btn pri" data-go="h-saisie">'+nxSvg('timer')+'Feuille d’heures</button></div></div>'
-      +'<div class="nx-kpis">'+nxKpi('clock','Temps ce mois',nxH(mth)+'<small>/ '+nxH(tM)+' h</small>',MOISL[mo],tM?mth/tM*100:0,null,1)+nxKpi('cal','Temps '+y,nxH(yr)+'<small>/ '+nxH(tY)+' h</small>','objectif à fin '+MOISL[mo].toLowerCase(),tY?yr/tY*100:0)
+      +(soi||sgAdmin()?'<button class="nx-btn" data-go="h-rapport">'+nxSvg('analyse')+'Rapports</button><button class="nx-btn pri" data-go="h-saisie">'+nxSvg('timer')+'Feuille d’heures</button>':'')+'</div></div>'
+      +(!detail?'<div class="nx-empty">Fiche d’un membre de l’équipe : ses heures, ses vacances et ses projets ne sont visibles que par lui-même et par l’administrateur.</div>':'<div class="nx-kpis">'+nxKpi('clock','Temps ce mois',nxH(mth)+'<small>/ '+nxH(tM)+' h</small>',MOISL[mo],tM?mth/tM*100:0,null,1)+nxKpi('cal','Temps '+y,nxH(yr)+'<small>/ '+nxH(tY)+' h</small>','objectif à fin '+MOISL[mo].toLowerCase(),tY?yr/tY*100:0)
       +nxKpi('trend','Part facturable '+y,(yr?Math.round(yrC/yr*100):0)+'<small>%</small>',nxH(yrC)+' h facturables',yr?yrC/yr*100:0)
-      +nxKpi('cal','Solde de vacances',nxH(s.HOLIDAYBALANCE)+'<small>h</small>',s.HOLIDAYBALANCECHANGEDDATE?'au '+dfr(s.HOLIDAYBALANCECHANGEDDATE):'')
+      +(s.HOLIDAYBALANCE!=null?nxKpi('cal','Solde de vacances',nxH(s.HOLIDAYBALANCE)+'<small>h</small>',s.HOLIDAYBALANCECHANGEDDATE?'au '+dfr(s.HOLIDAYBALANCECHANGEDDATE):''):'')
       +(rate?nxKpi('coins','Taux horaire',num(rate,0)+'<small>CHF/h</small>','taux interne en vigueur'):'')+'</div>'
       +'<div class="nx-grid">'+nxCard('c8','Temps par mois '+y,'<div class="b">'+nxBars(months,{la:'facturable',lb:'non facturable'})+nxLegend(1)+'</div>')
       +nxCard('c4','Projets '+y,pl.length?'<div class="b flush">'+pl.map(x=>'<div class="nx-row" data-ref="p:'+x.p.ID+'"><span class="nx-tag num">'+nxE(x.p.NUMBER)+'</span><div class="t"><b>'+nxE(x.p.TITLE)+'</b></div><span class="m">'+nxH(x.v)+' h</span></div>').join('')+'</div>':'<div class="nx-empty">Aucune saisie cette année.</div>')
-      +'</div>';
+      +'</div>')+'';
     const pg=nxPage(m,html); pg._fn.pin=b=>{ const on=nxTogglePin('s',s.ID); b.classList.toggle('on',on); }; },
   refresh(ts){ if(hit(ts,'staff','timelog','stafftargettime')) go('nx-collab',VIEW.arg); }
 };
@@ -777,7 +783,7 @@ VIEWS['nx-data']={
       +'<div class="nx-grid">'+nxCard('c6','Base de gestion','<div class="b"><p style="margin:0 0 14px;font-weight:300">L’export télécharge toute la base (projets, contacts, temps, chantier, finances, bibliothèque) dans un fichier <b>.json.gz</b>. L’import <b>remplace</b> la base de ce navigateur.</p>'
         +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="nx-btn pri" data-fn="exp">'+nxSvg('export')+'Exporter</button><button class="nx-btn" data-fn="imp">'+nxSvg('import')+'Importer</button></div></div>')
       +nxCard('c6','Facturation','<div class="b"><p style="margin:0 0 14px;font-weight:300">Contrats, factures et registres de l’app Facturation : export, import et sauvegarde automatique sur le disque.</p><button class="nx-btn" data-go="fx-backup">'+nxSvg('save')+'Sauvegarde Facturation</button></div>')
-      +nxCard('c6','Origine de la base','<div class="b"><dl class="nx-dl"><dt>Source</dt><dd>'+nxE(li.source||'—')+'</dd><dt>Importée le</dt><dd>'+nxE(li.imported?dfr(li.imported.slice(0,10))+' '+li.imported.slice(11,16):'—')+'</dd><dt>Version</dt><dd>'+nxE(String(DS.seq))+'</dd></dl></div>')
+      +nxCard('c6','Origine de la base','<div class="b"><dl class="nx-dl"><dt>Source</dt><dd>'+nxE(li.source||'—')+'</dd><dt>Importée le</dt><dd>'+nxE(li.imported?dfrT(li.imported.slice(0,10))+' '+li.imported.slice(11,16):'—')+'</dd><dt>Version</dt><dd>'+nxE(String(DS.seq))+'</dd></dl></div>')
       +(cmds.length?nxCard('c6','Outils','<div class="b" style="display:flex;flex-wrap:wrap;gap:8px">'+cmds.flatMap((g,gi)=>g.items.map((x,i)=>'<button class="nx-btn" data-fn="c'+gi+'_'+i+'">'+nxE(x.t)+'</button>')).join('')+'</div>'):'')+'</div></div></div>';
     const pg=nxPage(m,html); pg._fn.exp=()=>lbExport(); pg._fn.imp=()=>lbImportDlg(false);
     cmds.forEach((g,gi)=>g.items.forEach((x,i)=>{ pg._fn['c'+gi+'_'+i]=x.fn; })); }
@@ -786,18 +792,23 @@ VIEWS['nx-data']={
 /* ═══ Palette de recherche (⌘K) ═══ */
 const PAL={on:false,items:[],sel:0,all:[]};
 function nxPalIndex(){ const it=[];
-  SG_DOM.forEach(d=>{ if(d.k!=='accueil'&&!(d.menu===0&&!d.items.length)) it.push({g:'Écrans',t:d.t,s:'Vue d’ensemble',ico:d.ico,run:()=>go('dom-'+d.k),q:d.t+' '+(d.d||'')});
+  /* 09.12.2026 : seulement les chapitres et commandes permis au profil (vue d'ensemble : nxCan ; commandes : droit de l'action) */
+  const adm=typeof sgAdmin==='function'&&sgAdmin(), dr=(k,n)=>typeof sgDroit!=='function'||sgDroit(k,n), vu=v=>typeof sgVueOk!=='function'||sgVueOk(v);
+  SG_DOM.forEach(d=>{ if(d.k!=='accueil'&&!(d.menu===0&&!d.items.length)&&nxCan('dom-'+d.k)) it.push({g:'Écrans',t:d.t,s:'Vue d’ensemble',ico:d.ico,run:()=>go('dom-'+d.k),q:d.t+' '+(d.d||'')});
     d.items.filter(x=>!x.hide&&nxCan(x.v)).forEach(x=>it.push({g:'Écrans',t:x.t,s:d.t,ico:x.ico||d.ico,run:()=>go(x.v),q:x.t+' '+d.t+' '+(NX_KW[x.v]||'')})); });
-  [['Nouveau projet','plus',()=>editProject()],['Nouveau contact — société','plus',()=>editOwner(null,0)],['Nouveau contact — personne','plus',()=>editOwner(null,1)],
-   ['Nouveau contrat d’honoraires','contrat',()=>go('fx-calchono','new')],['Nouvelle facture ou acompte','receipt',()=>go('fx-saisie','new')],['Saisir mon temps','timer',()=>go('h-saisie')],
-   ['Nouvelle dépense','coins',()=>go('frais')],['Exporter la base de gestion','export',()=>lbExport()],['Importer une base de gestion','import',()=>lbImportDlg(false)],['Réduire / déployer le menu','side',()=>nxMini()],['Raccourcis clavier','cmd',nxKeysHelp]]
-    .forEach(([t,ico,run])=>it.push({g:'Commandes',t,ico,run,q:t}));
+  [['Nouveau projet','plus',()=>editProject(),adm||dr('projets_modifier','tous')],['Nouveau contact — société','plus',()=>editOwner(null,0),dr('contacts','ecriture')],['Nouveau contact — personne','plus',()=>editOwner(null,1),dr('contacts','ecriture')],
+   ['Nouveau contrat d’honoraires','contrat',()=>go('fx-calchono','new'),vu('fx-calchono')],['Nouvelle facture ou acompte','receipt',()=>go('fx-saisie','new'),vu('fx-saisie')],['Saisir mon temps','timer',()=>go('h-saisie'),vu('h-saisie')],
+   ['Nouvelle dépense','coins',()=>go('frais'),vu('frais')],['Exporter la base de gestion','export',()=>lbExport(),sgAdminHorsEssai()&&vu('nx-data')],['Importer une base de gestion','import',()=>lbImportDlg(false),sgAdminHorsEssai()&&vu('nx-data')],['Réduire / déployer le menu','side',()=>nxMini(),true],['Raccourcis clavier','cmd',nxKeysHelp,true]]
+    .forEach(([t,ico,run,ok])=>{ if(ok) it.push({g:'Commandes',t,ico,run,q:t}); });
   nxMenuCmds().forEach(m=>m.items.forEach(x=>it.push({g:'Commandes',t:x.t,s:m.t,ico:'cmd',run:x.fn,q:x.t+' '+m.t})));
   DS.all('project').filter(p=>typeof sgProjetPermis!=='function'||sgProjetPermis(p.ID)).forEach(p=>it.push({g:'Projets',t:p.TITLE||p.NUMBER,s:p.NUMBER,tag:projState(p),ico:'folder',run:()=>go('nx-projet',p.ID),q:(p.NUMBER||'')+' '+(p.TITLE||'')+' '+(p.LOCATION||''),w:+p.PROJECTSTATECODE===2?2:+p.PROJECTSTATECODE===5?0:1}));
   DS.all('staff').forEach(s=>it.push({g:'Équipe',t:staffName(s),s:s.INITIALS,ico:'users',run:()=>go('nx-collab',s.ID),q:staffName(s)+' '+(s.INITIALS||''),w:+s.ISACTIVE?2:0}));
   const loc={}; DS.all('contact').forEach(c=>{ if(!loc[c.CONTACTOWNER_ID]) loc[c.CONTACTOWNER_ID]=[c.LOCATION,c.EMAIL1].filter(Boolean).join(' '); });
   DS.all('contactowner').filter(o=>!+o.ISHIDDEN).forEach(o=>{ const n=ownerName(o); it.push({g:'Contacts',t:n,s:(loc[o.ID]||'').split(' ')[0],ico:o.TYPECODE===1?'person':'building',run:()=>go('nx-contact',o.ID),q:n+' '+(loc[o.ID]||''),w:1}); });
-  const D=fxData(); if(D){ D.c.forEach(c=>it.push({g:'Facturation',t:'Contrat '+(c.affaire||'')+(c.nom?' — '+c.nom:''),s:c.projet||'',tag:c.annule?'annulé':c.signe?'signé':c.envoye?'envoyé':'',ico:'contrat',run:()=>go('fx-calchono','c:'+c.id),q:'contrat '+(c.affaire||'')+' '+(c.nom||'')+' '+(c.projet||''),w:c.annule?0:1}));
+  const D=(vu('fx-calchono')||vu('fx-saisie')||vu('fx-contrats')||vu('fx-factures'))?fxData():null;   /* contrats et factures : profil qui y a droit, projets permis seulement */
+  if(D&&!adm&&!dr('projets_voir','tous')&&typeof sgProjetDuContrat==='function'){ const ok=c=>{ const p=sgProjetDuContrat(c); return !!p&&sgProjetPermis(p.ID); }, cs=D.c.filter(ok), ids=new Set(cs.map(c=>c.id)); D.c=cs; D.f=D.f.filter(f=>ids.has(f.contrat_id)); }
+  if(D){ if(!(vu('fx-calchono')||vu('fx-contrats'))) D.c=[]; if(!(vu('fx-saisie')||vu('fx-factures'))) D.f=[]; }   /* contrats et factures chacun selon son droit (09.12.2026) */
+  if(D){ D.c.forEach(c=>it.push({g:'Facturation',t:'Contrat '+(c.affaire||'')+(c.nom?' — '+c.nom:''),s:c.projet||'',tag:c.annule?'annulé':c.signe?'signé':c.envoye?'envoyé':'',ico:'contrat',run:()=>go('fx-calchono','c:'+c.id),q:'contrat '+(c.affaire||'')+' '+(c.nom||'')+' '+(c.projet||''),w:c.annule?0:1}));
     D.f.forEach(f=>it.push({g:'Facturation',t:'Facture '+(f.num||''),s:fxClient(D,f),tag:f.statut||'',ico:'receipt',run:()=>go('fx-saisie','f:'+f.id),q:'facture '+(f.num||'')+' '+fxClient(D,f)+' '+(f.type||''),w:fxUnpaid(f)?2:0})); }
   it.forEach(x=>x.n=nxNorm(x.q)); return it; }
 function nxPalSearch(q){ const qs=nxNorm(q).split(/\s+/).filter(Boolean);

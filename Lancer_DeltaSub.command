@@ -6,6 +6,6 @@
 
 cd "$(dirname "$0")"
 echo "Démarrage du serveur DeltaSub…"
-python3 "serveur_deltasub.py"
+python3 -I "serveur_deltasub.py"
 echo ""
 echo "Le serveur s'est arrêté. Vous pouvez fermer cette fenêtre."

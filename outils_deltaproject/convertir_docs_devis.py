@@ -5,7 +5,6 @@ convertir_docs_devis.py — documents .dpdoc des devis DELTAproject  ->  collect
 ================================================================================================================
 
 Python 3.9, bibliothèque standard uniquement. LECTURE SEULE sur les sources.
-Cahier : spec_15 (CH-02) § 3.1, § 3.5 et § 10 (lot 3).
 
 1. OÙ SONT LES DOCUMENTS
 ------------------------
@@ -33,7 +32,7 @@ Cahier : spec_15 (CH-02) § 3.1, § 3.5 et § 10 (lot 3).
 3. USAGE
 --------
     python3 convertir_docs_devis.py <racine Construction> <sortie.json> [--entetes APP.COSTESTIMATEDOCUMENT.csv]
-    (<racine Construction> = …/DELTAprojectFiles/Construction ; extraire.sh passe "$FILES")
+    (<racine Construction> = …/DELTAprojectFiles/Construction ; l’outil d’extraction (hors de git) la passe)
 """
 
 import csv
@@ -45,7 +44,7 @@ import re
 import sys
 import zipfile
 
-GENRES = {  # genre -> (type attendu, libellé de la ligne du panneau Documents : KvDialog|kvDocument, honDocument, descDocument)
+GENRES = {  # genre -> (type attendu, libellé de la ligne du panneau Documents du devis)
     "estimate": ("costEstimateEstimate", "Devis général"),
     "honorar": ("costEstimateHonorar", "Honoraires"),
     "desc": ("costEstimateDesc", "Devis descriptif"),

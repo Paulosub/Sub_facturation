@@ -138,5 +138,75 @@ class VerrouPoseAilleursVuParLeSondagePendantLEssai(VerrouPoseAilleursPendantLEs
                            message="la page n'a pas relevé le verrou de l'autre poste")
 
 
+DEVIS, ESTIMATION = 9761, 9762
+
+
+def base_du_lecteur():
+    """Affaire dont le collaborateur fait partie (« chantier : lecture » d'office), avec un contrôle des coûts, un devis et une estimation."""
+    b = outillage.fiche_liee(outillage.base_controle_des_couts(), "collab", 9766, 9767)
+    outillage.ajouter(b, "projectmember", {"ID": 9768, "PROJECT_ID": outillage.PROJET_CC, "TEAMROLECODE": 12, "RESPCONTACT_ID": 9767, "CONTACT_ID": 9767})
+    outillage.ajouter(b, "costestimatedocument", {"ID": DEVIS, "PROJECT_ID": outillage.PROJET_CC, "VERSION": "Devis fictif", "VERSIONNUMBER": 1, "STATECODE": 1})
+    outillage.ajouter(b, "costestimate", {"ID": DEVIS, "positions": [], "ouvrages": [], "reglages": {}, "remarques": []})
+    outillage.ajouter(b, "costplanningdocument", {"ID": ESTIMATION, "PROJECT_ID": outillage.PROJET_CC, "VERSION": "Estimation fictive", "VERSIONNUMBER": 1, "STATECODE": 1})
+    outillage.ajouter(b, "costplanning", {"ID": ESTIMATION, "schema": 2, "id": ESTIMATION, "projetId": outillage.PROJET_CC, "elements": [], "quantitesReferentielles": []})
+    outillage.ajouter(b, "sgfaisa", {"ID": str(outillage.PROJET_CC), "PROJECT_ID": outillage.PROJET_CC, "CONCLUSION": "Conclusion fictive"})   # groupe Faisabilité
+    return b
+
+
+class LecteurSansVerrou(unittest.TestCase):
+    """Compte qui ne peut que lire : il consulte un document même tenu par un collègue, et ne le bloque jamais pour qui doit le modifier."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.p = outillage.PosteBureau(base_du_lecteur()).demarrer("collab")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.p.arreter()
+
+    def ouvrir(self, ecran, document, retour):
+        """Document ouvert depuis la liste affichée (ecran : liste à ouvrir d'abord par la recherche) → True si son éditeur s'affiche (bouton de
+        retour), False si c'est « Document verrouillé »."""
+        if ecran:
+            self.p.ouvrir_par_la_recherche(ecran)
+        self.p.cliquer("#main td", document)
+        return self.p.geste("const r=await G.attendre(()=>G.trouver('#main button',%r)?'ouvert':G.trouver('.ov label','Déverrouiller ce document')?'verrou':null,10000);"
+                            " if(r==='verrou') await G.cliquer('.ov button','Annuler'); return r==='ouvert';" % retour)
+
+    def test_document_tenu_par_un_collegue_ouvert_en_lecture(self):
+        self.p.poser_verrou_ailleurs("costcontroldocument", outillage.DOC_CC)
+        self.assertTrue(self.ouvrir("Contrôle des coûts", outillage.VARIANTE_CC, "Contrôles du projet"), "« Document verrouillé »")
+        self.assertEqual(self.p.verrous()[CLE]["SESSION"], outillage.AUTRE_SESSION)
+
+    def aucun_verrou(self, table, ident):
+        # absence : fenêtre d'observation de 2 s, arrêtée dès qu'un verrou du document apparaît sur le serveur
+        cle = "%s:%d" % (table, ident)
+        self.assertNotIn(cle, outillage.attendre_que(self.p.verrous, lambda v: cle in v, 2))
+
+    def test_devis_ouvert_sans_poser_de_verrou(self):
+        self.assertTrue(self.ouvrir("Descriptifs & devis", "Devis fictif", "Devis du projet"))
+        self.aucun_verrou("costestimatedocument", DEVIS)
+
+    def test_estimation_ouverte_sans_poser_de_verrou(self):
+        self.p.ouvrir_dans_le_projet("88CCO", "Faisabilité", "Calcul des coûts")
+        self.assertTrue(self.ouvrir(None, "Estimation fictive", "Estimations du projet"))
+        self.aucun_verrou("costplanningdocument", ESTIMATION)
+
+
+class DocumentLuPendantLEssaiPuisSortie(PosteAvecControleDesCouts):
+    """Essai d'un profil qui ne peut que lire : le document s'ouvre sans verrou ; à la sortie de l'essai, l'administrateur peut y écrire :
+    resté ouvert, il reçoit son verrou (sinon un autre poste le modifierait en même temps)."""
+
+    base = staticmethod(base_du_lecteur)
+
+    def test_a_la_sortie_le_document_encore_ouvert_est_verrouille(self):
+        self.p.essai("collab")
+        self.ouvrir()
+        self.p.quitter_essai()
+        affiche, verrous = outillage.attendre_que(lambda: (self.p.editeur_des_couts_ouvert(), self.p.verrous()), lambda e: CLE in e[1] or not e[0], 10)
+        self.assertTrue(affiche)
+        self.assertEqual((verrous.get(CLE) or {}).get("USERID"), "essai.admin")
+
+
 if __name__ == "__main__":
     unittest.main()

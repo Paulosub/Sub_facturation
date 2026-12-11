@@ -61,5 +61,34 @@ class ChefDeProjetControleurPeriodeBloquee(unittest.TestCase):
         self.assertEqual(APPROBATION & set(menu), set())
 
 
+class DeplacementsRapproches(unittest.TestCase):
+    """Un seul poste, réseau lent : la même inscription glissée deux fois de suite, la seconde avant la réponse à la première."""
+
+    def setUp(self):
+        self.p = outillage.PosteBureau(outillage.base_feuille("collab")).demarrer("collab")
+
+    def tearDown(self):
+        self.p.arreter()
+
+    def debut(self):
+        v = self.p.nas.table(self.p.adm, "timelog")[str(outillage.HEURE_FH)]["v"]
+        return v.get("TIMEHOUR1"), v.get("TIMEMINUTE1") or 0
+
+    def test_le_second_deplacement_est_enregistre_sans_conflit(self):
+        self.p.ouvrir_par_le_menu("h-saisie")
+        self.p.nav.ws.cmd("Network.enable")
+        self.p.nav.ws.cmd("Network.emulateNetworkConditions", offline=False, latency=600, downloadThroughput=-1, uploadThroughput=-1)
+        h, m = self.debut()
+        # deux glissers d'une heure vers le bas, à 0,2 s (rythme de la main) : la première demande est partie, sa réponse n'est pas arrivée
+        self.p.geste("""const bloc=()=>document.querySelector('#main .tlb[data-id="%d"]'); await G.attendre(()=>G.visible(bloc()));
+          const heure=(bloc().offsetHeight+1)/2;                  /* inscription de deux heures */
+          const glisser=()=>{ const b=bloc(), r=b.getBoundingClientRect(), x=r.left+10, y=r.top+8, e=(t,y)=>new MouseEvent(t,{bubbles:true,cancelable:true,button:0,clientX:x,clientY:y});
+            b.dispatchEvent(e('mousedown',y)); window.dispatchEvent(e('mousemove',y+heure)); window.dispatchEvent(e('mouseup',y+heure)); };
+          glisser(); await new Promise(r=>setTimeout(r,200)); glisser();""" % outillage.HEURE_FH)
+        # fenêtre d'observation de 4 s, arrêtée dès que l'app annonce un conflit
+        self.assertEqual(outillage.attendre_que(lambda: [x for x in self.p.messages_affiches() if "entre-temps" in x], delai=4), [])
+        self.assertEqual(self.debut(), (h + 2, m))
+
+
 if __name__ == "__main__":
     unittest.main()

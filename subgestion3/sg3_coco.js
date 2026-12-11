@@ -17,13 +17,15 @@ const CSS=`
 .sgcc-kp .v.pos{color:var(--s-rouge)}
 `;
 const cssC=()=>{ css(); if(!document.getElementById('sgcc-css')){ const s=document.createElement('style'); s.id='sgcc-css'; s.textContent=CSS; document.head.appendChild(s); } };
-const ecrit=()=>{ try{ return !!sgDroit('chantier','ecriture'); }catch(_){ return true; } };
+const ecrit=p=>{ try{ return !!sgChantierModifiable(p); }catch(_){ return true; } };   /* « chantier : écriture » et projet modifiable */
 const prj=d=>DS.get('project',d.PROJECT_ID)||{};
 const BESOIN=['costcontrol','costcontroldocument','project'];
 const ETATS=typeof CC_STATE!=='undefined'?CC_STATE:{0:'Provisoire',1:'En cours',2:'Etat intermédiaire',3:'Terminé'};
-/* totaux d'un contrôle des coûts (ccCalc du moteur), gardés tant que son contenu ne change pas */
+/* totaux d'un contrôle des coûts (ccCalc du moteur), gardés tant que son contenu ne change pas. Document ouvert, ou saisie qui attend son envoi : l'éditeur modifie le
+   même objet sur place, donc recalculés à chaque fois (avant, le bandeau gardait les chiffres de la première modification, 11.12.2026) */
 const CACHE=new WeakMap();
-const totaux=d=>{ const C=DS.get('costcontrol',d.ID); if(!C) return null; if(CACHE.has(C)) return CACHE.get(C); let G=null; try{ G=ccCalc(C).G||null; }catch(e){ console.error(e); } CACHE.set(C,G); return G; };
+const totaux=d=>{ const vif=CCV.open&&CCV.cur&&String(CCV.cur.id)===String(d.ID)?CCV.cur.C:null, C=vif||DS.get('costcontrol',d.ID); if(!C) return null;
+  const fixe=!vif&&!DS_ATTENTE.has('costcontrol|'+d.ID); if(fixe&&CACHE.has(C)) return CACHE.get(C); let G=null; try{ G=ccCalc(C).G||null; }catch(e){ console.error(e); } if(fixe) CACHE.set(C,G); return G; };
 const z=v=>Math.abs(+v)<0.005?0:+v;   /* reste flottant de ccCalc (-5e-12) : jamais « -0.00 » (relecture du 10.11.2026) */
 const mt=v=>v==null||!isFinite(+v)?'—':num(z(v));
 const signe=v=>v==null||!isFinite(+v)?'—':(+v>0.005?'+':'')+num(z(v));
@@ -44,7 +46,7 @@ const catCoco=()=>{ if(SGTAB.def.coco) return; const C=sgtabColsDoc({version:'Va
   sgtabDef('coco',{titre:'Contrôles des coûts',std:['version','num','statut','note','cp','ec','modifie','par'],cat:C});
   sgtabDef('cocog',{titre:'Contrôles des coûts · tous les projets',std:['projet','version','num','statut','note','cp','ec','modifie','par'],cat:C}); };
 const COCO={
-  rendre(I){ cssC(); catCoco(); const p=I.p, u=I.u, G=!!p.GLOBAL, ec=ecrit();
+  rendre(I){ cssC(); catCoco(); const p=I.p, u=I.u, G=!!p.GLOBAL, ec=ecrit(p);
     const tous=(G?sgDocsPermis(DS.all('costcontroldocument')):DS.by('costcontroldocument','PROJECT_ID',p.ID)).filter(d=>!+d.ISMARKEDASDELETED&&(!G||!u.mine||d.USERID===ME.id));
     const vivant=G?sgDocsPermis(DS.all('costcontroldocument')).filter(d=>!+d.ISMARKEDASDELETED):tous, parSt=[...new Set(tous.map(d=>+d.STATECODE||0))].sort();
     if(u.statut!=null&&!parSt.includes(u.statut)) u.statut=null;   /* statut disparu : son filtre ne reste pas actif */
@@ -68,13 +70,13 @@ const COCO={
         :'<p class="sgsv-rien">Aucun contrôle des coûts trouvé.</p>')+'</div>'; },
   action(I,a,t,e){ const p=I.p, u=I.u, d=t.dataset.d?DS.get('costcontroldocument',t.dataset.d):null;
     if(sgtabActionListe(p.GLOBAL?'cocog':'coco',I,a,t,()=>({titre:'Contrôles des coûts',p:p.GLOBAL?null:p,lb:'Contrôle des coûts · Documents',type:'Contrôle des coûts',sous:p.GLOBAL?'Tous les projets':'',meta:[['Projets',p.GLOBAL?'Tous':(p.NUMBER||'')],['Recherche',u.q?'« '+u.q+' »':'']]}))) return;
-    if(a==='new'){ if(!ecrit()) return; if(p.GLOBAL) pickProject('Choix de l’affaire',q=>ccEditDoc(q)); else ccEditDoc(p); }
+    if(a==='new'){ if(!ecrit(p)) return; if(p.GLOBAL) pickProject('Choix de l’affaire',q=>ccEditDoc(q),ecrit); else ccEditDoc(p); }
     else if(a==='open'){ if(d&&!(e&&e.detail>1)) ouvrir(d); }   /* le 2e clic d'un double-clic d'habitude est ignoré */
     else if(a==='mine'){ u.mine=t.dataset.v==='1'; u.statut=null; I.dessiner(); }
     else if(a==='statut'){ u.statut=t.dataset.c===''?null:+t.dataset.c; I.dessiner(); }
     else if(a==='menu'){ const g=()=>({cols:colsListe(!!p.GLOBAL),view:I.R||[]});
       menuSous(t,[{t:'Copier le tableau',fn:()=>sgtabCopie(I.box)},{t:'Exporter le tableau dans un fichier CSV …',fn:()=>sgtabCsv(p.GLOBAL?'cocog':'coco',I.R||[],null,'controles_des_couts')}]); } },
-  ctx(I,t,e){ if(t.dataset.a!=='open') return false; const d=DS.get('costcontroldocument',t.dataset.d); if(!d) return false; const ec=ecrit();
+  ctx(I,t,e){ if(t.dataset.a!=='open') return false; const d=DS.get('costcontroldocument',t.dataset.d); if(!d) return false; const ec=ecrit(prj(d));
     sgMenuAt(e.clientX,e.clientY,[{t:'Ouvrir le contrôle des coûts',fn:()=>ouvrir(d)},...(ec?[{t:'Modifier l’en-tête…',fn:()=>ccEditDoc(prj(d),d)},{t:'Dupliquer (état intermédiaire)',fn:()=>ccDuplicate(d)},'-',{t:'Supprimer…',danger:true,fn:()=>supprimer(d)}]:[])]); return true; } };
 ccDomain=function(C,top,pane,p){ monter(C,p,'coco',BESOIN,COCO); };
 /* Ordre de paiement : « Débité » retiré de la liste des statuts (Paulo, 15.11.2026 : « supprimer de la liste débité ») — fenêtre « Ordre de paiement » du moteur
@@ -281,7 +283,7 @@ async function ouvrirArrete(a){ const K=CCV.cur||{}; if(!a||!K.C||typeof ch01aNe
   const o={E,dossier:ch01cDir(a),type:'costControlGuaranteeSummary',nomDefaut:'Arrêté de compte',label:'Arrêté de compte',titre:'Arrêté de compte',fixe:'Arrêté de compte',final:true,
     job:rep=>ch01cGuaranteeJob(E,(typeof ch01cRe==='function'&&ch01cRe(E.C,a))||a,rep,o.final),sgBarre:'pdf'};
   try{ const r=ch01aRec(E,o.dossier);
-    if(!(r&&r.doc)&&(!ecrit()||(typeof ch03dLecture==='function'&&ch03dLecture(E)))){ toast('Lecture seule : le document de cet arrêté de compte n’est pas encore créé.',true); return; }
+    if(!(r&&r.doc)&&ch03dLecture(E)){ toast('Lecture seule : le document de cet arrêté de compte n’est pas encore créé.',true); return; }
     return await ch01aNew(o); }
   catch(e){ console.error(e); toast('Document impossible à préparer : '+((e&&e.message)||e),true); } }
 const arrImp=()=>{ const a=arrChoisi(); return a?[{t:arrLib(a)+' (PDF)',dis:typeof ch01cGuaranteeJob!=='function',fn:()=>ouvrirArrete(a)}]:[]; };
@@ -297,7 +299,7 @@ async function ouvrirListe(sec){ const L=LISTE_DOC[sec]||(sec==='CONTRÔLE DU CO
   const E={C:K.C,p:K.p,doc:K.doc,id:K.id,sec,touch:K.touch||(()=>{})};
   const o={E,dossier:L.dossier,type:L.type,nomDefaut:L.nomDefaut,label:L.label,fixe:L.nomDefaut,job:rep=>L.job(E,rep),sgBarre:'pdf'};   /* fenêtre ouverte par « Imprimer » : barre « Document PDF » */
   if(sec==='CONTRÔLE DU COÛT') try{ await suivreEcran(o); }catch(e){ console.error(e); }
-  try{ const r=ch01aRec(E,o.dossier); if(r&&r.doc) return await ch01aOpen(o); return ch03dLecture(E)||!ecrit()?await ouvrirEnLecture(o):await ch01aNew(o); }catch(e){ console.error(e); toast('Document impossible à préparer : '+e.message,true); } }
+  try{ const r=ch01aRec(E,o.dossier); if(r&&r.doc) return await ch01aOpen(o); return ch03dLecture(E)?await ouvrirEnLecture(o):await ch01aNew(o); }catch(e){ console.error(e); toast('Document impossible à préparer : '+e.message,true); } }
 /* lecture seule et document pas encore créé : ouvert avec le modèle d'office, tenu dans la mémoire de la page le temps de la fenêtre — rien n'est enregistré (10.12.2026) */
 async function ouvrirEnLecture(o){ const E=o.E, id=ch01aId(E,o.dossier), r0=DS.get('cocodoc',id)||null, t=await ch01aTplPick(ch01aType(o),E.p||{}); if(t==null) return; if(t==='aucun'){ ch01aOld(ch01aType(o),o.job,E); return; }
   const v={ID:id,PROJECT_ID:E.p?E.p.ID:(E.doc||{}).PROJECT_ID,COSTCONTROLDOCUMENT_ID:E.id,dossier:o.dossier,options:{},...(r0||{}),doc:{nom:o.fixe||o.nomDefaut||'',type:ch01aType(o),templateDesc:t.desc,jeu:t.jeu,fichier:t.fichier,report:JSON.parse(JSON.stringify(t.rep)),creeLe:today(),creePar:ME.id}};

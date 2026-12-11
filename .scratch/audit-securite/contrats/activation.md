@@ -204,6 +204,10 @@ depuis le 10.12.2026).
 - `POST /api/kv` : poste en retard (sa `base` n'est plus la version du serveur) → 409 `conflit`, même quand sa liste, telle quelle, aurait reçu un
   refus ponctuel (l'ajout d'un collègue n'est pas une suppression). PV de chantier (`sa_pv_data`), profil sans « validation » : ni PV retiré (sauf celui
   qu'il a commencé, pas encore envoyé), ni section retirée (sauf son propre ajout), ni PV envoyé modifié.
+  Ce qu'il change ou ajoute sans sa marque la reçoit du serveur ; une marque à valider absente de l'envoi est remise.
+- `POST /api/kv`, contrats : offre validée, ou faite par l'administrateur, que le chef de projet marque seulement « envoyée » ou « signée » → la
+  validation reste. Tout autre changement, état retiré ou offre annulée compris : « à valider ».
+- `POST /api/import?remplacer=1` : un enregistrement absent du fichier reste noté comme supprimé ; une page ouverte avant l'import reçoit un 409.
 - `POST /api/valider` : `le` = `_validation.le` affiché ; 409 `change` si l'élément a été modifié ou décidé depuis. La page l'envoie toujours.
 - `GET /api/sauvegardes` (administrateur) : `{"ok", "derniere": {"nom", "le"} | null, "erreur": {"le", "quoi"} | null}` (copies horaires).
 - `POST /api/import` : la question de la page dit ce que deviennent les données de Facturation, et propose `&facturation=1`. La provenance (dernière

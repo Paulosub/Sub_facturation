@@ -12,7 +12,7 @@ python3 -I tests/lancer.py nas        # seulement ceux dont le nom (fichier, cla
 ```
 
 Python 3.9, bibliothèque standard seulement. Résumé en français à la fin ; code de sortie 0 si tout passe.
-Durée : environ 17 min (476 tests au 11.12.2026) ; un seul groupe : ajouter un motif.
+Durée : environ 31 min (745 tests au 11.12.2026) ; un seul groupe : ajouter un motif.
 Variables : `SG_BASE_TEST` (base de test, défaut `/tmp/subgestion_apercu/base_test.json.gz` ; un seul test s'en sert, `ComptesOrdinaires`, sauté sans elle), `SG_CHROME` (chemin de Chrome).
 
 ## Coutures retenues (décision de Paulo, 09.12.2026) — et seulement elles
@@ -45,15 +45,23 @@ Ajoutés les 10 et 11.12.2026 :
 | | `test_serveur_cookie`, `test_serveur_inactivite`, `test_serveur_journal` | cookie de session, fin de session sans activité, journal de sécurité |
 | | `test_serveur_dernier_administrateur` | le dernier administrateur qui peut se connecter n'est jamais retiré ; commande locale de secours |
 | | `test_serveur_identifiants` | aucun code de page dans un identifiant (enregistrement, import) |
-| | `test_serveur_import` | import d'une base : administrateur gardé, données de Facturation gardées ou reprises, et dit |
-| | `test_serveur_pv` | PV d'un collaborateur : un PV, une section ou une ligne qu'il n'a pas ajoutés ne disparaissent pas (même s'il s'en dit l'auteur ; le texte d'une ligne, lui, reste modifiable, marqué à son nom), un PV envoyé ne change plus |
+| | `test_serveur_import` | import d'une base : administrateur gardé, données de Facturation gardées ou reprises, et dit, fiche absente du fichier jamais recréée par une page restée ouverte |
+| | `test_serveur_pv` | PV d'un collaborateur : un PV, une section ou une ligne qu'il n'a pas ajoutés ne disparaissent pas (même s'il s'en dit l'auteur ; le texte d'une ligne, lui, reste modifiable, marqué à son nom), tout changement arrivé sans sa marque la reçoit du serveur, une marque à valider ne s'efface pas, un PV envoyé ne change plus |
 | | `test_serveur_affaires` | affaire au contenu caché à ce profil : suppression refusée |
 | | `test_serveur_envoi_groupe`, `test_serveur_verrous`, `test_serveur_sauvegardes` | envoi d'un élément avec son contenu, verrous d'ouverture, copies horaires et leur état |
+| | `test_serveur_perimetre` | affaire attribuée ou retirée pendant la séance, contrat ou PV rattaché à une autre affaire : tout arrive ou repart sans rechargement ; conflit au lieu d'une suppression |
+| | `test_serveur_valeurs` | nombres impossibles (NaN, infini), fiche enregistrée sous un autre identifiant que le sien : refusés |
+| | `test_serveur_regles` | état des heures, contenu et dépôt des fichiers, affaire cachée (notes, suppressions), version jointe à un conflit, indice émis du planning, connexion en clair, compte désactivé / renommé / supprimé puis rétabli, réglages du bureau, signatures, comptes bancaires, relais public refusé |
 | | `test_reprise_noms_internes`, `test_reprise_provenance` | fichiers préparés par les outils de reprise : rien d'interne servi ; saisies du bureau gardées à la reprise suivante |
 | (1)+(3) | `test_coquille_admin` | Données & sauvegarde, import, heures dues, bouclement, liens contrat ↔ projet |
 | | `test_coquille_validation` | À valider : décision sur ce qui est affiché, liste tenue à jour |
 | | `test_coquille_poste_partage` | poste partagé : rien du compte précédent, page de connexion comprise |
-| | `test_coquille_synchro`, `test_coquille_profils_fonctions`, `test_coquille_injection` | données Facturation entre postes, ce que chaque profil peut faire, textes piégés |
+| | `test_coquille_synchro`, `test_coquille_profils_fonctions`, `test_coquille_injection` | données Facturation entre postes (stockage du poste trop petit : rien n'est remplacé au bureau ; réponse perdue ; deux onglets), ce que chaque profil peut faire (documents du chantier : création et saisie selon « Chantier » et « Projets modifiables »), textes piégés |
+| | `test_coquille_envois`, `test_moteur_soumission` | saisie gardée et envoyée d'elle-même après une coupure (ou à la déconnexion), deux saisies rapprochées sans faux conflit ; soumission : date tapée au clavier |
+| | `test_moteur_reseau_lent` | liaison lente et un seul poste, gestes faits avant la réponse du serveur (écritures du contrôle des coûts, fiche modifiée puis rouverte, options d'une estimation, PDF validé puis commenté) |
+| | `test_coquille_montants` | honoraires et frais séparés partout (note de frais, facture de frais seuls), contrat à TVA 0 %, note de frais en monnaie étrangère |
+| | `test_coquille_nouvelle_affaire` | une affaire créée reçoit des heures : phases et activités du dossier standard ; réponse du serveur perdue puis second clic : rien n'est créé deux fois |
+| | `test_facturation_bureau` | Facturation à deux postes : conflit dit une fois, numéro et acomptes d'une facture neuve, chef de projet compris, facture renumérotée et modifiée avant la réponse du serveur |
 | | `test_moteur_affaires`, `test_moteur_conflits`, `test_moteur_couts`, `test_moteur_fenetres`, `test_moteur_session` | suppression d'une affaire, deux postes sur la même fiche, auteur d'une modification, double-clic, saisie gardée sans réponse du serveur |
 | (3) app | `test_moteur_base_locale`, `test_moteur_commande`, `test_moteur_modeles` | base locale à deux onglets et import, document « Commande », documents types |
 | | `test_version1_accueil` | SUBGestion version 1 : l'accueil n'annonce aucune protection qui n'existe pas |
@@ -159,6 +167,7 @@ app = outillage.App(concepteur=True).demarrer()   # port d'aperçu → Concepteu
 app.etat                             # « pret » (données) ou « vide » (écran d'import)
 app.profil() ; app.evaluer("expression JS") ; app.erreurs_js() ; app.messages() ; app.recharger()
 app.nav.capturer(fichier) ; app.nav.choisir_fichier("input[type=file]", f) ; app.nav.taper("expression du champ", texte)
+app.nav.frapper("2", "8", "Tab")     # vraies touches, une à une au rythme de la main, dans le champ qui a le curseur
 b = nav.onglet(url)                  # second onglet du même Chrome (cookies et stockage local partagés) ; b.arreter()
 b = app.second_onglet() ; b.fermer_onglet()             # l'app ouverte deux fois sur la même base locale
 nav.couper("*/api/kv*") ; nav.couper()                  # ces adresses ne répondent plus ; réseau rétabli
@@ -198,6 +207,9 @@ compte).
 p = outillage.PosteBureau(outillage.base_feuille("cdp")).demarrer("cdp")     # compte au profil du même nom, connecté
 p = outillage.PosteBureau(base).demarrer() ; p.compte("cdp", "cdp") ; p.connecter("cdp")     # en deux temps (réglages entre les deux)
 p.kv("sa_affaires") ; p.verrous() ; p.poser_verrou_ailleurs("costcontroldocument", doc) ; p.cles_poste()
+p.ralentir(900) ; p.ralentir(0)                       # chaque enregistrement met 0,9 s de plus pour arriver au serveur ; normal
+p.perdre_une_reponse() ; p.relever()                   # l'enregistrement suivant arrive, sa réponse se perd ; relevé fait maintenant
+p.valider_deux_fois("Nouvel apport", "Enregistrer", releve=False)   # réponse perdue, la fenêtre reste, second clic → messages « autre poste » (aucun attendu)
 p.menu_de_l_inscription(HEURE_FH) ; p.menu_de("sélecteur") ; p.editeur_des_couts_ouvert()
 b = p.second_onglet() ; b.fermer_onglet() ; p.arreter()           # plus les gestes ci-dessus
 ```

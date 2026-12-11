@@ -51,7 +51,7 @@ const optDe=P=>Object.assign({},ecDefaults().impressionDoc,P&&P.impressionDoc);
 const cle=ctx=>String(ctx.id)+'/element';
 const lire=ctx=>{ const r=DS.get(T,cle(ctx)); return r&&r.doc?r:null; };
 const dos=(ctx,sous)=>ch03aDossier('eccc',ctx.p.ID,ctx.id,sous);
-const ecrit=ctx=>{ try{ return !!ctx.canEdit()&&sgDroit('chantier','ecriture'); }catch(_){ return !!ctx.canEdit(); } };
+const ecrit=ctx=>!!ctx.canEdit();   /* « chantier : écriture » et projet modifiable : svCanEdit, enveloppé dans sg3_plus.js */
 /* PDF : un dépôt de fichier (« documents : dépôt », règle du serveur), pas une modification de l'estimation : permis aussi en lecture seule */
 const peutPdf=ctx=>{ try{ return sgDroit('documents','depot'); }catch(_){ return !!ctx.canEdit(); } };
 /* PDF de l'estimation : le PDF officiel s'il existe (documents/element.pdf), sinon le plus récent de la liste des fichiers ; une seule règle pour l'état, Ouvrir et Effacer */
@@ -335,7 +335,7 @@ const CSS=`
 `;
 const cssE=()=>{ css(); if(!document.getElementById('sgee-css')){ const s=document.createElement('style'); s.id='sgee-css'; s.textContent=CSS; document.head.appendChild(s); } };
 const el=(t,c,x)=>{ const e=document.createElement(t); if(c) e.className=c; if(x!=null) e.innerHTML=x; return e; };
-const ecrit=()=>{ try{ return !!sgDroit('chantier','ecriture'); }catch(_){ return true; } };
+const ecrit=p=>{ try{ return !!sgChantierModifiable(p); }catch(_){ return true; } };   /* « chantier : écriture » et projet modifiable */
 const prj=d=>DS.get('project',d.PROJECT_ID)||{};
 const etat=c=>{ const t=(typeof EC_ST!=='undefined'&&EC_ST[+c||0])||''; try{ return typeof sgLib==='function'?sgLib(t):t; }catch(_){ return t; } };
 const nomDe=d=>'« '+(d.VERSION||'(sans titre)')+' »';
@@ -370,7 +370,7 @@ const catEstim=()=>{ if(SGTAB.def.estim) return; const C=sgtabColsDoc({statut:d=
   sgtabDef('estim',{titre:'Estimations des coûts',std:['version','num','statut','note','inv','modifie','par'],cat:C});
   sgtabDef('estimg',{titre:'Estimations des coûts · tous les projets',std:['projet','version','num','statut','note','inv','modifie','par'],cat:C}); };
 const ESTIM={
-  rendre(I){ cssE(); catEstim(); const p=I.p, u=I.u, G=!!p.GLOBAL, ec=ecrit();
+  rendre(I){ cssE(); catEstim(); const p=I.p, u=I.u, G=!!p.GLOBAL, ec=ecrit(p);
     const tous=(G?sgDocsPermis(DS.all(T_D)):DS.by(T_D,'PROJECT_ID',p.ID)).filter(d=>!G||!u.mine||d.USERID===ME.id), vivant=tous.filter(d=>!+d.ISMARKEDASDELETED), base=u.supp?tous:vivant, parSt=[...new Set(base.map(d=>+d.STATECODE||0))].sort();
     if(u.statut!=null&&!parSt.includes(u.statut)) u.statut=null;
     const st=u.statut??null, recent=(a,b)=>cmp(b.CHANGEDDATE,a.CHANGEDDATE)||(+b.VERSIONNUMBER||0)-(+a.VERSIONNUMBER||0)||(+b.ID-+a.ID);
@@ -393,17 +393,17 @@ const ESTIM={
         :'<p class="sgsv-rien">Aucune estimation trouvée.</p>')+'</div>'; },
   action(I,a,t,e){ const p=I.p, u=I.u, d=t.dataset.d?DS.get(T_D,t.dataset.d):null;
     if(sgtabActionListe(p.GLOBAL?'estimg':'estim',I,a,t,()=>({titre:'Estimations des coûts',p:p.GLOBAL?null:p,lb:'Calcul des coûts · Documents',type:'Estimations',sous:p.GLOBAL?'Tous les projets':'',meta:[['Projets',p.GLOBAL?'Tous':(p.NUMBER||'')],['Recherche',u.q?'« '+u.q+' »':'']]}))) return;
-    if(a==='new'){ if(!ecrit()) return; ecNeed().then(()=>{ if(p.GLOBAL) pickProject('Choisir le projet',q=>ecDocDialog(q,null,'new')); else ecDocDialog(p,null,'new'); }).catch(e=>console.error(e)); }
+    if(a==='new'){ if(!ecrit(p)) return; ecNeed().then(()=>{ if(p.GLOBAL) pickProject('Choisir le projet',q=>ecDocDialog(q,null,'new'),ecrit); else ecDocDialog(p,null,'new'); }).catch(e=>console.error(e)); }
     else if(a==='open'){ if(d&&!(e&&e.detail>1)) ouvrir(d); }
     else if(a==='mine'){ u.mine=t.dataset.v==='1'; u.statut=null; I.dessiner(); }
     else if(a==='statut'){ u.statut=t.dataset.c===''?null:+t.dataset.c; I.dessiner(); }
-    else if(a==='menu'){ const g=()=>({cols:colsListe(!!p.GLOBAL),view:I.R||[]}), ec=ecrit(), imp=fnG('ecqImportFromProject');
+    else if(a==='menu'){ const g=()=>({cols:colsListe(!!p.GLOBAL),view:I.R||[]}), ec=ecrit(p), imp=fnG('ecqImportFromProject');
       const vr=[['Valeurs référentielles des éléments…','ecaStatisticalValues'],['Valeurs référentielles des sous-éléments…','ecaConstructionParts'],['Structure des éléments pour les valeurs référentielles…','ecaEbkpElements']].filter(x=>fnG(x[1]));
       menuSous(t,[{t:'Afficher les estimations supprimées',chk:!!u.supp,fn:()=>{ u.supp=!u.supp; I.dessiner(); }},
         ...(ec&&imp&&!p.GLOBAL?['-',{t:'Importer un calcul des coûts d’un autre projet…',fn:()=>ecNeed().then(()=>imp(p))}]:[]),
         ...(vr.length?['-',...vr.map(([tt,n])=>({t:tt,fn:()=>fnG(n)()}))]:[]),
         '-',{t:'Copier le tableau',fn:()=>sgtabCopie(I.box)},{t:'Exporter le tableau dans un fichier CSV …',fn:()=>sgtabCsv(p.GLOBAL?'estimg':'estim',I.R||[],null,'estimations')}]); } },
-  ctx(I,t,e){ if(t.dataset.a!=='open') return false; const d=DS.get(T_D,t.dataset.d); if(!d) return false; const ec=ecrit(), def=!!+d.ISMARKEDASDELETED;
+  ctx(I,t,e){ if(t.dataset.a!=='open') return false; const d=DS.get(T_D,t.dataset.d); if(!d) return false; const ec=ecrit(prj(d)), def=!!+d.ISMARKEDASDELETED;
     sgMenuAt(e.clientX,e.clientY,[{t:'Ouvrir l’estimation',fn:()=>ouvrir(d)},
       ...(ec?(def?[{t:'Rétablir l’estimation',fn:()=>retablir(d)},'-',{t:'Supprimer définitivement…',danger:true,fn:()=>supprimer(d)}]
         :[{t:'Modifier l’en-tête…',fn:()=>ecNeed().then(()=>ecDocDialog(prj(d),d,'edit'))},{t:'Dupliquer…',fn:()=>ecDuplicate(d)},'-',{t:'Supprimer…',danger:true,fn:()=>supprimer(d)}]):[])]); return true; } };
@@ -428,7 +428,7 @@ function habiller(m,id,R){ cssE(); const ctx=R&&R.ctx; if(!ctx) return;
   { const x=EC_SECS.find(y=>y[0]==='ELEMENTS'); if(x&&x[1].includes('Documents')&&fnG(x[2].Documents)) TABS.push(['ELEMENTS','Documents','Documents']); }
   if(!TABS.length) return;
   const box=el('div','sgee'), hd=el('div','sgee-tete'), kp=el('div','nx-kpis sgee-kp'), ong=el('div','sgee-ong'), ongL=el('div','sg-onglets'), od=el('div','sgee-od');
-  const peut=()=>{ try{ return !!ctx.canEdit()&&ecrit(); }catch(_){ return false; } };
+  const peut=()=>{ try{ return !!ctx.canEdit(); }catch(_){ return false; } };
   const item=(sec,sub)=>{ let cur=null; for(const x of side.children){ if(x.classList.contains('ec-s')) cur=String(x.firstChild&&x.firstChild.nodeType===3?x.firstChild.textContent:x.textContent).trim(); else if(x.classList.contains('item')&&cur===sec&&x.textContent.trim()===sub) return x; } return null; };
   const majOng=()=>{ ongL.innerHTML=TABS.map(([s,b,t],i)=>(b==='Documents'?'<span class="sgee-osep"></span>':'')+'<button data-i="'+i+'" class="'+(ctx.sec===s&&ctx.sub===b?'on':'')+'">'+E(t)+'</button>').join(''); };
   ongL.onclick=e=>{ const b=e.target.closest('[data-i]'); if(!b) return; const x=TABS[+b.dataset.i], it=x&&item(x[0],x[1]); if(it){ it.click(); majOng(); } };

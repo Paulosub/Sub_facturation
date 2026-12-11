@@ -179,9 +179,9 @@ const SOUM={
   rendre(I){ catSoum(); const p=I.p, u=I.u, G=!!p.GLOBAL, pr=d=>DS.get('project',d.PROJECT_ID)||{}, tous=(G?sgDocsPermis(DS.all('devisdocument')):DS.by('devisdocument','PROJECT_ID',p.ID)).filter(d=>!G||!u.mine||svIsMine(d)), vivant=tous.filter(d=>!+d.ISMARKEDASDELETED), base=u.supp?tous:vivant, st=u.stade??null;
     const R=base.filter(d=>(st==null||+d.DOCUMENTSTATECODE===st)&&trouve(u.q,d.BKP,d.AWARDINGTEXT,d.VERSION,d.NOTE,d.USERID,G?pr(d).NUMBER:'',G?pr(d).TITLE:'')).sort((a,b)=>G?cmp(pr(b).NUMBER,pr(a).NUMBER)||cmp(a.BKP,b.BKP):cmp(a.BKP,b.BKP)||cmp(b.CHANGEDDATE,a.CHANGEDDATE));
     I.R=R; const Rs=new Map(base.map(d=>[d.ID,resume(d)])), stades=SV_STADE.filter(([c])=>base.some(d=>+d.DOCUMENTSTATECODE===c)), adj=[2,3,4,5,6], nAdj=vivant.filter(d=>adj.includes(+d.DOCUMENTSTATECODE)).length, ent=vivant.reduce((n,d)=>n+Rs.get(d.ID).n,0), tot=vivant.reduce((n,d)=>n+Rs.get(d.ID).net,0), mo=moT(p);
-    const acts=btn('new','Nouvelle soumission','plus',1)+sgtabBoutons(btn)+'<button class="nx-btn" data-a="menu" title="Autres actions" aria-label="Autres actions">⋯</button>'; I.Rs=Rs;
+    const ec=sgChantierModifiable(p), acts=(ec?btn('new','Nouvelle soumission','plus',1):'')+sgtabBoutons(btn)+'<button class="nx-btn" data-a="menu" title="Autres actions" aria-label="Autres actions">⋯</button>'; I.Rs=Rs;
     const teteP=G?tete('AO','Soumissions','Appels d’offres',pl(vivant.length,'lot')+' · tous les projets',acts):tete(p.NUMBER||'','Soumissions',p.TITLE||'',[mo?'Maître de l’ouvrage : '+mo:'',pl(vivant.length,'lot')].filter(Boolean).join(' · '),acts);
-    if(!vivant.length&&!u.supp) return '<div class="sgsv">'+teteP+'<div class="sgsv-vide"><b>Aucune soumission pour ce projet.</b><br>Une soumission suit un lot (CFC) de l’appel d’offres jusqu’au contrat : descriptif, entreprises, offres, comparatif, adjudication.<div class="acts">'+btn('new','Nouvelle soumission','plus',1)+(G?'':btn('ex','Créer un exemple (CFC 271 Plâtrerie)'))+'</div></div></div>';
+    if(!vivant.length&&!u.supp) return '<div class="sgsv">'+teteP+'<div class="sgsv-vide"><b>Aucune soumission pour ce projet.</b><br>Une soumission suit un lot (CFC) de l’appel d’offres jusqu’au contrat : descriptif, entreprises, offres, comparatif, adjudication.'+(ec?'<div class="acts">'+btn('new','Nouvelle soumission','plus',1)+(G?'':btn('ex','Créer un exemple (CFC 271 Plâtrerie)'))+'</div>':'')+'</div></div>';
     return '<div class="sgsv">'+teteP
       +'<div class="nx-kpis sgsv-kp">'+kpi('Soumissions',String(vivant.length),'lots du projet')+kpi('En appel d’offres',String(vivant.filter(d=>[0,11].includes(+d.DOCUMENTSTATECODE)).length),'')+kpi('Proposés ou adjugés',String(nAdj),'')+kpi('Entreprises',String(ent),'consultées')+kpi('Offres proposées',num2(tot)+'<small>CHF</small>','net, entreprises proposées')+'</div>'
       +'<div class="sgsv-fil">'+(G?[['0','Toutes'],['1','Mes soumissions']].map(([v,t])=>'<button data-a="mine" data-v="'+v+'" class="'+((+v===1)===!!u.mine?'on':'')+'">'+t+'</button>').join('')+'<span style="width:10px"></span>':'')+(stades.length>1?[['','Tous'],...stades].map(([c,t])=>{ const v=c===''?null:c; return '<button data-a="stade" data-c="'+c+'" class="'+(v===st?'on':'')+'" aria-pressed="'+(v===st)+'">'+E(t)+'</button>'; }).join(''):'')
@@ -190,14 +190,14 @@ const SOUM={
         :'<p class="sgsv-rien">Aucune soumission trouvée.</p>')+'</div>'; },
   action(I,a,t){ const p=I.p, u=I.u, d=t.dataset.d?DS.get('devisdocument',t.dataset.d):null;
     if(sgtabActionListe(p.GLOBAL?'soumg':'soum',I,a,t,()=>({titre:'Soumissions',p:p.GLOBAL?null:p,ctx:{Rs:I.Rs},lb:'Appels d’offres · Documents',type:'Soumissions',sous:p.GLOBAL?'Tous les projets':'',meta:[['Projets',p.GLOBAL?'Tous':(p.NUMBER||'')],['Recherche',u.q?'« '+u.q+' »':'']]}))) return;
-    if(a==='new'){ if(p.GLOBAL) pickProject('Choix de l’affaire',q=>svNew(q)); else svNew(p); } else if(a==='ex') sgSoumExemple(p);
+    if(a==='new'){ if(p.GLOBAL) pickProject('Choix de l’affaire',q=>svNew(q),sgChantierModifiable); else svNew(p); } else if(a==='ex') sgSoumExemple(p);
     else if(a==='mine'){ u.mine=t.dataset.v==='1'; u.stade=null; I.dessiner(); }
     else if(a==='open'){ if(d) ouvrirDoc(d,p); }
     else if(a==='stade'){ u.stade=t.dataset.c===''?null:+t.dataset.c; I.dessiner(); }
-    else if(a==='menu') menuSous(t,[{t:'Afficher les documents supprimés',chk:!!u.supp,fn:()=>{ u.supp=!u.supp; I.dessiner(); }},...(p.GLOBAL?[]:['-',{t:'Créer un exemple (CFC 271 Plâtrerie)',fn:()=>sgSoumExemple(p)}]),
+    else if(a==='menu') menuSous(t,[{t:'Afficher les documents supprimés',chk:!!u.supp,fn:()=>{ u.supp=!u.supp; I.dessiner(); }},...(p.GLOBAL||!sgChantierModifiable(p)?[]:['-',{t:'Créer un exemple (CFC 271 Plâtrerie)',fn:()=>sgSoumExemple(p)}]),
       '-',{t:'Copier le tableau',fn:()=>sgtabCopie(I.box)},{t:'Exporter le tableau dans un fichier CSV …',fn:()=>sgtabCsv(p.GLOBAL?'soumg':'soum',I.R||[],{Rs:I.Rs},'soumissions')}]); },
   ctx(I,t,e){ if(t.dataset.a!=='open') return false; const d=DS.get('devisdocument',t.dataset.d), p=I.p; if(!d) return false;
-    sgMenuAt(e.clientX,e.clientY,[{t:'Ouvrir la soumission',fn:()=>ouvrirDoc(d,p)},{t:'Modifier l’en-tête…',fn:()=>svEditDoc(null,d)},{t:'Dupliquer',fn:()=>svDuplicate(d)},'-',{t:'Supprimer…',danger:true,fn:()=>svDelete(d)}]); return true; } };
+    sgMenuAt(e.clientX,e.clientY,[{t:'Ouvrir la soumission',fn:()=>ouvrirDoc(d,p)},...(sgChantierModifiable(DS.get('project',d.PROJECT_ID))?[{t:'Modifier l’en-tête…',fn:()=>svEditDoc(null,d)},{t:'Dupliquer',fn:()=>svDuplicate(d)},'-',{t:'Supprimer…',danger:true,fn:()=>svDelete(d)}]:[])]); return true; } };
 /* ouvrir depuis la page du projet : « ‹ Liste » y revient */
 const ouvrirDoc=d=>svOpenDoc(d.ID);
 const od0=svOpenDoc; svOpenDoc=async function(id){ const v=VIEW&&VIEW.id, a=VIEW&&VIEW.arg; await od0(id); if(v==='nx-pdom'&&SV_UI.open===+id) SV_UI.back={view:v,arg:a}; };
@@ -365,7 +365,7 @@ window.SGSM={resume,habiller,chiffres,ed:ED};
    Colonnes ajoutées au tableau du moteur (svTenderingEdit enveloppé, grid intercepté le temps de l'appel) : Invitée le, Rendue (case + date), Relancer le (rouge quand la date est passée et
    que l'offre n'est ni rendue ni refusée), Renonce (case). Données : e.suivi = {invite, rendu, renduLe, relance, renonce, auto} dans S.entreprises (svNorm garde les champs ajoutés).
    « Situation de l'offre » remplie d'office (« Offre reçue, <date> », « Renonce, <date> ») si elle est vide ou si elle a été remplie d'office (suivi.auto). Résumé au-dessus du tableau.
-   Saisie dans le tableau : X.touch() à chaque changement (date choisie, case cochée). DeltaSub.html seul garde le tableau d'origine. Styles #sgts-css. */
+   Saisie dans le tableau, enregistrée à chaque changement (date choisie, case cochée ; date tapée au clavier : à la sortie du champ). DeltaSub.html seul garde le tableau d'origine. Styles #sgts-css. */
 (function(){
 if(typeof svTenderingEdit!=='function'||typeof grid!=='function') return;
 const E=s=>esc(String(s==null?'':s)), auj=()=>today(), dmy=d=>d?dfrT(d):'';
@@ -402,12 +402,24 @@ const te0=svTenderingEdit; svTenderingEdit=function(X){ css(); const g0=grid;
   const pane=X.el.querySelector('.pane'); if(!pane) return r;
   const res=document.createElement('div'); res.className='sgts-res'; res.innerHTML=resume(X); pane.parentElement.insertBefore(res,pane);
   pane.addEventListener('dblclick',ev=>{ if(ev.target.closest('[data-sv]')) ev.stopPropagation(); },true);
-  pane.addEventListener('change',ev=>{ const t=ev.target, k=t.dataset&&t.dataset.sv; if(!k) return; if(!X.can()){ X.redraw(); return; } const e=(X.S.entreprises||[]).find(x=>String(x.contactId)===t.dataset.k); if(!e) return; const s=su(e);
+  /* date tapée au clavier : Chrome donne une date dès le premier chiffre de l'année (0002), l'enregistrer redessinait le tableau sous les doigts. Elle est
+     enregistrée à la sortie du champ ou par Entrée ; une date choisie dans le calendrier l'est tout de suite */
+  let attend=null; const estDate=t=>!!t&&t.type==='date'&&!!t.dataset.sv;
+  if(!('sgClavier' in X)){ X.sgClavier=false; const r0=X.redraw; let diff=false;   /* redessin (autre poste, enregistrement) attendu tant que le curseur est dans une date : il retirerait le champ sous les doigts ; tout : sans attendre */
+    X.redraw=function(tout){ const a=document.activeElement; if(tout===true||!(estDate(a)&&X.el&&X.el.contains(a))) return r0.call(X);
+      if(!diff){ diff=true; a.addEventListener('focusout',()=>setTimeout(()=>{ diff=false; if(SV_UI.ed&&SV_UI.ed.X===X) X.redraw(); },0),{once:true}); } }; }
+  pane.addEventListener('pointerdown',()=>{ X.sgClavier=false; },true);
+  pane.addEventListener('keydown',ev=>{ X.sgClavier=true; if(ev.key==='Enter'&&estDate(ev.target)) ev.target.blur(); });
+  pane.addEventListener('focusout',ev=>{ const t=ev.target; if(attend!==t) return; attend=null; noter(t,false); });
+  pane.addEventListener('change',ev=>{ const t=ev.target; if(estDate(t)&&X.sgClavier){ attend=t; return; } attend=null; noter(t,true); });
+  const noter=(t,tout)=>{ const k=t.dataset&&t.dataset.sv; if(!k) return; if(!X.can()){ X.redraw(); return; } const e=(X.S.entreprises||[]).find(x=>String(x.contactId)===t.dataset.k); if(!e) return;
+    if(estDate(t)&&(t.validity.badInput||(t.value&&t.value<'1900'))){ if(t.value) toast('Année incomplète : la date n’est pas enregistrée.',true); t.value=etatDe(e)[k]||''; return; }
+    const s=su(e);
     if(t.type==='checkbox'){ s[k]=t.checked;
       if(k==='rendu'&&t.checked){ if(!s.renduLe) s.renduLe=auj(); s.renonce=false; } if(k==='renonce'&&t.checked) s.rendu=false;
       const sit=s.rendu?'Offre reçue, '+dmy(s.renduLe):s.renonce?'Renonce, '+dmy(auj()):''; if(!e.situationOffre||e.situationOffre===s.auto){ e.situationOffre=sit; s.auto=sit; } }
     else { s[k]=t.value||''; if(k==='renduLe'&&s.rendu&&(!e.situationOffre||e.situationOffre===s.auto)){ e.situationOffre='Offre reçue, '+dmy(s.renduLe); s.auto=e.situationOffre; } }
-    X.touch(); });
+    X.commit().catch(()=>{}).then(()=>X.redraw(tout)); };
   return r; };
 window.SGTS={cols,resume,enRetard};
 })();

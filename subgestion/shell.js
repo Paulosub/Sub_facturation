@@ -108,8 +108,8 @@ const SG_HUBS=[
     {ds:'mg-mo',t:'Maître d’ouvrage',ico:'mo',d:'Suivi par maître d’ouvrage.'},
     {ds:'mg-reporting',t:'Reporting',ico:'rapport',d:'Rapports de gestion.'}]},
   {k:'cockpit',sec:'Finances',t:'Cockpit',ico:'cockpit',d:'Tableaux de bord et suivi.',items:[
-    {tab:'cockpit',t:'Cockpit Excel',ico:'tableur',d:'Tableau de bord et suivi au format tableur.'},
-    {tab:'cockpit2',t:'Cockpit Claude',ico:'cockpit',d:'Tableau de bord et analyses assistées.'}]},
+    {tab:'cockpit',t:'Cockpit',ico:'tableur',d:'Tableau de bord et suivi au format tableur.'},
+    {tab:'cockpit2',t:'Cockpit analytique',ico:'cockpit',d:'Tableau de bord et analyses assistées.'}]},
   {k:'modeles',sec:'Système',t:'Modèles',ico:'modeles',d:'Images, arrière-plans et modèles d’adresses, d’affaires, de documents…',items:[
     {ds:'tpl-images',t:'Images',ico:'image',d:'Images utilisées dans les documents.'},
     {ds:'tpl-backgrounds',t:'Arrière-plans',ico:'image',d:'Arrière-plans des documents imprimés.'},

@@ -6,7 +6,7 @@ import os, sys, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import outillage
 
-INTERNE, ABSENCE = 9702, 9805
+INTERNE, ABSENCE, BUREAU, ABSENCE_BUREAU = 9702, 9805, 9704, 9808
 VACANCES_COLLEGUE, VACANCES, FRAIS_COLLEGUE = 9806, 9807, 9826          # inscriptions sans projet (vacances), note de frais sans projet
 
 
@@ -21,6 +21,10 @@ def base():
     outillage.inscription(b, VACANCES_COLLEGUE, STAFF_ID=outillage.COLLEGUE_FH, PROJECT_ID=None, ISHOLIDAY=1, DESCRIPTION="vacances fictives")
     outillage.inscription(b, VACANCES, PROJECT_ID=None, ISHOLIDAY=1)
     outillage.ajouter(b, "projectcost", {"ID": FRAIS_COLLEGUE, "STAFF_ID": outillage.COLLEGUE_FH, "DESCRIPTION": "frais fictif"})
+    # affaire du bureau reconnue à son numéro seulement (case « interne » non cochée) : il n'y a qu'une inscription à lui
+    outillage.ajouter(b, "project", {"ID": BUREAU, "NUMBER": "SUB", "TITLE": "Affaire fictive du bureau", "PROJECTSTATECODE": 2})
+    outillage.inscription(b, 9809, PROJECT_ID=BUREAU)
+    outillage.inscription(b, ABSENCE_BUREAU, STAFF_ID=outillage.COLLEGUE_FH, PROJECT_ID=BUREAU, DESCRIPTION="absence fictive")
     return outillage.inscription(b, ABSENCE, STAFF_ID=outillage.COLLEGUE_FH, PROJECT_ID=INTERNE, DESCRIPTION="absence fictive")
 
 
@@ -53,6 +57,18 @@ class ControleDUnChefDeProjet(unittest.TestCase):
         self.assertEqual(r.statut, 403, r.texte)
         self.assertEqual(self.inscriptions(self.adm)[str(ABSENCE)]["v"]["TIMELOGSTATECODE"], 0)
 
+    def modifier_l_affaire(self, i, **champs):
+        e = self.nas.table(self.adm, "project")[str(i)]
+        return self.nas.commit(self.cdp, [{"t": "project", "id": i, "bseq": e["s"], "val": dict(e["v"], **champs)}])
+
+    def test_une_affaire_interne_le_reste(self):
+        # sinon les absences des collègues lui seraient servies : le numéro, le titre ou la case qui font l'affaire interne sont à l'administrateur
+        for i, champs, absence in ((BUREAU, {"NUMBER": "88INT", "TITLE": "Divers"}, ABSENCE_BUREAU), (INTERNE, {"ISINTERNAL": 0}, ABSENCE)):
+            r = self.modifier_l_affaire(i, **champs)
+            self.assertEqual((r.statut, "interne" in r.texte), (403, True), r.texte)
+            self.assertNotIn(str(absence), self.inscriptions(self.cdp))
+        self.assertEqual(self.modifier_l_affaire(outillage.PROJET_FH, ISINTERNAL=1).statut, 403)     # ni l'inverse
+        self.assertEqual(self.modifier_l_affaire(INTERNE, TITLE="Autre titre fictif").statut, 200)  # le reste de l'affaire lui est ouvert
 
     def test_vacances_et_frais_sans_projet_d_une_collegue_non_servis(self):
         # R4 : les absences d'une collègue ne sont pas servies à qui n'a que « heures : de ses projets » ; les siennes le sont

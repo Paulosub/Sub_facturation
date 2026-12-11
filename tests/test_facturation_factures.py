@@ -47,10 +47,10 @@ class Factures(unittest.TestCase):
     def tearDownClass(cls):
         cls.page.arreter()
 
-    def donnees(self, contrats, factures=()):
+    def donnees(self, contrats, factures=(), **registres):
         self.page.ouvrir(None)
-        self.page.importer({"_app": "Substances Architectes — Facturation", "_version": 2, "sa_contrats": list(contrats),
-                            "sa_factures5": list(factures)})
+        self.page.importer(dict({"_app": "Substances Architectes — Facturation", "_version": 2, "sa_contrats": list(contrats),
+                                 "sa_factures5": list(factures)}, **registres))
 
     # ── gestes ──
     def rouvrir_l_app(self):
@@ -151,6 +151,83 @@ class MontantsFiges(Factures):
         self.assertEqual(self.enregistrees()[2]["contrat_id"], "supprime")
 
 
+class SommeAuCentime(Factures):
+    """Le total d'une facture est la somme de ses deux lignes, honoraires et frais, telles qu'elles sont écrites (au centime)."""
+
+    def total_de_la_liste(self):
+        self.page.ouvrir_carte("Factures", "Liste des factures")
+        return [nombre(t) for t in self.page.faire("const l=await G.trouve('#tbody-factures tr', '99TST');"
+                                                   " return [...l.cells].slice(5,8).map(c=>c.textContent);")]
+
+    def test_facture_neuve(self):
+        """Contrat de 43'020 HT, frais 3 %, acompte de 40 % : 17'208 HT → 18'601.848 TTC, frais 516.25 HT → 558.06625 TTC. Écrits 18'601.85 et
+        558.07 : le total est 19'159.92 (avant, 19'159.91), à la saisie comme dans la liste."""
+        self.donnees([contrat(hht=43020, httc=46504.62, frais=3)])
+        self.nouvelle("2026-03-10", ff_431b=40)
+        self.assertEqual(self.lire("R_tot_httc", "R_tot_fttc", "R_tot_sol"), [18601.85, 558.07, 19159.92])
+        self.enregistrer()
+        self.assertEqual(self.total_de_la_liste(), [18601.85, 558.07, 19159.92])
+
+    def test_facture_deja_enregistree(self):
+        """La même, enregistrée avant cette règle (montants non arrondis, total déjà envoyé 19159.91) : rouverte puis enregistrée, rien ne change."""
+        c = contrat(hht=43020, httc=46504.62, frais=3)
+        self.donnees([c], [facture("f1", "FA26.01_99TST.AC01", "2026-03-10", 18601.848, _fttc=558.06625, _brut_ttc=18601.848, _brut_fttc=558.06625,
+                                   frais=3, phases={"431b": 40}, base={"contrat": {"hht": 43020, "httc": 46504.62, "phases": c["phases"]}, "facc": 0})])
+        self.modifier("FA26.01")
+        self.assertEqual(self.lire("R_tot_httc", "R_tot_fttc", "R_tot_sol"), [18601.85, 558.07, 19159.91])
+        self.enregistrer()
+        self.assertEqual([self.enregistrees()[0][k] for k in ("_ttc", "_fttc")], [18601.848, 558.06625])
+
+
+class UnZeroEstUneValeur(Factures):
+    """0 saisi (taux de TVA, total de frais offerts) : appliqué et gardé, jamais remplacé par la valeur d'office."""
+
+    def test_facture_sans_contrat_sans_tva(self):
+        self.donnees([contrat()])
+        self.page.ouvrir_carte("Factures", "Liste des factures")
+        self.page.faire("await G.cliquer('button', '+ Nouvelle facture'); await G.saisir('#f_typefact', 'nonordinaire');")
+        self.saisir(f_date="2026-03-10", f2_affaire="99TST", f2_nom="Fondation Exemple", f2_tva=0)
+        self.page.faire("await G.cliquer('#card-hono-facture button', '+ Ligne'); await G.saisir('#hono-body input[placeholder]', 'Conseil');"
+                        " for(const [i,v] of [[0,10],[1,100]]){ const n=[...document.querySelectorAll('#hono-body input[type=number]')][i]; n.value=v;"
+                        " n.dispatchEvent(new Event('input',{bubbles:true})); }")
+        self.assertEqual(self.lire("f_ttc"), [1000])
+        self.enregistrer()
+        self.modifier("99TST")
+        self.assertEqual(self.lire("f_ttc", "f_tva", "f_tva_lbl"), [1000, 0, 0])
+        self.enregistrer()
+        f = self.enregistrees()[0]
+        self.assertEqual((f["tva"], f["_ttc"]), (0, 1000))
+
+
+    def test_contrat_sans_tva(self):
+        """Contrat de 100'000 HT à 0 % de TVA : un acompte de 40 % vaut 40'000."""
+        self.donnees([contrat(tva=0, httc=100000)])
+        self.nouvelle("2026-03-10", ff_431b=40)
+        self.assertEqual(self.lire("f_ttc", "f_tva_lbl"), [40000, 0])
+        self.enregistrer()
+        self.modifier("99TST")
+        self.assertEqual(self.lire("f_ttc"), [40000])
+
+
+    def test_frais_offerts(self):
+        """Contrat à 3 % de frais, acompte de 40 % : total des frais mis à 0 → 43'240.00 en tout, gardé à la réouverture ; « ↺ auto » revient au calcul."""
+        self.donnees([contrat(frais=3)])
+        self.nouvelle("2026-03-10", ff_431b=40)
+        self.assertEqual(self.lire("R_fsol", "R_tot_sol"), [1297.2, 44537.2])
+        self.saisir(f_fttc=0)
+        self.assertEqual(self.lire("R_fsol", "R_tot_sol"), [0, 43240])
+        self.enregistrer()
+        self.assertEqual(self.enregistrees()[0]["_fttc"], 0)
+        self.modifier("99TST")
+        self.assertEqual(self.lire("f_fttc", "R_tot_sol"), [0, 43240])
+        self.page.faire("await G.cliquer('#f_fttc_auto');")
+        self.assertEqual(self.lire("f_fttc", "R_tot_sol"), [1297.2, 44537.2])
+        self.saisir(f_ttc=0)
+        self.assertEqual(self.lire("R_sol"), [0])
+        self.saisir(f_ttc="")                                      # champ vidé : le calcul
+        self.assertEqual(self.lire("R_sol"), [43240])
+
+
 class SaisieEtAcomptes(Factures):
     def test_date_de_paiement_gardee(self):
         """Facture payée (date saisie dans la liste), puis modifiée : la date de paiement reste."""
@@ -190,6 +267,42 @@ class SaisieEtAcomptes(Factures):
         self.saisir(ff_431b=15, f_date="2026-12-01")
         self.assertEqual(self.lire("f_acc", "ff_431b"), [7000, 15])
 
+    def test_note_de_frais_entre_deux_acomptes(self):
+        """Contrat à 108'100 TTC, frais 3 %. Un acompte de 10 % (10'810 et 324.30 de frais), puis une note de frais de 500 (son montant est gardé à la place des
+        honoraires). Nouvelle facture à 20 % : les 500 sont des frais déjà reçus, jamais des honoraires ; % et référence viennent de l'acompte."""
+        self.donnees([contrat(frais=3)], [
+            facture("f1", "FA26.01_99TST.AC01", "2026-02-10", 10810, _fttc=324.3, phases={"431b": 10}),
+            facture("f2", "FA26.02_99TST.NF01", "2026-03-10", 500, type="Note de frais n°1", hl=[{"lbl": "Copies", "heures": 5, "prix": 100, "amt": 462.5}])])
+        self.nouvelle("2026-04-10")
+        self.assertEqual(self.lire("ff_431b"), [10])
+        self.assertIn("FA26.01", self.champ("prev-inv-lbl"))
+        self.saisir(ff_431b=20)
+        self.assertEqual(self.lire("f_ttc", "f_acc", "R_sol", "f_facc"), [21620, 10810, 10810, 824.3])
+        self.enregistrer()
+        self.assertEqual(self.net(2), 10810)
+
+    def test_seconde_note_de_frais(self):
+        """Après un acompte de 10 % et une note de frais de 500, une seconde note de frais (numéro « Manuel », une ligne de 100 HT) facture 108.10."""
+        self.donnees([contrat()], [facture("f1", "FA26.01_99TST.AC01", "2026-02-10", 10810, phases={"431b": 10}),
+                                   facture("f2", "FA26.02_99TST.NF01", "2026-03-10", 500, type="Note de frais n°1")])
+        self.nouvelle("2026-04-10")
+        self.page.faire("await G.cliquer('#card-hono-facture button', '+ Ligne'); await G.saisir('#hono-body input[placeholder]', 'Copies');"
+                        " const n=[...document.querySelectorAll('#hono-body input[type=number]')]; n[0].value=1; n[0].dispatchEvent(new Event('input',{bubbles:true}));"
+                        " n[1].value=100; n[1].dispatchEvent(new Event('input',{bubbles:true}));")
+        self.saisir(f_num_manuel=True, f_num="FA26.03_99TST.NF02")
+        self.assertEqual(self.lire("R_sol", "R_tot_sol"), [108.1, 108.1])
+
+    def test_taux_de_tva_qui_n_est_plus_en_vigueur(self):
+        """Contrat de 2022 à 7.7 % : une facture de 2026 l'annonce (le montant n'est pas changé d'office : des prestations d'avant 2024 restent à 7.7 %) ;
+        rien pour une facture de 2023, ni pour un contrat à 8.1 % ou sans TVA."""
+        for taux, date, dit in ((7.7, "2026-03-10", True), (7.7, "2023-03-10", False), (8.1, "2026-03-10", False), (0, "2026-03-10", False)):
+            with self.subTest(taux=taux, date=date):
+                self.donnees([contrat(date="2022-05-01", tva=taux)])
+                self.nouvelle("2026-12-01", ff_431b=10)
+                self.saisir(f_date=date)
+                self.assertEqual(self.lire("f_ttc"), [10000 * (100 + taux) / 100])
+                self.assertEqual(self.page.affiche("à la date de cette facture, le taux légal est de 8.10 %"), dit)
+
     def test_ordre_des_numeros_au_dela_de_99(self):
         """Même date : la facture n° 100 vient après la n° 99."""
         self.donnees([contrat()], [facture("f1", "FA26.99_99TST.AC01", "2026-03-10", 1000)])
@@ -223,6 +336,28 @@ class PrestationsDuContrat(Factures):
         self.page.faire("if(G.visible(document.getElementById('ch-confirm-ov'))) await G.cliquer('#ch-confirm-ov button', 'Remplacer');")
         self.assertEqual(self.lire("R_ht", "f_ttc"), [10000, 10810])
 
+    def test_deux_prestations_au_meme_libelle(self):
+        """« Relevé » 10 h à 100 et « Relevé » 20 h à 150, tout facturé (4'324 TTC), plus un troisième « Relevé » ajouté à la facture (1 h à 200) : la
+        facture suivante reprend chaque ligne avec SES heures — cumul 4'540.20, déjà reçus, net 0."""
+        releve = lambda heures, prix: {"lbl": "Relevé", "heures": heures, "hUnit": "h", "prix": prix, "pUnit": "Frs/h", "amt": heures * prix}
+        lignes = [releve(10, 100), releve(20, 150)]
+        self.donnees([prestations(hht=4000, httc=4324, nonord=lignes)],
+                     [facture("f1", "FA26.01_99TST.AC01", "2026-03-10", 4540.2, phases={}, hl=[dict(l, fromContrat=True) for l in lignes] + [releve(1, 200)])])
+        self.nouvelle("2026-04-10")
+        self.assertEqual(self.lire("f_ttc", "f_acc", "R_sol"), [4540.2, 4540.2, 0])
+
+    def test_forfait_plus_eleve_que_les_lignes(self):
+        """Forfait de 12'972 TTC (12'000 HT) pour 11'000 HT de prestations : tout réalisé, la facture vaut le forfait, frais de 3 % compris (389.16). Une
+        prestation pas finie : les heures réalisées seulement, même si l'autre en a davantage que prévu."""
+        self.donnees([prestations(("Analyse", 10000), ("Rapport", 1000), hht=12000, httc=12972, frais=3, forfait=True)])
+        self.nouvelle("2026-03-10")
+        heures = ("for(const [i,v] of %s){ const n=[...document.querySelectorAll('#hono-body tr')].map(t=>t.querySelector('input[type=number]')).filter(Boolean)[i];"
+                  " n.value=v; n.dispatchEvent(new Event('input',{bubbles:true})); }")
+        self.page.faire(heures % "[[0,100],[1,10]]")
+        self.assertEqual(self.lire("f_ttc", "f_fttc"), [12972, 389.16])
+        self.page.faire(heures % "[[0,120],[1,5]]")
+        self.assertEqual(self.lire("f_ttc"), [13512.5])              # (12'000 + 500) × 1.081
+
     def test_frais_et_arrondi_du_contrat(self):
         """Prestations non ordinaires : 6'750 HT arrondis à 6'700 au contrat → 7'242.70 TTC à 100 %, jamais plus que le contrat ; frais de
         3 % calculés après rabais, comme au contrat (10'000 − 5 % = 9'500 → frais 285 HT, 308.08 TTC)."""
@@ -236,6 +371,36 @@ class PrestationsDuContrat(Factures):
         self.reprendre()
         self.page.faire("if(G.visible(document.getElementById('ch-confirm-ov'))) await G.cliquer('#ch-confirm-ov button', 'Remplacer');")
         self.assertEqual(self.lire("f_ttc", "f_fttc"), [10269.5, 308.08])
+
+
+class ContratEnParties(Factures):
+    """Contrat de 458'500 HT en deux parties : 430'900 (mandat complet) et 27'600 (avant-projet seul, 3 % + 6 %). Avant-projet réalisé = 9 % de la première
+    et toute la seconde : 38'781 + 27'600 = 66'381 HT, 71'757.86 TTC — quelle que soit la partie affichée quand le contrat a été enregistré."""
+    COMPLET = {"431a": 3, "431b": 6, "432a": 13, "432b": 4, "432c": 4, "433": 2.5, "441a": 10, "441b": 8, "451a": 15, "451b": 1, "452a": 6, "452b": 23, "453a": 1,
+               "453b": 1, "453c": 1.5, "453d": 1}
+    AVANT_PROJET = {"431a": 3, "431b": 6}
+
+    def en_parties(self, affichee, **champs):
+        def partie(nom, total, phases):
+            return {"name": nom, "H": total, "phases": phases, "detail": {"checks": {"ch_chk_ord": True},
+                    "inputs": {"ch_rabais": "0", "ch_tva": "8.1", "ch_res_ht": str(total)}, "dsets": {"ch_res_ht": {"manual": "1"}}}}
+        return contrat(hht=458500, httc=495638.5, phases=affichee, ouvrages=[partie("Maison", 430900, self.COMPLET), partie("Commerce", 27600, self.AVANT_PROJET)], **champs)
+
+    def test_avant_projet_realise(self):
+        for affichee in (self.COMPLET, self.AVANT_PROJET):
+            self.donnees([self.en_parties(affichee)])
+            self.nouvelle("2026-03-10", ff_431a=3, ff_431b=6)
+            self.assertEqual(self.lire("f_ttc", "fc_431b", "fc_453d"), [71757.86, 6, 1])
+            self.enregistrer()
+            self.assertEqual(self.net(0), 71757.86)
+            self.modifier("99TST")
+            self.assertEqual(self.lire("f_ttc"), [71757.86])
+
+    def test_tout_realise(self):
+        """100 % de chaque phase = le contrat entier."""
+        self.donnees([self.en_parties(self.AVANT_PROJET)])
+        self.nouvelle("2026-03-10", **{"ff_" + k: v for k, v in self.COMPLET.items()})
+        self.assertEqual(self.lire("f_ttc"), [495638.5])
 
 
 class StockageEtIdentifiants(Factures):
@@ -270,7 +435,8 @@ class DeuxOnglets(Factures):
     """Facturation ouverte dans deux onglets du même navigateur : ce que l'un enregistre, l'autre ne l'efface pas."""
 
     def setUp(self):
-        self.donnees([contrat(id="c1", affaire="99UN"), contrat(id="c2", affaire="99DEUX")])
+        self.donnees([contrat(id="c1", affaire="99UN"), contrat(id="c2", affaire="99DEUX")], sa_collaborateurs=[], sa_pv_data={})
+        self.page.evaluer("localStorage.removeItem('sa_ui_state'), true")    # décor : le second onglet s'ouvre sur l'accueil, pas sur l'écran du test d'avant
         self.autre = self.page.nav.onglet(self.page.pages.url("Facturation.html"))
         self.addCleanup(self.autre.arreter)
         outillage.attendre(lambda: self.autre.evaluer("document.readyState==='complete' && typeof srv7788==='function'"), 60)
@@ -311,6 +477,81 @@ class DeuxOnglets(Factures):
         self.assertEqual(outillage.attendre_que(noms, bool, 10), ["Personne fictive"])
         self.assertEqual(pvs(self.page), ["99UN"])
 
+    def dans(self, onglet, gestes):
+        """Suite de gestes dans l'un des deux onglets."""
+        onglet.evaluer("(async()=>{ const G=window.__geste; %s return true; })()" % gestes)
+
+    def ecran(self, onglet, *cartes):
+        self.dans(onglet, "if(!G.visible(document.querySelector('#panel-home.on .home-card'))) await G.cliquer('button','Accueil');"
+                  + "".join(" await G.cliquer('.panel.on .home-card',%s);" % json.dumps(c) for c in cartes))
+
+    def test_pv_ajoutes_dans_les_deux_onglets(self):
+        """Chaque onglet, ouvert sur les PV avant l'autre ajout, ajoute une affaire : les deux restent."""
+        pvs = lambda: sorted(json.loads(self.page.evaluer("localStorage.getItem('sa_pv_data')") or "{}"))
+        for onglet in (self.page, self.autre):
+            self.ecran(onglet, "Affaires", "PV de chantier")
+        ajouter = "await G.cliquer('button','✚'); await G.cliquer('#pv_aff_ls div','%s');"
+        self.dans(self.page, ajouter % "99UN")
+        outillage.attendre(lambda: "99UN" in (self.autre.evaluer("localStorage.getItem('sa_pv_data')") or ""), 10)
+        self.dans(self.autre, ajouter % "99DEUX")
+        self.assertEqual(outillage.attendre_que(pvs, lambda l: "99DEUX" in l, 10), ["99DEUX", "99UN"])
+
+    def test_collaborateurs_ajoutes_dans_les_deux_onglets(self):
+        """Même règle pour une liste ; un collaborateur modifié des deux côtés garde la version du second, qui en est averti."""
+        lus = lambda: {c["nom"]: c["tarif"] for c in json.loads(self.page.evaluer("localStorage.getItem('sa_collaborateurs')") or "[]")}
+        for onglet in (self.page, self.autre):
+            self.ecran(onglet, "Admin", "Collaborateurs")
+        ajouter = "await G.saisir('#cb_nom','%s'); await G.saisir('#cb_tarif','100'); await G.cliquer('button','+ Ajouter');"
+        self.dans(self.page, ajouter % "Un fictif")
+        outillage.attendre(lambda: "Un fictif" in (self.autre.evaluer("localStorage.getItem('sa_collaborateurs')") or ""), 10)
+        self.dans(self.autre, ajouter % "Deux fictif")
+        self.assertEqual(outillage.attendre_que(lus, lambda l: "Deux fictif" in l, 10), {"Un fictif": 100, "Deux fictif": 100})
+        tarif = "const l=await G.trouve('#collab-body tr','Un fictif'); await G.cliquer('button','Modifier',l); await G.saisir('#cb_tarif','%d'); await G.cliquer('#cb_save_btn');"
+        self.dans(self.page, tarif % 110)
+        outillage.attendre(lambda: "110" in (self.autre.evaluer("localStorage.getItem('sa_collaborateurs')") or ""), 10)
+        self.dans(self.autre, tarif % 120)
+        self.assertEqual(outillage.attendre_que(lus, lambda l: l["Un fictif"] == 120, 10)["Un fictif"], 120)
+        self.assertIn("autre fenêtre", self.autre.evaluer("(document.getElementById('app-toast')||{}).textContent||''"))
+
+
+class RepriseDeLaSaisie(Factures):
+    def test_nouvelle_facture_en_cours_et_page_rechargee(self):
+        """Une nouvelle facture commencée, puis la page rechargée : la saisie revient comme nouvelle facture ; celle déjà enregistrée n'est pas touchée."""
+        self.donnees([contrat()], [facture("f1", "FA26.01_99TST.AC01", "2026-03-10", 43240, statut="Payée", date_paiement="2026-03-20", phases={"431b": 40})])
+        self.nouvelle("2026-04-10", ff_432a=30)
+        numero = self.champ("f_num")
+        outillage.attendre(lambda: '"ff_432a":"30"' in (self.page.evaluer("localStorage.getItem('sa_fact_draft')") or ""), 10)     # décor : brouillon écrit
+        self.page.ouvrir(None)                                    # la page est rechargée deux fois de suite
+        self.assertIn("Reprise", outillage.attendre_que(self.page.message, lambda m: "Reprise" in m, 10))
+        self.assertEqual((self.champ("f_num"), self.lire("ff_431b", "ff_432a", "f_acc")), (numero, [40, 30, 43240]))
+        self.assertTrue(self.page.affiche("Créer la facture"))
+        self.assertIn("Nouvelle facture", self.champ("saisie-title"))
+        self.assertIn("Immeuble Les Exemples", self.champ("ci-proj"))
+        self.enregistrer()
+        self.assertEqual([(f["num"], round(f["_ttc"], 2), f.get("date_paiement")) for f in self.enregistrees()],
+                         [("FA26.01_99TST.AC01", 43240, "2026-03-20"), (numero, 32430, None)])
+
+
+class Cockpit(Factures):
+    def test_facture_de_frais_seuls(self):
+        """Contrat de 108'100 TTC facturé en entier, puis une facture de frais seuls (net d'honoraires : 0) : 108'100 facturés, pas le double."""
+        self.donnees([contrat(frais=3)], [facture("f1", "FA26.01_99TST.AC01", "2026-03-10", 108100),
+                                          facture("f2", "FA26.02_99TST.FF", "2026-04-10", 0, ttc=108100, _brut_ttc=108100, _fttc=3243, fttc=3243)])
+        self.page.ouvrir_carte("Cockpit", "au format tableur")
+        lignes = self.page.evaluer("document.getElementById('panel-cockpit').innerText").split("\n")
+        chiffre = lambda titre: nombre(lignes[lignes.index(titre) + 1])
+        self.assertEqual([chiffre(t) for t in ("ENGAGÉ DEPUIS CRÉATION", "FACTURÉ DEPUIS CRÉATION", "FACTURES OUVERTES")], [108100] * 3)
+
+    def test_note_de_frais(self):
+        """Une note de frais garde son montant à la place des honoraires : c'est un frais, elle ne compte pas dans les honoraires facturés
+        (comme dans SUBGestion 3) ; reconnue par son type ou par son numéro."""
+        self.donnees([contrat()], [facture("f1", "FA26.01_99TST.AC01", "2026-03-10", 43240),
+                                   facture("f2", "FA26.02_99TST.NF01", "2026-04-10", 500, type="Note de frais n°1"),
+                                   facture("f3", "FA26.03_99TST.NFF", "2026-05-10", 581, type="")])
+        self.page.ouvrir_carte("Cockpit", "au format tableur")
+        lignes = self.page.evaluer("document.getElementById('panel-cockpit').innerText").split("\n")
+        self.assertEqual(nombre(lignes[lignes.index("FACTURÉ DEPUIS CRÉATION") + 1]), 43240)
+
 
 class Dates(Factures):
     def test_echeance_au_passage_a_l_heure_d_ete(self):
@@ -318,6 +559,47 @@ class Dates(Factures):
         self.nouvelle("2026-03-10", ff_431b=10)
         self.enregistrer()
         self.assertEqual(self.enregistrees()[0]["ech"], "2026-03-30")
+
+
+class DateTapeeAuClavier(Factures):
+    """Chrome donne une date dès le premier chiffre de l'année (0002) : une date tapée n'est enregistrée qu'à la sortie du champ, ou par Entrée."""
+
+    def taper(self, champ_js, *touches):
+        self.page.faire("(await G.attendre(()=>%s)).focus();" % champ_js)
+        ordre = self.page.evaluer("new Intl.DateTimeFormat(navigator.language).formatToParts(new Date()).map(x=>x.type)")      # cases du champ : selon la langue
+        jour, *fin = touches
+        self.page.nav.frapper(*"".join({"day": jour[:2], "month": jour[2:4], "year": jour[4:]}.get(t, "") for t in ordre), *fin)
+
+    def paiements(self):
+        return [(f.get("date_paiement"), f["statut"]) for f in self.enregistrees()]
+
+    def test_date_de_paiement(self):
+        """Deux dates tapées de suite dans la liste (la seconde après un clic dans son champ), puis une année incomplète : refusée, et dite."""
+        self.donnees([contrat()], [facture("f1", "FA26.01_99TST.AC01", "2026-03-10", 1000, ech="2099-01-01"),
+                                   facture("f2", "FA26.02_99TST.AC02", "2026-04-10", 1000, ech="2099-01-01", date_paiement="2026-10-05", statut="Payée")])
+        self.page.ouvrir_carte("Factures", "Liste des factures")
+        champ = "[...document.querySelectorAll('#tbody-factures tr')].find(t=>t.textContent.includes('%s')).querySelector('input[type=date]')"
+        self.taper(champ % "FA26.01", "28112026")
+        self.assertEqual(self.paiements()[0], (None, "Envoyée"))
+        self.taper(champ % "FA26.02", "29112026", "Enter")
+        attendu = [("2026-11-28", "Payée"), ("2026-11-29", "Payée")]
+        self.assertEqual(outillage.attendre_que(self.paiements, lambda p: p == attendu, 5), attendu)
+        self.taper(champ % "FA26.02", "301126", "Enter")
+        self.assertIn("Date incomplète", outillage.attendre_que(self.page.message, bool, 5))
+        self.assertEqual((self.paiements(), self.page.evaluer((champ % "FA26.02") + ".value")), (attendu, "2026-11-29"))
+
+    def test_date_de_seance_d_un_pv(self):
+        """La date est enregistrée quand on passe au champ suivant, qui garde le curseur."""
+        pv = {"id": "pv1", "num": 1, "date": "2026-12-01", "redac": "2026-12-01", "heure": "08:30", "statut": "annotation", "presH": {}, "pres": {}, "secs": []}
+        self.donnees([contrat()], sa_pv_data={"99TST": {"cfg": {"cfc": ["211"], "ent": {}, "interv": [], "gen": []}, "pvs": [pv]}})
+        self.page.ouvrir_carte("Affaires", "PV de chantier")
+        self.page.faire("await G.cliquer('#pv_out *', '99TST'); await G.cliquer('#pv_out button', 'Ouvrir');")
+        champ = "[...document.querySelectorAll('#pv_out .pv-meta label')].find(l=>l.textContent.startsWith('%s'))?.querySelector('input')"
+        self.taper(champ % "Séance du", "28112026")
+        self.page.evaluer("(%s).focus(), true" % (champ % "Heure"))
+        date = lambda: json.loads(self.page.evaluer("localStorage.getItem('sa_pv_data')"))["99TST"]["pvs"][0]["date"]
+        self.assertEqual(outillage.attendre_que(date, lambda d: d == "2026-11-28", 5), "2026-11-28")
+        self.assertTrue(self.page.evaluer("document.activeElement===(%s)" % (champ % "Heure")))
 
 
 class FactureAnnulee(Factures):

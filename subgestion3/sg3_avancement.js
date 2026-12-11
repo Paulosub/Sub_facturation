@@ -275,7 +275,7 @@ function montants(){ try{
 function donnees(p){
   let cs=[], lus=false;
   try{ const D=typeof fxData==='function'?fxData():null; lus=!!D&&typeof sgContratsDuProjet==='function'; cs=lus?sgContratsDuProjet(p,D).filter(c=>!c.annule):[]; }catch(e){ console.error(e); cs=[]; lus=false; }
-  const det={}; cs.forEach(c=>Object.entries(c.phases||{}).forEach(([k,v])=>{ det[k]=(det[k]||0)+(+v||0); }));
+  const det={}; cs.forEach(c=>Object.entries(sgContratParts(c).K).forEach(([k,v])=>{ det[k]=(det[k]||0)+(+v||0); }));
   const sub={}; DS.by('projectphase','PROJECT_ID',p.ID).forEach(ph=>DS.by('projectsubphase','PROJECTPHASE_ID',ph.ID).forEach(s=>{ sub[+s.NUMBER]={rec:s,budget:+s.TIMEBUDGET||0,heures:0}; }));
   const subById={}; Object.values(sub).forEach(x=>{ subById[x.rec.ID]=x; });
   const parMois={};

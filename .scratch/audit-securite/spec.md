@@ -91,3 +91,22 @@ Hors de cette vague : réécriture des moteurs de calcul portés de l'ancien log
   - Autres : (12) blocage de 1 à 30 minutes d'un compte visé, sur un appareil jamais utilisé ? (oui) ; (13) en-tête d'un devis : date et auteur du contenu ?
     (de la fiche) ; (14) Rapport des heures sans heures dues enregistrées : calcul CCT ? (heures générales) ; (15) termes d'échange de l'ancien logiciel dans quatre
     documents types : par quoi les remplacer ? ; (16) nettoyage de la base du NAS et nom du fichier `deltasub.sqlite` au prochain « Construire » ?
+- 11.12.2026, réponses de Paulo (mot à mot : « 1 non, 2oui, 3non, 4oui si autirisé par admin ou chef de projet. il doit pouvoir aussi créer ses propore tâches, selon les
+  éléments reçu directement par lui, 5 oui, mais conserver provisoiremebt dans concepteur, mais pas réécrire pour le moemnt car pas utilisé ») — À FAIRE après la vague 2 bis :
+  - (1) Facture à 100 % égale au contrat TTC : NON. `calcF` reste tel quel (second rabais gardé). Conséquence chiffrée signalée à Paulo ; ne rien changer sans nouvelle demande.
+  - (2) Contrat à plusieurs parties : OUI, le récapitulatif additionne les parties déjà nettes, sans second rabais, comme le PDF. Aucun contrat enregistré recalculé d'office.
+  - (4) Factures au même numéro : il y a des doublons. Lesquels : question posée (les quatre sont « Payée », montants différents). Ne rien supprimer sans sa réponse.
+  - (7) Tâches : le collaborateur responsable règle et commente la tâche SI l'administrateur ou le chef de projet l'y autorise ; il crée aussi ses propres tâches
+    (sur ses projets, pour lui-même) et en dispose librement. Choix de mise en œuvre : autorisation donnée tâche par tâche, non cochée d'office ; règle sur le serveur et
+    dans la page (jumelles) ; le collaborateur ne peut ni se donner l'autorisation, ni attribuer une tâche à un collègue, ni modifier les autres champs.
+  - Planification RH et calcul d'honoraires de l'ancien moteur (similitudes A7, A8) : plus utilisés ; retirés de tous les profils, GARDÉS provisoirement pour le seul
+    Concepteur, PAS réécrits. Paulo décidera plus tard. Le calcul d'honoraires de Facturation n'est pas concerné. Données gardées.
+- 11.12.2026, fin de la vague 2 bis (trois tours : 51, 35 puis 27 défauts confirmés, tous traités ; le 3e tour en trouvait encore 6 graves ou critiques → nouveau tour
+  prévu après l'application des réponses). Questions nouvelles à Paulo :
+  - Facturation : (17) PDF d'une facture : imprimer « Acomptes frais versés à ce jour » quand des frais déjà facturés sont déduits ? (18) frais en montant fixe : répartis au
+    prorata ou saisis à la main avec un avertissement ? (19) note de frais comprise dans le % de frais du contrat, ou en plus ? (20) contrat commencé à 7.7 %, terminé à 8.1 % ?
+    (21) PDF du contrat : coûts non inclus déduits sur leur ligne, ou absents des totaux ? (22) 24 anciens contrats (4 non archivés) : HT et TTC enregistrés ne
+    correspondent pas, lequel est juste ? (23) deux contrats repris au montant douteux (virgule perdue ; forfait d'une partie différent) : montant de la liste juste ?
+  - Moteur : (24) où l'administrateur règle les phases, activités et tarifs d'une affaire ? (25) position absente du nouveau devis, sans écriture : la retirer du contrôle ?
+    (26) situations enregistrées au prorata : recalcul proposé ligne par ligne ? (27) avenants repris sur un CFC absent du contrat : signalés ou comptés ?
+  - Données : (28) bouclements revalidés après transfert ? (29) contrôle en lecture seule de la base du NAS au prochain dépôt ?

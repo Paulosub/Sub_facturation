@@ -200,7 +200,7 @@ function reel(p){ const num={}, X={}, R={};
   return R; }
 /* phases partielles des contrats d'honoraires de l'affaire (null : Facturation pas lue ou pas permise) */
 function phasesContrat(p){ const D=contratsOk()?fx():null; if(!D||typeof sgContratsDuProjet!=='function') return null; const s=new Set();
-  sgContratsDuProjet(p,D).filter(c=>!c.annule).forEach(c=>Object.entries(c.phases||{}).forEach(([k,v])=>{ const m=/^4(\d)(\d)/.exec(k); if(m&&+v>0) s.add(+(m[1]+m[2])); }));
+  sgContratsDuProjet(p,D).filter(c=>!c.annule).forEach(c=>Object.entries(sgContratParts(c).K).forEach(([k,v])=>{ const m=/^4(\d)(\d)/.exec(k); if(m&&+v>0) s.add(+(m[1]+m[2])); }));
   return s; }
 /* planning d'intention graphique d'un contrat de l'affaire (le plus récent qui en a un) */
 function ganttContrat(p){ const D=contratsOk()?fx():null; if(!D||typeof sgContratsDuProjet!=='function') return null;
@@ -253,17 +253,22 @@ function ouvrir(C,p,type){ css(); const k=p.ID+':'+type, u=ETAT[k]||(ETAT[k]={ec
   Promise.resolve().then(()=>DS.need?DS.need(besoin):null).catch(()=>null).then(()=>{ if(u.box!==box||!box.isConnected) return; dessiner(u);
     if(contratsOk()&&!fx()&&typeof fxEnsure==='function'&&!u.fxAttente){ u.fxAttente=true;
       fxEnsure().catch(()=>null).then(()=>{ u.fxAttente=false; if(u.box&&u.box.isConnected) dessiner(u); }); } }); }
-function dessiner(u){ const box=u.box; if(!box||!box.isConnected) return;
+/* barre tenue par la souris : la page ne se redessine qu'une fois lâchée (avant, un enregistrement ou le relevé d'un autre poste la faisait disparaître sous la
+   souris, et le geste était perdu sans message ; 11.12.2026). sgPlanningTenu(f) : appelée par la page du projet avant de se refaire ; f est faite après le geste */
+let TENU=null;
+const tenu=()=>{ if(TENU&&!TENU.b.isConnected){ TENU.tip.remove(); TENU=null; } return TENU; };   /* écran quitté barre en main : oubliée */
+window.sgPlanningTenu=f=>{ if(!tenu()) return false; TENU.apres=f; return true; };
+function dessiner(u){ if(tenu()){ TENU.apres=TENU.apres||(()=>dessiner(u)); return; } const box=u.box; if(!box||!box.isConnected) return;
   try{ dessiner0(u); }
   catch(e){ console.error(e); box.innerHTML='<p class="sgpl-err">Planning : erreur — '+E(e&&e.message||e)+'</p>'; } }
 function dessiner0(u){ const box=u.box, p=DS.get('project',u.pid)||u.p, S=SORTES[u.type], rec=recDe(u.pid,u.type);
   const gr0=box.querySelector('.sgpl-gr'); if(gr0) u.sx=gr0.scrollLeft;
   fermerVm();
-  u.p=p; u.rec=rec; u.seq=rec?ver(u.pid+':'+u.type):0; u.peutBase=peut(p); u.R=reel(p);   /* version lue avec les lignes affichées : envoyée telle quelle (09.12.2026) */
+  u.p=p; if(!u.opt){ u.rec=rec; u.seq=rec?ver(u.pid+':'+u.type):0; } u.peutBase=peut(p); u.R=reel(p);   /* version lue avec les lignes affichées : envoyée telle quelle (09.12.2026) */
   /* versions : indices émis, copies automatiques ; une archive ouverte s'affiche en lecture seule */
   u.idx=indices(u.pid,u.type); u.cop=copies(u.pid,u.type); u.n=prochain(u.idx);
   u.arch=u.vue?DS.get(TA,u.vue):null; if(!u.arch) u.vue=null;
-  u.L=((u.arch?u.arch.LIGNES:rec&&rec.LIGNES)||[]).map(x=>Object.assign({},x)); u.peut=u.peutBase&&!u.arch;
+  u.L=((u.arch?u.arch.LIGNES:u.opt||(rec&&rec.LIGNES))||[]).map(x=>Object.assign({},x)); u.peut=u.peutBase&&!u.arch;
   /* version comparée : choix de la barre, sinon (version en cours) le dernier indice émis s'il diffère */
   const der=u.idx[u.idx.length-1]||null, courant=rec&&(rec.LIGNES||[]).length?rec:null;
   let cmp=null;
@@ -418,7 +423,7 @@ function glisser(u,G,e){ if(e.button!==0) return; const b=e.target.closest('.sgp
   const mode=l.t==='jalon'?'m':e.target.classList.contains('g')?'g':e.target.classList.contains('dr')?'f':'m';
   const d0=J(l.d), f0=l.t==='tache'?(J(l.f)??d0):d0, X0=e.clientX, dt=u.box.querySelector('[data-dt="'+i+'"]'), lb=b.nextElementSibling&&b.nextElementSibling.classList.contains('sgpl-bl')?b.nextElementSibling:null;
   let d=d0, f=f0, bouge=false; const tip=document.createElement('div'); tip.className='sgpl-tip';
-  e.preventDefault(); try{ b.setPointerCapture(e.pointerId); }catch(_){}
+  e.preventDefault(); TENU={apres:null,b,tip}; try{ b.setPointerCapture(e.pointerId); }catch(_){}
   const mv=ev=>{ if(!bouge&&Math.abs(ev.clientX-X0)<4) return; if(!bouge){ bouge=true; document.body.append(tip); }
     const pas=G.ppd<3?7:1, n=Math.round((ev.clientX-X0)/G.ppd/pas)*pas; d=d0; f=f0;   /* petite échelle : par semaines entières */
     if(mode==='m'){ d=d0+n; f=f0+n; } else if(mode==='g') d=Math.min(f0,d0+n); else f=Math.max(d0,f0+n);
@@ -426,23 +431,26 @@ function glisser(u,G,e){ if(e.button!==0) return; const b=e.target.closest('.sgp
     else { b.style.left=Math.round((d-G.a)*G.ppd)+'px'; b.style.width=Math.max(3,Math.round((f+1-G.a)*G.ppd)-Math.round((d-G.a)*G.ppd))+'px'; }
     const txt=l.t==='jalon'?dmy(d):dmy(d)+' – '+dmy(f)+' · '+duree(f-d+1);
     tip.textContent=txt; tip.style.left=(ev.clientX+12)+'px'; tip.style.top=(ev.clientY-28)+'px'; if(dt) dt.textContent=[txt,l.ent!==l.lib?l.ent:''].filter(Boolean).join(' · '); };
-  const fin=ev=>{ b.removeEventListener('pointermove',mv); b.removeEventListener('pointerup',fin); b.removeEventListener('pointercancel',fin); tip.remove();
-    if(!bouge){ if(ev.type==='pointerup') editer(u,i); return; }
-    if(d===d0&&f===f0) return;
-    const L=u.L.map(x=>Object.assign({},x)); L[i].d=ISO(d); if(l.t==='tache') L[i].f=ISO(f);
-    sauver(u,L,null); };
+  const fin=ev=>{ b.removeEventListener('pointermove',mv); b.removeEventListener('pointerup',fin); b.removeEventListener('pointercancel',fin); tip.remove(); const apres=TENU&&TENU.apres; TENU=null;
+    if(bouge&&!(d===d0&&f===f0)){ const L=u.L.map(x=>Object.assign({},x)); L[i].d=ISO(d); if(l.t==='tache') L[i].f=ISO(f); sauver(u,L,null); }
+    else if(!bouge&&ev.type==='pointerup') editer(u,i);
+    if(apres) apres(); };
   b.addEventListener('pointermove',mv); b.addEventListener('pointerup',fin); b.addEventListener('pointercancel',fin); }
 /* enregistrement : un seul enregistrement par projet et par sorte */
 const propre=x=>{ const o={id:x.id||nouvId(),t:['tache','jalon','titre'].includes(x.t)?x.t:'tache',lib:String(x.lib||'').trim().slice(0,160)};
   if(o.t!=='titre'){ if(J(x.d)!=null) o.d=ISO(J(x.d)); if(o.t==='tache'&&J(x.f)!=null) o.f=ISO(Math.max(J(x.f),J(x.d)??J(x.f))); }
   if(+x.pp&&PP[+x.pp]) o.pp=+x.pp; if(String(x.ent||'').trim()) o.ent=String(x.ent).trim().slice(0,160);
   if(x.rouge&&o.t!=='titre') o.rouge=true; if(String(x.rem||'').trim()) o.rem=String(x.rem).trim().slice(0,1000); return o; };
+/* les modifications se suivent : affichées aussitôt (u.opt, lignes voulues), enregistrées l'une après l'autre, chacune sur la version que la précédente a donnée
+   (avant, la seconde était ignorée sans message pendant l'enregistrement de la première ; 11.12.2026). Échec : celles qui en partaient tombent avec elle, c'est dit */
 async function sauver(u,L,msg,o){ if(!u.peut){ dire('Lecture seule : votre profil ne permet pas de modifier le planning de ce projet.',true); return false; }
-  if(u.enCours) return false;
+  L=L.map(propre); u.opt=L; u.reste=(u.reste||0)+1; const lot=u.lot||(u.lot={}); dessiner(u);
+  return u.file=(u.file||Promise.resolve()).then(async()=>{ let ok=false; try{ ok=u.lot===lot&&await sauver1(u,L,msg,o); }catch(e){ console.error(e); dire('✗ Planning non enregistré : '+(e&&e.message||e),true); } if(!ok) u.lot=null; u.reste--; if(!u.reste){ u.opt=null; u.lot=null; dessiner(u); } return ok; }); }
+async function sauver1(u,L,msg,o){
   const id=u.pid+':'+u.type, r0=DS.get(T,id), now=new Date().toISOString();
   /* base = l'enregistrement LU avec les lignes affichées (u.rec, u.seq) : si un autre poste l'a modifié depuis, le serveur refuse (conflit)
      au lieu d'écraser ses étapes (09.12.2026 ; avant : version relue au moment de l'envoi) */
-  const rb=u.rec||null, val=Object.assign(rb?Object.assign({},rb):{ID:id,PROJECT_ID:u.p.ID,TYPE:u.type},{LIGNES:L.map(propre),MODIFIE:now,PAR:moi()||null});
+  const rb=u.rec||null, val=Object.assign(rb?Object.assign({},rb):{ID:id,PROJECT_ID:u.p.ID,TYPE:u.type},{LIGNES:L,MODIFIE:now,PAR:moi()||null});
   const ops=[{t:T,id,val,bseq:rb?(u.seq||0):0}];
   /* copie automatique de l'état précédent : à la première modification d'une journée, et avant d'effacer ou de repartir d'une archive ;
      pas de copie si cet état est déjà le dernier indice émis ou la dernière copie */
@@ -454,13 +462,11 @@ async function sauver(u,L,msg,o){ if(!u.peut){ dire('Lecture seule : votre profi
       if(!DS.get(TA,aid)) ops.push({t:TA,id:aid,val:{ID:aid,PROJECT_ID:u.p.ID,TYPE:u.type,SORTE:'auto',DATE:j0||diso(new Date()),MODIFIE:r0.MODIFIE||null,PAR:r0.PAR||null,LIGNES:L0,CREE:now},bseq:0}); } }
   /* copies automatiques de plus de 3 mois retirées (les indices émis restent toujours) */
   const lim=ISO(AUJ()-AUTO_JOURS); copies(u.pid,u.type).filter(r=>String(r.DATE||'')<lim).forEach(r=>ops.push({t:TA,id:r.ID,val:null,bseq:verA(r.ID)}));
-  u.enCours=true; let ok=false;
-  try{ await DS.commit(ops); ok=true; }
+  let ok=false;
+  try{ await DS.commit(ops); ok=true; u.rec=recDe(u.pid,u.type); u.seq=ver(id); }
   catch(e){ if(!e||!e.conflict) console.error(e);   /* message déjà affiché par la base (conflit, droits, serveur) */
     else if(e.message==='conflit'&&(!r0||ver(id)!==u.seq)) dire('Planning modifié sur un autre poste : votre dernière modification n’a pas été enregistrée. Le planning à jour est affiché.',true); }
-  finally{ u.enCours=false; }
-  if(ok&&msg) dire(msg);
-  dessiner(u); return ok; }
+  if(ok&&msg) dire(msg); return ok; }
 /* nouvelle ligne après la ligne i : à la suite de la dernière étape datée qui précède, sinon aujourd'hui */
 function ajouter(u,t,i){ let ref=null; for(let k=Math.min(i,u.L.length-1);k>=0;k--){ const l=u.L[k]; if(l.t==='titre') continue; const d=J(l.d); if(d==null) continue; ref=l.t==='tache'?(J(l.f)??d):d; break; }
   const d=ref!=null?(t==='jalon'?ref:ref+1):AUJ();
@@ -557,7 +563,7 @@ function emettre(u,o){ if(!u.peut||!u.L.length) return; const n=u.n, S=SORTES[u.
     if(!motif){ dire('Indiquez le motif de l’indice (ex. Planning initial, Retard du permis de construire).',true); q('motif').focus(); return false; }
     enregistrerIndice(u,n,{date,motif,dest:q('dest').value.trim(),rem:q('rem').value.trim()},o); }}]});
   setTimeout(()=>{ const f=q('motif'); if(f){ f.focus(); f.select(); } },0); }
-async function enregistrerIndice(u,n,f,o){ if(u.enCours) return; const aid=u.pid+':'+u.type+':i'+n;
+async function enregistrerIndice(u,n,f,o){ if(u.enCours) return; if(u.reste&&!await u.file) return;   /* dernières modifications enregistrées d'abord ; échec : déjà dit, rien n'est figé */ const aid=u.pid+':'+u.type+':i'+n;
   if(DS.get(TA,aid)){ dire('L’indice '+n+' existe déjà (émis depuis un autre poste ?) : vérifiez la liste des versions.',true); dessiner(u); return; }
   const val={ID:aid,PROJECT_ID:u.p.ID,TYPE:u.type,SORTE:'indice',INDICE:n,DATE:ISO(J(f.date)),MOTIF:f.motif.slice(0,160),DEST:(f.dest||'').slice(0,160),REM:(f.rem||'').slice(0,1000),
     LIGNES:u.L.map(propre),EMIS:new Date().toISOString(),PAR:moi()||null};

@@ -98,6 +98,16 @@ class PeriodeBloquee(_Ecritures):
         self.refuse(self.ecrire(self.collab, "timelog", HEURE_FH, janvier), "timelog", HEURE_FH, libre)                # y entrer
         self.refuse(self.ecrire(self.collab, "timelog", 9892, dict(janvier, ID=9892)), "timelog", 9892, None)
 
+    def test_date_qui_n_en_est_pas_une(self):
+        # la page lit ces valeurs comme un jour de la période bloquée (10 ou 31 janvier 2026), ou n'y lit aucune date
+        libre = self.lire("timelog", HEURE_FH)
+        for a, m, j in ((2026, "0.0", 10), (2026, 0, "10.0"), (2026, 1, -20), (2026, 1, 0), (2027, -12, 10), (2026, None, 10), (2026, 1, 30)):
+            d = {"TIMEYEAR": a, "TIMEMONTH": m, "TIMEDAY": j}
+            for i in (9895, HEURE_FH):                                                              # nouvelle inscription ; inscription déplacée
+                r = self.ecrire(self.collab, "timelog", i, dict(libre, ID=i, **d))
+                self.assertEqual((r.statut, "date" in r.texte), (400, True), (d, r.texte))
+        self.assertEqual((self.lire("timelog", 9895), self.lire("timelog", HEURE_FH)), (None, libre))
+
     def test_le_lendemain_de_la_periode_est_libre(self):
         self.permis(self.ecrire(self.collab, "timelog", 9893, dict(self.lire("timelog", HEURE_FH), ID=9893, TIMEYEAR=2026, TIMEMONTH=1, TIMEDAY=1)))
 

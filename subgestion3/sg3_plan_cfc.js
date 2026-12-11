@@ -14,10 +14,10 @@ const SGPCFC_T=['catalog','catalogpos','projectcatalog','projectcatalogpos'];
 function sgPlanCfcStd(){ return DS.all('catalog').find(c=>+c.ISSTANDARDCATALOG&&+c.LANGUAGECODE===2&&!+c.ISHIDDEN)||DS.all('catalog').find(c=>+c.ISSTANDARDCATALOG&&+c.LANGUAGECODE===2)||DS.get('catalog',101)||null; }
 function sgPlanCfcManque(pid){ return pid!=null&&!DS.by('projectcatalog','PROJECT_ID',pid).some(c=>+c.CATALOGTYPECODE===0); }
 /* opérations de la copie (tables chargées par l'appelant : SGPCFC_T) ; [] si le plan standard est introuvable ou vide */
-function sgPlanCfcOps(pid){ const std=sgPlanCfcStd(); if(!std) return [];
+function sgPlanCfcOps(pid,nouvIds){ const std=sgPlanCfcStd(); if(!std) return [];
   const cmpC=typeof cfcCmp==='function'?cfcCmp:(a,b)=>String(a)<String(b)?-1:String(a)>String(b)?1:0;
   const src=DS.by('catalogpos','CATALOG_ID',std.ID).slice().sort((a,b)=>cmpC(a.CODE,b.CODE)); if(!src.length) return [];
-  const [cid]=DS.newIds('projectcatalog'), ids=DS.newIds('projectcatalogpos',src.length);
+  const prendre=nouvIds||((t,n)=>DS.newIds(t,n)), [cid]=prendre('projectcatalog',1), ids=prendre('projectcatalogpos',src.length);   /* nouvIds : sgIdsGardes (DeltaSub.html) */
   return [{t:'projectcatalog',id:cid,val:{ID:cid,CATALOGTYPECODE:0,ISLICENCEREQUIRED:0,LANGUAGECODE:2,NAME:'CFC',TITLE:'CFC standard',VERSION:0,PROJECT_ID:pid}},
     ...src.map((x,i)=>({t:'projectcatalogpos',id:ids[i],val:{ID:ids[i],TEXT1:x.TEXT1??null,HINT:null,UNIT:null,TEXT2:x.TEXT2??null,CODE:x.CODE,PROJECTCATALOG_ID:cid}}))]; }
 /* qui peut écrire le plan : comme le planning (projet modifiable) + droit « chantier : écriture » ; jamais pendant l'essai d'un profil (visite) */

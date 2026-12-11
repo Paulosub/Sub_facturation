@@ -352,7 +352,7 @@ function pmPoint(I,m,x,c0,rub){ const its=mtItems(m), v=x?{...x}:itemVide(m,{STR
   const q=n=>b.querySelector('[data-k="'+n+'"]'), maj=()=>{ const S=SORTES_PT.find(y=>y[0]===c); b.querySelectorAll('[data-c]').forEach(y=>y.classList.toggle('on',+y.dataset.c===c)); b.querySelector('[data-l1]').textContent=S[2]; b.querySelector('[data-l2]').textContent=S[3]; b.querySelector('[data-q2]').hidden=c!==4; };
   b.querySelectorAll('[data-c]').forEach(y=>y.onclick=()=>{ c=+y.dataset.c; maj(); }); maj();
   const bt=[{t:'Annuler'},{t:'OK',pri:true,fn:async()=>{ const t=q('t').value.trim(), tx=q('x').value.trim(); if(!t&&!tx){ toast('Écrivez le texte.',true); q('t').focus(); return false; }
-    Object.assign(v,{TITLE:t||null,TEXT:tx||null,ITEMCATEGORYCODE:c,USERNAME:q('r').value.trim()||null,DEADLINE:q('d').value||null,ISDONE:c===4&&q('f').checked?1:0}); const neuf=v.ID==null; if(neuf) v.ID=DS.newIds('meetingitem')[0];
+    Object.assign(v,{TITLE:t||null,TEXT:tx||null,ITEMCATEGORYCODE:c,USERNAME:q('r').value.trim()||null,DEADLINE:q('d').value||null,ISDONE:c===4&&q('f').checked?1:0}); const neuf=!x; if(v.ID==null) v.ID=DS.newIds('meetingitem')[0];
     const list=its.filter(y=>y.ID!==v.ID); let at=neuf?list.length:its.findIndex(y=>y.ID===v.ID);
     if(neuf&&rub){ let j=list.findIndex(y=>y.ID===rub.ID)+1; while(j>0&&j<list.length&&!estRub(list[j])) j++; if(j>0) at=j; }   /* à la fin de sa rubrique */
     list.splice(at<0?list.length:at,0,v); await DS.commit(opsListe(list,[v])); }}];
@@ -360,10 +360,10 @@ function pmPoint(I,m,x,c0,rub){ const its=mtItems(m), v=x?{...x}:itemVide(m,{STR
   dialog({title:x?'Modifier le point':'Nouveau point',width:'620px',body:b,buttons:bt}); setTimeout(()=>q('t').focus(),0); }
 /* fenêtre d'une rubrique : nouvelle (avant « Divers » et « Points bloquants » s'ils ferment le procès-verbal), renommée, supprimée avec ses points */
 function pmRubrique(I,m,x){ const its=mtItems(m), b=document.createElement('div'); b.className='sgsv-dlg';
-  b.innerHTML='<label class="w">Titre de la rubrique<input data-k="t" maxlength="200" value="'+E(x?x.TITLE||'':'')+'"></label>'; const q=b.querySelector('input');
+  b.innerHTML='<label class="w">Titre de la rubrique<input data-k="t" maxlength="200" value="'+E(x?x.TITLE||'':'')+'"></label>'; const q=b.querySelector('input'), ids=sgIdsGardes();
   const bt=[{t:'Annuler'},{t:'OK',pri:true,fn:async()=>{ const t=q.value.trim(); if(!t){ toast('Écrivez le titre de la rubrique.',true); q.focus(); return false; }
     if(x){ if(t!==x.TITLE) await DS.save('meetingitem',{...x,TITLE:t}); return; }
-    const v=itemVide(m,{ID:DS.newIds('meetingitem')[0],TITLE:t}), list=its.slice(), R=list.filter(estRub); let at=list.length;
+    const v=itemVide(m,{ID:ids('meetingitem')[0],TITLE:t}), list=its.slice(), R=list.filter(estRub); let at=list.length;
     for(let i=R.length-1;i>=0&&RX_FIN.test(String(R[i].TITLE||'').trim());i--) at=list.indexOf(R[i]);
     list.splice(at,0,v); await DS.commit(opsListe(list,[v])); }}];
   if(x) bt.unshift({t:'Supprimer',fn:async()=>{ const z=pmStruct(m).find(y=>y.x&&y.x.ID===x.ID), n=z?z.pts.length:0;
@@ -379,20 +379,20 @@ function pmNouveau(I){ const p=I.p, L=seriesDe(p,true), T=pvsMO(L), der=T[T.leng
     +(der?'<label class="ck w"><input type="checkbox" data-k="cp" checked>Reprendre les participants du procès-verbal n° '+E(der.m.MEETINGNUMBER||'')+'</label>':'')
     +(rubDer.length?'<label class="ck w"><input type="checkbox" data-k="cr" checked>Reprendre ses rubriques ('+rubDer.length+')</label>':'<div class="q">Rubriques types : '+E(PM_RUB.join(', '))+'.</div>')
     +(Qo.length?'<label class="ck w"><input type="checkbox" data-k="cq" checked>Reprendre les questions ouvertes ('+Qo.length+')</label>':'');
-  const q=n=>b.querySelector('[data-k="'+n+'"]');
+  const q=n=>b.querySelector('[data-k="'+n+'"]'), ids=sgIdsGardes();   /* second clic après une réponse perdue : les mêmes enregistrements */
   dialog({title:'Nouveau PV MO',width:'560px',body:b,buttons:[{t:'Annuler'},{t:'OK',pri:true,fn:async()=>{ const ph=+q('ph').value, lib=(SG_PH_FICH.find(x=>x[0]===ph)||[])[1]||'', ops=[];
     let s=L.find(x=>+x.NUMBER===ph), ty=DS.by('projectmeetingtype','PROJECT_ID',p.ID).find(x=>RX_MO.test(nm(x)||''));
-    if(!ty){ const id=DS.newIds('projectmeetingtype')[0]; ty={ID:id,PROJECT_ID:p.ID,SORTORDER:DS.by('projectmeetingtype','PROJECT_ID',p.ID).length,NAMEFR:'PV MO'}; ops.push({t:'projectmeetingtype',id,val:ty}); }
-    if(!s){ const id=DS.newIds('meetingsequence')[0]; s={ID:id,PROJECT_ID:p.ID,NUMBER:String(ph),SUBJECT:lib,ISCLOSED:0,NOTE:null,PROJECTMEETINGTYPE_ID:ty.ID,SUBPROJECT_ID:null,TEMPLATEPROPERTIES:null,DOCUMENTLOCK_ID:null}; ops.push({t:'meetingsequence',id,val:s}); }
-    const id=DS.newIds('meeting')[0], num=T.reduce((n,x)=>Math.max(n,parseInt(x.m.MEETINGNUMBER,10)||0),0)+1, tm=n=>q(n).value?q(n).value+':00':null, mm={ID:id};
+    if(!ty){ const [id]=ids('projectmeetingtype'); ty={ID:id,PROJECT_ID:p.ID,SORTORDER:DS.by('projectmeetingtype','PROJECT_ID',p.ID).length,NAMEFR:'PV MO'}; ops.push({t:'projectmeetingtype',id,val:ty}); }
+    if(!s){ const [id]=ids('meetingsequence'); s={ID:id,PROJECT_ID:p.ID,NUMBER:String(ph),SUBJECT:lib,ISCLOSED:0,NOTE:null,PROJECTMEETINGTYPE_ID:ty.ID,SUBPROJECT_ID:null,TEMPLATEPROPERTIES:null,DOCUMENTLOCK_ID:null}; ops.push({t:'meetingsequence',id,val:s}); }
+    const [id]=ids('meeting'), num=T.reduce((n,x)=>Math.max(n,parseInt(x.m.MEETINGNUMBER,10)||0),0)+1, tm=n=>q(n).value?q(n).value+':00':null, mm={ID:id};
     ops.push({t:'meeting',id,val:{ID:id,MEETINGSEQUENCE_ID:s.ID,MEETINGNUMBER:String(num),SUBJECT:q('s').value.trim()||null,GOAL:null,MEETINGDATE:q('d').value||null,TIMEFROM:tm('f'),TIMETO:tm('t'),LOCATION:q('l').value.trim()||null,MINUTESDATE:null,ISDRAFT:1,NOTE:null,ATTACHEMENTFOLDER:null}});
-    if(der&&q('cp')&&q('cp').checked){ const P=mtParts(der.m), ids=P.length?DS.newIds('meetingparticipant',P.length):[]; P.forEach((x,i)=>ops.push({t:'meetingparticipant',id:ids[i],val:{...x,ID:ids[i],MEETING_ID:id}})); }
+    if(der&&q('cp')&&q('cp').checked){ const P=mtParts(der.m), idP=ids('meetingparticipant',P.length); P.forEach((x,i)=>ops.push({t:'meetingparticipant',id:idP[i],val:{...x,ID:idP[i],MEETING_ID:id}})); }
     /* rubriques, puis les questions ouvertes dans « Questions en suspens » (après les remarques sur le procès-verbal précédent) */
     const rub=(rubDer.length&&q('cr')&&q('cr').checked?rubDer:PM_RUB).slice(), list=rub.map(t=>itemVide(mm,{TITLE:t}));
     if(Qo.length&&q('cq')&&q('cq').checked){ let at=list.findIndex(y=>RX_SUSP.test(y.TITLE));
       if(at<0){ at=list.findIndex(y=>/^remarques?\b/i.test(y.TITLE))+1; list.splice(at,0,itemVide(mm,{TITLE:'Questions en suspens'})); }
       list.splice(at+1,0,...Qo.map(o=>({...o.x,ID:null,MEETING_ID:id,PROJECTTASK_ID:null,STRUCTURINGLEVEL:1,NUMBER:null}))); }
-    const ids=list.length?DS.newIds('meetingitem',list.length):[]; list.forEach((y,i)=>{ y.ID=ids[i]; });
+    const idL=ids('meetingitem',list.length); list.forEach((y,i)=>{ y.ID=idL[i]; });
     ops.push(...opsListe(list,list)); await DS.commit(ops); MT.seq.sel=String(s.ID); MT.mtg.sel=String(id); I.u.vue='pv'; I.u.sM=0; }}]}); }
 /* données du document, d'après l'exemple du bureau */
 const PM_MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];

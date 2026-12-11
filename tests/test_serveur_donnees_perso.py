@@ -168,6 +168,38 @@ class NomDUnCollegueDontLAdressePriveePorteLeNom(unittest.TestCase):
         self.assertEqual({k: v.get(k) for k in self.PRIVES}, self.PRIVES)
 
 
+class CollegueAUneSeuleFiche(unittest.TestCase):
+    """Collègue dont la fiche n'a pas d'adresse privée à part (HOMECONTACT_ID absent ou vide) : son seul contact porte son domicile — le nom reste
+    servi, l'adresse, les téléphones et le courriel jamais (R4). Chacun reçoit le sien en entier."""
+    PRIVES = NomDUnCollegueDontLAdressePriveePorteLeNom.PRIVES
+
+    def test_ses_coordonnees_ne_sont_pas_servies(self):
+        b = outillage.fiche_liee(outillage.base_fictive(), "collab", 9564, 9565)
+        for i, champs in ((9571, {}), (9572, {"HOMECONTACT_ID": None})):
+            outillage.ajouter(b, "staff", dict({"ID": i, "INITIALS": "F%d" % i, "ISACTIVE": 1, "PERSON_ID": i}, **champs))
+        for i in (9565, 9571, 9572):
+            outillage.ajouter(b, "contact", dict({"ID": i, "CONTACTOWNER_ID": i, "NAME1": "Fictif"}, **self.PRIVES))
+        with outillage.ServeurNAS(base=b) as nas:
+            adm = nas.admin_fictif()
+            for p in ("cdp", "collab"):
+                cl = nas.compte_actif(adm, p, ip="10.0.0.4%d" % len(p))
+                for chemin in ("/api/snapshot?t=contact", "/api/changes?since=0"):
+                    e = cl.get(chemin).json["tables"]["contact"]
+                    for i in (9571, 9572):
+                        self.assertEqual(e[str(i)]["v"], {"ID": i, "CONTACTOWNER_ID": i, "NAME1": "Fictif"}, (p, chemin))
+                    if p == "collab":
+                        self.assertEqual(e["9565"]["v"]["STREET"], "Chemin fictif 1", chemin)
+
+    def test_les_siennes_meme_notees_aussi_dans_une_autre_fiche(self):
+        # ancienne fiche de la même personne, reliée à aucun compte : son contact reste le sien
+        b = outillage.fiche_liee(outillage.base_fictive(), "collab", 9564, 9565)
+        outillage.ajouter(b, "staff", {"ID": 9571, "INITIALS": "ANC", "ISACTIVE": 0, "PERSON_ID": 9565})
+        outillage.ajouter(b, "contact", dict({"ID": 9565, "CONTACTOWNER_ID": 9565, "NAME1": "Fictif"}, **self.PRIVES))
+        with outillage.ServeurNAS(base=b) as nas:
+            cl = nas.compte_actif(nas.admin_fictif(), "collab", ip="10.0.0.46")
+            self.assertEqual(nas.table(cl, "contact")["9565"]["v"].get("STREET"), "Chemin fictif 1")
+
+
 class FicheCacheeRattacheeAUnProjet(unittest.TestCase):
     """Un chef de projet ajoute le numéro d'un de SES projets à une donnée générale du bureau (compte bancaire ou adresse d'un collègue, fiche de
     collaborateur, modèle, jour férié) : elle ne devient pas une donnée de ce projet, donc pas modifiable pour autant."""

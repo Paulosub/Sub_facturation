@@ -52,18 +52,21 @@
   /* droits d'administration de l'ancien logiciel refusés à un profil autre qu'administrateur quand le membre n'a pas de compte à lui */
   { const c0=ch08aCan; ch08aCan=function(key,u){ if(ESS.on&&ESS.p!=='admin'&&ESS.p!=='concepteur'&&ESS.uid==null&&(u===undefined||u===ME.u)&&ESS_ADM.includes(key)) return false; return c0.apply(this,arguments); }; }
   /* ── données retirées à la lecture pendant l'essai, comme le serveur du bureau ──
-     ⚠ JUMELLES de SG_T_SALAIRES, SG_T_COUTS, SG_T_BANQUE, SG_T_BANQUE_DOC, SG_BANQUE_CLES et SG_COCO_LISTES (serveur_deltasub.py) : les modifier ensemble ; fichiers : SGCC.fichierBancaire (sg3_coco.js).
+     ⚠ JUMELLES de SG_T_SALAIRES, SG_T_COUTS, SG_T_BANQUE, SG_T_BANQUE_DOC, SG_BANQUE_CLES, SG_COCO_LISTES et _sg_fichier_droit (serveur_deltasub.py) : les modifier ensemble ; fichiers : SGCC.fichierBancaire (sg3_coco.js).
      Le droit lui-même est décidé par sgSalairesVisibles et sgBancaireVisible (sg3_plus.js). */
   const T_SALAIRES=['staffrate','sgcoutrevient','sgbouclement','sgcontrattravail','sgapport'], T_BANQUE=['bankaccount','qrbill','qrbillaccount'], T_BANQUE_DOC=['costcontrol','cocodoc'],
     T_COUTS={planningrole:['INTERNALRATE'],planningroletemplate:['INTERNALRATE'],planningtime:['INTERNALRATE'],planningstaff:['STAFFRATE'],planningcostfactor:['INTERNALCOSTFACTOR'],planningmonth:['INTERNALCOSTFACTOR']},
     CLES_BANQUE=['banque','comptesMO','comptes'], LISTES=['listeColonnes','listePresentations','listePresActive'], copies=new WeakMap();
   const sansBanque=x=>Array.isArray(x)?x.map(sansBanque):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).filter(([k])=>!CLES_BANQUE.includes(k)).map(([k,y])=>[k,LISTES.includes(k)?y:sansBanque(y)])):x;
   const collab=()=>SG_ACC.profil==='collab';
+  /* fichiers déposés : droit de lire d'après le dossier (documents du chantier, contrats et calculs d'honoraires, factures) */
+  const fichierOk=r=>{ const d=String(r.DOSSIER||r.ID); if(d.startsWith('Construction/')) return sgDroit('chantier','lecture');
+    const m=/^ProjectDocuments\/Documents\/[^/]+\/(Contracts|FeeCalculations|Invoices)(\/|$)/.exec(d); return !m||sgDroit(m[1]==='Invoices'?'factures':'contrats','lecture'); };
   const cachee=t=>(T_SALAIRES.includes(t)&&!sgSalairesVisibles())||(T_BANQUE.includes(t)&&!sgBancaireVisible());
   /* enregistrement tel que le profil essayé le reçoit (copie gardée : le même objet à chaque lecture) ; null : caché */
-  const vu=(t,r)=>{ if(!r) return r; if(t==='depotfichier') return collab()&&SGCC.fichierBancaire(r)?null:r;
+  const vu=(t,r)=>{ if(!r) return r; if(t==='depotfichier') return !fichierOk(r)||(collab()&&SGCC.fichierBancaire(r))?null:r;
     let c=copies.get(r); if(!c){ c=T_COUTS[t]?Object.fromEntries(Object.entries(r).filter(([k])=>!T_COUTS[t].includes(k))):sansBanque(r); copies.set(r,c); } return c; };
-  const reduite=t=>(!!T_COUTS[t]&&!sgSalairesVisibles())||((t==='depotfichier'||T_BANQUE_DOC.includes(t))&&collab());
+  const reduite=t=>(!!T_COUTS[t]&&!sgSalairesVisibles())||t==='depotfichier'||(T_BANQUE_DOC.includes(t)&&collab());
   { const a0=DS.all, b0=DS.by, g0=DS.get;
     DS.all=function(t){ if(!ESS.on) return a0.call(this,t); return cachee(t)?[]:reduite(t)?a0.call(this,t).map(r=>vu(t,r)).filter(Boolean):a0.call(this,t); };
     DS.get=function(t,id){ const r=g0.call(this,t,id); return !ESS.on||!r?r:cachee(t)?null:reduite(t)?vu(t,r):r; };

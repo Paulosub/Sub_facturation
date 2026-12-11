@@ -74,6 +74,17 @@ class Contrats(unittest.TestCase):
     def champ(self, ident):
         return self.page.evaluer("(()=>{ const e=document.getElementById('%s'); return e.value!==undefined?e.value:e.textContent; })()" % ident)
 
+    def reprendre(self, **champs):
+        """Contrat 99TST repris avec d'autres valeurs : detail= et parties= complètent le formulaire enregistré, le contrat est réimporté et ouvert."""
+        c = self.contrat()
+        c["detail"]["inputs"].update(champs.pop("detail", {}))
+        for o, v in zip(c["ouvrages"], champs.pop("parties", [])):
+            o["detail"]["inputs"].update(v)
+        c.update(champs)
+        c.pop("versions", None)
+        self.page.importer(dict(VIDE, sa_contrats=[c]))
+        self.action("99TST", "Modifier dans Calcul honoraires")
+
     def contrat(self, affaire="99TST"):
         """Le contrat tel qu'enregistré sur le poste."""
         l = json.loads(self.page.evaluer("localStorage.getItem('sa_contrats')"))
@@ -109,6 +120,73 @@ class MontantsEnregistres(Contrats):
         self.cliquer("Enregistrer 0.00", "#ch-confirm-ov button")
         self.assertEqual(self.montants(), (0, 0))
 
+    def contrat_au_forfait_mal_repris(self):
+        """Contrat enregistré à 10'000 TTC (9'250.69 HT) ; dans le formulaire repris avec lui, la virgule du forfait a disparu : 1'000'000."""
+        self.mandat_ordinaire(ch_remu_type="forfait", ch_forfait_mnt="10000")
+        self.enregistrer()
+        self.assertEqual(self.montants(), (9250.69, 10000))
+        self.reprendre(detail={"ch_forfait_mnt": "1 000 000.00"})
+
+    def test_un_montant_qui_change_sans_rien_modifier_est_confirme(self):
+        self.contrat_au_forfait_mal_repris()
+        self.page.faire("await G.cliquer('#ch_btn_apply');")
+        for montant in ("9 250.69", "925 069.38"):
+            self.assertIn(montant, self.page.visible())
+        self.cliquer("Annuler", "#ch-confirm-ov button")
+        self.assertEqual(self.montants(), (9250.69, 10000))
+        self.page.faire("await G.cliquer('#ch_btn_apply');")
+        self.cliquer("Remplacer le montant", "#ch-confirm-ov button")
+        self.assertEqual(self.montants(), (925069.38, 1000000))
+
+    def test_un_montant_modifie_est_enregistre_sans_question(self):
+        self.contrat_au_forfait_mal_repris()
+        self.saisir(ch_forfait_mnt="12000")
+        self.enregistrer()
+        self.assertEqual(self.montants(), (11100.83, 12000))
+
+    def test_le_pdf_d_un_autre_contrat_ne_remplace_pas_le_contrat_ouvert(self):
+        """« Modifier » un contrat, revenir à la liste, « Ouvrir » le PDF d'un autre : « Mettre à jour » n'écrit pas le second dans le premier."""
+        self.mandat_ordinaire(affaire="99AAA")
+        self.enregistrer()
+        self.mandat_ordinaire(affaire="99BBB", cfc2=3000000)
+        self.enregistrer()
+        avant = [self.montants(a) for a in ("99AAA", "99BBB")]
+        self.action("99AAA", "Modifier dans Calcul honoraires")
+        self.action("99BBB", "Afficher le contrat")
+        self.page.faire("if(!await G.attendre(()=>document.querySelector('#offre-scroll canvas'),30000)) throw new Error('PDF');")
+        # décor : retour au formulaire, comme par le menu « Calcul d'honoraires » de SUBGestion 3 (cette page seule n'a pas ce menu)
+        self.page.evaluer("(closeOffre(), goTab('calchono'), true)")
+        self.enregistrer()
+        self.assertEqual([self.montants(a) for a in ("99AAA", "99BBB")], avant)
+
+    def test_memes_valeurs_meme_montant(self):
+        """CFC 2 = 1'650'000 : 250'900 HT, que ce coût soit saisi d'abord ou après un autre, et quel que soit le contrat ouvert juste avant."""
+        self.mandat_ordinaire(cfc2=2000000)
+        self.saisir(ch_cfc2=1650000)
+        self.enregistrer()
+        self.assertEqual(self.montants(), (250900, 271222.9))
+        self.mandat_ordinaire(affaire="99BBB", cfc2=90000000)
+        self.enregistrer()
+        self.action("99BBB", "Modifier dans Calcul honoraires")
+        self.action("99TST", "Modifier dans Calcul honoraires")
+        self.assertEqual((nombre(self.champ("ch_res_ht")), nombre(self.champ("ch_res_ttc"))), (250900, 271222.9))
+
+    def test_frais_par_options(self):
+        """Frais de déplacement 2 % et de reproduction 1 % annoncés au contrat : 3 % enregistrés, repris par les factures ; frais offerts : 0."""
+        self.mandat_ordinaire(ch_frais_sel_depl=True, ch_frais_depl_pct=2, ch_frais_sel_repro=True, ch_frais_repro_pct=1)
+        self.assertEqual(nombre(self.champ("ch_forfait_frais_mnt").split("Fr.")[0]), 20544.4)
+        self.enregistrer()
+        self.assertEqual(self.contrat()["frais"], 3)
+        self.page.ouvrir_carte("Factures", "Liste des factures")
+        self.page.faire("await G.cliquer('button', '+ Nouvelle facture'); await G.attendre(()=>G.visible(document.getElementById('f_contrat')));"
+                        " const o=[...document.getElementById('f_contrat').options].find(o=>o.text.includes('99TST')); await G.saisir('#f_contrat', o.value);")
+        self.saisir(ff_431b=50)
+        self.assertEqual(nombre(self.champ("f_fttc")), 10272.2)
+        self.action("99TST", "Modifier dans Calcul honoraires")
+        self.saisir(ch_frais_depl_off=True, ch_frais_repro_off=True)
+        self.enregistrer()
+        self.assertEqual(self.contrat()["frais"], 0)
+
     def test_forfait_saisi_hors_taxe(self):
         """Forfait de 100'000 saisi en base HT : 100'000 HT et 108'100 TTC, à la création comme à la mise à jour."""
         self.mandat_ordinaire(ch_remu_type="forfait", ch_forfait_mnt="100000")
@@ -119,6 +197,20 @@ class MontantsEnregistres(Contrats):
         self.assertTrue(self.page.evaluer("document.querySelector('input[name=ch_forfait_base][value=ht]').checked"))
         self.enregistrer()
         self.assertEqual(self.montants(), (100000, 108100))
+
+
+class SansTva(Contrats):
+    def test_contrat_a_tva_nulle(self):
+        """Taux de TVA mis à 0 : le total TTC est le total HT, à l'écran, à l'enregistrement et à la réouverture ; champ vidé = taux d'office."""
+        self.mandat_ordinaire(ch_tva=0)
+        self.assertEqual(nombre(self.champ("ch_res_ttc")), nombre(self.champ("ch_res_ht")))
+        self.enregistrer()
+        ht, ttc = self.montants()
+        self.assertEqual((ttc, self.contrat()["tva"]), (ht, 0))
+        self.action("99TST", "Modifier dans Calcul honoraires")
+        self.assertEqual(nombre(self.champ("ch_res_ttc")), ttc)
+        self.saisir(ch_tva="")
+        self.assertEqual(nombre(self.champ("ch_res_ttc")), TTC_5_MIO)
 
 
 class NatureDesPrestations(Contrats):
@@ -139,6 +231,14 @@ class NatureDesPrestations(Contrats):
         self.assertEqual((nombre(self.champ("ch_res_ht")), nombre(self.champ("ch_res_ttc"))), (10000, 10810))
         self.enregistrer()
         self.assertEqual(self.montants(), (10000, 10810))
+
+    def test_contrat_mixte_phases_sans_les_prestations_non_ordinaires(self):
+        """Mandat complet et « Analyse » à 10'000, rabais 5 % : 641'800 HT, dont 9'500 pour l'analyse ; les phases se partagent le reste, 632'300."""
+        self.mandat_ordinaire()
+        self.saisir(ch_chk_no=True)
+        self.ligne_non_ordinaire()
+        self.assertEqual((nombre(self.champ("ch_res_ht")), nombre(self.champ("ch_stm"))), (641800, 632300))
+        self.assertEqual(nombre(self.champ("ch_cm_453d")), 6323)         # décompte final : 1 %
 
     def test_nouveau_contrat_vide(self):
         """« + Nouveau contrat » après un contrat ouvert : rien du contrat précédent, ni texte, ni coût, ni phases, ni nature."""
@@ -169,6 +269,72 @@ class VersionsEtAnciensContrats(Contrats):
         self.assertEqual((nombre(self.champ("ch_res_ht")), self.champ("ch_cat"), nombre(self.champ("ch_h"))), (400000, "IV", 135))
         self.enregistrer()
         self.assertEqual(self.montants("99OLD"), (400000, 432400))
+
+    def ancien(self, ident, affaire, ht, ttc):
+        return {"id": ident, "affaire": affaire, "projet": "Villa Ancienne", "nom": "Client Ancien", "dg": 0, "det": 0, "hht": ht, "httc": ttc,
+                "rabais": 0, "frais": 3, "tva": 8.1, "delai": 20, "phases": {"431a": 3, "431b": 6}, "nonord": []}
+
+    def test_montants_enregistres_qui_ne_se_correspondent_pas(self):
+        """Ancien contrat à 100'000 HT et 95'000 TTC : le document, calculé depuis le HT, porte 108'100 TTC. L'app le dit au-dessus du document et sous le
+        total du formulaire, tant que rien n'est modifié ; rien pour un contrat cohérent, une facture ou un contrat neuf."""
+        self.page.importer(dict(VIDE, sa_contrats=[self.ancien("a1", "99OLD", 100000, 95000), self.ancien("a2", "99BON", 100000, 108100)],
+                                sa_factures5=[{"id": "f1", "num": "FA26.01_99OLD.AC01", "type": "Demande d'acompte", "contrat_id": "a1", "date": "2026-03-10",
+                                               "_ttc": 1000, "tva": 8.1, "hl": [], "phases": {"431a": 1}}]))
+        pdf = "if(!await G.attendre(()=>document.querySelector('#offre-scroll canvas'),30000)) throw new Error('PDF');"
+        dit = lambda: [self.page.affiche(t) for t in ("95 000.00 Fr. TTC", "108 100.00 Fr. TTC")]
+        self.action("99OLD", "Afficher le contrat")
+        self.page.faire(pdf)
+        self.assertEqual(dit(), [True, True])
+        self.cliquer("Fermer ✕")
+        self.action("99BON", "Afficher le contrat")
+        self.page.faire(pdf)
+        self.assertEqual(dit(), [False, False])
+        self.cliquer("Fermer ✕")
+        self.action("99OLD", "Modifier dans Calcul honoraires")
+        self.assertEqual(dit(), [True, True])
+        self.saisir(ch_res_ht="90000")
+        self.assertEqual(dit(), [False, False])
+        self.action("99OLD", "Afficher le contrat")
+        self.page.faire(pdf)
+        self.cliquer("Fermer ✕")
+        self.page.ouvrir_carte("Factures", "Liste des factures")
+        self.page.faire("await G.cliquer('button', 'Ouvrir', await G.trouve('#tbody-factures tr', 'FA26.01')); " + pdf)
+        self.assertEqual(dit(), [False, False])
+        self.cliquer("Fermer ✕")
+        self.nouveau()
+        self.assertEqual(dit(), [False, False])
+
+    def test_contrat_ouvert_apres_un_total_arrete_a_la_main(self):
+        """Contrat en deux parties au total arrêté à 120'000, puis un ancien contrat sans montant ouvert : ce total n'y entre pas."""
+        self.page.importer(dict(VIDE, sa_contrats=[{
+            "id": "anc1", "affaire": "99OLD", "projet": "Villa Ancienne", "nom": "Client Ancien", "hht": 0, "httc": 0, "rabais": 0,
+            "frais": 3, "tva": 8.1, "phases": {}, "nonord": []}]))
+        self.mandat_ordinaire(affaire="99DEUX")
+        self.cliquer("+ Ajouter une partie")
+        self.saisir(ch_res_ht="120000")
+        self.enregistrer()
+        self.assertEqual(self.montants("99DEUX")[0], 120000)
+        self.action("99DEUX", "Modifier dans Calcul honoraires")
+        self.action("99OLD", "Modifier dans Calcul honoraires")
+        self.assertEqual(nombre(self.champ("ch_res_ht")), 0)
+
+    def test_ancienne_version_affichee_puis_mise_a_jour(self):
+        """PDF de la version 1 affiché, puis retour au formulaire : il montre la version courante, et « Mettre à jour » ne la remplace pas."""
+        self.mandat_ordinaire()
+        self.enregistrer()
+        self.action("99TST", "Modifier dans Calcul honoraires")
+        self.saisir(ch_projet="Immeuble agrandi", ch_nom="Autre Fondation")
+        self.cliquer("Nouvelle version")
+        self.action("99TST", "Afficher le contrat")
+        pdf = "if(!await G.attendre(()=>document.querySelector('#offre-scroll canvas'),30000)) throw new Error('PDF');"
+        self.page.faire(pdf + " const o=[...document.getElementById('offre-version').options].find(o=>o.text.startsWith('Version 1'));"
+                        " await G.saisir('#offre-version', o.value); await G.attendre(()=>!document.querySelector('#offre-scroll canvas')); " + pdf)
+        # décor : retour au formulaire, comme par le menu « Calcul d'honoraires » de SUBGestion 3 (cette page seule n'a pas ce menu)
+        self.page.evaluer("(closeOffre(), goTab('calchono'), true)")
+        self.assertEqual((self.champ("ch_projet"), self.champ("ch_nom")), ("Immeuble agrandi", "Autre Fondation"))
+        self.enregistrer()
+        c = self.contrat()
+        self.assertEqual([v["data"]["projet"] for v in c["versions"]] + [c["projet"]], ["Immeuble Les Exemples", "Immeuble agrandi", "Immeuble agrandi"])
 
     def test_avenant_supprime(self):
         """Contrat signé, avenant créé puis supprimé : la version signée redevient courante, signée et verrouillée."""
@@ -269,6 +435,48 @@ class PartiesDOuvrage(Contrats):
         self.saisir(ch_cfc2=3000000)
         self.page.faire("const b=[...document.querySelectorAll('#ch-ouvrages-recap button')].filter(b=>b.textContent.includes('auto'))[0]; b.click();")
         self.assertEqual(self.parties()[0], maison)
+
+    def test_forfait_d_un_ancien_contrat_decoupe(self):
+        """Ancien contrat où chaque partie garde sa propre copie du forfait : seul compte celui du contrat (30'000 TTC), affiché et enregistré."""
+        self.deux_parties()
+        self.saisir(ch_remu_type="forfait", ch_forfait_mnt="30000")
+        self.enregistrer()
+        self.assertEqual(self.montants(), (27752.08, 30000))
+        copies = [{"ch_modecalc_type": "forfait", "ch_forfait_mnt": m} for m in ("30 000.00", "100 000.00")]
+        self.reprendre(parties=copies)
+        self.assertEqual(nombre(self.champ("ch_forfait_mnt")), 30000)
+        self.enregistrer()
+        self.assertEqual(self.montants(), (27752.08, 30000))
+
+    def choisir_la_partie(self, rang):
+        self.page.faire("await G.saisir('#ch_ouvrage_sel', '%d');" % rang)
+
+    def test_page_rechargee_sur_la_seconde_partie(self):
+        """Contrat rouvert, seconde partie affichée, page rechargée : chaque partie garde ses valeurs."""
+        self.deux_parties()
+        self.enregistrer()
+        montants, parties = self.montants(), self.parties_enregistrees()
+        self.action("99TST", "Modifier dans Calcul honoraires")
+        self.choisir_la_partie(1)
+        brouillon = lambda: json.loads(self.page.evaluer("localStorage.getItem('sa_calc_draft')") or "{}").get("fields", {}).get("ch_ouvrage_sel")
+        outillage.attendre(lambda: brouillon() == "1", 10)        # décor : brouillon écrit
+        self.page.ouvrir(None)
+        self.assertIn("Reprise", outillage.attendre_que(self.page.message, lambda m: "Reprise" in m, 10))
+        self.assertEqual((self.champ("ch_ouvrage_sel"), nombre(self.champ("ch_cfc2"))), ("1", 2000000))
+        self.enregistrer()
+        self.assertEqual((self.montants(), self.parties_enregistrees()), (montants, parties))
+
+    def test_phases_de_toutes_les_parties(self):
+        """Seconde partie sans projet (4.32a), affichée à l'enregistrement : les phases du contrat restent celles de toutes ses parties."""
+        self.deux_parties()
+        self.saisir(ch_cc_432a=0)
+        self.enregistrer()
+        c = self.contrat()
+        self.assertEqual((c["ouvrages"][1]["phases"]["432a"], c["phases"]["432a"]), (0, 13))
+
+    def parties_enregistrees(self):
+        """Coût (CFC 2) de chaque partie du contrat enregistré."""
+        return [nombre(o["detail"]["inputs"]["ch_cfc2"]) for o in self.contrat()["ouvrages"]]
 
     def test_rien_du_contrat_precedent(self):
         """Nouveau contrat découpé après un autre contrat découpé : les honoraires de l'autre n'y entrent pas."""

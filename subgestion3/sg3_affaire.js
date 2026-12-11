@@ -19,7 +19,9 @@
    « Insérer les phases standards » / « Importer du dossier standard » du moteur — sans phase ni activité, aucune heure ne peut être saisie.
    Droits du moteur « phases », « activités », « tarifs de facturation » (projectPhases, projectActivities, projectRates) : sans eux, la
    rubrique est en lecture seule.
-   ⚠ NON BRANCHÉ depuis le 23.10.2026 : retiré de « Éditer l'affaire » le même jour à la demande de Paulo (« supprimer les phases, les activités,
+   ⚠ RUBRIQUES NON BRANCHÉES (écran) depuis le 23.10.2026 ; depuis le 11.12.2026, « Éditer l'affaire » s'en sert sans écran pour poser le dossier standard d'une
+   affaire neuve : sgEpOrga(null,{std:1}).ops(idProjet) (std : quel que soit le droit « phases, activités » de l'ancien réglage). Rubriques
+   retirées de « Éditer l'affaire » le 23.10.2026 à la demande de Paulo (« supprimer les phases, les activités,
    les tarifs ; ces éléments seront traités dans d'autres chapitres ; conserve les éléments pour pouvoir les réutiliser plus tard »). Le module
    reste construit dans SUBGestion3.html, testé et prêt à servir ailleurs (styles .sg-epo-* gardés dans sg3.css). Pour le réutiliser :
      const ORG=sgEpOrga(projet|null, {numero:()=>numéro saisi (nouvelle affaire), equipe:()=>[staff de l'affaire]});
@@ -76,7 +78,7 @@ function sgEpOrga(p,o){ const E=nxE, pid=p?p.ID:null, AUJ=today(), S=x=>String(x
     if(pid) return sgContratsDuProjet(p,F0).filter(c=>!c.annule);
     const k=sgCle(o.numero?o.numero():''); return k?F0.c.filter(c=>!c.annule&&sgCle(c.affaire)===k):[]; }
   function parPhase(cs){ const sous={}, grp={}; let tot=0, tarif=null, avecPct=false;
-    cs.slice().sort((a,b)=>cmp(S(b.date||''),S(a.date||''))).forEach(c=>{ const P=c.phases||{}, Sm=Object.values(P).reduce((a,v)=>a+(+v||0),0), T=+c.httc||0, H=+c.hht||(T/(1+((+c.tva||8.1)/100)));
+    cs.slice().sort((a,b)=>cmp(S(b.date||''),S(a.date||''))).forEach(c=>{ const P=sgContratParts(c).K, Sm=Object.values(P).reduce((a,v)=>a+(+v||0),0), T=+c.httc||0, H=+c.hht||(T/(1+sgTauxTva(c)/100));
       const inp=(c.detail&&c.detail.inputs)||{}, t=+inp.ch_h||+inp.ch_tarif_moyen||0, r=+(c.rabais!=null&&c.rabais!==''?c.rabais:inp.ch_rabais)||0;
       if(t>0&&tarif==null) tarif=Math.round(t*(1-r/100)*100)/100;
       tot+=H; if(!Sm||!H) return;
@@ -122,8 +124,8 @@ function sgEpOrga(p,o){ const E=nxE, pid=p?p.ID:null, AUJ=today(), S=x=>String(x
   const nbActsTarif=g=>B.ac.filter(a=>S(a.PROJECTRATEGROUP_ID)===S(g.ID)).length;
 
   /* nouvelle affaire : dossier standard du bureau */
-  if(!pid){ if(DR.ph) inserePhases(); if(DR.ac){ const gs=DS.all('activitygroup').find(x=>cle(x.NAMEFR)==='affaire'); if(gs) groupeStd(gs); }
-    if(DR.rg) tarifsStd().forEach(r=>nouvNiveau(r.NAMEFR,r.RATE,r.VALIDFROM,r.SORTORDER)); }
+  if(!pid){ const std=!!(o&&o.std); if(DR.ph||std) inserePhases(); if(DR.ac||std){ const gs=DS.all('activitygroup').find(x=>cle(x.NAMEFR)==='affaire'); if(gs) groupeStd(gs); }
+    if(DR.rg||std) tarifsStd().forEach(r=>nouvNiveau(r.NAMEFR,r.RATE,r.VALIDFROM,r.SORTORDER)); }
 
   /* ── affichage ── */
   const X='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -268,8 +270,8 @@ function sgEpOrga(p,o){ const E=nxE, pid=p?p.ID:null, AUJ=today(), S=x=>String(x
     for(const [k,z,lib] of L){ const x=B[k].find(r=>!S(r.NAMEFR||'').trim()&&change(k,r)); if(!x) continue;
       toast(lib+' n’a pas de nom.',true); foc=k+':'+x.ID+':NAMEFR'; rendre(z); const n=corps.querySelector('[data-of="'+k+':'+x.ID+':NAMEFR"]'); if(n) n.scrollIntoView({block:'center'}); return false; }
     return true; }
-  function ops(projetId){ const R=[], id={}, m=x=>x==null?x:id[S(x)]!=null?id[S(x)]:x;
-    const alloue=(t,arr)=>{ const L=arr.filter(x=>estN(x.ID)); if(!L.length) return; const ids=DS.newIds(t,L.length); L.forEach((x,i)=>{ id[S(x.ID)]=ids[i]; }); };
+  function ops(projetId,nouvIds){ const R=[], id={}, m=x=>x==null?x:id[S(x)]!=null?id[S(x)]:x;
+    const alloue=(t,arr)=>{ const L=arr.filter(x=>estN(x.ID)); if(!L.length) return; const ids=nouvIds?nouvIds(t,L.length):DS.newIds(t,L.length); L.forEach((x,i)=>{ id[S(x.ID)]=ids[i]; }); };   /* nouvIds : identifiants gardés d'un essai à l'autre (sgIdsGardes, DeltaSub.html) */
     [['projectphase','ph'],['projectsubphase','sp'],['projectrategroup','rg'],['projectrate','rt'],['projectactivitygroup','ag'],['projectactivity','ac']].forEach(([t,k])=>alloue(t,B[k]));
     const ecrit=(t,k,fix)=>B[k].forEach(x=>{ if(!change(k,x)) return; const r=fix(Object.assign({},x,{ID:m(x.ID)})); R.push({t,id:r.ID,val:r}); });
     ecrit('projectphase','ph',r=>Object.assign(r,{PROJECT_ID:projetId}));

@@ -99,7 +99,7 @@ class Accueil(_Page):
         """Base vide : l'écran dit qu'il n'y a pas de données, sans note de fabrication."""
         self.page.ouvrir(None)
         self.page.importer(sauvegarde())
-        self.page.ouvrir_carte("Cockpit", "Cockpit Claude")
+        self.page.ouvrir_carte("Cockpit", "Cockpit analytique")
         self.assertTrue(self.page.affiche("Aucune donnée pour le moment"))
         self.assertFalse(self.page.affiche("Proposition de design"))
 

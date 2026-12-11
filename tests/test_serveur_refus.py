@@ -33,7 +33,7 @@ class RefusAuCollaborateur(unittest.TestCase):
         i = self.nas.ids(self.adm, "timelog")[0]
         r = self.nas.commit(self.col, [{"t": "timelog", "id": i, "bseq": 0,
                                         "val": {"ID": i, "STAFF_ID": self.staff, "PROJECT_ID": 999999, "TIMELOGSTATECODE": 0,
-                                                "STARTTIME": "2026-12-01 08:00:00", "ENDTIME": "2026-12-01 09:00:00"}}])
+                                                "TIMEYEAR": 2026, "TIMEMONTH": 11, "TIMEDAY": 1, "TIMEPERIOD": 1}}])
         msg = (r.json or {}).get("msg") or ""
         self.assertEqual(r.statut, 403, r.texte)
         self.assertNotIn("propres heures", msg)      # ce sont bien SES heures : le motif est le projet

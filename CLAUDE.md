@@ -161,7 +161,17 @@ le code : docstrings de `serveur_deltasub.py`, `fact_backup_server.py`, `nas/net
   Depuis le 10.12.2026, le Chrome des tests envoie tout appel au port 7788 à l'outillage (retenu, ou transmis à une copie : `nav.vers_mac`) :
   jamais le vrai serveur du Mac. Aides communes (`PosteBureau`, `PageFacturation`, `ServeurMac.page_appairee`, `ServeurNAS.compte_actif` /
   `lier_staff` / `kv`) et règles d'écriture (des gestes plutôt que des appels internes, attendre une condition, jamais une durée) : `tests/LISEZMOI.md`.
-  Durée : environ 17 min (476 tests au 11.12.2026, avec `SG_BASE_TEST`).
+  Durée : environ 32 min (746 tests au 11.12.2026, avec `SG_BASE_TEST`). Une suite interrompue laisse ses dossiers `sgtests_*` dans `$TMPDIR` : les effacer.
+- **Vague 2 bis (11.12.2026 ; trois tours d'attaque et d'essai, 113 défauts de plus, corrigés test d'abord)** — règles détaillées, à lire avant de toucher à un envoi, un
+  droit ou un montant : `references/regles-enregistrement.md` du skill `substances-app-bureau`. L'essentiel :
+  - **Écran qui enregistre de lui-même** : `sgEnvoi(table, id, libellé, valeur)`, jamais `DS.save` suivi d'un redessin ; date tapée au clavier : `sgDateSaisie` / `faDate` ;
+    fenêtre qui crée : `sgIdsGardes()` à l'ouverture, jamais `DS.newIds` à chaque clic (second clic après une réponse perdue = rien en double).
+  - **Données partagées** : `SGKV.fb[k]` = ce que le poste a VRAIMENT (stockage plein : jamais la version du serveur, sinon l'envoi suivant remplace toute la liste du bureau).
+  - **Serveur** : nouvelle collection sans `PROJECT_ID` = à déclarer dans `SG_PARENTS` ou `SG_DESIGNE` ; donnée Facturation filtrée par projet = `SG_KV_PARTIELLES` ; affaire
+    attribuée ou retirée pendant la séance : arrive ou repart sans rechargement ; numéro d'une facture neuve déjà pris : le serveur donne le suivant (`sg_numeros_libres`).
+  - **Chantier** : modifier demande « chantier : écriture » ET un projet modifiable (`sgChantierModifiable`, seule règle de la page).
+  - **Montants** : 0 est une valeur (jamais `||` sur un montant ou un taux) ; note de frais = frais partout, cockpits compris ; hors taxe d'une facture : `sgTauxFacture` ;
+    « Mettre à jour » un contrat demande confirmation si le montant change sans rien avoir modifié.
 - **Vague 2 (11.12.2026 ; intrusion sur copie locale et essais par profil : 120 défauts confirmés, corrigés sauf les questions ouvertes de la spec)** — règles
   à connaître avant de modifier ; détail : contrat `.scratch/audit-securite/contrats/activation.md`, `references/architecture.md` du skill
   `substances-app-bureau`, docstrings :

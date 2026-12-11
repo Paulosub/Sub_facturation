@@ -199,6 +199,8 @@ function toast(msg,err){ const t=$('#toast'); t.textContent=msg; t.className='on
 ═══════════════════════════════════════════════════════════════════════════ */
 const DS_LU=Symbol('version lue');
 const dsLu=(copie,de)=>{ if(copie&&de&&de[DS_LU]) copie[DS_LU]=de[DS_LU]; return copie; };
+/* copie faite de la version s : comme « bseq », mais les enregistrements de cette page arrivés entre-temps ne sont pas pris pour un autre poste */
+const dsLuA=(copie,t,id,s)=>{ copie[DS_LU]={t,id:String(id),s}; return copie; };
 const HEAVY=['projectcatalogpos','catalogpos','doctemplate','formtemplate','costestimate','costcontrol','costplanning','modele','modelegroupe','arriereplan','image','modeledocument','soumission','soumissionhist'];   // chargées à la demande (DS.need)
 /* ── Base LOCALE (06.10.2026) : DeltaSub fonctionne SANS serveur, pour un seul utilisateur. Les données vivent dans le
    navigateur (IndexedDB « DeltaSub » : magasin rec [t,id] → {t,id,s,v}, index t ; magasin meta : info, ids, tables).
@@ -250,16 +252,30 @@ const DS={
   by(t,f,v){ const k=t+'|'+f; let ix=this._idx[k];
     if(!ix){ ix=this._idx[k]=new Map(); for(const r of this.all(t)){ const x=r[f]; if(!ix.has(x)) ix.set(x,[]); ix.get(x).push(r); } }
     return ix.get(v)||[]; },
-  _put(t,id,s,v){ if(t==='modeledocument') dsModeleTelephone(v); const T=this.T[t]||(this.T[t]={}), S=this.S[t]||(this.S[t]={});
-    if(v==null){ delete T[id]; } else { T[id]=v; if(Object.isExtensible(v)) v[DS_LU]={t,id:String(id),s}; } S[id]=s;
-    for(const k in this._idx) if(k.startsWith(t+'|')) delete this._idx[k]; },
-  /* version à envoyer pour une opération : o.bseq ; sinon la version lue que porte la valeur ; sinon la version courante. Si la page elle-même a
-     fait toutes les écritures depuis la version lue (_miens : de → a), ce n'est pas un conflit */
-  _bseq(o){ const id=String(o.id), cur=(this.S[o.t]||{})[id]||0, m=o.val&&o.val[DS_LU];
-    if(o.bseq!=null) return o.bseq; if(!m||m.t!==o.t||m.id!==id) return cur;
-    const e=this._miens[o.t+'|'+id]; return e&&e.a===cur&&m.s>=e.de?cur:m.s; },
-  _ecrits(ops,bseqs,seq){ ops.forEach((o,i)=>{ const k=o.t+'|'+o.id, e=this._miens[k]; this._miens[k]={de:e&&e.a===bseqs[i]?e.de:bseqs[i],a:seq};
+  _put(t,id,s,v){ if(t==='modeledocument') dsModeleTelephone(v); const S=this.S[t]||(this.S[t]={}), r=this._enRoute.get(t+'|'+id);
+    if(v!=null&&Object.isExtensible(v)) v[DS_LU]={t,id:String(id),s}; S[id]=s;
+    if(r) r.su=v; else this._montrer(t,id,v); },   /* une modification de cette page est en route : c'est elle que la page montre jusqu'à sa réponse */
+  _montrer(t,id,v){ const T=this.T[t]||(this.T[t]={}); if(v==null) delete T[id]; else T[id]=v; for(const k in this._idx) if(k.startsWith(t+'|')) delete this._idx[k]; },
+  /* modification envoyée, réponse pas encore arrivée : DS.get et DS.all la donnent tout de suite. Une fenêtre ouverte entre-temps part donc de la fiche déjà
+     modifiée et son OK ne l'annule pas (un seul poste, réseau lent). Réponse arrivée : valeur enregistrée, ou celle du serveur si elle est refusée ou sans
+     réponse. Créations et suppressions : montrées à la réponse, comme avant */
+  _enRoute:new Map(), _annonces:new WeakMap(),   // « t|id » → {su : dernière valeur du serveur, L : valeurs en route} ; opérations → leurs valeurs annoncées
+  _annoncer(ops){ const A=[]; ops.forEach(o=>{ const id=String(o.id), k=o.t+'|'+id, lu=(this.T[o.t]||{})[id]; if(o.val==null||lu==null||lu===o.val) return;
+      if(!o.val[DS_LU]&&Object.isExtensible(o.val)) dsLu(o.val,lu);   // copie par JSON : la version lue la suit, les copies faites d'elle en auront une
+      let r=this._enRoute.get(k); if(!r) this._enRoute.set(k,r={su:lu,L:[]}); r.L.push(o.val); A.push({t:o.t,id,k,v:o.val}); this._montrer(o.t,id,o.val); }); this._annonces.set(ops,A); },
+  _arriver(ops){ (this._annonces.get(ops)||[]).forEach(({t,id,k,v})=>{ const r=this._enRoute.get(k); if(!r) return; const i=r.L.indexOf(v); if(i>=0) r.L.splice(i,1); if(!r.L.length) this._enRoute.delete(k);
+      if((this.T[t]||{})[id]===v) this._montrer(t,id,r.L.length?r.L[r.L.length-1]:r.su); }); this._annonces.delete(ops); },
+  /* version à envoyer pour une opération : o.bseq (0 : création seulement) ; sinon la version lue que porte la valeur ; sinon la version courante. Si la page
+     elle-même a fait toutes les écritures depuis la version lue (_miens : de → a), ce n'est pas un conflit */
+  _bseq(o){ const id=String(o.id), cur=(this.S[o.t]||{})[id]||0, m=o.val&&o.val[DS_LU], e=this._miens[o.t+'|'+id], lue=s=>e&&e.a===cur&&s>=e.de?cur:s;
+    if(o.bseq!=null) return +o.bseq?lue(+o.bseq):o.bseq; return !m||m.t!==o.t||m.id!==id?cur:lue(m.s); },
+  _ecrits(ops,bseqs,seq){ this._arriver(ops); ops.forEach((o,i)=>{ const k=o.t+'|'+o.id, e=this._miens[k]; this._miens[k]={de:e&&e.a===bseqs[i]?e.de:bseqs[i],a:seq};
     this._put(o.t,String(o.id),seq,o.val==null?null:o.val); }); },
+  /* écritures d'un même enregistrement : une à la fois. La suivante attend la réponse de la précédente, puis part avec la version qu'elle a donnée : deux
+     gestes rapprochés du même poste ne sont pas un conflit */
+  _enVol:new Map(),
+  _aSonTour(ops,envoi){ const V=this._enVol, K=ops.map(o=>o.t+'|'+o.id), av=K.map(k=>V.get(k)).filter(Boolean), p=av.length?Promise.all(av).then(envoi):envoi(), fin=p.then(()=>{},()=>{});
+    K.forEach(k=>V.set(k,fin)); fin.then(()=>K.forEach(k=>{ if(V.get(k)===fin) V.delete(k); })); return p; },
   _rows(t,rows){ rows.forEach(r=>this._put(t,String(r.id),r.s||0,r.v)); this.loaded.add(t); },
   /* base vide → erreur {vide:true} : l'écran d'accueil propose l'import */
   async boot(){
@@ -277,11 +293,12 @@ const DS={
     nx=Math.max(nx,+com[t]||0); this.ids[t]=nx+n; com[t]=nx+n; try{ localStorage.setItem(LDB_IDS,JSON.stringify(com)); }catch(_){}   // un autre onglet ne redonne jamais le même
     LDB.enregistrer([],[],this.seq,this.ids,this.tables).catch(e=>console.error(e));
     return Array.from({length:n},(_,i)=>nx+i); },
-  async commit(ops){
+  async commit(ops){ this._annoncer(ops); return this._aSonTour(ops,()=>this._enregistrer(ops).finally(()=>this._arriver(ops))); },
+  async _enregistrer(ops){
     const bs=ops.map(o=>this._bseq(o)), recs=ops.map(o=>({t:o.t,id:String(o.id),v:o.val==null?null:o.val})), tables=new Set(this.tables); recs.forEach(x=>{ if(x.v!=null) tables.add(x.t); });
     const attendus=recs.map((x,i)=>this.loaded.has(x.t)?{s:ops[i].bseq!=null?(this.S[x.t]||{})[x.id]||0:bs[i],la:(this.T[x.t]||{})[x.id]!=null}:null);
     let R; try{ R=await LDB.enregistrer(recs,attendus,this.seq,this.ids,tables); }
-    catch(e){ if(e&&e.conflits){ e.conflits.forEach(c=>this._put(c.t,c.id,c.seq,c.val)); this._emit([...new Set(e.conflits.map(c=>c.t))]); toast(dsConflitMsg('dans un autre onglet'),true); e.conflict=true; }
+    catch(e){ if(e&&e.conflits){ this._arriver(ops); e.conflits.forEach(c=>this._put(c.t,c.id,c.seq,c.val)); this._emit([...new Set(e.conflits.map(c=>c.t))]); toast(dsConflitMsg('dans un autre onglet'),true); e.conflict=true; }
       else toast('✗ Enregistrement impossible dans la base locale : '+(e&&e.message||e),true); throw e; }
     this.seq=R.seq; this.linfo=R.info; this.ids=R.ids; this.tables=new Set(R.tables); this._ecrits(ops,bs,R.seq);
     NET.ok(); this._emit([...new Set(ops.map(o=>o.t))]); return R.seq;
@@ -294,8 +311,12 @@ const DS={
 };
 /* ── Base du BUREAU (07.10.2026) : servie par serveur_deltasub.py sur le NAS (/api/ping → {bureau:true}), la page lit et écrit la base
    partagée (plusieurs postes, conflits détectés, changements des autres postes relevés toutes les 4 s). Ouverte en double-clic : base locale. ── */
+/* texte d'une valeur, champs dans l'ordre alphabétique : deux valeurs au même contenu donnent le même texte */
+const dsTexte=v=>JSON.stringify(v==null?null:v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(c=>[c,x[c]])):x);
 const DSB={
-  _ingest(d){ for(const t in d.tables){ const e=d.tables[t], S=this.S[t]||{}; for(const id in e){ if(S[id]!=null&&S[id]>e[id].s) continue; this._put(t,id,e[id].s,e[id].v); } }
+  /* document dont la saisie attend son envoi (DS_ATTENTE) : la version d'un autre poste ne la remplace pas sans un mot ; l'envoi répondra « conflit » */
+  _ingest(d){ for(const t in d.tables){ const e=d.tables[t], S=this.S[t]||{}; for(const id in e){ if(S[id]!=null&&S[id]>e[id].s) continue;
+      const a=DS_ATTENTE.get(t+'|'+id); if(a){ a.recu=e[id]; continue; } this._put(t,id,e[id].s,e[id].v); } }
     if(d.seq>this.seq) this.seq=d.seq; },
   async boot(){
     const p=await (await fetch('/api/ping',{cache:'no-store'})).json(); this.info=p;
@@ -315,22 +336,31 @@ const DSB={
     miss.forEach(t=>this.loaded.add(t)); this._ingest({tables:d.tables}); },   /* sans d.seq : le relevé (poll) repart de la version déjà connue, sinon les modifications des autres postes pas encore relevées seraient perdues */
   newIds(t,n=1){ const x=new XMLHttpRequest();
     try{ x.open('GET','/api/ids?t='+encodeURIComponent(t)+'&n='+n,false); x.send(); }
-    catch(e){ NET.fail('serveur injoignable'); toast('✗ Enregistrement impossible : serveur du bureau injoignable.',true); throw e; }
-    if(x.status===401){ ch08dExpired(x); throw new Error('session'); }
+    catch(e){ NET.fail('serveur injoignable'); toast('✗ Enregistrement impossible : serveur du bureau injoignable.',true); e.reseau=true; throw e; }
+    if(x.status===401){ ch08dExpired(x); const e=new Error('session'); e.statut=401; throw e; }
     /* tout autre statut que 200 (403 droits ou origine, 400, 500…) : jamais d'identifiants inventés à partir de la réponse */
     let d=null; try{ d=JSON.parse(x.responseText); }catch(_){}
     if(x.status!==200){ if(x.status===403) ch08dRefused(403,d||{}); else toast('✗ Identifiants refusés par le serveur du bureau : '+(msgServeur(d)||('réponse '+x.status))+'.',true);
       const e=new Error('ids '+x.status); e.conflict=x.status===403; throw e; }
     if(!Array.isArray(d)||d.length!==n||!d.every(v=>Number.isSafeInteger(v)&&v>0)){ toast('✗ Réponse inattendue du serveur du bureau (identifiants).',true); throw new Error('ids'); }
     return d; },
-  async commit(ops){
-    const bs=ops.map(o=>this._bseq(o)), body={who:this.who(), ops:ops.map((o,i)=>({t:o.t,id:String(o.id),val:o.val,bseq:bs[i]}))};
-    let r;
-    try{ r=await fetch('/api/commit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); }
-    catch(e){ NET.fail('serveur injoignable'); toast('✗ Enregistrement impossible : serveur du bureau injoignable.',true); e.reseau=true; throw e; }
-    const d=await r.json();
+  _sansRep:new Map(),   // « t|id » → textes des valeurs envoyées sans réponse (réseau coupé entre l'envoi et la réponse : le serveur les a peut-être)
+  async _enregistrer(ops){
+    const bs=ops.map(o=>this._bseq(o)), cle=o=>o.t+'|'+o.id; let r, d;
+    for(let n=0;;n++){
+      const body={who:this.who(), ops:ops.map((o,i)=>({t:o.t,id:String(o.id),val:o.val,bseq:bs[i]}))}, texte=JSON.stringify(body);
+      const partis=()=>JSON.parse(texte).ops;   // valeurs telles qu'elles sont parties : l'écran peut modifier les siennes (même objet) avant la réponse
+      try{ r=await fetch('/api/commit',{method:'POST',headers:{'Content-Type':'application/json'},body:texte}); d=await r.json(); }
+      catch(e){ partis().forEach(o=>this._sansRep.set(cle(o),[...(this._sansRep.get(cle(o))||[]),dsTexte(o.val)]));
+        if(!(e instanceof SyntaxError)){ NET.fail('serveur injoignable'); toast('✗ Enregistrement impossible : serveur du bureau injoignable.',true); e.reseau=true; } throw e; }
+      /* 409 : la version du serveur est-elle un envoi de CE poste resté sans réponse (il l'avait reçu), ou déjà la valeur envoyée ? Personne d'autre n'a rien
+         changé : pas de conflit, l'envoi repart sur cette version */
+      if(r.status!==409||n>2) break; const C=d.conflicts.map(c=>({c,i:body.ops.findIndex(o=>o.t===c.t&&o.id===String(c.id))})), P=partis();
+      if(!C.every(({c,i})=>i>=0&&[dsTexte(P[i].val),...(this._sansRep.get(cle(c))||[])].includes(dsTexte(c.val)))) break;
+      C.forEach(({c,i})=>{ const e=this._miens[cle(c)]; this._miens[cle(c)]={de:e&&e.a===bs[i]?e.de:bs[i],a:c.seq}; bs[i]=c.seq; }); }
     if(r.status===401||r.status===403){ ch08dRefused(r.status,d); const e=new Error('session'); e.conflict=true; e.statut=r.status; throw e; }
-    if(r.status===409){ d.conflicts.forEach(c=>this._put(c.t,c.id,c.seq,c.val)); this._emit(d.conflicts.map(c=>c.t));
+    ops.forEach(o=>this._sansRep.delete(cle(o)));
+    if(r.status===409){ this._arriver(ops); d.conflicts.forEach(c=>this._put(c.t,c.id,c.seq,c.val)); this._emit(d.conflicts.map(c=>c.t));
       toast(dsConflitMsg('sur un autre poste'),true);
       const e=new Error('conflit'); e.conflict=true; throw e; }
     if(!d.ok){ toast('✗ '+(d.error||'erreur serveur'),true); throw new Error(d.error); }
@@ -354,16 +384,16 @@ const DSB={
    pas perdue : elle reste à l'écran et dans la copie de la page (document fermé puis rouvert compris), une mention le dit, et elle repart d'elle-même
    au premier relevé qui réussit (DSB.poll) — avec la version lue au départ : modifiée entre-temps ailleurs, c'est un conflit annoncé. Fermer
    l'onglet pose la question du navigateur (10.12.2026). ── */
-const DS_ATTENTE=new Map();   // « t|id » → {t, id, lib, envoyer(), val, avant}
+const DS_ATTENTE=new Map();   // « t|id » → {t, id, lib, envoyer(), val, avant, recu (version d'un autre poste relevée pendant l'attente)}
 const dsSansReponse=e=>!!e&&(!!e.reseau||e.statut===401||e instanceof SyntaxError);
 function dsAttendre(t,id,lib,val,envoyer){ const k=t+'|'+id, a=DS_ATTENTE.get(k); id=String(id);
-  DS_ATTENTE.set(k,{t,id,lib,envoyer,val,avant:a?a.avant:DS.get(t,id)}); (DS.T[t]||(DS.T[t]={}))[id]=val; dsAttenteMontrer(); }
-/* réponse reçue : enregistré, ou conflit (la base a donné la version à jour) ; refuse : droits refusés, la copie de la page reprend la valeur du serveur */
-function dsAttenduFini(t,id,refuse){ const k=t+'|'+id, a=DS_ATTENTE.get(k); if(!a) return; DS_ATTENTE.delete(k);
-  if(refuse&&DS.get(a.t,a.id)===a.val) DS._put(a.t,a.id,(DS.S[a.t]||{})[a.id]||0,a.avant); dsAttenteMontrer(); }
-let DS_RENVOI=false;
-async function dsRenvoyer(){ if(DS_RENVOI) return; DS_RENVOI=true;
-  try{ for(const a of [...DS_ATTENTE.values()]) await a.envoyer(); if(!DS_ATTENTE.size) toast('Modifications enregistrées sur le serveur du bureau.'); }
+  DS_ATTENTE.set(k,{t,id,lib,envoyer,val,avant:a?a.avant:DS.get(t,id),recu:a&&a.recu}); (DS.T[t]||(DS.T[t]={}))[id]=val; dsAttenteMontrer(); }
+/* réponse reçue. refuse absent : enregistré ; false : conflit (la base a donné la version à jour) ; true : droits refusés, la copie de la page reprend la valeur du serveur */
+function dsAttenduFini(t,id,refuse){ const k=t+'|'+id, a=DS_ATTENTE.get(k); if(!a) return; DS_ATTENTE.delete(k); if(refuse!==undefined) DS_PERDU=true;
+  if(refuse&&DS.get(a.t,a.id)===a.val) DS._put(a.t,a.id,a.recu?a.recu.s:(DS.S[a.t]||{})[a.id]||0,a.recu?a.recu.v:a.avant); dsAttenteMontrer(); }
+let DS_RENVOI=false, DS_PERDU=false;   // DS_PERDU : une saisie renvoyée n'a pas été enregistrée (conflit, refus : déjà dit) — pas de « Modifications enregistrées »
+async function dsRenvoyer(){ if(DS_RENVOI) return; DS_RENVOI=true; DS_PERDU=false;
+  try{ for(const [k,a] of [...DS_ATTENTE]) if(DS_ATTENTE.get(k)===a) await a.envoyer(); if(!DS_ATTENTE.size&&!DS_PERDU) toast('Modifications enregistrées sur le serveur du bureau.'); }
   catch(e){ console.error(e); } finally{ DS_RENVOI=false; } }
 const dsAttenteLib=()=>[...new Set([...DS_ATTENTE.values()].map(a=>a.lib))].join(', ');
 function dsAttenteMontrer(){ let b=document.getElementById('ds-attente'); if(!DS_ATTENTE.size){ if(b) b.remove(); return; }
@@ -376,6 +406,11 @@ async function dsBureau(){ if(!/^https?:$/.test(location.protocol)) return false
   try{ const r=await fetch('/api/ping',{cache:'no-store'}); if(!r.ok) return false; const p=await r.json(); if(!p||!p.bureau) return false;
     DS.info=p; Object.assign(DS,DSB); return true; }catch(_){ return false; } }
 const dsEstBureau=()=>!!(DS.info&&DS.info.bureau);
+/* Fenêtre qui crée des enregistrements : mêmes identifiants d'un essai à l'autre. Réponse du serveur perdue après l'arrivée de la demande : la fenêtre reste ouverte, le second clic
+   renvoie les mêmes enregistrements au lieu d'en créer d'autres (11.12.2026). const ids=sgIdsGardes() à l'ouverture ; ids(table, nombre | [clés]) → identifiants : les mêmes
+   pour la même place, ou la même clé, dans la table */
+function sgIdsGardes(){ const P={}; return (t,x)=>{ const M=P[t]||(P[t]=new Map()), K=Array.isArray(x)?x.map(String):Array.from({length:x==null?1:x},(_,i)=>'#'+i), neufs=K.filter(k=>!M.has(k));
+    if(neufs.length){ const L=DS.newIds(t,neufs.length); neufs.forEach((k,i)=>M.set(k,L[i])); } return K.map(k=>M.get(k)); }; }
 /* Import d'une base (.json.gz de exporter_base_deltasub.py, ou sauvegarde « Exporter la base locale ») : REMPLACE la base locale */
 async function lbRead(file){ const gz=/\.gz$/i.test(file.name); let d;
   try{ d=JSON.parse(gz?await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).text():await file.text()); }
@@ -1833,6 +1868,8 @@ function projMO(p){ const m=DS.by('projectmember','PROJECT_ID',p.ID).find(x=>x.T
 
 /* ── Frais (PROJECTCOST) : fenêtre commune aux frais d'affaire et aux notes de frais ── */
 const pcDate=r=>new Date(r.DATEYEAR,r.DATEMONTH,r.DATEDAY);
+/* note de frais : montant toujours en francs (au cours) ; monnaie de la pièce, étrangère avec son cours — avant, « Montant 180.00 · Monnaie EUR » pour 180 francs (11.12.2026) */
+const pcMonnaie=r=>r.FOREIGNCURRENCYCODE?r.FOREIGNCURRENCYCODE+' · cours '+(+r.FOREIGNCURRENCYRATE||1):'CHF';
 const pcAmount=r=>(+r.QUANTITY||0)*(+r.UNITPRICE||0)*(r.FOREIGNCURRENCYCODE?(+r.FOREIGNCURRENCYRATE||1):1);
 function editCost(r,pre){
   pre=pre||{}; const d0=r?pcDate(r):(pre.date||new Date());
@@ -1913,7 +1950,7 @@ function editCost(r,pre){
 }
 const COSTCOLS=[{k:'d',t:'Date',w:94,f:r=>dfr(diso(pcDate(r))),v:r=>pcDate(r).getTime()},{k:'g',t:'Groupe de frais',w:140,f:r=>esc(nm(DS.get('projectcostcategorygroup',r.COSTCATEGORYGROUP_ID)))},
   {k:'c',t:'Genre de frais',w:170,f:r=>esc(nm(DS.get('projectcostcategory',r.COSTCATEGORY_ID)))},{k:'DOCUMENTNUMBER',t:'N° pièce',w:70},{k:'QUANTITY',t:'Quantité',w:70,cls:'r',f:r=>num(r.QUANTITY)},
-  {k:'UNIT',t:'Unité',w:50},{k:'a',t:'Montant',w:90,cls:'r',f:r=>num(pcAmount(r)),v:pcAmount},{k:'m',t:'Monnaie',w:60,f:r=>esc(r.FOREIGNCURRENCYCODE||'CHF')},{k:'DESCRIPTION',t:'Désignation',w:200},
+  {k:'UNIT',t:'Unité',w:50},{k:'a',t:'Montant CHF',w:90,cls:'r',f:r=>num(pcAmount(r)),v:pcAmount},{k:'m',t:'Monnaie',w:110,f:r=>esc(pcMonnaie(r))},{k:'DESCRIPTION',t:'Désignation',w:200},
   {k:'s',t:'Statut',w:80,f:r=>TSTATE[r.PROJECTCOSTSTATECODE]||''},{k:'fa',t:'Facturable',w:70,cls:'c',f:r=>r.ISCHARGEABLE?'✔':'✕'},{k:'fd',t:'Facturé',w:60,cls:'c',f:r=>r.ISCHARGED?'✔':'✕'}];
 async function delCost(r){ if(!r) return; if(r.PROJECTCOSTSTATECODE===3||r.ISCHARGED){ toast('Frais approuvé ou facturé : suppression impossible.',true); return; }
   if(await confirmDlg('Voulez-vous vraiment supprimer cette inscription ?','Supprimer')) DS.del('projectcost',r.ID); }
@@ -2664,9 +2701,9 @@ function ctlJournal(p,rows,F){ const S=CTL_RP.timelog, sumH=L=>L.reduce((a,r)=>a
   out.push({c:['Total',hrs(sumH(rows)),num(sumF(rows)),'','','',''],k:'t'});
   ctlDocHTML('Journal des heures',p,meta,cols,out); }
 function ctlCostReport(p,rows,F){ const S=CTL_RP.projectcost, sum=L=>L.reduce((a,r)=>a+pcAmount(r),0);
-  const cols=[{t:'Date'},{t:'Groupe de frais'},{t:'Genre de frais'},{t:'N° pièce'},{t:'Quantité',r:1},{t:'Unité'},{t:'Montant',r:1},{t:'Monnaie'},{t:'Désignation'},{t:'Collaborateur'},{t:'Phase partielle'}];
+  const cols=[{t:'Date'},{t:'Groupe de frais'},{t:'Genre de frais'},{t:'N° pièce'},{t:'Quantité',r:1},{t:'Unité'},{t:'Montant CHF',r:1},{t:'Monnaie'},{t:'Désignation'},{t:'Collaborateur'},{t:'Phase partielle'}];
   const line=r=>({c:[dfrT(diso(pcDate(r))),nm(DS.get('projectcostcategorygroup',r.COSTCATEGORYGROUP_ID)),nm(DS.get('projectcostcategory',r.COSTCATEGORY_ID)),r.DOCUMENTNUMBER||'',num(r.QUANTITY),r.UNIT||'',
-    num(pcAmount(r)),r.FOREIGNCURRENCYCODE||'CHF',r.DESCRIPTION||'',staffName(DS.get('staff',r.STAFF_ID)),nm(DS.get('projectsubphase',r.SUBPHASE_ID))]});
+    num(pcAmount(r)),pcMonnaie(r),r.DESCRIPTION||'',staffName(DS.get('staff',r.STAFF_ID)),nm(DS.get('projectsubphase',r.SUBPHASE_ID))]});
   const blank=n=>Array(n).fill(''), tot=(l,L)=>[l,...blank(5),num(sum(L)),...blank(4)];
   const out=S.tri==='none'?rows.map(line):ctlSplit(rows,S.tri).flatMap(({lbl,L})=>[{c:[lbl,...blank(10)],k:'g'},...L.map(line),{c:tot('Total '+lbl,L),k:'s'}]);
   out.push({c:tot('Total',rows),k:'t'});
@@ -3642,18 +3679,21 @@ const COND={1:['rabais','pct','Rabais'],2:['deduction','forfait','Déduction'],3
 const condNat=k=>(COND[k]||['','pct'])[1];
 const condGenre=k=>k===6?'M':k===20?'SI':k===3?'S':(k===4||k===5)?'G':condNat(k)==='pct'?'%':'-';
 
-/* A. Moteur de conditions (calculer_conditions) — par ligne ; forfaits répartis au prorata ; plusieurs conditions au même niveau sur la même base */
+/* A. Moteur de conditions (calculer_conditions) — par ligne ; plusieurs conditions au même niveau sur la même base. Montant fixe (forfait, « Paiements à ce jour ») : une
+   ligne qui porte sa part (partsForfaits, clé = niveau) la garde ; « Paiements à ce jour » : chaque ligne déduit ce qui a déjà été payé sur elle (anterieurs, HT) ; le
+   reste de la valeur va aux lignes sans part, au prorata de leurs bases — la déduction totale est toujours la valeur de la condition (11.12.2026) */
 function ccCond(lignes,conditions){
   const conds=(conditions||[]).slice().sort((a,b)=>a.niveau-b.niveau);
-  const L=lignes.map(l=>({brut:+(l.brutCalcul??l.brut)||0,refCond:l.refCond||'',forf:l.partsForfaits||null,R:{0:+(l.brutCalcul??l.brut)||0},m:{},kind:{}}));
+  const L=lignes.map(l=>({brut:+(l.brutCalcul??l.brut)||0,refCond:l.refCond||'',forf:l.partsForfaits||null,ant:+l.anterieurs||0,R:{0:+(l.brutCalcul??l.brut)||0},m:{},kind:{}}));
   const par={};
   conds.forEach(c=>{ const n=c.niveau, ref=c.reference||0, nat=condNat(c.kind);
     const bases=L.map(l=>{ const ks=Object.keys(l.R).map(Number).filter(x=>x<=ref); return l.R[ks.length?Math.max(...ks):0]; });
     const ap=L.map(l=>c.appliquee!==false&&(!c.refCond||c.refCond===l.refCond));
     const tf=nat==='forfait'?(+c.valeur||0):nat==='cumul'?-(+c.valeur||0):0;
-    const conc=ap.filter(Boolean).length, sb=bases.reduce((a,b,i)=>a+(ap[i]?b:0),0); let tot=0;
+    const fixe=L.map((l,i)=>ap[i]&&!!l.forf&&l.forf[n]!=null), libre=ap.map((a,i)=>a&&!fixe[i]), ant=L.map((l,i)=>nat==='cumul'&&libre[i]?l.ant:0);
+    const reste=tf-L.reduce((a,l,i)=>a+(fixe[i]?+l.forf[n]:-ant[i]),0), sb=bases.reduce((a,b,i)=>a+(libre[i]?b:0),0), conc=fixe.some(Boolean)?0:libre.filter(Boolean).length; let tot=0;
     L.forEach((l,i)=>{ let m=0;
-      if(ap[i]){ if(nat==='pct') m=bases[i]*(+c.valeur||0)/100; else if(l.forf&&l.forf[n]!=null) m=+l.forf[n]; else m=tf*(sb?bases[i]/sb:1/conc); }
+      if(ap[i]){ if(nat==='pct') m=bases[i]*(+c.valeur||0)/100; else if(fixe[i]) m=+l.forf[n]; else m=-ant[i]+reste*(sb?bases[i]/sb:conc?1/conc:0); }
       if(n in l.m){ l.R[n]+=m; l.m[n]+=m; } else { l.R[n]=bases[i]+m; l.m[n]=m; }
       l.kind[c.kind]=(l.kind[c.kind]||0)+m; tot+=m; });
     par[n]=(par[n]||0)+tot; });
@@ -3664,17 +3704,26 @@ function ccCond(lignes,conditions){
 function ccApply(doc){ const r=ccCond(doc.lignes||[],doc.conditions); (doc.lignes||[]).forEach((l,i)=>{ l.net=r2(r.lines[i].net); l.tva=r2(r.lines[i].tva); }); (doc.conditions||[]).forEach(c=>c.montant=r2(r.par[c.niveau]||0)); return r; }
 /* totaux d'un document : valeurs stockées (documents importés = source de vérité) */
 const docNet=d=>(d.lignes||[]).reduce((a,l)=>a+(+l.net||0),0), docTva=d=>(d.lignes||[]).reduce((a,l)=>a+(+l.tva||0),0), docBrut=d=>(d.lignes||[]).reduce((a,l)=>a+(+l.brut||0),0);
-/* Saisie du net : brut d'une ligne pour obtenir un net donné (inversion itérative de la chaîne) */
-function ccBrutFromNet(doc,i,net){ let b=+doc.lignes[i].brut||net; for(let k=0;k<40;k++){ const L=doc.lignes.map((l,j)=>j===i?{...l,brut:b,brutCalcul:undefined,partsForfaits:null}:l); const got=ccCond(L,doc.conditions).lines[i].net; if(Math.abs(got-net)<0.0005) break; b+=(net-got)*(got?b/got:1); if(!isFinite(b)) return net; } return b; }
+/* brut d'une ligne changé à la main : sa part dans les montants fixes reste ; brut propre à ce paiement (brutCalcul, brut cumulé moins les précédents) : même écart */
+function ccLigneBrut(l,b){ if(l.brutCalcul!=null) l.brutCalcul=Math.round((+l.brutCalcul+b-(+l.brut||0))*1e6)/1e6; l.brut=b; return l; }
+/* Saisie du net : brut d'une ligne pour obtenir un net donné (sécante : des montants fixes déduits, le net n'est pas proportionnel au brut) */
+function ccBrutFromNet(doc,i,net){ const f=b=>ccCond(doc.lignes.map((l,j)=>j===i?ccLigneBrut({...l},b):l),doc.conditions).lines[i].net-net;
+  let b0=+doc.lignes[i].brut||0, f0=f(b0), b1=b0+(Math.abs(b0)>1?b0/10:100); if(Math.abs(f0)<.0005) return b0;
+  for(let k=0;k<40;k++){ const f1=f(b1); if(Math.abs(f1)<.0005) break; const d=(f1-f0)/(b1-b0); if(!isFinite(d)||d===0) return net; b0=b1; f0=f1; b1-=f1/d; if(!isFinite(b1)) return net; }
+  return b1; }
 
 /* C-E. Calcul du contrôle des coûts (calculer_controle + cout_probable) */
 const CC_F=['dg','mutations','transferts','variations','rencherissement','dgRevise','contrats','avenants','contratsAvenants','paiementsContrat','paiementsHorsContrat','paiements','retenues','provisions','coutProbablePerso','coutProbable','etatCout'];
 const ccZero=()=>Object.fromEntries(CC_F.map(k=>[k,0]));
 const cfcAnc=c=>{ const [base,dec]=String(c).split('.'); const o=[1,2,3].filter(n=>n<base.length).map(n=>base.slice(0,n)); if(dec!==undefined){ o.push(base); for(let k=1;k<dec.length;k++) o.push(base+'.'+dec.slice(0,k)); } return o.filter(Boolean); };
 const cfcPar=(c,ex)=>{ c=String(c); while(c.length>1){ c=c.slice(0,-1).replace(/\.$/,''); if(ex.has(c)) return c; } return null; };
+/* « 211.0 » = « 211 » quand le contrôle des coûts n'a que « 211 » (pos : positions par code) */
+const ccNormCfc=pos=>c=>{ c=String(c); if(pos.has(c)||!c.endsWith('.0')) return c; return pos.has(c.slice(0,-2))?c.slice(0,-2):c; };
+/* clé « CFC, ouvrage » d'une ligne de contrat : une ligne d'avenant lié ne compte que si le contrat a la même (ccCalc, ccContract) */
+const ccCleContrat=(norm,l)=>norm(l.cfc)+'\u0001'+(l.ouvrage||'');
 function ccCalc(C){
   const pos=new Map((C.positions||[]).map(p=>[String(p.cfc),p])), ouvP=C.ouvragesProjet==null?null:new Set(C.ouvragesProjet);
-  const norm=c=>{ c=String(c); if(pos.has(c)||!c.endsWith('.0')) return c; return pos.has(c.slice(0,-2))?c.slice(0,-2):c; };
+  const norm=ccNormCfc(pos);
   const ign=o=>!!(o&&ouvP&&!ouvP.has(o));
   const S=new Map(), st=(cfc,ouv)=>{ const k=cfc+'\u0001'+(ouv||''); if(!S.has(k)) S.set(k,{cfc,ouv:ouv||'',v:ccZero(),ent:new Map(),perso:null,zero:false,det:[]}); return S.get(k); };
   const en=(s,id)=>{ const k=id??null; if(!s.ent.has(k)) s.ent.set(k,{c:0,a:0,pay:0,ret:0,prio:false,gen:0,genDernier:false,contrats:new Set(),soldes:new Set(),genSolde:false,gDernier:0}); return s.ent.get(k); };
@@ -3689,10 +3738,10 @@ function ccCalc(C){
     if(e.type==='provision'){ s.v.provisions+=+e.ttc||0; s.det.push({k:'prov',ent:e.contactId??null,txt:(e.remarque||'Réserve')+' '+dfrT(e.date),v:+e.ttc||0,ref:e,d:e.date}); }
     else if(e.type==='coutProbablePerso'){ s.perso=(s.perso||0)+(+e.ttc||0); s.v.coutProbablePerso+=+e.ttc||0; s.zero=s.zero||!!e.coutProbableZero; s.det.push({k:'cpp',ent:e.contactId??null,txt:(e.remarque||'Coût probable')+' '+dfrT(e.date),v:+e.ttc||0,ref:e,d:e.date}); } });
   const ctrs=new Map((C.contrats||[]).map(c=>[c.id,c])), rac=new Map((C.contrats||[]).map(c=>[c.id,c.type==='avenant'&&c.lieAuContrat!==false&&c.contratParentId?c.contratParentId:c.id]));
-  const struct=new Map((C.contrats||[]).map(c=>[c.id,new Set((c.lignes||[]).map(l=>norm(l.cfc)+'\u0001'+(l.ouvrage||'')))]));
+  const struct=new Map((C.contrats||[]).map(c=>[c.id,new Set((c.lignes||[]).map(l=>ccCleContrat(norm,l)))]));
   (C.contrats||[]).forEach(c=>{ const r=rac.get(c.id);
     (c.lignes||[]).forEach(l0=>{ const cfc=norm(l0.cfc); if(ign(l0.ouvrage)) return;
-      if(r!==c.id&&!(struct.get(r)||new Set()).has(cfc+'\u0001'+(l0.ouvrage||''))) return;   // ligne d'avenant lié hors structure du contrat : ignorée (l'ancien logiciel)
+      if(r!==c.id&&!(struct.get(r)||new Set()).has(ccCleContrat(norm,l0))) return;   // ligne d'avenant lié hors structure du contrat : ignorée (l'ancien logiciel)
       const s=st(cfc,l0.ouvrage), e=en(s,c.contactId), n=+l0.net||0;
       if(c.type==='contrat'){ s.v.contrats+=n; e.c+=n; } else { s.v.avenants+=n; e.a+=n; }
       e.prio=e.prio||!!(ctrs.get(r)||{}).prioritaireSurDevis; e.contrats.add(r);
@@ -4164,12 +4213,14 @@ function ccEditor(m,id){
   const doc=DS.get('costcontroldocument',id), p=DS.get('project',doc&&doc.PROJECT_ID);
   let C=null; const load=()=>{ C=JSON.parse(JSON.stringify(DS.get('costcontrol',id)||ccEmpty(id,doc.PROJECT_ID)));
     ['positions','mutations','ecritures','contrats','paiements','ordresPaiement','arretes','entreprises'].forEach(k=>C[k]=C[k]||[]); C.parametres=C.parametres||{}; C.presentations=C.presentations||{}; dsLu(C,DS.get('costcontrol',id)); }; load();
-  const save=()=>(typeof ch10cGuard==='function'&&!ch10cGuard('costcontroldocument',id))?Promise.reject(Object.assign(new Error('droits'),{conflict:true})):DS.commit([{t:'costcontrol',id,val:C},{t:'costcontroldocument',id,val:ccModifie(DS.get('costcontroldocument',id))}]);
-  /* un envoi à la fois ; sans réponse (session fermée, réseau) : la saisie reste et repart (dsAttendre) ; conflit ou refus : version du serveur */
-  let file=Promise.resolve();
-  const envoyer=()=>file=file.then(async()=>{ try{ await save(); dsAttenduFini('costcontrol',id); }
+  const save=()=>(typeof ch10cGuard==='function'&&!ch10cGuard('costcontroldocument',id))?Promise.reject(Object.assign(new Error('droits'),{conflict:true})):DS.commit([{t:'costcontrol',id,val:dsLu(JSON.parse(JSON.stringify(C)),C)},{t:'costcontroldocument',id,val:ccModifie(DS.get('costcontroldocument',id))}]);
+  /* un envoi à la fois, d'une copie : C peut recevoir l'écriture suivante avant la réponse. Tant qu'un envoi est en route ou attend son tour (enVol), C est en avance
+     sur la base et n'est jamais relu (editorRefresh) ; sans réponse (session fermée, réseau) : la saisie reste et repart (dsAttendre) ; conflit ou refus : version du serveur */
+  let file=Promise.resolve(), enVol=0;
+  const envoyer=()=>{ enVol++; return file=file.then(partir).finally(()=>{ enVol--; }); };
+  const partir=async()=>{ try{ await save(); dsLu(C,DS.get('costcontrol',id)); dsAttenduFini('costcontrol',id); }
     catch(e){ if(dsSansReponse(e)){ dsAttendre('costcontrol',id,'contrôle des coûts '+projLabel(p),C,()=>envoyer().then(()=>{ if(pane.isConnected) draw(); })); return; }
-      dsAttenduFini('costcontrol',id,e.statut===403); if(e.conflict) load(); } });
+      dsAttenduFini('costcontrol',id,e.statut===403); if(e.conflict) load(); } };
   const touch=async()=>{ await envoyer(); draw(); };
   /* présentation affichée : « Standard » de l'ancien logiciel par défaut (titres standards), sinon celle du document choisie dans « Présentation » (CCV.pres = rang ; 10.11.2026) */
   const pres=()=>{ const L=(C.presentations.controle||[]); if(CCV.pres!=null&&L[CCV.pres]) return L[CCV.pres]; return {nom:'Standard',base:true,colonnes:CC_PRES_DEF.Standard.map(id=>({id,details:!!CC_COL[id].det}))}; };
@@ -4270,7 +4321,7 @@ function ccEditor(m,id){
     if(d.k==='ctr'&&C.paiements.some(x=>x.contratId===d.ref.id)){ toast('Des paiements ont été comptabilisés sur ce contrat, il ne peut donc pas être effacé.',true); return; }
     if(!await confirmDlg('Voulez-vous vraiment supprimer cette écriture ?','Supprimer')) return;
     const L={mut:'mutations',ctr:'contrats',pay:'paiements',prov:'ecritures',cpp:'ecritures'}[d.k]; C[L]=C[L].filter(x=>x.id!==d.ref.id); CCV.detSel=null; touch(); };
-  VIEWS['coco'].editorRefresh=()=>{ if(!$('.ov')){ load(); draw(); } };
+  VIEWS['coco'].editorRefresh=()=>{ if(!$('.ov')){ if(!enVol) load(); draw(); } };
   draw();
 }
 /* ── champs communs des fenêtres ── */
@@ -4289,6 +4340,7 @@ function ccMut(C,genre,m,s,touch){
     code:genre==='transfert'?'T1':genre==='rencherissement'?'C9':'M2',date:today(),statut:pp.statutMutationDefaut||'acceptee',remarque:'',commentaire:'',
     origine:genre==='transfert'?{cfc:s?s.cfc:'',contactId:s?s.ent:null,ouvrage:'',localisation:''}:null,destination:{cfc:genre==='transfert'?'':(s?s.cfc:''),contactId:genre==='transfert'?null:(s?s.ent:null),ouvrage:'',localisation:''},ht:null,tauxTVA:8.1,tva:null,ttc:null};
   const gl=(C.genresMutation||[]).filter(g=>genre==='transfert'?g.genre==='transfert':g.genre===genre||(genre==='variation'&&g.genre==='variation'));
+  if(!isNew&&!gl.some(g=>g.code===v.code)) gl.unshift({code:v.code,texte:v.genreTexte||v.code});   // genre absent de la liste du document : gardé
   const gen=h('select',{class:'inp'},...(gl.length?gl:[{code:v.code,texte:v.genreTexte||v.code}]).map(g=>h('option',{value:g.code,selected:g.code===v.code||null},g.texte)));
   const st=h('select',{class:'inp'},...Object.entries(MUT_ST).map(([k,t])=>h('option',{value:k,selected:k===v.statut||null},t)));
   const oP=v.origine?ccPosSelect(C,v.origine.cfc):null, oE=v.origine?ccEntPicker(C,v.origine.contactId):null, dP=ccPosSelect(C,v.destination.cfc), dE=ccEntPicker(C,v.destination.contactId);
@@ -4303,9 +4355,11 @@ function ccMut(C,genre,m,s,touch){
     if(v.origine&&oP.value===dP.value&&oE.get()===dE.get()){ toast('Vous exécutez une mutation sur elle-même.',true); return false; }
     if(!num2.value){ toast('Veuillez définir un numéro de mutation.',true); return false; }
     if(C.mutations.some(x=>x.id!==v.id&&+x.numero===+num2.value&&(x.centre||1)===1)){ toast('Ce numéro de mutation est déjà utilisé.',true); return false; }
-    const g=(C.genresMutation||[]).find(x=>x.code===gen.value)||{};
-    Object.assign(v,M.get(),{code:gen.value,genreTexte:g.texte||v.genreTexte,statut:st.value,numero:+num2.value,remarque:rem.value,date:dt.value,commentaire:com.value,destination:{cfc:dP.value,contactId:dE.get(),ouvrage:'',localisation:''}});
-    if(v.origine) v.origine={cfc:oP.value,contactId:oE.get(),ouvrage:'',localisation:''};
+    const g=!isNew&&gen.value===v.code?{}:(C.genresMutation||[]).find(x=>x.code===gen.value)||{};   // genre pas changé : son libellé reste
+    /* ouvrage et localisation (données reprises) : pas montrés dans la fenêtre, gardés tant que le CFC ne change pas */
+    const cote=(x,cfc,e)=>{ const m=x&&String(x.cfc)===String(cfc); return {cfc,contactId:e,ouvrage:m&&x.ouvrage||'',localisation:m&&x.localisation||''}; };
+    Object.assign(v,M.get(),{code:gen.value,genreTexte:g.texte||v.genreTexte,statut:st.value,numero:+num2.value,remarque:rem.value,date:dt.value,commentaire:com.value,destination:cote(v.destination,dP.value,dE.get())});
+    if(v.origine) v.origine=cote(v.origine,oP.value,oE.get());
     if(isNew) C.mutations.push(v); else Object.assign(m,v); touch(); }}]});
 }
 /* Provision / coût probable perso (§11.3) */
@@ -4320,12 +4374,16 @@ function ccEntry(C,type,e,s,touch){
       if(isNew) C.ecritures.push(v); else Object.assign(e,v); touch(); }}]});
 }
 /* Tableau de conditions éditable (contrat / avenant / paiement / arrêté) */
+/* valeur d'un montant fixe changée à la main : les parts des lignes suivent, dans la même proportion (sans part jusque-là : au prorata, ccCond) */
+function ccPartsSuivre(doc,c){ const nat=condNat(c.kind), n=c.niveau, L=(doc.lignes||[]).filter(l=>l.partsForfaits&&l.partsForfaits[n]!=null); if(nat==='pct'||!L.length) return;
+  const avant=L.reduce((a,l)=>a+(+l.partsForfaits[n]||0),0), apres=(nat==='cumul'?-1:1)*(+c.valeur||0);
+  L.forEach(l=>{ if(avant) l.partsForfaits[n]=+l.partsForfaits[n]*apres/avant; else delete l.partsForfaits[n]; }); }
 function condTable(doc,recalc){
   const box=h('div',{style:{maxHeight:'230px',overflow:'auto',border:'1px solid var(--line)',background:'#fff'}});
   const draw=r=>{ box.innerHTML=''; const t=h('table',{class:'g',style:{tableLayout:'auto'}});
     t.append(h('thead',{},h('tr',{},...['NIV','REF','Désignation','Genre','Réf. cond.','Conditions','Montant','M',''].map(x=>h('th',{},x)))));
     const tb=h('tbody');
-    doc.conditions.sort((a,b)=>a.niveau-b.niveau).forEach(c=>{ const inp=(k,w,isN)=>{ const e=h('input',{class:'inp',value:c[k]??'',style:{width:w,height:'22px'}}); e.onchange=()=>{ c[k]=isN?(e.value===''?0:+e.value):e.value; recalc(true); }; return e; };
+    doc.conditions.sort((a,b)=>a.niveau-b.niveau).forEach(c=>{ const inp=(k,w,isN)=>{ const e=h('input',{class:'inp',value:c[k]??'',style:{width:w,height:'22px'}}); e.onchange=()=>{ c[k]=isN?(e.value===''?0:+e.value):e.value; if(k==='valeur') ccPartsSuivre(doc,c); recalc(true); }; return e; };
       const kind=h('select',{class:'inp',style:{height:'22px'}},...Object.entries(COND).map(([k,d])=>h('option',{value:k,selected:+k===c.kind||null},d[2]))); kind.onchange=()=>{ const old=COND[c.kind]; c.kind=+kind.value; c.genre=COND[c.kind][0]; if(!c.libelle||(old&&c.libelle===old[2])) c.libelle=COND[c.kind][2]; recalc(true); };
       const on=h('input',{type:'checkbox',checked:c.appliquee!==false||null}); on.onchange=()=>{ c.appliquee=on.checked; recalc(true); };
       tb.append(h('tr',{},h('td',{},inp('niveau','40px',1)),h('td',{},inp('reference','40px',1)),h('td',{},inp('libelle','170px')),h('td',{},kind,' ',condGenre(c.kind)),h('td',{},inp('refCond','60px')),
@@ -4342,8 +4400,8 @@ function linesGrid(C,doc,cols,recalc){
     const tb=h('tbody');
     doc.lignes.forEach((l,i)=>{ const pos=ccPosSelect(C,l.cfc); pos.style.width='110px'; pos.onchange=()=>{ l.cfc=pos.value; recalc(true); };
       const ref=h('input',{class:'inp',value:l.refCond||'',style:{width:'60px'}}); ref.onchange=()=>{ l.refCond=ref.value; recalc(true); };
-      const br=h('input',{class:'inp',type:'number',step:'any',value:r2(+l.brut||0),style:{width:'125px'},disabled:net||null}); br.onchange=()=>{ l.brut=+br.value||0; delete l.brutCalcul; l.partsForfaits=null; recalc(true); };
-      const ne=h('input',{class:'inp',type:'number',step:'any',value:r2(r.lines[i].net),style:{width:'125px'},disabled:!net||null}); ne.onchange=()=>{ l.brut=r2(ccBrutFromNet(doc,i,+ne.value||0)); delete l.brutCalcul; l.partsForfaits=null; recalc(true); };
+      const br=h('input',{class:'inp',type:'number',step:'any',value:r2(+l.brut||0),style:{width:'125px'},disabled:net||null}); br.onchange=()=>{ ccLigneBrut(l,+br.value||0); recalc(true); };
+      const ne=h('input',{class:'inp',type:'number',step:'any',value:r2(r.lines[i].net),style:{width:'125px'},disabled:!net||null}); ne.onchange=()=>{ ccLigneBrut(l,r2(ccBrutFromNet(doc,i,+ne.value||0))); recalc(true); };
       tb.append(h('tr',{},h('td',{},pos),h('td',{},R.lbl.get(String(l.cfc))||''),h('td',{},ref),...cols.map(c=>h('td',{class:'r'},c.f(l))),h('td',{},br),h('td',{},ne),h('td',{},ibtn({i:'minus',fn:()=>{ doc.lignes.splice(i,1); recalc(true); }})))); });
     tb.append(h('tr',{style:{fontWeight:700}},h('td',{},'Total'),h('td'),h('td'),...cols.map(()=>h('td')),h('td',{class:'r'},num(r.T.brut)),h('td',{class:'r'},num(r.T.net)),h('td')));
     t.append(tb); box.append(t); };
@@ -4376,6 +4434,13 @@ function ccContract(C,c,type,s,touch,parent){
     if(!num2.value.trim()){ toast('Vous n’avez défini aucun numéro de contrat.',true); return false; }
     if(type==='contrat'&&C.contrats.some(x=>x.type==='contrat'&&x.id!==v.id&&x.numero===num2.value.trim())){ toast('Le numéro de contrat '+num2.value+' est déjà utilisé.',true); return false; }
     const last=v.conditions.slice().sort((a,b)=>b.niveau-a.niveau)[0]; if((!last||last.kind!==6)&&!await confirmDlg('La dernière condition n’est pas la TVA. Enregistrer ce contrat quand même ?','Enregistrer')) return false;
+    /* avenant lié, position que le contrat n'a pas : elle ne serait comptée ni dans « Contrats + avenants » ni dans le coût probable (ccCalc) — l'ajouter au contrat, ou ne
+       rien enregistrer ; une ligne déjà enregistrée ainsi et pas modifiée ne pose pas la question (11.12.2026) */
+    const pc=type==='avenant'&&v.lieAuContrat!==false&&C.contrats.find(x=>x.id===v.contratParentId);
+    if(pc){ const nc=ccNormCfc(new Set((C.positions||[]).map(x=>String(x.cfc)))), cle=l=>ccCleContrat(nc,l), du=new Set((pc.lignes||[]).map(cle)), lu=new Set(((c&&c.lignes)||[]).map(l=>cle(l)+'|'+l.brut));
+      const hors=v.lignes.filter(l=>l.cfc&&+l.brut&&!du.has(cle(l))&&!lu.has(cle(l)+'|'+l.brut)), K=[...new Map(hors.map(l=>[cle(l),l])).values()];
+      if(K.length){ const un=K.length<2; if(!await confirmDlg('Le contrat n° '+(pc.numero||'')+' n’a pas '+(un?'cette position':'ces positions')+' : '+K.map(l=>'CFC '+l.cfc+(l.ouvrage?' ('+l.ouvrage+')':'')).join(', ')+'.\nSans '+(un?'elle':'elles')+', ce montant de l’avenant ne serait compté ni dans « Contrats + avenants », ni dans le coût probable. '+(un?'L’ajouter':'Les ajouter')+' au contrat, avec un montant de 0.00 ?','Ajouter au contrat')) return false;
+        pc.lignes=[...(pc.lignes||[]),...K.map(l=>({cfc:l.cfc,ouvrage:l.ouvrage||'',localisation:l.localisation||'',refCond:'',brut:0,net:0,tva:0}))]; } }
     if(edited) ccApply(v);
     Object.assign(v,{contactId:E.get(),lot:{numero:lotN.value.trim(),texte:lotT.value.trim()},saisie:saisie.value,prioritaireSurDevis:prio.checked,numero:num2.value.trim(),designation:des.value,date:dt.value,statut:st.value,description:dsc.value,delaiGarantie:gar.value});
     if(isNew) C.contrats.push(v); else Object.assign(c,v); touch(); }}]});
@@ -4404,25 +4469,31 @@ function ccPayment(C,x,ctr,s,touch){
   v.cumul=!!ctr;
   /* « Paiements à ce jour » = Σ (net − TVA) des paiements antérieurs du même contrat (+ avenants liés) */
   const syncSI=()=>{ const si=v.conditions.find(c=>c.kind===20); if(!si||!ctr) return; si.valeur=r2(prevOf().reduce((a,y)=>a+docNet(y)-docTva(y),0)); };
+  /* ce qui a déjà été payé (HT) sur chaque ligne : même CFC, ouvrage, localisation et référence, sinon même CFC ; CFC sans ligne : le reste, réparti par ccCond */
+  const syncLignes=()=>{ if(!ctr) return; v.lignes.forEach(l=>{ delete l.anterieurs; }); const cles=[l=>[l.cfc,l.ouvrage||'',l.localisation||'',l.refCond||''].join('\u0001'),l=>String(l.cfc)];
+    prevOf().forEach(y=>(y.lignes||[]).forEach(z=>{ const l=cles.map(k=>v.lignes.find(w=>k(w)===k(z))).find(Boolean); if(l) l.anterieurs=r2((l.anterieurs||0)+(+z.net||0)-(+z.tva||0)); })); };
+  const syncTout=()=>{ syncSI(); const si=v.conditions.find(c=>c.kind===20); if(si) v.lignes.forEach(l=>{ if(l.partsForfaits) delete l.partsForfaits[si.niveau]; }); syncLignes(); };
   let edited=isNew; if(isNew) syncSI();
   const E=ccEntPicker(C,v.contactId,y=>v.contactId=y);
   const saisie=h('select',{class:'inp',style:{width:'140px'}},h('option',{value:'net',selected:v.saisie==='net'||null},'Saisie du net'),h('option',{value:'brut',selected:v.saisie!=='net'||null},'Saisie du brut'));
   const tot=h('b');
   const adj=cfc=>linked.reduce((a,c)=>{ (c.lignes||[]).forEach(l=>{ if(String(l.cfc)===cfc){ a.b+=+l.brut||0; a.n+=+l.net||0; } }); return a; },{b:0,n:0});
   const LG=linesGrid(C,v,ctr?[{t:'Adjudication brute',f:l=>num(adj(String(l.cfc)).b)},{t:'Adjudication nette',f:l=>num(adj(String(l.cfc)).n)}]:[],()=>recalc(true)), CT=condTable(v,y=>recalc(y));
-  const recalc=ch=>{ if(ch) edited=true; const r=ccCond(v.lignes,v.conditions); LG.draw(r); CT.draw(r); tot.textContent='Paiement net '+num(r.T.net)+' CHF (TVA '+num(r.T.tva)+')'; };
+  const recalc=ch=>{ if(ch) edited=true; if(isNew) syncLignes(); const r=ccCond(v.lignes,v.conditions); LG.draw(r); CT.draw(r); tot.textContent='Paiement net '+num(r.T.net)+' CHF (TVA '+num(r.T.tva)+')'; };
   saisie.onchange=()=>{ v.saisie=saisie.value; recalc(); };
   const last=h('input',{type:'checkbox',checked:v.dernier||null});
   last.onchange=()=>{ v.conditions.filter(c=>c.kind===4||c.kind===5).forEach(c=>c.appliquee=!last.checked);
     if(last.checked&&ctr){ const g=(C.genresPaiement||[]).find(z=>z.genre==='surContratFinal'); if(g){ code.value=g.code; com.value=g.texte; } } recalc(true); };
   const com=h('input',{class:'inp',value:v.commentaire||'',style:{width:'180px'}}), st=h('select',{class:'inp'},...Object.entries(PAY_ST).map(([k,t])=>h('option',{value:k,selected:k===v.statut||null},t)));
-  const code=h('select',{class:'inp'},...(C.genresPaiement||[]).map(g=>h('option',{value:g.code,selected:g.texte===v.genreTexte||null},g.texte)));
+  /* genre enregistré : par son libellé, sinon par son genre ; absent de la liste du document : proposé tel quel. OK sans changer la liste ne le réécrit pas */
+  const gp=C.genresPaiement||[], g0=gp.find(g=>g.texte===v.genreTexte)||gp.find(g=>g.genre===v.genre)||null;
+  const code=h('select',{class:'inp'},g0?null:h('option',{value:'',selected:true},v.genreTexte||''),...gp.map(g=>h('option',{value:g.code,selected:g===g0||null},g.texte))), code0=code.value;
   const num2=h('input',{class:'inp',value:v.numero||'',style:{width:'80px'}}), df=h('input',{class:'inp',type:'date',value:v.dateFacture||''}), nf=h('input',{class:'inp',value:v.numeroFacture||'',style:{width:'120px'}}), dp=h('input',{class:'inp',type:'date',value:v.datePaiement||''});
   df.onchange=()=>{ const d=new Date(df.value+'T00:00'); d.setDate(d.getDate()+jours); dp.value=diso(d); };
   const dsc=h('textarea',{class:'inp',rows:2},v.description||'');
   const body=h('div',{style:{minWidth:'980px'}},formRows([['Entreprise',E],['Lot d’adjudication',h('span',{},((v.lot||{}).numero||'')+' '+((v.lot||{}).texte||''))]],900),
     h('div',{style:{display:'flex',alignItems:'center',gap:'10px',margin:'10px 0 4px'}},h('b',{},'Positions du paiement'),h('div',{style:{flex:1}}),saisie,ibtn({i:'plus',fn:()=>{ v.lignes.push({cfc:'',ouvrage:'',localisation:'',refCond:'',brut:0}); recalc(true); }})),LG.box,
-    h('div',{style:{display:'flex',alignItems:'center',gap:'10px',margin:'10px 0 0'}},h('b',{},'Conditions du paiement'),h('div',{style:{flex:1}}),ctr?ibtn({label:'Recalculer « Paiements à ce jour »',fn:()=>{ syncSI(); recalc(true); }}):null,tot),CT.bar,CT.box,
+    h('div',{style:{display:'flex',alignItems:'center',gap:'10px',margin:'10px 0 0'}},h('b',{},'Conditions du paiement'),h('div',{style:{flex:1}}),ctr?ibtn({label:'Recalculer « Paiements à ce jour »',fn:()=>{ syncTout(); recalc(true); }}):null,tot),CT.bar,CT.box,
     h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px 24px',marginTop:'10px'}},formRows([['Description',dsc],['Commentaire',com],['Genre de paiement',code],['Statut',st],['',h('label',{style:{textAlign:'left'}},last,' Dernier paiement')]],420),
       formRows([['N° pmt',num2],['Date fact.',df],['N° fact',nf],['Date pmt',dp]],360)));
   recalc();
@@ -4433,8 +4504,8 @@ function ccPayment(C,x,ctr,s,touch){
     if(ctr&&!last.checked){ const tot2=prevOf().reduce((a,y)=>a+docNet(y),0)+r.T.net, cmax=linked.reduce((a,c)=>a+docNet(c),0);
       if(tot2>cmax+0.05&&!await confirmDlg('En tenant compte de la retenue de garantie, le total des paiements sera supérieur à l’adjudication. Souhaitez-vous enregistrer ce paiement?','Enregistrer')) return false; }
     if(edited) ccApply(v);
-    const g=(C.genresPaiement||[]).find(z=>z.code===code.value)||{};
-    delete v.cumul;
+    const g=code.value===code0?{}:gp.find(z=>z.code===code.value)||{};
+    delete v.cumul; if(g.genre&&g.genre!==v.genre) v.genreCode={surContrat:1,rencherissement:2,horsContrat:3,surContratFinal:4}[g.genre]||v.genreCode;
     Object.assign(v,{saisie:saisie.value,dernier:last.checked,commentaire:com.value,statut:st.value,genre:g.genre||v.genre,genreTexte:g.texte||v.genreTexte,numero:num2.value.trim(),dateFacture:df.value,numeroFacture:nf.value,datePaiement:dp.value,description:dsc.value});
     if(isNew) C.paiements.push(v); else Object.assign(x,v); touch(); }}]});
 }
@@ -4446,10 +4517,15 @@ async function ccAssignDG(C,p,touch){
   const o={}, box=h('div',{style:{width:'560px',height:'220px',overflow:'auto',border:'1px solid var(--line)',background:'#fff'}});
   grid(box,Object.assign(o,{cols:[{k:'VERSION',t:'Version'},{k:'CHANGEDDATE',t:'Date',w:90,f:d=>dfr(d.CHANGEDDATE)},{k:'t',t:'Total TTC',w:120,cls:'r',f:d=>num(dvCompute(DS.get('costestimate',d.ID)).T.ttc)}],rows:ds}));
   dialog({title:'Attribuer le devis général',body:box,buttons:[{t:'Annuler'},{t:'OK',pri:true,fn:()=>{ const d=DS.get('costestimatedocument',o.sel); if(!d) return false; const E=DS.get('costestimate',d.ID), {M}=dvCompute(E);
-    const map=new Map(C.positions.map(x=>[String(x.cfc),x]));
+    /* le devis général du contrôle devient celui du devis choisi : montants du devis d'avant effacés (une position qui n'y est plus reste, sans montant : elle peut
+       porter des écritures), puis montant PROPRE de chaque position, sans ses sous-positions — ccCalc les y ajoute */
+    const map=new Map(C.positions.map(x=>[String(x.cfc),Object.assign(x,{dgTTC:0,dgHT:0,dgTVA:0,parOuvrage:[]})]));
+    const propre=n=>{ const a={ht:n.ht,ttc:n.ttc,ouv:new Map((n.p.parts||[]).filter(t=>t.ouv&&n.byOuv[t.ouv]).map(t=>[t.ouv,{ht:n.byOuv[t.ouv].ht,ttc:n.byOuv[t.ouv].ttc}]))};
+      n.children.forEach(k=>{ const x=M.get(k); a.ht-=x.ht; a.ttc-=x.ttc; a.ouv.forEach((b,o)=>{ const y=x.byOuv[o]; if(y){ b.ht-=y.ht; b.ttc-=y.ttc; } }); }); return a; };
     (E.positions||[]).forEach(x=>{ const n=M.get(String(x.cfc)), cfc=String(x.cfc); const po=map.get(cfc)||{cfc,libelle:x.texte||'',libelle2:x.texte2||'',genere:!n||!n.leaf,commentaire:'',lignesCalcul:[],parOuvrage:[]};
-      if(n&&n.leaf){ const tva=(((x.parts||[])[0]||{}).lignes||[])[0]; po.tauxTVA=tva?tva.tva:8.1; po.dgTTC=r2(n.ttc); po.dgHT=r2(n.ht); po.dgTVA=r2(n.ttc-n.ht);
-        po.parOuvrage=Object.entries(n.byOuv).filter(([o])=>o).map(([o,a])=>({ouvrage:o,localisation:'',ouvrageId:((E.ouvrages||[]).find(z=>z.code===o)||{}).SUBPROJECT_ID||null,dgHT:r2(a.ht),dgTVA:r2(a.ttc-a.ht),dgTTC:r2(a.ttc),actif:true})); }
+      po.genere=!n||!n.leaf;
+      if(n&&n.leaf){ const tva=(((x.parts||[])[0]||{}).lignes||[])[0], pr=propre(n); po.tauxTVA=tva?tva.tva:8.1; po.dgTTC=r2(pr.ttc); po.dgHT=r2(pr.ht); po.dgTVA=r2(pr.ttc-pr.ht);
+        po.parOuvrage=[...pr.ouv].map(([o,a])=>({ouvrage:o,localisation:'',ouvrageId:((E.ouvrages||[]).find(z=>z.code===o)||{}).SUBPROJECT_ID||null,dgHT:r2(a.ht),dgTVA:r2(a.ttc-a.ht),dgTTC:r2(a.ttc),actif:true})); }
       else { po.dgTTC=po.dgTTC||0; po.dgHT=po.dgHT||0; po.dgTVA=po.dgTVA||0; }
       map.set(cfc,po); });
     C.positions=[...map.values()].sort((a,b)=>cfcCmp(a.cfc,b.cfc)); if(!C.ouvragesProjet) C.ouvragesProjet=DS.by('subproject','PROJECT_ID',p.ID).map(s=>s.CODE);
@@ -5192,9 +5268,9 @@ function ecEditor(m,id){
   if(saved&&EC_SECS.some(x=>x[0]===saved.sec&&x[1].includes(saved.sub))){ S.sec=saved.sec; S.sub=saved.sub; } else { S.sec='ELEMENTS'; S.sub='Editer'; }
   const doc=()=>DS.get('costplanningdocument',id), prj=()=>DS.get('project',(doc()||{}).PROJECT_ID);
   let P=null, res=null, bseq=0, hseq=0;
-  let entete=null;
+  let entete=null, enVol=0;   // enVol : envois en route ; P est alors en avance sur la base, il n'est pas relu
   /* session fermée, serveur injoignable : la saisie reste à l'écran et repart d'elle-même (dsAttendre) ; conflit ou refus : version du serveur */
-  const envoi=async ops=>{ try{ await DS.commit(ops); bseq=cseq()||bseq; if(entete){ hseq=hdseq()||hseq; entete=null; } dsAttenduFini('costplanning',id); return true; }
+  const envoi=async ops=>{ enVol++; try{ await DS.commit(ops).finally(()=>{ enVol--; }); bseq=cseq()||bseq; if(entete){ hseq=hdseq()||hseq; entete=null; } dsAttenduFini('costplanning',id); return true; }
     catch(e){ if(dsSansReponse(e)){ dsAttendre('costplanning',id,'estimation '+projLabel(prj()),ops[ops.length-1].val,()=>envoi(ops)); return true; }
       dsAttenduFini('costplanning',id,e&&e.statut===403); if(e&&e.conflict){ entete=null; load(); } return false; } };
   const cseq=()=>(DS.S.costplanning||{})[String(id)]||0, hdseq=()=>(DS.S.costplanningdocument||{})[String(id)]||0;
@@ -5220,7 +5296,7 @@ function ecEditor(m,id){
       res=ecEngine(P); P=res.P; const d0=doc(), d=header?{...d0,...header}:d0; P.schema=2; P.id=id; P.projetId=d.PROJECT_ID; P.entete=ecEntete(d);
       P.totaux={coutInvestissement:ecR(res.T.inv,false),coutRealisation:ecR(res.T.real,false),coutOuvrage:ecR(res.T.ouv,false)};
       if(header) entete={...entete,...header};   // en-tête pas encore enregistré (serveur sans réponse) : repart avec la saisie suivante
-      const ops=[{t:'costplanning',id,val:ecClone(P),bseq}]; if(entete) ops.unshift({t:'costplanningdocument',id,val:{...d0,...entete},bseq:hseq});
+      const ops=[{t:'costplanning',id,val:dsLuA(ecClone(P),'costplanning',id,bseq)}]; if(entete) ops.unshift({t:'costplanningdocument',id,val:dsLuA({...d0,...entete},'costplanningdocument',id,hseq)});
       const ok=await envoi(ops); draw(); return ok; },
     /* modification de l'en-tête seule (conservée pour les lots suivants ; « Subdivision… » passe par touch(header)) */
     saveHeader:async patch=>{ const d=doc(); await DS.commit([{t:'costplanningdocument',id,val:{...d,...patch},bseq:hseq}]); hseq=hdseq()||hseq; }};
@@ -5257,7 +5333,7 @@ function ecEditor(m,id){
        /api/changes partie avant notre dernier enregistrement peut ramener notre version précédente (seq plus petite) :
        elle est ignorée (sinon : fausse alerte « autre poste », dernière saisie masquée puis conflit 409 au suivant). */
     const s=cseq(), hs=hdseq();
-    if(s>bseq){ load(); toast('Document modifié sur un autre poste : la version à jour est affichée.'); draw(); return; }
+    if(s>bseq&&!enVol){ load(); toast('Document modifié sur un autre poste : la version à jour est affichée.'); draw(); return; }
     if(hs!==hseq||hit(ts,'subproject','projectcatalogpos')){ hseq=Math.max(hseq,hs); draw(); } }};   // sinon : écho de notre propre enregistrement, rien à redessiner
 }
 
@@ -8125,7 +8201,7 @@ function nfrRows(){ const [a,b]=nfrRange(), A=diso(a), B=diso(b);
 const NFR_COLS=[{k:'d',t:'Date',w:94,f:r=>dfr(diso(pcDate(r))),v:r=>pcDate(r).getTime()},{k:'p',t:'Affaire',w:220,f:r=>esc(projLabel(DS.get('project',r.PROJECT_ID))),v:r=>(DS.get('project',r.PROJECT_ID)||{}).NUMBER},
   {k:'o',t:'Ouvrage',w:80,f:r=>esc((DS.get('subproject',r.SUBPROJECT_ID)||{}).CODE)},{k:'g',t:'Groupe de frais',w:140,f:r=>esc(nm(DS.get('projectcostcategorygroup',r.COSTCATEGORYGROUP_ID)))},
   {k:'c',t:'Genre de frais',w:170,f:r=>esc(nm(DS.get('projectcostcategory',r.COSTCATEGORY_ID)))},{k:'QUANTITY',t:'Quantité',w:70,cls:'r',f:r=>num(r.QUANTITY)},{k:'UNIT',t:'Unité',w:50},
-  {k:'UNITPRICE',t:'Prix',w:80,cls:'r',f:r=>num(r.UNITPRICE)},{k:'a',t:'Montant',w:100,cls:'r',f:r=>num(pcAmount(r)),v:pcAmount},{k:'m',t:'Monnaie',w:60,f:r=>esc(r.FOREIGNCURRENCYCODE||'CHF')},{k:'DESCRIPTION',t:'Remarque'}];
+  {k:'UNITPRICE',t:'Prix',w:80,cls:'r',f:r=>num(r.UNITPRICE)},{k:'a',t:'Montant CHF',w:100,cls:'r',f:r=>num(pcAmount(r)),v:pcAmount},{k:'m',t:'Monnaie',w:110,f:r=>esc(pcMonnaie(r))},{k:'DESCRIPTION',t:'Remarque'}];
 VIEWS['frais-rapport']={
   tools(){ const step=n=>{ if(NFR.per==='Semaine'){ const d=new Date(NFR.w); d.setDate(d.getDate()+7*n); NFR.w=d; NFR.y=d.getFullYear(); }
       else if(NFR.per==='Mois'){ NFR.i+=n; if(NFR.i<0){ NFR.i=11; NFR.y--; } if(NFR.i>11){ NFR.i=0; NFR.y++; } } else NFR.y+=n; go('frais-rapport'); };
@@ -8150,12 +8226,12 @@ VIEWS['frais-rapport']={
 };
 function nfrPrint(){ const s=DS.get('staff',NFR.staff); if(!s) return; const rs=nfrRows(), [,,lbl]=nfrRange(), o=ownerOf(DS.get('contact',s.PERSON_ID))||{}, T=nfTotals(rs), title=NFR_TITLE[NFR.per];
   const rows=[]; const line=r=>[dfrT(diso(pcDate(r))),(DS.get('project',r.PROJECT_ID)||{}).NUMBER||'',(DS.get('subproject',r.SUBPROJECT_ID)||{}).CODE||'',nm(DS.get('projectcostcategorygroup',r.COSTCATEGORYGROUP_ID)),
-    nm(DS.get('projectcostcategory',r.COSTCATEGORY_ID)),num(r.QUANTITY),r.UNIT||'',num(r.UNITPRICE),num(pcAmount(r)),r.FOREIGNCURRENCYCODE||'CHF',r.DESCRIPTION||''];
+    nm(DS.get('projectcostcategory',r.COSTCATEGORY_ID)),num(r.QUANTITY),r.UNIT||'',num(r.UNITPRICE),num(pcAmount(r)),pcMonnaie(r),r.DESCRIPTION||''];
   if(NFR.sum){ const by=new Map(); rs.forEach(r=>{ if(!by.has(r.PROJECT_ID)) by.set(r.PROJECT_ID,[]); by.get(r.PROJECT_ID).push(r); });
     [...by].forEach(([pid,list])=>{ list.forEach(r=>rows.push(line(r))); rows.push(Object.assign(['','Total '+((DS.get('project',pid)||{}).NUMBER||''),'','','','','','',num(list.reduce((a,r)=>a+pcAmount(r),0)),'',''],{_bold:1})); }); }
   else rs.forEach(r=>rows.push(line(r)));
   rows.push(Object.assign(['','Total','','','','','','',num(T.tot),'CHF',''],{_bold:1,_line:1}),['','Total facturable','','','','','','',num(T.fac),'CHF',''],['','Total remboursable','','','','','','',num(T.rem),'CHF','']);
-  const cols=[{t:'Date',w:9},{t:'Affaire',w:9},{t:'Ouvrage',w:7},{t:'Groupe de frais',w:13},{t:'Genre de frais',w:15},{t:'Quantité',w:7,r:1},{t:'Unité',w:5},{t:'Prix',w:7,r:1},{t:'Montant',w:9,r:1},{t:'Monnaie',w:6},{t:'Remarque',w:13}];
+  const cols=[{t:'Date',w:9},{t:'Affaire',w:9},{t:'Ouvrage',w:7},{t:'Groupe de frais',w:13},{t:'Genre de frais',w:15},{t:'Quantité',w:7,r:1},{t:'Unité',w:5},{t:'Prix',w:7,r:1},{t:'Montant CHF',w:9,r:1},{t:'Monnaie',w:9},{t:'Remarque',w:10}];
   const fb=()=>{ const w=open('','_blank'); if(!w) return; w.document.write(`<html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:A4 landscape;margin:12mm}body{font:8.5pt Akkurat,Helvetica,Arial,sans-serif}h1{font-size:12pt;font-weight:400}table{border-collapse:collapse;width:100%}td,th{padding:2px 5px;border-bottom:.4pt solid #ccc;text-align:left}th{border-bottom:.8pt solid #000}.r{text-align:right}</style></head><body><h1>${esc(title)} — ${esc(staffName(s))} — ${esc(lbl)}</h1><table><tr>${cols.map(c=>`<th class="${c.r?'r':''}">${c.t}</th>`).join('')}</tr>`+
     rows.map(r=>`<tr style="${r._bold?'font-weight:700':''}">${r.map((v,j)=>`<td class="${cols[j].r?'r':''}">${esc(v)}</td>`).join('')}</tr>`).join('')+'</table></body></html>'); w.document.close(); setTimeout(()=>w.print(),300); };
   tplOr(()=>tplPrint({cat:'expensesTemplates',type:'expensesReport',title,cover:true,ctx:{periode:lbl,total:T.tot,fields:{expensesPeriod:lbl,expensesStaffName:o.NAME1||'',expensesStaffFirstname:o.NAME2||'',expensesTotalAmount:num(T.tot)+' CHF'}},cols,rows,fallback:fb}),fb); }
@@ -8291,6 +8367,8 @@ const ctDateRO=v=>{ const i=ctDate(v); i.addEventListener('keydown',e=>{ if(e.ke
 const ctAmtInp=(v,ro)=>h('input',{class:'inp',value:v,readonly:ro||null,style:{width:'140px',textAlign:'right'}});
 const ctAddDays=(iso,n)=>{ const [y,m,d]=iso.split('-').map(Number); return diso(new Date(y,m-1,d+n)); };
 const ctBseq=(t,id)=>id==null?0:((DS.S[t]||{})[String(id)]||0);             // version lue à l'ouverture d'un dialogue (conflit 409)
+/* écrit par un AUTRE poste depuis la version « bseq » ? Les enregistrements de cette page (réponse arrivée fenêtre ouverte) n'en sont pas */
+const ctAilleurs=(t,id,bseq)=>{ const cur=ctBseq(t,id), e=DS._miens[t+'|'+id]; return cur!==bseq&&!(e&&e.a===cur&&bseq>=e.de); };
 const ctLine=(...x)=>h('div',{style:{display:'flex',gap:'6px',alignItems:'center'}},...x);
 const ctBox=(w,hh)=>h('div',{style:{width:w?w+'px':'100%',height:hh+'px',overflow:'auto',border:'1px solid var(--line)',background:'#fff'}});
 function ctMsg(title,msg){ dialog({title,body:h('div',{style:{whiteSpace:'pre-line',maxWidth:'460px'}},msg),buttons:[{t:'OK',pri:true}]}); }
@@ -10523,7 +10601,7 @@ function ptEditFull(t0,p){ const isNew=t0.ID==null, t=isNew?t0:DS.get('projectta
     if(!subj.value.trim()||st.value==='') return false;
     Object.assign(v,{SUBJECT:subj.value.trim(),DESCRIPTION:desc.value.trim()||null,PROJECTTASKSTATECODE:+st.value,PROJECTTASKPRIORITYCODE:+pr.value,DEADLINE:dl.value||null,ISURGENT:urg.checked?1:0,SUBPROJECT_ID:+sub.value||null});
     if(v.PROJECTTASKSTATECODE!==3) v.DONEDATE=null;          // Réglé : DONEDATE laissé tel quel (l'ancien logiciel) ; ISUNTOUCHED jamais modifié ici
-    if(isNew) v.ID=DS.newIds('projecttask')[0];
+    if(v.ID==null) v.ID=DS.newIds('projecttask')[0];         // second clic après une réponse perdue : la même tâche
     await DS.commit([{t:'projecttask',id:v.ID,val:v,bseq:bs},...N.ops(v.ID)]);
     AM.pt.keep.add(String(v.ID)); AM.pt.g.selSet=new Set([String(v.ID)]); AM.pt.g.sel=String(v.ID); }}]});
   guard();
@@ -10540,7 +10618,7 @@ async function ptDelete(t){
   await DS.commit([{t:'projecttask',id:t.ID,val:null},...DS.by('projecttasknote','PROJECTTASK_ID',t.ID).map(n=>({t:'projecttasknote',id:n.ID,val:null}))]);
   AM.pt.g.selSet=new Set(); AM.pt.g.sel=null; }
 /* « + » : « Sélection des tâches » dans le catalogue (TASKGROUP / TASK) */
-function ptPickCatalog(p){ const og={}, ot={multi:true};
+function ptPickCatalog(p){ const og={}, ot={multi:true}, gardes=sgIdsGardes();
   const bg=h('div',{style:{width:'260px',height:'300px',overflow:'auto',border:'1px solid var(--line)',background:'#fff'}}), bt=h('div',{style:{width:'380px',height:'300px',overflow:'auto',border:'1px solid var(--line)',background:'#fff'}});
   const name=x=>x.NAMEFR||x.NAMEGE||'';
   let upd=()=>{};
@@ -10550,7 +10628,7 @@ function ptPickCatalog(p){ const og={}, ot={multi:true};
   const D=dialog({title:'Sélection des tâches',body:h('div',{style:{display:'flex',gap:'8px'}},bg,bt),buttons:[{t:'Nouveau',fn:()=>{ setTimeout(()=>ptEditFull(ptNew(p),p),50); }},{t:'Annuler'},{t:'OK',pri:true,fn:async()=>{
     const xs=gridSel(ot,id=>DS.get('task',id)).sort((a,b)=>cmp(a.SORTORDER,b.SORTORDER)); if(!xs.length) return false;
     if(xs.length===1){ setTimeout(()=>ptEditFull(ptFromCatalog(p,xs[0]),p),50); return; }
-    const ids=DS.newIds('projecttask',xs.length);
+    const ids=gardes('projecttask',xs.map(x=>x.ID));
     await DS.commit(xs.map((x,i)=>({t:'projecttask',id:ids[i],val:{...ptFromCatalog(p,x),ID:ids[i]}})));
     ids.forEach(id=>AM.pt.keep.add(String(id))); AM.pt.g.selSet=new Set([String(ids[0])]); AM.pt.g.sel=String(ids[0]); toast(xs.length+' tâches créées (Brouillon).'); }}]});
   const okB=D.bd.parentNode.querySelector('.ft .btn.pri'); upd=()=>{ okB.disabled=!(ot.selSet&&ot.selSet.size); }; upd(); }
@@ -10754,7 +10832,7 @@ function tlColors(r){ if(r.ISHOLIDAY) return ['#c77700','#f6dfb7']; if(r.TIMELOG
 function hsOverlap(v){ const a=tlT1(v), b=tlT2(v);
   return DS.by('timelog','STAFF_ID',v.STAFF_ID).some(x=>x.ID!==v.ID&&x.TIMEYEAR===v.TIMEYEAR&&x.TIMEMONTH===v.TIMEMONTH&&x.TIMEDAY===v.TIMEDAY&&tlT1(x)<b&&a<tlT2(x)); }
 function hsBlock(r,PX,colsEl,E){
-  const t1=tlT1(r), t2=tlT2(r), pj=DS.get('project',r.PROJECT_ID), hol=!!r.ISHOLIDAY, [c1,c2]=tlColors(r), O=HS.o, on=HS.selSet.has(String(r.ID)), locked=tlLocked(r);
+  let t1=tlT1(r), t2=tlT2(r); const pj=DS.get('project',r.PROJECT_ID), hol=!!r.ISHOLIDAY, [c1,c2]=tlColors(r), O=HS.o, on=HS.selSet.has(String(r.ID)), locked=tlLocked(r);
   const time=`${hm(r.TIMEHOUR1||0,r.TIMEMINUTE1||0)} – ${hm(Math.floor(t2/60),t2%60)}, ${(+r.TIMEPERIOD||0).toFixed(2).replace(/0$/,'')} h`, what=hol?'Vacances':projLabel(pj);
   const line=(t,bold)=>t?h('div',{style:{padding:'0 4px',fontWeight:bold?600:400,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}},t):null;
   const b=h('div',{class:'tlb','data-id':r.ID,style:{position:'absolute',left:'1px',right:'1px',top:(t1*PX/60)+'px',height:Math.max(PX/4,(t2-t1)*PX/60-1)+'px',
@@ -10781,7 +10859,8 @@ function hsBlock(r,PX,colsEl,E){
       else { const d=tc._d, s=t1+dm, e2=t2+dm; Object.assign(v,{TIMEYEAR:d.getFullYear(),TIMEMONTH:d.getMonth(),TIMEDAY:d.getDate(),TIMEHOUR1:Math.floor(s/60),TIMEMINUTE1:s%60,TIMEHOUR2:Math.floor(e2/60),TIMEMINUTE2:e2%60}); }
       if(v.TIMELOGSTATECODE===1) v.TIMELOGSTATECODE=2;
       if(hsOverlap(v)){ toast('Saisie de temps qui se chevauchent.',true); VIEWS['h-saisie'].draw(); return; }
-      await DS.save('timelog',v); hsSelect([v.ID]); };
+      r=v; t1=tlT1(v); t2=tlT2(v);   // glissée de nouveau avant la réponse du serveur : elle part d'où elle est affichée
+      try{ await DS.save('timelog',v); }catch(e){ VIEWS['h-saisie'].draw(); throw e; } hsSelect([v.ID]); };   // pas enregistrée : elle revient où elle est sur le serveur
     addEventListener('mousemove',mv); addEventListener('mouseup',up); };
   b.ondblclick=e=>{ e.stopPropagation(); hsEdit(r); };
   b.oncontextmenu=e=>{ e.preventDefault(); e.stopPropagation(); if(!HS.selSet.has(String(r.ID))) hsSelect([r.ID]); HS.copySrc=r.ID;
@@ -12707,17 +12786,18 @@ async function svEditDoc(p,d,o){ o=o||{}; const isNew=!d||!!o.isNew; p=p||DS.get
   const da=ctDateRO(v.CHANGEDDATE), usr=ctUserField(()=>v.USERID,x=>{ v.USERID=x; }), note=h('textarea',{class:'inp',rows:5,maxlength:1024},v.NOTE||'');
   const body=formRows([['Lot d\'adjudication',h('div',{style:{display:'flex',gap:'6px'}},cfc,aw,ibtn({label:'…',t:'Choix de la position',fn:()=>svPickCfc(p,(c,t)=>{ cfc.value=c; aw.value=t; })}))],
     ['Version',ve],['N° de version',vn],['Statut',stS],['Date',da],['Stade actuel',stD],['Utilisateur',usr],['Note',note]],640);
+  const gardes=sgIdsGardes(); let neuf=null;   // second clic après une réponse perdue : la même soumission, au même contenu
   dialog({title:isNew?'Nouveau document':'Editer la soumission',body,buttons:[{t:'Annuler'},{t:'OK',pri:true,fn:async()=>{
     const n=String(vn.value).trim(); if(/^\d+$/.test(n)) v.VERSIONNUMBER=+n; else if(isNew) v.VERSIONNUMBER=v.VERSIONNUMBER??1;   // saisie invalide : valeur précédente
     Object.assign(v,{BKP:cfc.value.trim(),AWARDINGTEXT:aw.value.trim(),VERSION:ve.value.trim(),STATECODE:+stS.value,DOCUMENTSTATECODE:+stD.value,
       CHANGEDDATE:da.value||v.CHANGEDDATE||null,NOTE:note.value.trim(),ISMARKEDASDELETED:0});                          // Editer : un document de la corbeille est restauré
     if(!isNew){ await DS.commit([{t:'devisdocument',id:v.ID,val:v,bseq:bs}]); toast('Soumission enregistrée.'); return; }
-    v.ID=DS.newIds('devisdocument')[0]; const ops=[{t:'devisdocument',id:v.ID,val:v}];
+    v.ID=gardes('devisdocument')[0]; const ops=[{t:'devisdocument',id:v.ID,val:v}];
     if(o.from){ await DS.need(['soumission']); const src=DS.get('soumission',o.from.ID);
       ops.push({t:'soumission',id:v.ID,val:{...svNorm(JSON.parse(JSON.stringify(src||svNewSoum(v.ID,p.ID)))),DOCUMENT_ID:v.ID,PROJECT_ID:p.ID}});   // copie profonde (la source en cache n'est pas modifiée)
-      const L=DS.by('soumissiondoc','DOCUMENT_ID',o.from.ID), ids=L.length?DS.newIds('soumissiondoc',L.length):[];
+      const L=DS.by('soumissiondoc','DOCUMENT_ID',o.from.ID), ids=gardes('soumissiondoc',L.map(x=>x.ID));
       L.forEach((x,i)=>ops.push({t:'soumissiondoc',id:ids[i],val:{...JSON.parse(JSON.stringify(x)),ID:ids[i],DOCUMENT_ID:v.ID}})); }
-    else ops.push({t:'soumission',id:v.ID,val:svNewSoum(v.ID,p.ID)});
+    else ops.push({t:'soumission',id:v.ID,val:neuf||(neuf=svNewSoum(v.ID,p.ID))});
     await DS.commit(ops); SV_UI.g.sel=SV_UI.dg.sel=String(v.ID);
     if(o.from) toast('Soumission dupliquée.'); else setTimeout(()=>svOpenDoc(v.ID),30); }}]}); }
 async function svDuplicate(d){ await DS.need(['soumission']); svEditDoc(DS.get('project',d.PROJECT_ID),svDupHeader(d),{isNew:true,from:d}); }
@@ -12772,11 +12852,25 @@ function svEditor(m,id){
   if(SV_UI.ed&&SV_UI.ed.off) SV_UI.ed.off();
   const p=DS.get('project',(DS.get('devisdocument',id)||{}).PROJECT_ID);
   let S=null; const load=()=>{ S=svNorm(JSON.parse(JSON.stringify(DS.get('soumission',id)||svNewSoum(id,p&&p.ID)))); }; if(prev) S=prev.S; else load();
-  const X={id,p,ro:!!SV_UI.ro,node:null,el:null,_seq:prev?prev._seq:(DS.S.soumission||{})[String(id)],
+  const att=DS_ATTENTE.get('soumission|'+id);   // rouverte avant que sa dernière saisie soit partie : même file, la nouvelle fenêtre l'enverra
+  const V=prev?prev.vols:att&&!SV_UI.ro?att.envoyer.vols:{file:Promise.resolve(),n:0,reste:[],seq:(DS.S.soumission||{})[String(id)]};
+  /* un envoi à la fois, contenu et version lus à son tour (deux saisies rapprochées : pas de faux conflit). joints : écritures à faire avec, dont 'affaire' (écritures
+     dans l'affaire, §9.4) et 'lever' (verrou levé, sauf si le document a été rouvert entre-temps), calculées au moment de l'envoi ; siChange : contenu seulement
+     s'il a changé (fermeture). Sans réponse (réseau, session fermée) : la saisie reste à l'écran et repart avec ses écritures jointes, document fermé ou non
+     (dsAttendre) ; conflit ou refus : version du serveur */
+  const joint={affaire:d=>svCloseOps(d,S),lever:d=>d.LOCKUSERID===ME.id&&String(SV_UI.open)!==String(id)?[{t:'devisdocument',id:d.ID,val:{...d,LOCKUSERID:null,LOCKTIME:null}}]:[]};
+  const envoi=async(joints,o)=>{ const L=[...new Set([...V.reste,...(joints||[])])], op=svSoumOp(id,S,0); V.n++;
+    try{ const cur=DS.get('soumission',id), tout=!(o&&o.siChange)||DS_ATTENTE.has('soumission|'+id)||!cur||JSON.stringify(cur)!==JSON.stringify(op.val);
+      const ops=[...(tout?[{...op,bseq:V.seq||0}]:[]),...L.flatMap(x=>typeof x!=='string'?x:X.doc?joint[x](X.doc):[])]; if(ops.length) await DS.commit(ops);
+      V.seq=(DS.S.soumission||{})[String(id)]; V.reste=[]; dsAttenduFini('soumission',id); }
+    catch(e){ if(dsSansReponse(e)){ V.reste=L; dsAttendre('soumission',id,'soumission '+projLabel(p),op.val,renvoi); }
+      else { V.reste=[]; dsAttenduFini('soumission',id,e.statut===403); if(e.conflict){ X.reload(); setTimeout(()=>{ if(SV_UI.ed&&SV_UI.ed.X===X) X.redraw(); },0); } } throw e; }
+    finally{ V.n--; } };
+  const renvoi=()=>X.commit(null,{siChange:true}).catch(()=>{}); renvoi.vols=V; if(att&&att.envoyer.vols===V) att.envoyer=renvoi;
+  const X={id,p,ro:!!SV_UI.ro,node:null,el:null,vols:V,get _seq(){ return V.seq; },set _seq(v){ V.seq=v; },
     get doc(){ return DS.get('devisdocument',id); }, get S(){ return S; }, get etape(){ return S.etape||'B'; },
     can(){ if(X.ro){ ctMsg('Information','Document ouvert en lecture seule'+(SV_UI.roMsg?' ('+SV_UI.roMsg+')':'')+'.'); return false; } if(!svCanEdit(X.doc)){ ctMsg('Information',SV_MSG_RIGHTS); return false; } return true; },
-    async commit(extra){ if(X.ro) return; try{ await DS.commit([svSoumOp(id,S,X._seq),...(extra||[])]); X._seq=(DS.S.soumission||{})[String(id)]; }
-      catch(e){ if(e.conflict) X.reload(); throw e; } },
+    async commit(extra,o){ if(X.ro) return; const r=V.file.then(()=>envoi(extra,o)); V.file=r.catch(()=>{}); return r; },
     async touch(extra){ try{ await X.commit(extra); }catch(_){ } X.redraw(); },
     redraw(){ show(X.node,true); }, go(k){ show(k); }, reload(){ load(); X._seq=(DS.S.soumission||{})[String(id)]; } };
   const bar=h('div',{class:'ph2',style:{gap:'6px'}}), side=h('div',{class:'col',style:{flex:'0 0 200px',background:'var(--side)',overflow:'auto',padding:'6px 0'}}), right=h('div',{class:'col fill'});
@@ -12810,20 +12904,18 @@ function svEdRefresh(ts){ const E=SV_UI.ed; if(!E) return; const X=E.X;
   if(!X.doc){ E.off(); SV_UI.ed=null; SV_UI.open=null; toast('Ce document a été supprimé sur un autre poste.',true); go('soum'); return; }
   if(!X.ro&&svLockedByOther(X.doc)){ const d=X.doc; E.off(); SV_UI.ed=null; SV_UI.ro=true;                      // verrou repris sur un autre poste (« Déverrouiller ce document ») : lecture seule
     SV_UI.roMsg='document repris par '+d.LOCKUSERID+' le '+svFmtTs(d.LOCKTIME); toast('Ce document a été déverrouillé et ouvert sur un autre poste : lecture seule.',true); go('soum'); return; }
-  if(hit(ts,'soumission')){ const q=(DS.S.soumission||{})[String(X.id)]; if(q!==X._seq){ X._seq=q; X.reload(); E.updTitle(); X.redraw(); return; } }
+  if(hit(ts,'soumission')&&!X.vols.n){ const q=(DS.S.soumission||{})[String(X.id)]; if(q!==X._seq){ X._seq=q; X.reload(); E.updTitle(); X.redraw(); return; } }
   if(hit(ts,'devisdocument','contact','contactowner','projecttenderer','soumissiondoc','project','costestimatedocument')){ E.updTitle(); X.redraw(); } }
 /* « Enregistrer » : contenu + écritures dans l'affaire (§9.4) */
 async function svSaveAll(X){ if(X.ro) return; const d=X.doc; if(!d) return;
-  try{ await X.commit(svCloseOps(d,X.S)); toast('Soumission enregistrée.'); }catch(_){ } X.redraw(); }
+  try{ await X.commit(['affaire']); toast('Soumission enregistrée.'); }catch(_){ } X.redraw(); }
 /* fermeture : contenu (s'il a changé), projecttenderer / intervenant « Entreprises », verrou levé — un seul commit (nouvel essai après un conflit).
-   L'état de la fenêtre est remis à zéro AVANT l'écriture : une vue redessinée pendant l'attente ne rouvre pas le document. */
+   L'état de la fenêtre est remis à zéro AVANT l'écriture : une vue redessinée pendant l'attente ne rouvre pas le document.
+   Sans réponse du serveur : tout part dès qu'il répond (X.commit, dsAttendre). */
 async function svClose(o){ o=o||{}; const E=SV_UI.ed, back=SV_UI.back;
   SV_UI.ed=null; SV_UI.open=null; SV_UI.back=null; SV_UI.node=null; SV_UI.ro=false; SV_UI.roMsg='';
   if(E){ E.off(); const X=E.X;
-    if(!X.ro) for(let n=0;n<3;n++){ const d=X.doc; if(!d) break; const cur=DS.get('soumission',X.id), ops=[];
-      if(!cur||JSON.stringify(cur)!==JSON.stringify(X.S)) ops.push(svSoumOp(X.id,X.S,X._seq));
-      ops.push(...svCloseOps(d,X.S)); if(d.LOCKUSERID===ME.id) ops.push({t:'devisdocument',id:d.ID,val:{...d,LOCKUSERID:null,LOCKTIME:null}});
-      if(!ops.length) break; try{ await DS.commit(ops); break; }catch(e){ if(!e.conflict) break; X.reload(); } } }
+    if(!X.ro) for(let n=0;n<3&&X.doc;n++){ try{ await X.commit(['affaire','lever'],{siChange:true}); break; }catch(e){ if(!e.conflict||dsSansReponse(e)) break; } } }
   if(!o.silent) go(back&&back.view||'soum',back&&back.arg); }
 
 /* ═══ Champs Entité / Responsable : adresse + ◀ suggestions (Choisir…, Supprimer) + ⓘ ═══ */
@@ -16901,8 +16993,8 @@ function ch01cEdit(C,a,touch,choix){ a=ch01cRe(C,a); if(!a&&!choix){ toast('Sél
     t.append(h('thead',{},h('tr',{},...['CFC','Texte','Ouvrage','Réf. cond.','Adjudication brute','Adjudication nette','Facture finale brute','Facture finale nette'].map((s,i)=>h('th',{class:i>3?'r':null},s)))));
     const tb=h('tbody'), sel=tr=>{ $$('tr.on',tb).forEach(y=>y.classList.remove('on')); tr.classList.add('on'); };
     v.lignes.forEach((l,i)=>{ const ref=h('input',{class:'inp',value:l.refCond||'',style:{width:'60px',height:'22px'}}); ref.onchange=()=>{ l.refCond=ref.value; recalc(true); };
-      const br=h('input',{class:'inp',type:'number',step:'any',value:r2(+l.brut||0),style:{width:'120px',height:'22px',textAlign:'right'}}); br.onchange=()=>{ l.brut=+br.value||0; delete l.brutCalcul; l.partsForfaits=null; recalc(true); };
-      const ne=h('input',{class:'inp',type:'number',step:'any',value:r2(r.lines[i].net),style:{width:'120px',height:'22px',textAlign:'right'}}); ne.onchange=()=>{ l.brut=r2(ccBrutFromNet(v,i,+ne.value||0)); delete l.brutCalcul; l.partsForfaits=null; recalc(true); };
+      const br=h('input',{class:'inp',type:'number',step:'any',value:r2(+l.brut||0),style:{width:'120px',height:'22px',textAlign:'right'}}); br.onchange=()=>{ ccLigneBrut(l,+br.value||0); recalc(true); };
+      const ne=h('input',{class:'inp',type:'number',step:'any',value:r2(r.lines[i].net),style:{width:'120px',height:'22px',textAlign:'right'}}); ne.onchange=()=>{ ccLigneBrut(l,r2(ccBrutFromNet(v,i,+ne.value||0))); recalc(true); };
       const tr=h('tr',{class:selL===i?'on':null},h('td',{},String(l.cfc??'')),h('td',{},R0.lbl.get(String(l.cfc))||ch01cPosTxt(C,l.cfc)),h('td',{},l.ouvrage?(l.localisation?l.ouvrage+'  |  '+l.localisation:l.ouvrage):''),
         h('td',{},ref),h('td',{class:'r'},num(rJ(+l.adjudicationBrut||0))),h('td',{class:'r'},num(rJ(+l.adjudicationNet||0))),h('td',{class:'r'},net?num(rJ(+l.brut||0)):br),h('td',{class:'r'},net?ne:num(rJ(r.lines[i].net))));
       tr.onclick=()=>{ selL=i; sel(tr); }; tr.oncontextmenu=e=>{ e.preventDefault(); selL=i; sel(tr); popMenu({x:e.clientX,y:e.clientY},lineMenu(i)); }; tb.append(tr); });
@@ -16943,7 +17035,7 @@ function ch01cEdit(C,a,touch,choix){ a=ch01cRe(C,a); if(!a&&!choix){ toast('Sél
     const Q=ch01cCheck(C,v,{prio:!!(x&&x.type!=='avenant'&&x.prioritaireSurDevis),numero:nu.value});
     for(const q of Q.ask) if(await ivAsk('Avertissement',q)!==true) return false;
     if(Q.err){ ctMsg('Erreur',Q.err); return false; }
-    if(ctBseq('costcontrol',C.id)!==bseq){ toast(CH01C_M.conflit,true); setTimeout(()=>{ const V=VIEWS['coco']; if(V&&V.editorRefresh) V.editorRefresh(); },0); return; }   // autre poste : rien d'écrit
+    if(ctAilleurs('costcontrol',C.id,bseq)){ toast(CH01C_M.conflit,true); setTimeout(()=>{ const V=VIEWS['coco']; if(V&&V.editorRefresh) V.editorRefresh(); },0); return; }   // autre poste : rien d'écrit
     if(edited) ccApply(v);
     const s=st.value; Object.assign(v,{numero:nu.value.trim(),date:dt.value,commentaire:com.value.trim(),description:dsc.value,statut:s,statutCode:CH01C_ST[s]||1,saisie:saisie.value},ch01cTotaux(v));
     let cible=a;
@@ -16966,7 +17058,7 @@ function ch01cGarantie(g){ g=g||{}; return new Promise(ok=>{ let done=false; con
 async function ch01cDelete(C,a,touch){ a=ch01cRe(C,a); if(!a){ toast('Sélectionnez un arrêté de compte.',true); return; }
   if(a.statut==='definitif'){ ctMsg('Avertissement',CH01C_M.arreteSigne); return; }
   const bseq=ctBseq('costcontrol',C.id); if(await ivAsk('Avertissement',CH01C_M.supprEcriture)!==true) return;
-  if(ctBseq('costcontrol',C.id)!==bseq){ toast(CH01C_M.conflit,true); const V=VIEWS['coco']; if(V&&V.editorRefresh) V.editorRefresh(); return; }
+  if(ctAilleurs('costcontrol',C.id,bseq)){ toast(CH01C_M.conflit,true); const V=VIEWS['coco']; if(V&&V.editorRefresh) V.editorRefresh(); return; }
   C.arretes=C.arretes.filter(x=>x!==a); CCV.detSel=null; touch(); }
 
 /* ── « Comptabiliser le paiement final », partie pure ──
@@ -17253,7 +17345,7 @@ function ch01dPayListJob(E,rep){ const C=E.C, p=E.p, cfg=!!(C.parametres||{}).ar
 const ch01dConflit=()=>{ toast('⚠ Modifié entre-temps sur un autre poste : la version à jour est affichée, reprenez votre saisie.',true); setTimeout(()=>{ const v=VIEWS['coco']; if(v&&v.editorRefresh) v.editorRefresh(); },0); };
 function ch01dPayDraw(pane,C,G,touch){ try{
   const o=ch01dOpt(C), f=C.filtrePaiements, on=!!(f&&f.applique), P=ch01dList(C), seq=ctBseq('costcontrol',C.id), cfg=!!(C.parametres||{}).arrondir;
-  const set=(k,v)=>{ if(ctBseq('costcontrol',C.id)!==seq){ ch01dConflit(); return; } ch01dSetOpt(C,k,v); touch(); };
+  const set=(k,v)=>{ if(ctAilleurs('costcontrol',C.id,seq)){ ch01dConflit(); return; } ch01dSetOpt(C,k,v); touch(); };
   const cb=h('input',{type:'checkbox',checked:o.recapTVA||null}); cb.onchange=()=>set('recapTVA',cb.checked);
   const bar=h('div',{class:'ph2',style:{gap:'6px',alignItems:'center'}},ibtn({i:'filter',t:'Filtre',fn:()=>ch01dFilterDlg(C,touch)}),
     on?h('span',{style:{color:'#b00',fontWeight:600,marginRight:'6px'}},'Filtré'):'',
@@ -17294,7 +17386,7 @@ function ch01dFilterDlg(C,touch){ const seq=ctBseq('costcontrol',C.id), p=DS.get
     tb([['Maître d\'ouvrage'],['Compte','230px'],['M','34px']],AC.map(({a,i})=>h('tr',{},h('td',{},moOf(a)),h('td',{},a.compte2||a.iban||a.compte||''),tdm(i))),110),
     formRows([['Ordre de paiement',ord]],560));
   const D=dialog({title:'Filtre',body,buttons:[{t:'Annuler'},{t:'OK',pri:true,fn:()=>{ if(!d1.value||!d2.value) return false;
-    if(ctBseq('costcontrol',C.id)!==seq){ ch01dConflit(); return; }
+    if(ctAilleurs('costcontrol',C.id,seq)){ ch01dConflit(); return; }
     C.filtrePaiements={applique:ap.i.checked,genres:Object.fromEntries(GE.map(x=>[x.k,x.i.checked])),statuts:Object.fromEntries(ST.map(x=>[x.k,x.i.checked])),debut:d1.value,fin:d2.value,
       ouvrages:OV.filter(x=>x.i.checked).map(({s})=>[s.CODE||'',s.LOCATIONCODE||'']),comptes:AC.filter(x=>x.i.checked).map(({a})=>({iban:a.iban||'',compte:a.compte||'',compte2:a.compte2||''})),ordre:ord.value.trim()};
     touch(); }}]});
@@ -17836,8 +17928,9 @@ function ch02aCsvDl(rows,name){ const t=rows.map(r=>r.map(c=>csvCellule(c,';')).
 
 /* ── Fenêtre « Calcul pour … » (§ 4.4) : fenêtre actuelle reprise, plus ⤒ ⤓, total de la partie, Calcul définitif, Fixer le coût,, roue ── */
 function ch02aCalc(X){ const E=X.E, st=X.st, p=X.p; const pos=(E.positions||[]).find(x=>String(x.cfc)===String(st.sel)); if(!pos) return;
+  const ro=!ch02aCanEdit(ch02aHdr(X));   /* pas le droit de modifier : calcul en lecture seule (avant, le refus ne venait qu'à OK, la saisie faite ; 11.12.2026) */
   if(!pos.parts||!pos.parts.length){ if(E.positions.some(x=>x!==pos&&cfcParent(String(x.cfc))===String(pos.cfc))){ toast(CH02A_MSG.tot,true); return; }
-    pos.parts=dvNewParts(E); pos.genere=false; }
+    if(ro){ toast(CH02A_MSG.rights,true); return; } pos.parts=dvNewParts(E); pos.genere=false; }
   const cfc=String(pos.cfc), w=ch02aClone(pos), rnd=ch02aRnd(E), sep=ch02aSep(X), defT=sep?ch02aVat():0, sel={}; let pi=0;   // sel[pi] = ligne choisie de la partie
   const host=h('div');
   const sum=pt=>{ const a={ht:0,ttc:0}; (pt.lignes||[]).forEach(l=>{ if(l.var) return; const v=dvLine(l); a.ht+=v.ht; a.ttc+=v.ttc; }); return a; };
@@ -17884,7 +17977,7 @@ function ch02aCalc(X){ const E=X.E, st=X.st, p=X.p; const pos=(E.positions||[]).
       const s=await ch02aInput({title:'Arrondir',label:'Montant',value:'',check:v=>{ if(ch02aNum(v)==null){ toast(CH02A_MSG.bad,true); return false; } }}); if(s==null) return;
       pt.lignes=L.filter(l=>!ch02aEmptyLine(l)); pt.lignes.push(ch02aRoundLine(cur,ch02aNum(s),rnd,sep,ch02aVat())); sel[pi]=pt.lignes.length-1; drawP(); };
     const nav=typeof globalThis.ch02dNavigator==='function'?{t:CH02A_L.nav,fn:()=>globalThis.ch02dNavigator(X,C)}:{t:CH02A_L.nav+' (lot 4)',dis:true};
-    const wheel=ibtn({i:'gear',t:'Fonctions',menu:()=>[{t:'Copier le calcul',fn:copy},{t:'Coller le calcul',dis:!(DV.clip&&DV.clip.length),fn:paste},'-',nav,{t:CH02A_L.round,fn:round},'-',
+    const wheel=ibtn({i:'gear',t:'Fonctions',menu:()=>[{t:'Copier le calcul',fn:copy},{t:'Coller le calcul',dis:ro||!(DV.clip&&DV.clip.length),fn:paste},'-',ro?{t:nav.t,dis:true}:nav,{t:CH02A_L.round,dis:ro,fn:round},'-',
       {t:CH02A_L.copy,dis:!L.length,fn:()=>ctCopy(ch02aCalcRows(L).map(r=>r.join('\t')).join('\n'),'Tableau copié ('+L.length+' lignes).')},
       {t:CH02A_L.csv,dis:!L.length,fn:()=>ch02aCsvDl(ch02aCalcRows(L),'Calcul_'+cfc)}]});
     /* Fixer le coût */
@@ -17908,13 +18001,14 @@ function ch02aCalc(X){ const E=X.E, st=X.st, p=X.p; const pos=(E.positions||[]).
           const b=ibtn({label:'◂',fn:()=>popMenu(b,[100,90,50,0].map(x=>({t:x.toFixed(1)+' %',fn:()=>{ e.value=x; pt.honorPct=x; }})))}); return h('div',{},e,' % ',b); })(),
         h('span'),h('label',{style:{whiteSpace:'nowrap'}},defC,' Calcul définitif')),
       h('div',{style:{marginTop:'8px'}},h('div',{},'Descriptif'+(pt.ouv?' — '+dvOuvName(p.ID,pt.ouv):'')),(()=>{ const own=pt.ouv==null; const t=h('textarea',{class:'inp',rows:3},(own?w.descriptif:pt.descriptif)||''); t.oninput=()=>{ if(own) w.descriptif=t.value; else pt.descriptif=t.value; }; return t; })()),
-      h('div',{style:{display:'flex',gap:'6px',marginTop:'8px'}},wheel,fixB)); };
+      h('div',{style:{display:'flex',gap:'6px',marginTop:'8px'}},wheel,fixB));
+    if(ro) host.querySelectorAll('input,select,textarea,button').forEach(e=>{ if(e===wheel) return; if(e.matches('textarea,input:not([type=checkbox])')) e.readOnly=true; else e.disabled=true; }); };
   const tabs=w.parts.length>1?h('div',{style:{marginBottom:'8px'}}):null;
   const pickOuv=o=>{ pi=w.parts.findIndex(x=>(x.ouv||'—')===o); tabs.replaceChildren(seg(w.parts.map(x=>x.ouv||'—'),o,pickOuv)); drawP(); };
   if(tabs) tabs.append(seg(w.parts.map(x=>x.ouv||'—'),w.parts[0].ouv||'—',pickOuv));
   drawP();
-  dialog({title:'Calcul pour '+cfc+' '+[w.texte,w.texte2].filter(Boolean).join(' '),width:'1100px',body:h('div',{},h('datalist',{id:'dl-units'},...UNITS.map(u=>h('option',{value:u}))),tabs,host),
-    buttons:[{t:'Annuler'},{t:'OK',pri:true,fn:async()=>{ let bad=false;                                        // (ch02aOkMsgs), boîtes l'une après l'autre
+  dialog({title:'Calcul pour '+cfc+' '+[w.texte,w.texte2].filter(Boolean).join(' ')+(ro?' · lecture seule':''),width:'1100px',body:h('div',{},h('datalist',{id:'dl-units'},...UNITS.map(u=>h('option',{value:u}))),tabs,host),
+    buttons:ro?[{t:'Fermer',pri:true}]:[{t:'Annuler'},{t:'OK',pri:true,fn:async()=>{ let bad=false;                                        // (ch02aOkMsgs), boîtes l'une après l'autre
       for(const s of ch02aOkMsgs(w.parts,pi,rnd)){ if(s.ask){ if(await ivAsk('Avertissement',s.m)!==true) bad=true; } else { bad=true; await ch02aInfo('Erreur',s.m); } }
       if(bad) return false;
       if(!ch02aCan(X)) return false;
@@ -19229,7 +19323,15 @@ async function ch02dDocsOps(src,dst,pid){ if(!ch02dDocsOn()) return []; await DS
     if(dst==null) ops.push({t:'costestimatedpdoc',id:k,val:null,bseq:ctBseq('costestimatedpdoc',k)});
     else { const k2=dst+'/'+g; ops.push({t:'costestimatedpdoc',id:k2,val:Object.assign(ch02aClone(r),{ID:k2,DOCUMENT_ID:dst,PROJECT_ID:pid}),bseq:0}); } });
   return ops; }
-async function ch02dCommit(ops){ try{ return await DS.commit(ops); }catch(e){ if(!e.conflict) console.error(e); return null; } }
+async function ch02dCommit(ops){ try{ return await DS.commit(ops); }catch(e){ CH02D_V.sansRep=dsSansReponse(e); if(!e.conflict) console.error(e); return null; } }
+/* fiche d'en-tête, puis faire(valeurs) qui l'enregistre (null : pas enregistré). Serveur sans réponse (réseau coupé, session fermée) : la fiche revient
+   avec la saisie, jusqu'à ce qu'elle soit enregistrée ou annulée ; conflit ou refus : déjà dit, la fiche reste fermée */
+async function ch02dFiche(p,o,faire){ const ids=sgIdsGardes();   // faire(valeurs, ids) : mêmes identifiants à chaque essai (réponse perdue : le serveur a peut-être déjà le devis)
+  for(;;){ const v=await ch02dHeadDialog(p,o); if(!v) return; let r=null; CH02D_V.sansRep=false;
+    try{ r=await faire(v,ids); }catch(e){ if(!dsSansReponse(e)) throw e; CH02D_V.sansRep=true; }   // identifiants demandés au serveur : message déjà affiché
+    if(r!=null||!CH02D_V.sansRep) return r==null?undefined:r;
+    while(CH08D.exp) await new Promise(ok=>setTimeout(ok,200));   // « Ouverture de session » d'abord
+    o=Object.assign({},o,{v:Object.assign({},o.v,v),sub:!!v.ISAPPLYSUBPROJECTS}); } }
 function ch02dTot(id){ const E=DS.get('costestimate',id); if(!E) return null; const k=id+'|'+((DS.S.costestimate||{})[String(id)]||0);
   if(!CH02D_V.cache.has(k)){ let v=null; try{ v=dvCompute(E).T.ttc; }catch(e){ console.error(e); } CH02D_V.cache.set(k,v); } return CH02D_V.cache.get(k); }
 function ch02dSelect(id){ ['mod','dom'].forEach(k=>{ const S=CH02D_V[k]; (S.g||(S.g={})).sel=String(id); }); }
@@ -19264,20 +19366,20 @@ function ch02dHeadDialog(p,o){ const L=CH02D_L, v=o.v; return new Promise(res=>{
 
 /* ── Nouveau / Editer : remplace dvEditDoc (ancre L2) ── */
 async function ch02dEditDoc(p,d,after){ if(!p&&d) p=DS.get('project',d.PROJECT_ID); if(!p){ toast('Sélectionnez une affaire.',true); return; }
-  if(d){ const hs=ctBseq('costestimatedocument',d.ID), v=await ch02dHeadDialog(p,ch02dHeadOpts('edit',p,d)); if(!v) return;   // bseq lu à l'ouverture
+  if(d){ const hs=ctBseq('costestimatedocument',d.ID), r=await ch02dFiche(p,ch02dHeadOpts('edit',p,d),async v=>{   // bseq lu à l'ouverture
     const nv=Object.assign({},d,v,{ISAPPLYSUBPROJECTS:d.ISAPPLYSUBPROJECTS,ISMARKEDASDELETED:0});                                 // Editer + OK restaure un devis de la corbeille
-    if(await ch02dCommit([{t:'costestimatedocument',id:d.ID,val:nv,bseq:hs}])==null) return; if(after) after(nv); return nv; }
-  const v=await ch02dHeadDialog(p,ch02dHeadOpts('new',p)); if(!v) return;
-  await DS.need(['costestimate']); const id=DS.newIds('costestimatedocument')[0], head=ch02dHead(v,id,p.ID);
+    if(await ch02dCommit([{t:'costestimatedocument',id:d.ID,val:nv,bseq:hs}])==null) return null; return nv; }); if(r&&after) after(r); return r; }
+  const r=await ch02dFiche(p,ch02dHeadOpts('new',p),async (v,ids)=>{
+  await DS.need(['costestimate']); const id=ids('costestimatedocument')[0], head=ch02dHead(v,id,p.ID);
   const C=ch02dNewContent(id,p.ID,head.ISAPPLYSUBPROJECTS?ch02dOuvOf(ch02dSps(p.ID)):[],today());
-  if(await ch02dCommit([{t:'costestimatedocument',id,val:head,bseq:0},{t:'costestimate',id,val:C,bseq:0}])==null) return;
-  ch02dSelect(id); if(after) after(head); return head; }                                                                          // nouvelle ligne choisie, pas d'ouverture
+  if(await ch02dCommit([{t:'costestimatedocument',id,val:head,bseq:0},{t:'costestimate',id,val:C,bseq:0}])==null) return null;
+  ch02dSelect(id); return head; }); if(r&&after) after(r); return r; }                                                                          // nouvelle ligne choisie, pas d'ouverture
 /* ── Dupliquer : remplace dvDuplicate (ancre L2) ── */
 async function ch02dDuplicate(d){ if(!d) return; await DS.need(['costestimate']); const p=DS.get('project',d.PROJECT_ID); if(!p) return;
-  const v=await ch02dHeadDialog(p,ch02dHeadOpts('dup',p,d)); if(!v) return;
-  const id=DS.newIds('costestimatedocument')[0], E=DS.get('costestimate',d.ID);
+  return ch02dFiche(p,ch02dHeadOpts('dup',p,d),async (v,ids)=>{
+  const id=ids('costestimatedocument')[0], E=DS.get('costestimate',d.ID);
   const ops=[{t:'costestimatedocument',id,val:ch02dHead(v,id,d.PROJECT_ID),bseq:0},...(E?[{t:'costestimate',id,val:ch02dCopy(E,id,d.PROJECT_ID),bseq:0}]:[]),...await ch02dDocsOps(d.ID,id,d.PROJECT_ID)];
-  if(await ch02dCommit(ops)==null) return; ch02dSelect(id); toast('Devis dupliqué.'); return id; }
+  if(await ch02dCommit(ops)==null) return null; ch02dSelect(id); toast('Devis dupliqué.'); return id; }); }
 /* ── Corbeille en deux temps ; définitive : en-tête, contenu, documents.dpdoc et versions (E19) ── */
 async function ch02dDelete(d,after){ if(!d) return; const id=d.ID, def=!!d.ISMARKEDASDELETED;
   if(def&&ch02dDocsOn()) await DS.need(['costestimatedpdoc']);
@@ -19333,10 +19435,10 @@ function ch02dDomain(C,top,pane,p){ const box=h('div',{class:'col',style:{flex:1
 
 /* ── Dupliquer et modifier la subdivision : en-tête et copie écrits d'abord, puis la suite (2e commit) ── */
 async function ch02dMatchStructure(d){ if(!d) return; await DS.need(['costestimate']); const p=DS.get('project',d.PROJECT_ID); if(!p) return; const sps=ch02dSps(p.ID);
-  const v=await ch02dHeadDialog(p,ch02dHeadOpts('match',p,d)); if(!v) return;
-  const id=DS.newIds('costestimatedocument')[0], E0=DS.get('costestimate',d.ID), C=E0?ch02dCopy(E0,id,p.ID):ch02dNewContent(id,p.ID,[],today());
+  const copie=await ch02dFiche(p,ch02dHeadOpts('match',p,d),async (v,ids)=>{ const id=ids('costestimatedocument')[0], E0=DS.get('costestimate',d.ID), C=E0?ch02dCopy(E0,id,p.ID):ch02dNewContent(id,p.ID,[],today());
   const s1=await ch02dCommit([{t:'costestimatedocument',id,val:ch02dHead(v,id,p.ID),bseq:0},{t:'costestimate',id,val:C,bseq:0},...await ch02dDocsOps(d.ID,id,p.ID)]);
-  if(s1==null) return; ch02dSelect(id);
+    return s1==null?null:{v,id,C,s1}; });
+  if(!copie) return; const {v,id,C,s1}=copie; ch02dSelect(id);
   const src=ch02dHasOuv(C); let N=null;
   if(v.ISAPPLYSUBPROJECTS&&!sps.length) await ch02aInfo('Erreur',CH02D_MSG.m5);
   else if(v.ISAPPLYSUBPROJECTS&&!src){ if(await ivAsk('Information',CH02D_MSG.m4)===true){ N=ch02aClone(C); ch02dAssign(N,sps); } }
@@ -19359,17 +19461,17 @@ function ch02dMatchDialog(E,sps){ return new Promise(res=>{ let done=false; cons
 async function ch02dImportFromProject(p){ if(!p) return; await DS.need(['costestimate','projectcatalog','projectcatalogpos']);
   const src=await ch02aPickEstimate({title:CH02D_L.pickE}); if(!src) return;
   const E0=DS.get('costestimate',src.ID); if(!E0){ toast('Le contenu de ce devis est introuvable.',true); return; }
-  const sps=ch02dSps(p.ID), v=await ch02dHeadDialog(p,ch02dHeadOpts('new',p)); if(!v) return;                                   // fiche vierge : seule l'affaire est posée
-  const id=DS.newIds('costestimatedocument')[0], C=ch02dImportContent(E0,id,p.ID), ops=[];
+  const sps=ch02dSps(p.ID); return ch02dFiche(p,ch02dHeadOpts('new',p),async (v,ids)=>{                                   // fiche vierge : seule l'affaire est posée
+  const id=ids('costestimatedocument')[0], C=ch02dImportContent(E0,id,p.ID), ops=[];
   const cat=DS.by('projectcatalog','PROJECT_ID',p.ID).find(c=>c.CATALOGTYPECODE===0);                                             // [C] sans catalogue CFC : aucune écriture
   if(cat){ const plan=ch02dCatPlan(C,DS.by('projectcatalogpos','PROJECTCATALOG_ID',cat.ID));
     for(const a of plan.ask){ const bs=ctBseq('projectcatalogpos',a.cp.ID);
       if(await ivAsk('Avertissement',ch02dCatMsg(a.p))===true) ops.push({t:'projectcatalogpos',id:a.cp.ID,val:Object.assign({},a.cp,{TEXT1:a.p.texte||'',TEXT2:a.p.texte2||''}),bseq:bs}); }
-    if(plan.add.length){ const ids=DS.newIds('projectcatalogpos',plan.add.length);
-      plan.add.forEach((q,i)=>ops.push({t:'projectcatalogpos',id:ids[i],val:{ID:ids[i],CODE:String(q.cfc),TEXT1:q.texte||'',TEXT2:q.texte2||'',HINT:null,UNIT:null,PROJECTCATALOG_ID:cat.ID},bseq:0})); } }
+    if(plan.add.length){ const pos=ids('projectcatalogpos',plan.add.map(q=>q.cfc));
+      plan.add.forEach((q,i)=>ops.push({t:'projectcatalogpos',id:pos[i],val:{ID:pos[i],CODE:String(q.cfc),TEXT1:q.texte||'',TEXT2:q.texte2||'',HINT:null,UNIT:null,PROJECTCATALOG_ID:cat.ID},bseq:0})); } }
   if(sps.length) ch02dMatchSps(C,sps); else ch02dFlattenImport(C);
-  if(await ch02dCommit([{t:'costestimatedocument',id,val:ch02dHead(v,id,p.ID),bseq:0},{t:'costestimate',id,val:C,bseq:0},...ops])==null) return;
-  ch02dSelect(id); toast('Devis importé.'); return id; }
+  if(await ch02dCommit([{t:'costestimatedocument',id,val:ch02dHead(v,id,p.ID),bseq:0},{t:'costestimate',id,val:C,bseq:0},...ops])==null) return null;
+  ch02dSelect(id); toast('Devis importé.'); return id; }); }
 
 /* ── Navigateur de positions (fenêtre Calcul ▸ roue ▸ « Navigateur … ») ; C = {X, w, cfc, pi, part, redraw()} (fenêtre du devis) ── */
 async function ch02dNavigator(X,C){ await DS.need(['costestimate']); const pid=X.p&&X.p.ID, getE=i=>DS.get('costestimate',i);
@@ -20015,6 +20117,7 @@ function ch10cGuard(t,id){ if(ch10cCanEdit(DS.get(t,id))) return true; ctMsg('In
 const CH10C_MEM=new Set();                     /* clés des verrous posés en mémoire de l'onglet pendant l'essai d'un profil (jamais écrits) */
 const CH10C_DIFF=new Map();                    /* clé → {t, id} : levées de VRAIS verrous de cet onglet (posés avant l'essai) attendant la sortie de l'essai */
 const CH10C_HELD=new Map();                    // clé → {t, id, until} : verrous tenus par cet onglet
+const CH10C_LECT=new Map();                    // clé → {t, id, until} : documents ouverts en lecture, sans verrou (pas le droit de modifier)
 const CH10C={session:null,pend:new Set(),wired:false,ent:null};   // ent : ligne sélectionnée de COMPTES D'ENTREPRISE {doc, k}
 /* documents à verrou d'ouverture, par collection d'en-tête : ouvert() = id du document ouvert dans son module (levée dans ch10cAfterGo),
    fermer() = le module le ferme (sortie de l'essai sans vrai verrou possible). Un nouveau document verrouillé s'ajoute ICI, avec ses deux
@@ -20099,9 +20202,10 @@ async function ch10cRelease(t,id){ const k=ch10cKey(t,id); if(!CH10C_HELD.has(k)
   const r=DS.get('documentlock',k); if(!r||r.SESSION!==CH10C.session) return false;
   if(ch08dEssai()&&!CH10C_MEM.has(k)){ CH10C_DIFF.set(k,{t,id:String(id)}); return true; }
   try{ return (await ch10cPost([{t:'documentlock',id:k,val:null,bseq:ch10cSeq(k)}])).ok; }catch(e){ console.error(e); return false; } }
-/* ancres P2-P4 : true = ouverture suspendue (reprise() rouvre une fois le verrou posé) ; false = cet onglet tient déjà le verrou */
+/* ancres P2-P4 : true = ouverture suspendue (reprise() rouvre une fois le verrou posé) ; false = cet onglet tient déjà le verrou, ou document ouvert en lecture */
 function ch10cGate(t,id,reprise){ if(id==null||id==='') return false; if(ch10cHeld(t,id)) return false;
-  const k=ch10cKey(t,id); if(CH10C.pend.has(k)) return true;                              // pose déjà en cours (double-clic)
+  const k=ch10cKey(t,id), d=DS.get(t,id); if(CH10C.pend.has(k)) return true;              // pose déjà en cours (double-clic)
+  if(d&&!ch10cCanEdit(d)){ CH10C_LECT.set(k,{t,id:String(id),until:Date.now()+CH10C_GRACE}); return false; }   // pas le droit de modifier : lecture, aucun verrou demandé ni posé (comme svOpenDoc)
   CH10C.pend.add(k);
   ch10cAcquire(t,id).then(ok=>{ CH10C.pend.delete(k); if(!ok||typeof reprise!=='function') return;
       try{ const p=reprise(); if(p&&typeof p.catch==='function') p.catch(e=>console.error(e)); }catch(e){ console.error(e); } },
@@ -20122,16 +20226,19 @@ function ch10cSortieEssai(){ if(ch10cLocal()||ch08dEssai()) return;
      la sienne) ; le verrou d'un autre poste relevé par le sondage reste, et sa pose donne le dialogue « Document verrouillé » */
   [...CH10C_MEM].forEach(k=>{ CH10C_MEM.delete(k); const r=DS.get('documentlock',k); if(r&&r.SESSION===CH10C.session) DS._put('documentlock',k,0,null);
     const n=k.indexOf(':'), v=CH10C_HELD.get(k)||{t:k.slice(0,n),id:k.slice(n+1)}; CH10C_HELD.delete(k);   /* plus tenu : verrou d'un autre poste relevé pendant l'essai, le document peut être encore ouvert */
-    const o=ch10cOuvert(v.t); if(o==null||String(o)!==v.id) return;
-    CH10C.pend.add(k);
-    ch10cAcquire(v.t,v.id).then(ok=>{ CH10C.pend.delete(k); if(!ok) ch10cFermer(v.t); },
-      e=>{ CH10C.pend.delete(k); console.error(e); ch10cFermer(v.t); }); }); }
+    const o=ch10cOuvert(v.t); if(o!=null&&String(o)===v.id) ch10cReprendre(v.t,v.id); }); }
+/* document déjà ouvert : vrai verrou posé (dialogue s'il est tenu ailleurs), sinon il est fermé */
+function ch10cReprendre(t,id){ const k=ch10cKey(t,id); CH10C.pend.add(k);
+  ch10cAcquire(t,id).then(ok=>{ CH10C.pend.delete(k); if(!ok) ch10cFermer(t); },e=>{ CH10C.pend.delete(k); console.error(e); ch10cFermer(t); }); }
 /* après chaque go (barre de menus) : verrous des documents qui ne sont plus ouverts levés ; un document resté ouvert dans un autre module garde le sien */
 function ch10cAfterGo(){ ch10cSortieEssai(); const now=Date.now();
   CH10C_HELD.forEach((v,k)=>{ if(!CH10C_DOCS[v.t]) return; const o=ch10cOuvert(v.t);
     if(o!=null&&String(o)===v.id){ v.until=0; return; }
     if(now<v.until) return;                                                              // ouverture en cours
-    ch10cRelease(v.t,v.id); }); }
+    ch10cRelease(v.t,v.id); });
+  /* ouvert en lecture pendant l'essai d'un profil, encore ouvert quand la personne retrouve le droit de modifier : verrouillé comme à l'ouverture */
+  CH10C_LECT.forEach((v,k)=>{ const o=ch10cOuvert(v.t); if(o==null||String(o)!==v.id){ if(now>=v.until) CH10C_LECT.delete(k); return; }
+    if(!ch08dEssai()&&ch10cCanEdit(DS.get(v.t,v.id))){ CH10C_LECT.delete(k); if(!CH10C_HELD.has(k)&&!CH10C.pend.has(k)) ch10cReprendre(v.t,v.id); } }); }
 /* « Oui » / « Non » (YES_NO : lignes non coupées) ; focus sur « Oui » (bouton initial) : sans lui, Échap
    atteindrait le dialogue appelant (resté focalisé) ; Échap = Non, Entrée = Oui */
 function ch10cAsk(title,msg){ return new Promise(res=>{ const D=dialog({title,body:h('div',{style:{whiteSpace:'pre'}},msg),
@@ -21308,14 +21415,21 @@ function ch08dActivationDlg(o){ o=o||{}; ch08dCss(); return new Promise(res=>{ l
 
 /* ── Fin de session, expiration, refus (§ 4.19) ── */
 /* 401 (ancres D2-D5, et DS.commit par ch08dRefused) : src = Response, XMLHttpRequest ou corps {reason} ; une seule reconnexion à la fois ;
-   même compte → la page continue (le dialogue d'édition est resté ouvert) ; autre compte → rechargement */
-function ch08dExpired(src){ if(CH08D.exp) return; CH08D.exp=true; const was=!!CH08D.on; CH08D.on=true;
+   même compte → la page continue (le dialogue d'édition est resté ouvert) ; autre compte, ou base du bureau remplacée entre-temps → rechargement */
+/* Base remplacée (import d'une sauvegarde : il ferme toutes les sessions) : chaque enregistrement y a reçu une version plus récente que celle connue ici, et rien ne
+   dit lesquels ont disparu — les garder dans la page les recréerait à la première modification. Comptes et collaborateurs suffisent à le voir */
+async function ch08dBaseRemplacee(seq){ try{ const r=await fetch('/api/snapshot?t=appuser,staff',{cache:'no-store'}); if(!r.ok) return false;
+    const L=Object.values((await r.json()).tables||{}).flatMap(t=>Object.values(t)); return L.length>0&&L.every(e=>e.s>seq); }catch(_){ return false; } }
+function ch08dExpired(src){ if(CH08D.exp) return; CH08D.exp=true; const was=!!CH08D.on, seq=DS.seq; CH08D.on=true;
   const rd=async()=>{ try{ if(src&&typeof src.json==='function') return await src.json(); if(src&&typeof src.responseText==='string') return JSON.parse(src.responseText); }catch(_){ return {}; }
     return src&&typeof src==='object'?src:{}; };
   rd().then(d=>{ d=d||{}; const why=ch08dWhy(d.reason)||(was?CH08D_WHY.expire:'L’ouverture de session par mot de passe a été activée.');
     const cur=ME.u; closeMenus();
-    ch08dAsk(why,cur?cur.USERID:(CH08D.user||{}).USERID).then(u=>{ CH08D.exp=false;
+    ch08dAsk(why,cur?cur.USERID:(CH08D.user||{}).USERID).then(async u=>{ CH08D.exp=false;
       if(!cur||String(u.ID)!==String(cur.ID)){ DS_ATTENTE.clear(); location.reload(); return; }   // autre compte : les modifications du précédent ne partent pas sous son nom
+      DS._polling=true; const autre=await ch08dBaseRemplacee(seq);   // ni relevé ni renvoi d'une saisie en attente avant de le savoir
+      if(!autre) DS._polling=false; else { DS_ATTENTE.clear(); dsAttenteMontrer();
+        await plInfo('La base du bureau a été remplacée par une sauvegarde. La page se recharge sur cette base ; ce qui n’y est pas encore enregistré est à reprendre.'); location.reload(); return; }
       NET.ok(); DS.poll(); }); }); }
 /* DS.commit (ancre D3) : 401 → reconnexion ; 403 → toast de refus avec la raison donnée par le serveur (période bloquée, nom déjà pris…), sinon
    la phrase générale (l'erreur porte conflict:true : dialogue laissé ouvert, sans trace) */
@@ -21717,6 +21831,7 @@ const ch03aSegOk=s=>!!s&&!s.includes('\\')&&s.split('/').every(x=>x&&x!=='.'&&x!
 /* Dossier d'un objet (§ 4.3). p = PROJECT.ID ; id = identifiant de l'objet (document Bâtiment : costcontrol, costestimate,
    costplanning…) ; sous = sous-dossier (coco : dossier de cocodoc ; devis et eccc : 'archive' ; eccc : 'docs'). Genre inconnu,
    affaire ou identifiant manquant, affaire ou identifiant contenant « / », segment vide, « . » ou « .. » → Error. Résultat NFC. */
+/* ⚠ JUMELLE de RE_DOSSIER_PROJET et _sg_fichier_droit (serveur_deltasub.py : projet et droit lus dans le dossier) : les modifier ensemble */
 function ch03aDossier(genre,p,id,sous){
   const vide=x=>x==null||String(x).trim()==='';
   if(vide(p)||vide(id)) throw new Error('ch03aDossier : affaire ou identifiant manquant ('+genre+')');

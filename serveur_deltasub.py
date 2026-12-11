@@ -1261,7 +1261,7 @@ def ch08_cli(c, a):
                 raw = f.read()
             if raw[:2] == b"\x1f\x8b":
                 raw = gzip.decompress(raw)
-            n, copie, fact = base_import(c, json.loads(raw.decode("utf-8")), a.remplacer, facturation=a.facturation)
+            n, copie, fact = base_import(c, lire_json(raw.decode("utf-8")), a.remplacer, facturation=a.facturation)
             journal(None, "import_base", "", "%d enregistrements (ligne de commande)" % n)
             print("Base importée : %d enregistrements%s. Sessions fermées ; mots de passe gardés pour les comptes identiques (même numéro, "
                   "même nom d'utilisateur)." % (n, " ; copie de la base d'avant : %s" % copie if copie else ""))
@@ -1304,6 +1304,35 @@ def js(v):
     return json.dumps(v, ensure_ascii=False, separators=(",", ":"))
 
 
+class NombreRefuse(ValueError):
+    """nombre qui n'existe pas en JSON (400)"""
+
+
+def _nombre_refuse(x):
+    raise NombreRefuse("nombre refusé (« %s ») : rien n'est enregistré" % x[:40])
+
+
+def _nombre_reel(x):
+    v = float(x)
+    return v if v not in (float("inf"), float("-inf")) else _nombre_refuse(x)
+
+
+def lire_json(txt):
+    """JSON reçu d'un poste ou d'un fichier importé. Python accepte NaN et Infinity (et lit 1e999 comme l'infini), pas les navigateurs : une seule
+    valeur de ce genre dans la base empêcherait les postes qui la reçoivent de s'ouvrir. NombreRefuse (ValueError)."""
+    return json.loads(txt, parse_constant=_nombre_refuse, parse_float=_nombre_reel)
+
+
+def refuser_nombres(txt):
+    """même contrôle pour une donnée Facturation (texte, JSON ou non)"""
+    try:
+        lire_json(txt)
+    except NombreRefuse:
+        raise
+    except ValueError:
+        pass   # texte simple : gardé tel quel
+
+
 def db():
     c = sqlite3.connect(DB_PATH, timeout=30)
     c.execute("PRAGMA journal_mode=WAL")
@@ -1331,6 +1360,9 @@ def init_db():
     CREATE TABLE IF NOT EXISTS depot_auteur(sha TEXT, appuser_id TEXT, ts REAL, PRIMARY KEY(sha, appuser_id));
     CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT, ver INTEGER NOT NULL, who TEXT, ts TEXT);
     CREATE INDEX IF NOT EXISTS kv_ver ON kv(ver);
+    CREATE TABLE IF NOT EXISTS perimetre(appuser_id TEXT, seq INTEGER, kv INTEGER NOT NULL, projets TEXT NOT NULL, PRIMARY KEY(appuser_id, seq));
+    CREATE TABLE IF NOT EXISTS rattachement(t TEXT, id TEXT, seq INTEGER, etat TEXT NOT NULL, PRIMARY KEY(t, id, seq));
+    CREATE INDEX IF NOT EXISTS rattachement_seq ON rattachement(seq);
     """)
     c.execute("INSERT OR IGNORE INTO meta VALUES('seq','0')")
     cols = lambda tb: {r[1] for r in c.execute("PRAGMA table_info(%s)" % tb)}
@@ -1386,7 +1418,8 @@ IDS_INVALIDES = {"undefined", "null", "nan", "none", "[object object]", "infinit
 def commit(c, ops, who, check=True, completer=None):
     """ops = [{t, id, val (objet ou null=supprimé), bseq (séquence lue par le poste, 0 = création)}]. ValueError (400) si une
     opération est mal formée (collection [a-z0-9_]{1,64}, identifiant texte ou entier de 1 à 1024 caractères, jamais « undefined »,
-    « null », « NaN » : identifiant manquant côté page, qui ferait écrire plusieurs fiches dans une seule) : rien n'est écrit.
+    « null », « NaN » : identifiant manquant côté page, qui ferait écrire plusieurs fiches dans une seule ; champ « ID » de la fiche, s'il y est,
+    différent de l'identifiant) : rien n'est écrit.
     completer(ops) : appelé sous le verrou d'écriture, juste avant l'écriture (champs personnels cachés au profil : sg_completer).
     SgRefus (403) si l'écriture retirait le dernier administrateur capable de se connecter (compte désactivé, renommé, supprimé, profil ou
     fonctions retirés) : rien n'est écrit."""
@@ -1399,7 +1432,14 @@ def commit(c, ops, who, check=True, completer=None):
             raise ValueError("opération invalide : identifiant manquant")
         if op.get("val") is not None and id_refuse(op["t"], i):   # la suppression reste possible
             raise ValueError("opération invalide : identifiant refusé (caractères interdits)")
+        j = op["val"].get("ID") if isinstance(op.get("val"), dict) else None
+        if j is not None and str(j) != str(i):   # la page écrit d'après ce champ : la fiche en remplacerait une autre
+            raise ValueError("opération invalide : la fiche porte un autre identifiant que l'enregistrement")
     now = datetime.datetime.now().isoformat(timespec="seconds")
+    envoi = None
+    if ch08_auth_on(c):   # profils : ce dont dépend la lecture d'une fiche est noté quand une écriture le change (_sg_noter_rattachements)
+        SG_IDX.construire(c)
+        envoi = SG_IDX.projets_envoi(c, ops)
     with _wlock:
         if check:
             conflicts = []
@@ -1418,7 +1458,12 @@ def commit(c, ops, who, check=True, completer=None):
         if completer:
             completer(ops)
         comptes = any(op["t"] in CH08_ADMIN_T or op["t"] == "sgacces" for op in ops) and ch08_auth_on(c) and bool(ch08_administrateurs(c))
+        numero = lambda v: v.get("NUMBER") if isinstance(v, dict) else None
+        if any(op["t"] == "project" and numero(op.get("val")) != numero(ch08_rec(c, "project", op["id"])) for op in ops):
+            _kv_rattache(c, _kv_version(c))   # ses contrats, factures et PV la suivent par son numéro
         seq = cur_seq(c) + 1
+        if envoi is not None:
+            _sg_noter_rattachements(c, ops, envoi, seq)
         ecrits = []
         for op in ops:
             t, i = op["t"], str(op["id"])
@@ -1438,12 +1483,18 @@ def commit(c, ops, who, check=True, completer=None):
         return seq
 
 
-def dump_json(c, since=None, tables=None, exclude=None, garder=None):
+SG_RETIRE = object()   # réponse d'un filtre de dump_json : enregistrement que ce poste a reçu et ne doit plus voir
+
+
+def dump_json(c, since=None, tables=None, exclude=None, garder=None, plus=(), seq_max=None, vides=()):
     """{"seq":n,"tables":{t:{id:{"s":seq,"v":{…}|null}}}} — valeurs insérées telles quelles (déjà du JSON).
     tables = seulement celles-ci ; exclude = toutes sauf celles-ci (catalogues lourds chargés à la demande) ;
     garder(t, id, val) = filtre du profil d'accès (sg_filtre_dump) : False = omis, True = tel quel, texte = valeur réduite (champs
-    personnels retirés) ; pour une suppression (val None) : transmise seulement si le profil voyait l'enregistrement."""
-    seq = cur_seq(c)
+    personnels retirés), SG_RETIRE = à retirer du poste ; pour une suppression (val None) : transmise seulement si le profil voyait l'enregistrement ;
+    plus = [(t, id, valeur déjà filtrée ou None, seq)] servis en plus (sg_entrees) ; seq_max = version du profil employé pour filtrer (contexte) :
+    ce qui a été écrit après est relu au relevé suivant ; vides = collections annoncées même sans enregistrement servi (la page ne suit que celles
+    de son premier chargement : sans cela, la première affaire attribuée à une personne qui n'en a aucune n'apparaîtrait pas)."""
+    seq = cur_seq(c) if seq_max is None else min(cur_seq(c), seq_max)
     q, args = "SELECT t, id, val, seq FROM rec WHERE ", []
     if since is None:
         q += "val IS NOT NULL"
@@ -1454,21 +1505,28 @@ def dump_json(c, since=None, tables=None, exclude=None, garder=None):
     if exclude:
         q += " AND t NOT IN (%s)" % ",".join("?" * len(exclude)); args += exclude
     q += " ORDER BY t"
-    out, cur, first = [], None, True
-    for t, i, val, s in c.execute(q, args):
-        if garder is not None:
+    out, cur, first, restent = [], None, True, {t for t in vides if (not tables or t in tables) and t not in (exclude or ())}
+    lignes = ((t, i, val, s, garder is not None) for t, i, val, s in c.execute(q, args))
+    if plus:
+        lignes = sorted(list(lignes) + [x + (False,) for x in plus], key=lambda x: x[0])
+    for t, i, val, s, filtrer in lignes:
+        if filtrer:
             g = garder(t, i, val)
             if g is False or g is None:
                 continue
             if isinstance(g, str):
                 val = g
+            elif g is SG_RETIRE:
+                val = None
         if t != cur:
             out.append(("}," if cur is not None else "") + js(t) + ":{")
             cur, first = t, True
+            restent.discard(t)
         out.append(("" if first else ",") + js(i) + ":" + ('{"s":%d,"v":%s}' % (s, val) if val is not None else '{"s":%d,"v":null}' % s))
         first = False
     if cur is not None:
-        out.append("}")
+        out.append("}" + ("," if restent else ""))
+    out.append(",".join(js(t) + ":{}" for t in sorted(restent)))
     return '{"seq":%d,"tables":{%s}}' % (seq, "".join(out))
 
 
@@ -2379,11 +2437,31 @@ def kv_since(c, since):
     return {"seq": int(row[0]) if row else 0, "items": items}
 
 
-def _kv_poser(c, k, v, who):
-    """entrée écrite avec la version suivante (sous _wlock, sans commit) → version"""
+def _kv_version(c):
+    """version suivante des données Facturation (sous _wlock, sans commit)"""
     r0 = c.execute("SELECT value FROM meta WHERE name='kvseq'").fetchone()
     ver = (int(r0[0]) if r0 else 0) + 1
     c.execute("INSERT INTO meta VALUES('kvseq',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", (str(ver),))
+    return ver
+
+
+def _kv_rattache(c, ver):
+    """à cette version, des contrats, factures ou PV ont changé d'affaire sans changer eux-mêmes (sous _wlock, sans commit) : sg_kv_ver"""
+    c.execute("INSERT INTO meta VALUES('kvrattache',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", (str(ver),))
+
+
+def _kv_poser(c, k, v, who):
+    """entrée écrite avec la version suivante (sous _wlock, sans commit) → version"""
+    ver = _kv_version(c)
+    if k == "sg3_liens":
+        _kv_rattache(c, ver)
+    elif k == "sa_contrats":   # une facture suit l'affaire de son contrat : affaire changée, contrat supprimé, contrat arrivé après sa facture
+        avant, apres = ({str(o.get("id")): (o.get("affaire"),) for o in L if isinstance(o, dict)} if isinstance(L, list) else {}
+                        for L in (_sg_kv_json(c, k, []), _sg_texte_json(v, [])))
+        changes = {i for i in set(avant) | set(apres) if avant.get(i) != apres.get(i)}
+        factures = _sg_kv_json(c, "sa_factures5", []) if changes else []
+        if any(isinstance(o, dict) and str(o.get("contrat_id")) in changes for o in (factures if isinstance(factures, list) else [])):
+            _kv_rattache(c, ver)
     c.execute("INSERT INTO kv VALUES(?,?,?,?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, ver=excluded.ver, who=excluded.who, ts=excluded.ts",
               (k, v, ver, who[:80], datetime.datetime.now().isoformat(timespec="seconds")))
     return ver
@@ -2410,12 +2488,12 @@ def _kv_importer(c, kv, remplacer):
 
 
 def kv_put(c, k, v, base, who):
-    """Écrit une entrée si personne ne l'a modifiée depuis la version « base » lue par le poste ; sinon Conflict."""
+    """Écrit une entrée si personne ne l'a modifiée depuis la version « base » lue par le poste ; sinon, ou sans version lue, Conflict."""
     if not KV_KEY.match(k or ""):
         raise ValueError("clé refusée")
     with _wlock:
         row = c.execute("SELECT v, ver FROM kv WHERE k=?", (k,)).fetchone()
-        if row and base is not None and int(base) != row[1]:
+        if row and base != row[1]:
             raise Conflict([{"k": k, "v": row[0], "ver": row[1]}])
         ver = _kv_poser(c, k, v, who)
         c.commit()
@@ -2475,7 +2553,7 @@ def _plage_reprise(d):
 def base_import(c, d, remplacer, par=None, facturation=False):
     """Base exportée par DeltaSub / SUBGestion (« deltasub-base ») → base du bureau. Refusé si la base contient déjà des données,
     sauf « remplacer » ; dans ce cas une copie « avant_import_<date>.sqlite » est faite d'abord (import refusé si elle échoue).
-    Tous les enregistrements reçoivent une nouvelle séquence : les postes ouverts rechargent. Deux numéros : ce qu'a apporté la dernière reprise des
+    Tous les enregistrements reçoivent une nouvelle séquence : les postes ouverts rechargent ; ceux qui ne sont pas dans le fichier restent notés comme supprimés. Deux numéros : ce qu'a apporté la dernière reprise des
     données, puis le reste (saisi ou modifié par le bureau) ; la marque sg_meta/import les suit, pour la reprise suivante (reprise_subgestion.py). Comptes : toutes les sessions sont
     fermées ; une empreinte de mot de passe n'est gardée que si le même numéro de compte porte le même nom d'utilisateur. Refusé (base
     inchangée) : fichier sans enregistrement ou sans compte actif. par = compte de l'administrateur connecté qui importe : si plus aucun
@@ -2491,6 +2569,9 @@ def base_import(c, d, remplacer, par=None, facturation=False):
     mauvais = next((t for t, e in lus.items() if any(id_refuse(t, i) for i in e)), None)
     if mauvais:
         raise ValueError("ce fichier contient un identifiant refusé (caractères interdits, collection « %s ») : base inchangée" % mauvais)
+    for x in (d["kv"].values() if isinstance(d.get("kv"), dict) else ()):
+        if isinstance(x, str):
+            refuser_nombres(x)
     if ch08_auth_on(c) and not any(isinstance(u, dict) and u.get("USERID") and ch08_actif(u) for u in lus.get("appuser", {}).values()):
         raise ValueError("ce fichier ne contient aucun compte d'utilisateur actif (plus personne ne pourrait se connecter) : base inchangée")
     copie = None
@@ -2510,12 +2591,13 @@ def base_import(c, d, remplacer, par=None, facturation=False):
             lus["sg_meta"]["import"] = dict(marque, SEQ_DEBUT=repris if plage else 0, SEQ_FIN=repris if plage else -1)
         apport = lambda t, i: plage and plage[0] <= int((d["tables"][t].get(i) or {}).get("s") or 0) <= plage[1]
         now = datetime.datetime.now().isoformat(timespec="seconds")
-        c.execute("DELETE FROM rec")
+        # anciennes lignes → « supprimées » (et non effacées) : ce qui n'est pas dans le fichier n'est pas recréé par une page encore ouverte (conflit)
+        c.execute("UPDATE rec SET val=NULL, seq=?, who='import', ts=? WHERE val IS NOT NULL", (seq, now))
         c.execute("DELETE FROM meta WHERE name LIKE 'next_id:%'")
         n = 0
         for t, e in lus.items():
             rows = [(t, i, js(v), repris if apport(t, i) else seq, "import", now) for i, v in e.items()]
-            c.executemany("INSERT INTO rec VALUES(?,?,?,?,?,?)", rows)
+            c.executemany("INSERT OR REPLACE INTO rec VALUES(?,?,?,?,?,?)", rows)
             n += len(rows)
         for t, nx in (d.get("ids") or {}).items():
             if re.fullmatch(r"[a-z0-9_]+", t or "") and str(nx).isdigit():
@@ -2632,7 +2714,7 @@ $("f").onsubmit=async e=>{ e.preventDefault(); const userid=$("u").value.trim();
 $("u").focus();
 (()=>{ try{ const L=Object.keys(localStorage); if(L.some(k=>/^sg3_(kv_att|desc_sec):/.test(k)&&!/:sa_(seed_ver|phases_pct_migrated|import_ok|last_tva)$/.test(k))) return;
   L.filter(k=>/^(sa_|sg3_kv_(att|base):)/.test(k)||["sg3_liens","sg3_heures_reprises","sg3_kv_user","ds_ch08d_login","ds_user","sg3_vue_arg","sg3_view","sg3_carte_geo","sg3_deco"].includes(k)
-    ||/^nx_(recent|pins|arg)/.test(k)||/^sg3_(mesp|fiche|fact|frais|rap|annu|adrl|agl|ag_|dif_sel|cat_sel|docsub_sel|cmp_|ah|coco_pres|tab|sauvegarde|minuteur|essai)/.test(k)).forEach(k=>localStorage.removeItem(k));
+    ||/^nx_(recent|pins|arg)/.test(k)||/^sg3_(mesp|fiche|fact|frais|rap|annu|adrl|agl|ag_|listep|sit|apport_staff|dif_sel|cat_sel|docsub_sel|cmp_|ah|coco_pres|tab|sauvegarde|minuteur|essai)/.test(k)).forEach(k=>localStorage.removeItem(k));
   sessionStorage.clear(); indexedDB.deleteDatabase("SUBGestion"); if(window.caches) caches.keys().then(K=>K.forEach(k=>caches.delete(k))).catch(()=>{}); }catch(e){} })();
 </script></body></html>""".replace("@MDP_MIN@", str(CH08_MINLEN))
 _lp_script = LOGIN_PAGE[LOGIN_PAGE.index("<script>") + 8:LOGIN_PAGE.index("</script>")]
@@ -2686,7 +2768,7 @@ SG_T_CONTRATS = {"projectfee", "projectfeecalculation", "projectfeecalculationam
                  "projectfeeadditionalitem", "projectcontract", "hfdoc"}
 SG_T_FACTURES = {"projectinvoice", "projectinvoicepos", "projectpayment", "projectscheduledpayment", "qrbill", "qrbillaccount"}
 SG_T_CHANTIER = {"costestimate", "costestimatedocument", "costestimatedpdoc", "costestimatehist", "costcontrol", "costcontroldocument",
-                 "costplanning", "costplanningdocument", "projectcatalog", "projectcatalogpos", "projecttenderer", "devisdocument",
+                 "cocodoc", "costplanning", "costplanningdocument", "projectcatalog", "projectcatalogpos", "projecttenderer", "devisdocument",
                  "soumission", "soumissiondoc", "soumissionhist", "sgcontratent",
                  "sgestimdoc", "sgdocphase"}   # documents des estimations, phase des devis / estimations : « chantier : écriture », comme la page
 SG_T_CONTACTS = {"contactowner", "contact", "contact_property", "contactnote", "contactgroup", "contactgroup_contact", "contactquery", "contactqueryclause",
@@ -2727,7 +2809,15 @@ SG_PARENTS = {"projectsubphase": ("PROJECTPHASE_ID", "projectphase"), "projectac
               "projectcostcategory": ("PROJECTCOSTCATEGORYGROUP_ID", "projectcostcategorygroup"),
               "projectfeecalculation": ("PROJECTFEE_ID", "projectfee"), "projectrate": ("PROJECTRATEGROUP_ID", "projectrategroup"),
               "projectplantype": ("PROJECTPLANGROUP_ID", "projectplangroup"), "projecttasknote": ("PROJECTTASK_ID", "projecttask"),
-              "documentrecipient": ("DOCUMENT_ID", "document"), "projectinvoicepos": ("PROJECTINVOICE_ID", "projectinvoice")}
+              "documentrecipient": ("DOCUMENT_ID", "document"), "projectinvoicepos": ("PROJECTINVOICE_ID", "projectinvoice"),
+              "soumissiondoc": ("DOCUMENT_ID", "devisdocument"), "projectfeetimeitem": ("PROJECTFEETIMECALC_ID", "projectfeecalculation"),
+              "projectfeecostitem": ("PROJECTFEECOSTCALC_ID", "projectfeecalculation"),
+              "projectfeeadditionalitem": ("PROJECTFEEADDITIONALCALC_ID", "projectfeecalculation")}
+# liens dans l'autre sens : la fiche ne dit pas à qui elle est, c'est une autre qui la désigne (collection → {champ: collection désignée}) ; elle suit
+# l'affaire de celle-là
+SG_DESIGNE = {"projectfeecalculation": {"TIMECALCULATIONAMOUNT_ID": "projectfeecalculationamount", "COSTCALCULATIONAMOUNT_ID": "projectfeecalculationamount"},
+              "projectcontract": {"PROJECTFEECALCULATION_ID": "projectfeecalculation"},
+              "projectinvoice": {"QRBILL_ID": "qrbill", "PROJECTPAYMENT_ID": "projectpayment"}}
 SG_FK_GLOBALES = {"CONTACT_ID", "RESPCONTACT_ID", "SUPPLIERCONTACT_ID", "STAFF_ID", "STAFFS_ID", "PHASE_ID", "SUBPHASE_ID",
                   "ACTIVITY_ID", "ACTIVITYGROUP_ID", "COSTCATEGORY_ID", "COSTCATEGORYGROUP_ID", "DOCUMENTLOCK_ID", "APPUSER_ID",
                   "PROJECTKINDS_ID", "TEMPLATEGROUP_ID", "CONTACTOWNER_ID", "PERSON_ID", "COMPANYCONTACT_ID", "HOMECONTACT_ID"}
@@ -2758,6 +2848,11 @@ def _sg_interne(v):   # ⚠ JUMELLE de sgInterne (subgestion3/sg3_plus.js) : les
                 or re.fullmatch(r"(?i)affaire (bureau|mod[eè]le)", str(v.get("TITLE") or "").strip()))
 
 
+def _sg_designees(t, v):
+    """fiches que désigne l'enregistrement v de la collection t (SG_DESIGNE) : {(collection, identifiant)}"""
+    return {(pt, str(v[f])) for f, pt in SG_DESIGNE.get(t, {}).items() if isinstance(v, dict) and _sg_s(v.get(f))}
+
+
 class _SgIndex:
     """Rattachement de chaque enregistrement à un projet (et, pour les heures et les frais, à un collaborateur), construit à la
     première demande puis tenu à jour à chaque écriture (commit) ; reconstruit après un import, ou si un autre processus a écrit dans
@@ -2786,6 +2881,7 @@ class _SgIndex:
             else:
                 parents = tuple((k[:-3].lower(), _sg_s(x)) for k, x in v.items()
                                 if k.endswith("_ID") and k not in SG_FK_GLOBALES and _sg_s(x))
+            parents += tuple(sorted(self.designants.get((t, str(i)), ())))
         s = _sg_s(v.get("STAFF_ID")) if t in ("timelog", "projectcost") else None
         return p, s, parents
 
@@ -2801,6 +2897,13 @@ class _SgIndex:
                 self.internes.add(str(i))
             else:
                 self.internes.discard(str(i))
+        for cible in self.designe.pop(k, ()):
+            self.designants[cible].discard(k)
+        cibles = _sg_designees(t, v)
+        if cibles:
+            self.designe[k] = cibles
+            for cible in cibles:
+                self.designants.setdefault(cible, set()).add(k)
         for sha in self.sha_de.pop(k, ()):
             e = self.sha.get(sha)
             if e:
@@ -2831,8 +2934,7 @@ class _SgIndex:
                     p = self.proj[(pt, pid)]
                     break
         if p:
-            self.proj[k] = p
-            self.tables_projet.add(t)
+            self._attacher(k, p)
         if s:
             self.staff[k] = s
             if p:
@@ -2840,6 +2942,14 @@ class _SgIndex:
                 d[p] = d.get(p, 0) + 1
         if t == "projectmember":
             self.membres[str(i)] = (p, _sg_s(v.get("RESPCONTACT_ID")), _sg_s(v.get("CONTACT_ID")))
+
+    def _attacher(self, k, p):
+        """la fiche k est à l'affaire p ; celles qu'elle désigne et qui n'en ont pas encore la suivent"""
+        self.proj[k] = p
+        self.tables_projet.add(k[0])
+        for cible in self.designe.get(k, ()):
+            if cible not in self.proj:
+                self._attacher(cible, p)
 
     def _oter(self, k):
         p = self.proj.pop(k, None)
@@ -2861,6 +2971,7 @@ class _SgIndex:
             self.proj, self.staff, self.membres = {}, {}, {}
             self.saisies = {"timelog": {}, "projectcost": {}}   # {collection: {collaborateur: {projet: nombre}}}
             self.personnel, self.internes, self.sha, self.sha_de = {}, set(), {}, {}
+            self.designe, self.designants = {}, {}   # SG_DESIGNE : {fiche: celles qu'elle désigne}, et l'inverse
             if not self.pret:
                 self.tombes = {}
             rows = []
@@ -2878,7 +2989,7 @@ class _SgIndex:
                 if p:
                     self.proj[(t, str(i))] = p
                 else:
-                    attente.append((t, i, parents))
+                    attente.append((t, i, parents + tuple(sorted(self.designants.get((t, str(i)), ())))))   # toutes les fiches sont lues
             for _ in range(4):                     # parents en cascade (phase → phase partielle → …)
                 reste = []
                 for t, i, parents in attente:
@@ -2987,7 +3098,7 @@ def sg_droits_roles(c):
 
 
 SG_AUCUN = {"profil": "aucun", "droits": {k: v[0] for k, v in SG_DROITS.items()}, "user": {}, "userid": "", "staffs": set(),
-            "personnes": set(), "entites": set(), "voir": set(), "modif": set(), "heures_p": frozenset(), "saisie_p": frozenset()}   # ouverture de session active sans session : rien n'est servi ni écrit
+            "personnes": set(), "entites": set(), "voir": set(), "modif": set(), "heures_p": frozenset(), "saisie_p": frozenset(), "internes": frozenset(), "personnel": {}, "seq": None, "kv": 0}   # ouverture de session active sans session : rien n'est servi ni écrit
 
 
 def sg_profil_de(c, u):
@@ -3004,10 +3115,64 @@ def _sg_entites(c, contacts):
     return {_sg_s((ch08_rec(c, "contact", x) or {}).get("CONTACTOWNER_ID")) for x in contacts if x} - {None}
 
 
+SG_T_AUTOUR = {"appuser_staff", "stafftargettime", "staffprojecttime"}   # collections dont une fiche peut arriver sans affaire : le compte relié à une personne
+SG_AUTOUR = ("staffs", "personnes", "internes", "personnel")   # contexte d'un compte, hors ses projets et ses droits, dont dépendent sg_garder et sg_reduire
+
+
+def _sg_perimetre(c, uid, ctx, seq):
+    """Note le périmètre d'un compte quand il change (affaire attribuée ou retirée ; fiche de collaborateur reliée, adresse privée d'un collègue, affaire
+    interne : SG_AUTOUR) : la page ouverte, elle, ne connaît que sa version, et les fiches concernées n'ont pas changé. Ligne {seq : version de la base,
+    projets : [visibles, saisie_p, SG_AUTOUR], kv : version à laquelle ses données Facturation lui sont relues, si ses projets ont changé}.
+    → kv (0 : rien n'a changé depuis la première visite) ; None si une version plus récente est déjà notée (contexte à refaire)."""
+    projets = [None if ctx["voir"] is None else sorted(ctx["voir"]), sorted(ctx["saisie_p"])]
+    etat = js(projets + [{"staffs": sorted(ctx["staffs"]), "personnes": sorted(ctx["personnes"]), "internes": sorted(ctx["internes"]),
+                          "personnel": dict(sorted(ctx["personnel"].items()))}])
+    lire = lambda: c.execute("SELECT kv, projets FROM perimetre WHERE appuser_id=? AND seq<=? ORDER BY seq DESC LIMIT 1", (uid, seq)).fetchone()
+    r = lire()
+    if r and r[1] == etat:
+        return r[0]
+    with _wlock:
+        r = lire()
+        if r and r[1] == etat:
+            return r[0]
+        if c.execute("SELECT 1 FROM perimetre WHERE appuser_id=? AND seq>?", (uid, seq)).fetchone():
+            return None
+        kv = 0 if not r else r[0] if json.loads(r[1])[:2] == projets else _kv_version(c)
+        c.execute("INSERT OR REPLACE INTO perimetre VALUES(?,?,?,?)", (uid, seq, kv, etat))
+        c.execute("DELETE FROM perimetre WHERE appuser_id=? AND seq NOT IN (SELECT seq FROM perimetre WHERE appuser_id=? ORDER BY seq DESC LIMIT 200)", (uid, uid))
+        c.commit()
+        return kv
+
+
+SG_CHAMPS_LECTURE = ("STAFF_ID", "CONTACTOWNER_ID", "DOSSIER", "NOM", "TYPE_DOC")   # champs d'une fiche, en plus de son affaire, dont dépend sg_garder
+
+
+def _sg_rattachement(t, v, p):
+    """ce dont dépend la lecture de la fiche v, à l'affaire p : [affaire, champs SG_CHAMPS_LECTURE]"""
+    return [p, {k: v[k] for k in SG_CHAMPS_LECTURE if _sg_s(v.get(k))}]
+
+
+def _sg_noter_rattachements(c, ops, envoi, seq):
+    """Fiches que cet envoi (version seq) fait passer à une autre affaire, à un autre collaborateur, à un autre genre de fichier : leur état d'avant
+    est gardé. Une page ouverte qui les avait reçues, et à qui elles sont cachées maintenant, saura les retirer (sg_contexte_avant)."""
+    n = 0
+    for op in ops:
+        t, i, v = op["t"], str(op["id"]), op.get("val")
+        old = ch08_rec(c, t, i) if isinstance(v, dict) else None
+        if not isinstance(old, dict):
+            continue
+        avant = _sg_rattachement(t, old, SG_IDX.proj.get((t, i)))
+        if js(avant) != js(_sg_rattachement(t, v, envoi.get((t, i)))):
+            c.execute("INSERT OR IGNORE INTO rattachement VALUES(?,?,?,?)", (t, i, seq, js(avant)))
+            n += 1
+    if n:
+        c.execute("DELETE FROM rattachement WHERE seq < (SELECT seq FROM rattachement ORDER BY seq DESC LIMIT 1 OFFSET 20000)")
+
+
 def sg_contexte(h, c):
     """Profil de la session : None = administrateur (ou base d'essai du Mac sans mot de passe) : aucun filtrage ; sinon dict
     {profil, droits, user, staffs, personnes (ses contacts), entites (celles de ces contacts), voir (projets visibles), modif (projets
-    modifiables ; None = tous)}."""
+    modifiables ; None = tous), internes et personnel (_SgIndex), seq (version de la base à laquelle tout cela vaut), kv (_sg_perimetre)}."""
     if not ch08_auth_on(c):
         return None
     s = getattr(h, "ch08_user", None)
@@ -3015,13 +3180,25 @@ def sg_contexte(h, c):
         return SG_AUCUN
     u = s["user"]
     uid = str(u.get("ID"))
-    seq = cur_seq(c)
-    hit = _sg_ctx_cache.get(uid)
-    if hit and hit[0] == seq:
-        return hit[1]
-    profil = sg_profil_de(c, u)
+    while True:
+        seq = cur_seq(c)
+        hit = _sg_ctx_cache.get(uid)
+        if hit and hit[0] == seq:
+            return hit[1]
+        ctx = _sg_contexte(c, u)
+        if cur_seq(c) != seq:
+            continue   # base modifiée pendant la lecture : le périmètre doit être celui d'une version précise
+        if ctx is not None:
+            ctx["seq"], ctx["kv"] = seq, _sg_perimetre(c, uid, ctx, seq)
+            if ctx["kv"] is None:
+                continue
+        _sg_ctx_cache[uid] = (seq, ctx)
+        return ctx
+
+
+def _sg_contexte(c, u):
+    uid, profil = str(u.get("ID")), sg_profil_de(c, u)
     if profil in ("admin", "concepteur"):   # concepteur (04.12.2026) : droits de l'administrateur + chapitre Proposition (app)
-        _sg_ctx_cache[uid] = (seq, None)
         return None
     droits = sg_droits_roles(c)[profil]
     staffs = {_sg_s(v.get("STAFFS_ID")) for _, v in _sg_lignes(c, "appuser_staff") if _sg_s(v.get("APPUSER_ID")) == uid} - {None}
@@ -3032,6 +3209,7 @@ def sg_contexte(h, c):
     SG_IDX.construire(c)
     with SG_IDX.lock:
         equipe = {p for p, resp, ct in SG_IDX.membres.values() if p and ((resp and resp in personnes) or (ct and ct in personnes))}
+        internes, personnel = frozenset(SG_IDX.internes), dict(SG_IDX.personnel)
         heures, frais = (set().union(*(SG_IDX.saisies[t].get(sid, {}) for sid in staffs)) for t in ("timelog", "projectcost"))   # projets où il a saisi
     # ⚠ JUMELLE de sgMesProjets / sgProjetsAssignes / sgProjetModifiable (subgestion3/sg3_plus.js) : les modifier ensemble.
     # « ses projets » : chef de projet = équipe + projets où il a saisi des heures (sgMesProjets de la page) ; collaborateur = équipe du
@@ -3046,10 +3224,9 @@ def sg_contexte(h, c):
     if voir is not None:
         modif = voir if modif is None else modif & voir
     heures_p, saisie_p = (frozenset(x - voir) if voir is not None else frozenset() for x in (heures, heures | frais))
-    ctx = {"profil": profil, "droits": droits, "user": u, "userid": str(u.get("USERID") or ""), "staffs": staffs,
-           "personnes": personnes, "entites": _sg_entites(c, personnes), "voir": voir, "modif": modif, "heures_p": heures_p, "saisie_p": saisie_p}
-    _sg_ctx_cache[uid] = (seq, ctx)
-    return ctx
+    return {"profil": profil, "droits": droits, "user": u, "userid": str(u.get("USERID") or ""), "staffs": staffs,
+            "personnes": personnes, "entites": _sg_entites(c, personnes), "voir": voir, "modif": modif, "heures_p": heures_p, "saisie_p": saisie_p,
+            "internes": internes, "personnel": personnel}
 
 
 def sg_niv(ctx, k, niveau):
@@ -3121,15 +3298,24 @@ def _sg_fichier_bancaire(r):
     return _sg_ud.normalize("NFC", t).replace("’", "'").lower() in SG_FICHIERS_BANQUE
 
 
+def _sg_fichier_droit(ctx, i, r):   # ⚠ JUMELLE de ch03aDossier (DeltaSub.html) et de fichierOk (subgestion3/sg3_essai.js) : les modifier ensemble
+    """droit de lire ce fichier déposé d'après son dossier : documents du chantier, contrats et calculs d'honoraires, factures ; les autres : l'affaire"""
+    dos = str((r or {}).get("DOSSIER") or i)
+    if dos.startswith("Construction/"):
+        return sg_niv(ctx, "chantier", "lecture")
+    m = re.match(r"ProjectDocuments/Documents/[^/]+/(Contracts|FeeCalculations|Invoices)(/|$)", dos)
+    return m is None or sg_niv(ctx, "factures" if m.group(1) == "Invoices" else "contrats", "lecture")
+
+
 def _sg_adresse_privee(ctx, i):
-    """Ce contact est-il l'adresse privée d'un collègue ? None : non (ou « équipe : taux ») ; sinon « cachee », ou « reduite » quand il est
-    aussi le contact de la personne (PERSON_ID) : il porte son nom, que la page affiche partout (équipe, intervenants, procès-verbaux)."""
-    if sg_niv(ctx, "equipe", "taux"):
+    """Ce contact est-il l'adresse privée d'un collègue ? None : non (ou « équipe : taux », ou son propre contact) ; sinon « cachee », ou « reduite »
+    quand il est aussi le contact de la personne (PERSON_ID) : il porte son nom, que la page affiche partout (équipe, intervenants, procès-verbaux).
+    Fiche sans adresse privée à part (HOMECONTACT_ID vide) : le contact de la personne en tient lieu (11.12.2026)."""
+    if sg_niv(ctx, "equipe", "taux") or str(i) in ctx["personnes"]:
         return None
-    with SG_IDX.lock:
-        if not any(maison == str(i) and sid not in ctx["staffs"] for sid, (_, maison) in SG_IDX.personnel.items()):
-            return None
-        return "reduite" if any(pers == str(i) for pers, _ in SG_IDX.personnel.values()) else "cachee"
+    if not any((maison or pers) == str(i) and sid not in ctx["staffs"] for sid, (pers, maison) in ctx["personnel"].items()):
+        return None
+    return "reduite" if any(pers == str(i) for pers, _ in ctx["personnel"].values()) else "cachee"
 
 
 def sg_garder(ctx, c, t, i):
@@ -3152,13 +3338,17 @@ def sg_garder(ctx, c, t, i):
         return False
     if t in SG_T_BANQUE and not sg_bancaire(ctx):
         return False
-    if t == "depotfichier" and ctx["profil"] == "collab" and _sg_fichier_bancaire(ch08_rec(c, t, i)):
-        return False
+    anc = (ctx.get("fiches") or {}).get((t, str(i)))   # contexte d'avant (sg_contexte_avant) : la fiche telle qu'elle était alors
+    fiche = lambda: anc[1] if anc else ch08_rec(c, t, i)
+    if t == "depotfichier":
+        r = fiche()
+        if not _sg_fichier_droit(ctx, i, r) or (ctx["profil"] == "collab" and _sg_fichier_bancaire(r)):
+            return False
     taux = sg_niv(ctx, "equipe", "taux")
     with SG_IDX.lock:
         if t in ("stafftargettime", "staffprojecttime"):   # heures dues, disponibilités : les siennes ; d'un collègue selon les droits
             sid = None
-            r = ch08_rec(c, t, i)
+            r = fiche()
             if r:
                 sid = _sg_s(r.get("STAFF_ID"))
             if sid in ctx["staffs"] or taux:
@@ -3167,13 +3357,13 @@ def sg_garder(ctx, c, t, i):
         if t == "contact" and _sg_adresse_privee(ctx, i) == "cachee":
             return False
         if t == "bankaccount" and not taux:   # compte bancaire d'un collègue
-            r = ch08_rec(c, t, i)
+            r = fiche()
             own = _sg_s((r or {}).get("CONTACTOWNER_ID"))
-            if own and own not in ctx["entites"] and own in _sg_entites(c, {pers for pers, _ in SG_IDX.personnel.values()}):
+            if own and own not in ctx["entites"] and own in _sg_entites(c, {pers for pers, _ in ctx["personnel"].values()}):
                 return False
-        p = SG_IDX.proj.get((t, str(i)))
+        p = anc[0] if anc else SG_IDX.proj.get((t, str(i)))
         if t in ("timelog", "projectcost"):
-            s = SG_IDX.staff.get((t, str(i)))
+            s = _sg_s(anc[1].get("STAFF_ID")) if anc else SG_IDX.staff.get((t, str(i)))
             if s and s in ctx["staffs"]:
                 return True   # ses heures, ses frais : toujours
             d = ctx["droits"]["heures" if t == "timelog" else "frais"]
@@ -3181,7 +3371,7 @@ def sg_garder(ctx, c, t, i):
                 return True
             if d in ("siennes", "siens"):
                 return False
-            if p is None or p in SG_IDX.internes:   # sans projet (vacances) ou affaire interne (absences, maladie, formation…) : jamais celles des collègues
+            if p is None or p in ctx["internes"]:   # sans projet (vacances) ou affaire interne (absences, maladie, formation…) : jamais celles des collègues
                 return False
     if p is None:
         return True           # donnée générale (adresses, modèles, réglages…)
@@ -3268,12 +3458,12 @@ def sg_completer(ctx, c, ops):
 
 def sg_tombe(ctx, c, t, i):
     """suppression transmise à ce profil ? Projet connu au moment de la suppression : selon le périmètre ; donnée générale : oui ;
-    inconnu (suppression d'avant le démarrage) : seulement pour un identifiant numérique (aucun nom de fichier ni libellé)."""
+    inconnu (suppression d'avant le démarrage, base remplacée) : seulement pour un identifiant numérique (aucun nom de fichier ni libellé)."""
     if ctx["profil"] == "aucun":
         return False
     with SG_IDX.lock:
         k = (t, str(i))
-        p = SG_IDX.tombes[k] if k in SG_IDX.tombes else ("?" if t in SG_IDX.tables_projet else None)
+        p = SG_IDX.tombes[k] if k in SG_IDX.tombes else ("?" if t in SG_IDX.tables_projet or t == "depotfichier" else None)
     if p is None:
         return True
     if p == "?":
@@ -3281,18 +3471,64 @@ def sg_tombe(ctx, c, t, i):
     return ctx["voir"] is None or p in ctx["voir"] or (p in ctx["saisie_p"] and t in SG_T_SAISIE | {"timelog", "projectcost"})
 
 
-def sg_filtre_dump(ctx, c):
+def sg_contexte_avant(ctx, c, since):
+    """contexte de ce compte à la version « since » (celle de sa page) : son périmètre d'alors (_sg_perimetre), et « fiches » {(collection, identifiant): _sg_rattachement}
+    de celles dont la lecture en a changé depuis ; None si rien de cela n'a changé, ou inconnu"""
+    if ctx is None or ctx["profil"] == "aucun":
+        return None
+    r = c.execute("SELECT projets FROM perimetre WHERE appuser_id=? AND seq<=? ORDER BY seq DESC LIMIT 1", (str(ctx["user"].get("ID")), since)).fetchone()
+    if not r:
+        return None
+    voir, saisie, *autour = json.loads(r[0])   # ligne d'avant le 11.12.2026 : projets seulement
+    if (voir is None) != (ctx["voir"] is None):   # « tous les projets » : droits changés, la page se recharge d'elle-même
+        return None
+    avant = dict(ctx, voir=None if voir is None else set(voir), saisie_p=frozenset(saisie),   # fiches : l'état le plus ancien depuis « since »
+                 fiches={(t, i): json.loads(e) for t, i, e in c.execute("SELECT t, id, etat FROM rattachement WHERE seq>? ORDER BY seq DESC", (since,))})
+    if autour:
+        avant.update({k: set(autour[0][k]) for k in ("staffs", "personnes", "internes")},
+                     personnel={sid: tuple(x) for sid, x in autour[0]["personnel"].items()}, entites=_sg_entites(c, autour[0]["personnes"]))
+    return avant if avant["fiches"] or any(avant[k] != ctx[k] for k in ("voir", "saisie_p") + SG_AUTOUR) else None
+
+
+def sg_filtre_dump(ctx, c, avant=None):
+    """filtre de dump_json pour ce profil ; avant : sg_contexte_avant"""
     if ctx is None:
         return None
     SG_IDX.construire(c)
 
     def garder(t, i, val):
         if val is None:
-            return sg_tombe(ctx, c, t, i)
+            return sg_tombe(ctx, c, t, i) or (avant is not None and (sg_garder(avant, c, t, i) if (t, str(i)) in avant["fiches"] else sg_tombe(avant, c, t, i)))
         if not sg_garder(ctx, c, t, i):
-            return False
+            return SG_RETIRE if avant is not None and sg_garder(avant, c, t, i) else False
         return sg_reduire(ctx, c, t, i, val)
     return garder
+
+
+def sg_entrees(ctx, c, avant, since):
+    """Enregistrements qui n'ont pas changé depuis « since » (version de la page), mais que le périmètre d'alors (avant) et celui d'aujourd'hui ne montrent
+    pas de la même façon : à lui donner, ou à lui retirer (None), avec leur vraie version → [(t, id, valeur réduite ou None, seq)] pour dump_json."""
+    if avant is None:
+        return []
+    ecart = {k: set(ctx[k] or ()) ^ set(avant[k] or ()) for k in ("voir", "saisie_p", "staffs", "personnes", "internes", "entites")}
+    with SG_IDX.lock:
+        cles = {k for k, p in SG_IDX.proj.items() if p in ecart["voir"] or p in ecart["saisie_p"] or (p in ecart["internes"] and k[0] in ("timelog", "projectcost"))}
+        cles |= {k for k, s in SG_IDX.staff.items() if s in ecart["staffs"]}
+    if any(avant[k] != ctx[k] for k in ("staffs", "personnes", "personnel")):   # ce qui touche au personnel : peu de fiches, toutes relues
+        cles |= {("staff", s) for s in ecart["staffs"]} | {("contactowner", e) for e in ecart["entites"]}
+        cles |= {("contact", x) for x in ecart["personnes"].union(*ctx["personnel"].values(), *avant["personnel"].values()) if x}
+        cles |= set(c.execute("SELECT t, id FROM rec WHERE t IN ('stafftargettime','staffprojecttime','bankaccount') AND val IS NOT NULL"))
+    out = []
+    for t, i in cles:
+        vu, vu_avant = sg_garder(ctx, c, t, i), sg_garder(avant, c, t, i)
+        if vu == vu_avant and not (vu and t in SG_T_REDUITES):
+            continue
+        r = c.execute("SELECT val, seq FROM rec WHERE t=? AND id=?", (t, i)).fetchone()
+        if r and r[0] is not None and r[1] <= since:
+            g = sg_reduire(ctx, c, t, i, r[0]) if vu else None
+            if not vu_avant or g != sg_reduire(avant, c, t, i, r[0]):
+                out.append((t, i, r[0] if g is True else g, r[1]))
+    return out
 
 
 def sg_valeur_vue(ctx, c, t, i, v):
@@ -3411,16 +3647,24 @@ def sg_refus_marques(ctx, c, t, i, v, ps):
     return None if sg_controleur(ctx, c, t, ps) else m
 
 
+def _sg_jour(r):
+    """jour d'une inscription d'heures (TIMEMONTH : 0 à 11) ; None si l'année, le mois et le jour ne sont pas des entiers qui font une vraie date
+    (la page, elle, lit « 0.0 » ou le jour −20 comme un autre jour)"""
+    a, m, j = (r.get(k) for k in ("TIMEYEAR", "TIMEMONTH", "TIMEDAY"))
+    try:
+        return datetime.date(a, m + 1, j) if type(a) is type(m) is type(j) is int else None
+    except (ValueError, OverflowError):
+        return None
+
+
 def sg_heures_bloquees(c, r):
     """inscription d'heures dans une période bloquée (« saisie bloquée jusqu'au … » de la fiche du collaborateur) ?
-    ⚠ JUMELLE de hsFrozen (DeltaSub.html) et de bloquee (subgestion3/sg3_analyse_heures.js) : les modifier ensemble"""
+    Date illisible : oui. ⚠ JUMELLE de hsFrozen (DeltaSub.html) et de bloquee (subgestion3/sg3_analyse_heures.js) : les modifier ensemble"""
     st = ch08_rec(c, "staff", _sg_s((r or {}).get("STAFF_ID"))) or {}
     if not st.get("ISTIMELOGFROZEN") or not st.get("TIMELOGFREEZINGDATE"):
         return False
-    try:
-        return "%04d-%02d-%02d" % (int(r["TIMEYEAR"]), int(r["TIMEMONTH"]) + 1, int(r["TIMEDAY"])) <= str(st["TIMELOGFREEZINGDATE"])[:10]
-    except (KeyError, TypeError, ValueError):
-        return False
+    j = _sg_jour(r)
+    return j is None or j.isoformat() <= str(st["TIMELOGFREEZINGDATE"])[:10]
 
 
 def sg_refus_bloquee(ctx, c, t, i, v, ps):
@@ -3436,6 +3680,28 @@ def sg_refus_bloquee(ctx, c, t, i, v, ps):
     return "Heures en période bloquée : elles ne sont plus ni saisies, ni modifiées, ni supprimées."
 
 
+# affaire désignée par l'identifiant d'une fiche : « <projet> » ou « <projet>:… » ; fiche d'un document : « <document> » ou « <document>/… »
+SG_ID_PROJET = {"sgfaisa", "sgfaisatexte", "sgsurfaces", "sgcgprojet", "sgplanning", "sgplanningarch", "sgpermis", "sgcontratent"}
+SG_ID_DOCUMENT = {"costcontrol": "costcontroldocument", "cocodoc": "costcontroldocument", "costestimate": "costestimatedocument",
+                  "costestimatedpdoc": "costestimatedocument", "costplanning": "costplanningdocument", "sgestimdoc": "costplanningdocument",
+                  "soumission": "devisdocument", "soumissionhist": "devisdocument"}
+RE_DOSSIER_PROJET = re.compile(r"(?:ProjectDocuments/Documents|Construction/(?:Costcontrol|Costestimate|Costplanning|Devis/[^/]+))/([^/]+)(?:/|$)")   # ⚠ JUMELLE de ch03aDossier (DeltaSub.html) : les modifier ensemble
+
+
+def _sg_projets_designes(c, t, i, v, envoi):
+    """affaires que désignent l'identifiant d'une fiche et le dossier d'un fichier déposé : la page range et retrouve par eux, PROJECT_ID ou non ;
+    affaires des fiches qu'elle désigne (SG_DESIGNE) : elles lui seraient rattachées"""
+    if t in SG_DESIGNE:
+        return {SG_IDX.projet(c, *k) for k in _sg_designees(t, v)} - {None}
+    if t in SG_ID_PROJET:
+        return {i.split(":")[0]}
+    if t == "depotfichier":
+        chemins = (i, str((v if isinstance(v, dict) else {}).get("DOSSIER") or ""))
+        return {m.group(1) for m in map(RE_DOSSIER_PROJET.match, chemins) if m}
+    doc = tuple(i.partition(":")[::2]) if t == "sgdocphase" else (SG_ID_DOCUMENT.get(t), i.split("/")[0])
+    return {envoi.get(doc) or SG_IDX.projet(c, *doc)} - {None} if doc[0] else set()
+
+
 def sg_projets_crees(c, ops):
     """identifiants des projets que cet envoi crée"""
     return {str(op.get("id")) for op in ops if op.get("t") == "project" and isinstance(op.get("val"), dict)
@@ -3443,7 +3709,8 @@ def sg_projets_crees(c, ops):
 
 
 def sg_refus_ecriture(ctx, c, ops):
-    """Règles d'écriture du profil (après celles de CH-08) : None = permis, sinon message du premier refus."""
+    """Règles d'écriture du profil (après celles de CH-08) : None = permis, sinon message du premier refus ; ValueError (400) : inscription d'heures
+    sans vraie date (la période bloquée en dépend)."""
     if ctx is None:
         return None
     if ctx["profil"] == "aucun":
@@ -3491,8 +3758,10 @@ def sg_refus_ecriture(ctx, c, ops):
             return "Modèle des conditions de l'appel d'offres : lecture seule pour votre profil."
         p0 = SG_IDX.projet(c, t, i)
         p1 = SG_IDX.projet_de(c, t, i, v, envoi) if v is not None else None
-        ps = {p for p in (p0, p1) if p}
+        ps = {p for p in (p0, p1) if p} | _sg_projets_designes(c, t, i, v, envoi)
         if t in ("timelog", "projectcost"):
+            if t == "timelog" and isinstance(v, dict) and _sg_jour(v) is None:
+                raise ValueError("date de l'inscription d'heures illisible : rien n'est enregistré")
             m = sg_refus_etat(ctx, c, t, i, v, ps) or sg_refus_bloquee(ctx, c, t, i, v, ps) or sg_refus_marques(ctx, c, t, i, v, ps)
             if m:   # approbation, marques de facturation : réservées au contrôle ; période bloquée
                 return m
@@ -3520,7 +3789,7 @@ def sg_refus_ecriture(ctx, c, ops):
         if t == "depotfichier":
             if ctx["profil"] == "collab" and isinstance(v, dict) and any(RE_DOSSIER_BANQUE.search(x) for x in (i, str(v.get("DOSSIER") or ""))):
                 return "Bons, ordres de paiement et factures d'entreprise du contrôle des coûts : dépôt non permis avec votre profil."
-            if sg_niv(ctx, "documents", "depot") and ps and dans(voir, ps):
+            if sg_niv(ctx, "documents", "depot") and ps and dans(voir, ps) and (not isinstance(v, dict) or _sg_fichier_droit(ctx, i, v)):
                 if ch08_rec(c, t, i) is None or sg_garder(ctx, c, t, i):
                     continue
                 return "Un fichier de ce nom existe déjà parmi les documents réservés (paiements, factures d'entreprise) : choisissez un autre nom."
@@ -3529,10 +3798,12 @@ def sg_refus_ecriture(ctx, c, ops):
             if sg_niv(ctx, "documents", "depot") and ps and dans(voir, ps):
                 continue
             return "Analyse de faisabilité (parcelle, règlements, contraintes) : écriture non permise pour ce projet avec votre profil."
-        if t in SG_T_CHANTIER:
-            if sg_niv(ctx, "chantier", "ecriture") and dans(modif, ps):
+        if t in SG_T_CHANTIER:   # ⚠ JUMELLE de sgChantierModifiable (sg3_plus.js) : les modifier ensemble
+            if not sg_niv(ctx, "chantier", "ecriture"):
+                return "Chantier (descriptifs, devis, coûts) : lecture seule pour votre profil."
+            if dans(modif, ps):
                 continue
-            return "Chantier (descriptifs, devis, coûts) : lecture seule pour votre profil."
+            return "Chantier (descriptifs, devis, coûts) : ce projet n'est pas modifiable avec votre profil (droit « Projets modifiables » de Profils et accès)."
         if t in SG_T_CONTRATS or t in SG_T_FACTURES:
             k = "contrats" if t in SG_T_CONTRATS else "factures"
             if sg_niv(ctx, k, "edition") and dans(modif, ps):
@@ -3543,6 +3814,8 @@ def sg_refus_ecriture(ctx, c, ops):
                 if ctx["droits"]["projets_modifier"] == "tous":
                     continue
                 return "Création de projets : réservée à l'administrateur."
+            if v is not None and _sg_interne(v if isinstance(v, dict) else {}) != _sg_interne(ch08_rec(c, "project", i) or {}):   # case, numéro ou titre : en dépendent les absences servies (sg_garder)
+                return "Affaire interne du bureau (case « interne », numéro, titre) : modification réservée à l'administrateur."
             if dans(modif, ps or {i}):
                 continue
             return "Ce projet n'est pas modifiable avec votre profil."
@@ -3645,7 +3918,9 @@ def sg_refus_suppression(c, ops):
 
 # ── Données Facturation partagées (kv) selon le profil ──
 SG_KV_FILTRES = {"sa_contrats": "contrats", "sa_factures5": "factures", "sa_pv_data": "pv"}
-SG_KV_LECTURE = {"sa_adr", "sa_affaires", "sa_affaires_statut", "sa_cfc_edits", "sa_cond_groupes", "sa_seed_ver", "sa_phases_pct_migrated",
+SG_KV_AFFAIRES = {"sa_affaires", "sa_affaires_statut"}   # affaires saisies à la main dans Facturation : liste [{code…}], statuts {code: statut}
+SG_KV_PARTIELLES = set(SG_KV_FILTRES) | SG_KV_AFFAIRES   # données dont un profil ne reçoit que la partie de ses projets
+SG_KV_LECTURE = {"sa_adr", "sa_cfc_edits", "sa_cond_groupes", "sa_seed_ver", "sa_phases_pct_migrated",
                  "sa_last_tva", "sa_import_ok", "sa_dv_catoff"}
 # Données RH de Facturation (solde de vacances initial, heures par jour de chaque collaborateur) : même règle que les soldes de
 # vacances du moteur (SG_T_PERSO_STAFF) — lecture avec « équipe : taux » ; écriture : administrateur.
@@ -3660,12 +3935,16 @@ def sg_cle(s):
     return re.sub(r"[^a-z0-9]+", " ", s).strip()
 
 
-def _sg_kv_json(c, k, defaut):
-    r = c.execute("SELECT v FROM kv WHERE k=?", (k,)).fetchone()
+def _sg_texte_json(v, defaut):
     try:
-        return json.loads(r[0]) if r and r[0] else defaut
+        return json.loads(v) if v else defaut
     except ValueError:
         return defaut
+
+
+def _sg_kv_json(c, k, defaut):
+    r = c.execute("SELECT v FROM kv WHERE k=?", (k,)).fetchone()
+    return _sg_texte_json(r[0] if r else None, defaut)
 
 
 class _SgAffaires:
@@ -3751,6 +4030,80 @@ def sg_refus_numero(ctx, c, ops):
     return None
 
 
+def sg_kv_depuis(ctx, c):
+    """version du dernier changement qui a pu faire entrer des contrats, factures ou PV dans ce que voit ce compte, ou les en faire sortir, sans qu'ils
+    changent eux-mêmes : ses projets visibles (_sg_perimetre), leur affaire (_kv_rattache)"""
+    r = c.execute("SELECT value FROM meta WHERE name='kvrattache'").fetchone()
+    return max(ctx["kv"], int(r[0]) if r else 0)
+
+
+def sg_kv_ver(ctx, c, k, ver):
+    """version d'une donnée pour ce compte : la sienne, ou celle de sg_kv_depuis si elle est plus récente. La partie servie à ce compte a alors changé :
+    elle lui est rendue au relevé suivant, et ce qu'il enregistre d'après l'ancienne est un conflit (sa page réunit), jamais la suppression de ce qu'il
+    n'a pas reçu"""
+    return max(ver, sg_kv_depuis(ctx, c)) if ctx is not None and k in SG_KV_PARTIELLES else ver
+
+
+RE_NUM_FACTURE = re.compile(r"FA(\d{2})\.(\d+)")   # numéro d'ordre « FA<année>.<n°> » d'une facture ; ⚠ JUMELLE de nextSeqForYear et faNumeroPris (Facturation.html) : les modifier ensemble
+
+
+def _sg_num_facture(o):
+    """(année sur deux chiffres, numéro d'ordre) d'une facture, None sans numéro de cette forme"""
+    m = RE_NUM_FACTURE.match(str(o.get("num") or "")) if isinstance(o, dict) else None
+    return (m.group(1), int(m.group(2))) if m else None
+
+
+def _sg_num_derniers(factures):
+    """dernier numéro d'ordre de chaque année : {"26": 14}"""
+    out = {}
+    for a, n in filter(None, map(_sg_num_facture, factures)):
+        out[a] = max(n, out.get(a, 0))
+    return out
+
+
+def sg_numeros_libres(avant, v):
+    """Factures à enregistrer (texte v) : une facture NEUVE au numéro d'ordre déjà pris — par une autre du bureau, que son poste ne voit pas
+    forcément — reçoit le suivant de son année ; une facture enregistrée garde toujours le sien. → (texte, [[id, numéro envoyé, numéro donné]…])"""
+    avant, L, changes = _sg_texte_json(avant, []), _sg_texte_json(v, []), []
+    connues = {_sg_cle_obj(o) for o in avant if isinstance(o, dict)} if isinstance(avant, list) else set()
+    if not connues or not isinstance(L, list):   # premières factures du bureau (liste d'un poste reprise telle quelle)
+        return v, []
+    neuves = [o for o in L if isinstance(o, dict) and _sg_cle_obj(o) not in connues]
+    pris = [_sg_num_facture(o) for o in L if not any(o is x for x in neuves)]
+    for o in neuves:
+        n = _sg_num_facture(o)
+        if n and n in pris and not o.get("num_manuel"):   # case « Manuel » : numéro voulu par la personne
+            num, libre = str(o["num"]), _sg_num_derniers(L)[n[0]] + 1
+            o["num"] = "FA%s.%02d%s" % (n[0], libre, num[RE_NUM_FACTURE.match(num).end():])
+            changes.append([o.get("id"), num, o["num"]])
+            n = (n[0], libre)
+        pris.append(n)
+    return (js(L), changes) if changes else (v, [])
+
+
+def sg_kv_releve(h, c, since):
+    """relevé /api/kv de cette session. Le contexte est lu APRÈS les données : un périmètre changé entre-temps est repris au relevé suivant.
+    « numeros » (factures changées, profil qui peut en créer) : dernier numéro d'ordre de chaque année, toutes affaires du bureau, rien d'autre"""
+    d = kv_since(c, since)
+    ctx = sg_contexte(h, c)
+    f = d["items"].get("sa_factures5")
+    if f and (ctx is None or (ctx["profil"] != "aucun" and sg_niv(ctx, "factures", "validation"))):
+        L = _sg_texte_json(f["v"], [])
+        d["numeros"] = _sg_num_derniers(L if isinstance(L, list) else [])
+    if ctx is not None and sg_kv_depuis(ctx, c) > since:
+        d["items"].update({k: {"v": v, "ver": ver} for k, v, ver in c.execute("SELECT k, v, ver FROM kv WHERE k IN (%s)" % ",".join("?" * len(SG_KV_PARTIELLES)),
+                                                                             tuple(SG_KV_PARTIELLES))})
+    d["items"] = sg_kv_lire(ctx, c, {k: dict(it, ver=sg_kv_ver(ctx, c, k, it["ver"])) for k, it in d["items"].items()})
+    return d
+
+
+def _sg_affaires_partie(v, garder):
+    """partie de sa_affaires (liste) ou de sa_affaires_statut (objet) dont le code d'affaire est gardé"""
+    if isinstance(v, dict):
+        return {a: x for a, x in v.items() if garder(a)}
+    return [o for o in v if isinstance(o, dict) and garder(o.get("code"))] if isinstance(v, list) else v
+
+
 def sg_kv_lire(ctx, c, items):
     """relevé /api/kv filtré : clés cachées retirées, listes et PV réduits aux projets visibles"""
     if ctx is None:
@@ -3777,6 +4130,9 @@ def sg_kv_lire(ctx, c, items):
             else:
                 continue
             out[k] = {"v": json.dumps(v, ensure_ascii=False, separators=(",", ":")), "ver": it["ver"]}
+        elif k in SG_KV_AFFAIRES:
+            P = P or _sg_portee(ctx, c)
+            out[k] = {"v": it["v"] and js(_sg_affaires_partie(_sg_texte_json(it["v"], None), P["sa_pv_data"])), "ver": it["ver"]}
         elif k in SG_KV_LECTURE:
             out[k] = it
         elif k in SG_KV_RH:
@@ -3835,6 +4191,31 @@ def _sg_impayee_auto(old, o):
             and _sg_sans_calc(dict(old, statut="Impayée")) == _sg_sans_calc(o))
 
 
+def _sg_offre_marquee(old, o):
+    """Offre que l'administrateur n'a pas à relire (validée, ou faite par lui) et que la personne marque seulement « envoyée » ou « signée » : le
+    contenu est celui qui a été validé, la validation reste (11.12.2026). ⚠ JUMELLE de chSetContratFlag (Facturation.html) : les modifier ensemble —
+    signer lève aussi « signedV » (avenant en cours) et date la dernière version, créée d'après l'offre si elle n'en avait pas. Retirer un état,
+    annuler, terminer : à valider, comme toute autre modification."""
+    pose = lambda e: bool(o.get(e)) and not old.get(e)
+    if (old.get("_validation") or {}).get("etat") in ("a_valider", "refuse") or not (pose("envoye") or pose("signe")) or old.get("annule") or o.get("annule"):
+        return False
+    avant, apres = ({k: x for k, x in d.items() if k not in ("envoye", "signe", "annule", "signedV", "versions")} for d in (old, o))
+    va, vb = (d.get("versions") if isinstance(d.get("versions"), list) else [] for d in (old, o))
+    if pose("signe"):
+        if o.get("signedV"):
+            return False
+        if vb and isinstance(vb[-1], dict):
+            vb = vb[:-1] + [{k: x for k, x in vb[-1].items() if k != "signeLe"}]
+        if not va and len(vb) == 1 and isinstance(vb[0], dict) and isinstance(vb[0].get("data"), dict):
+            va = [{"v": 1, "comment": "", "date": old.get("date") or "", "data": {k: old.get(k) for k in vb[0]["data"]}}]
+        elif va and isinstance(va[-1], dict):
+            va = va[:-1] + [{k: x for k, x in va[-1].items() if k != "signeLe"}]
+    elif o.get("signedV") != old.get("signedV"):
+        return False
+    return not (old.get("envoye") and not o.get("envoye")) and not (old.get("signe") and not o.get("signe")) \
+        and _sg_sans_calc(avant) == _sg_sans_calc(apres) and _sg_norm(va) == _sg_norm(vb)
+
+
 def _sg_cle_obj(o):
     """identifiant d'un contrat / d'une facture : id, sinon num, code, ID (même ordre que sgKvFusion de la page) ; « None » sans aucun"""
     if not isinstance(o, dict):
@@ -3875,20 +4256,56 @@ def _sg_refus_doublons(ids, quoi):
                    "le numéro ; un doublon déjà enregistré se corrige par l'administrateur." % (quoi, l))
 
 
-def _sg_refus_pv(avant, apres, moi):
-    """PV d'une affaire enregistrés par une personne sans le droit « validation » (moi = son USERID) : SgRefus si un PV devient définitif, si un PV
-    envoyé change, si un PV, une section ou une ligne disparaît sans être à elle. ⚠ JUMELLE de pvSupprimable, pvAjoutDe, pvSecDel et pvLineDel
+def _sg_refus_pv(avant, apres, moi, nom):
+    """PV d'une affaire enregistrés par une personne sans le droit « validation » (moi = son USERID, nom = son nom) : SgRefus si un PV devient
+    définitif, si un PV envoyé change, si deux PV portent le même identifiant (la page montre le premier), si un PV, une section ou une ligne
+    disparaît sans être à elle. avant : {} pour une affaire qui n'a encore aucun PV. ⚠ JUMELLE de pvSupprimable, pvAjoutDe, pvSecDel, pvLineDel, pvMarque et pvMarqueEnt
     (Facturation.html ; suppression d'une section ou d'une ligne = marque _sup) : les modifier ensemble. « À elle » = son AJOUT, marque « _a » à son nom
-    sans « mod » (« mod » : élément d'un autre qu'elle a modifié) ; le serveur ne croit pas le poste : l'auteur d'un PV (_par) reste celui d'avant, et
+    sans « mod » (« mod » : élément d'un autre qu'elle a modifié) ; le serveur ne croit pas le poste : l'auteur d'un PV (_par) reste celui d'avant — elle, pour un nouveau PV —, et
     « mod » est remis à ce qui existait déjà (valeurs corrigées dans « apres »). Une section n'a pas d'identifiant : reconnue à son titre ou à son CFC ;
     un titre qui manque peut être une section renommée, qui porte alors la marque de la personne. Lignes : comptées (elles n'ont pas d'identifiant non
-    plus) ; remplacer le TEXTE d'une ligne reste permis, marqué à son nom."""
+    plus) ; remplacer le TEXTE d'une ligne reste permis, marqué à son nom. Marques (11.12.2026) : ce qui change ou s'ajoute sans la marque de la personne
+    (« _a » d'une ligne ou d'une section, « _ent » pour les autres champs du PV) la reçoit ici ; une marque à valider qui manque à l'arrivée est remise."""
+    marque = lambda: {"u": moi, "n": nom, "le": datetime.datetime.now().isoformat(timespec="minutes")}
+    a_moi = lambda o, m: isinstance(o.get(m), dict) and str(o[m].get("u") or "") == moi
+
+    def garder(o, avant_o, marques):
+        """o a le même contenu qu'avant : ses marques d'avant restent, sauf celles que la personne y met elle-même."""
+        for m in marques:
+            if not a_moi(o, m) and o.get(m) != avant_o.get(m):
+                if avant_o.get(m):
+                    o[m] = avant_o[m]
+                elif m == "_sup" and o.get(m):
+                    o[m] = marque()
+                else:
+                    o.pop(m, None)
+
+    def signer(o, m="_a"):
+        if not a_moi(o, m):
+            o[m] = marque()
+
+    def signer_lignes(avant_l, apres_l):
+        libres, restent = list(avant_l), []
+        for l in apres_l:   # lignes inchangées d'abord, marques comprises
+            if l in libres:
+                libres.remove(l)
+            else:
+                restent.append(l)
+        for l in restent:
+            o = next((x for x in libres if contenu(x) == contenu(l)), None)
+            if o is None:
+                signer(l)
+            else:
+                libres.remove(o)
+                garder(l, o, ("_a", "_sup"))
     dicts = lambda l: [p for p in l if isinstance(p, dict)] if isinstance(l, list) else []
     pvs = lambda d: dicts(d.get("pvs") if isinstance(d, dict) else None)
     sienne = lambda o: isinstance(o.get("_a"), dict) and str(o["_a"].get("u") or "") == moi
     ajout = lambda o: sienne(o) and not o["_a"].get("mod")
     titre = lambda s: (str(s.get("cfc") or ""), str(s.get("t") or ""))
     contenu = lambda l: {k: x for k, x in l.items() if k not in ("_a", "_sup")}
+    reste = lambda s: {k: x for k, x in s.items() if k not in ("_a", "_sup", "lines")}                  # section sans ses lignes
+    entete = lambda p: {k: x for k, x in p.items() if k not in ("_a", "_ent", "_par", "secs")}
 
     def lignes(avant_l, apres_l):
         manque = sum(not ajout(l) for l in avant_l) - sum(not ajout(l) for l in apres_l)
@@ -3905,11 +4322,17 @@ def _sg_refus_pv(avant, apres, moi):
             raise SgRefus("Suppression d'une ligne du PV : elle reste barrée jusqu'à la décision du chef de projet ou de l'administrateur.")
         for l in sorted(changees, key=lambda l: contenu(l) not in autres)[:manque]:
             l["_a"]["mod"] = 1
+    ids, ids0 = ([str(p.get("id")) for p in pvs(d)] for d in (apres, avant))
+    if any(ids.count(i) > max(1, ids0.count(i)) for i in ids):
+        raise SgRefus("Deux PV portent le même identifiant (en double) : modification annulée.")
     ici = {str(p.get("id")): p for p in pvs(apres)}
     anciens = {str(p.get("id")): p for p in pvs(avant)}
     for i, p in ici.items():   # un PV ne devient définitif (envoyé) que par un validateur
         if p.get("statut") == "definitif" and (anciens.get(i) or {}).get("statut") != "definitif":
             raise SgRefus("L'envoi du PV (définitif) est réservé au chef de projet ou à l'administrateur.")
+        par = p.get("_par") if isinstance(p.get("_par"), dict) else {}
+        if i not in anciens and str(par.get("u") or "") != moi:
+            p["_par"] = dict(par, u=moi, n=nom)
     for i, p in anciens.items():
         n, envoye = ici.get(i), p.get("statut") == "definitif"
         if n is None:
@@ -3918,9 +4341,10 @@ def _sg_refus_pv(avant, apres, moi):
             continue
         if envoye and _sg_norm(n) != _sg_norm(p):
             raise SgRefus("Ce PV est envoyé (définitif) : il ne se modifie plus.")
-        n.pop("_par", None)
         if "_par" in p:
-            n["_par"] = p["_par"]
+            n["_par"] = p["_par"]   # à sa place : un champ déplacé passerait, sur le poste, pour la modification d'un autre
+        else:
+            n.pop("_par", None)
         anciennes, restent, paires = dicts(p.get("secs")), dicts(n.get("secs")), []
         for meme in (lambda a, b: a == b, lambda a, b: titre(a) == titre(b)):   # sections inchangées d'abord (deux sections peuvent avoir le même titre)
             for s in list(anciennes):
@@ -3929,10 +4353,22 @@ def _sg_refus_pv(avant, apres, moi):
                     paires.append((s, restent.pop(j)))
                     del anciennes[next(q for q, x in enumerate(anciennes) if x is s)]
         perdues = [s for s in anciennes if not (ajout(s) and all(not l.get("_a") or sienne(l) for l in dicts(s.get("lines"))))]
-        renommees = sorted((s for s in restent if sienne(s)), key=ajout)
+        for x in restent:
+            signer(x)
+        renommees = sorted(restent, key=ajout)
         if len(perdues) > len(renommees):
             raise SgRefus("Suppression d'une section du PV : elle reste barrée jusqu'à la décision du chef de projet ou de l'administrateur.")
+        for s, x in paires:
+            if reste(s) == reste(x):
+                garder(x, s, ("_a", "_sup"))
+            else:
+                signer(x)
+        if entete(n) == entete(p):
+            garder(n, p, ("_ent",))
+        else:
+            signer(n, "_ent")
         for s, x in paires + list(zip(perdues, renommees)):
+            signer_lignes(dicts(s.get("lines")), dicts(x.get("lines")))
             if ajout(x) and not ajout(s):
                 x["_a"]["mod"] = 1
             lignes(dicts(s.get("lines")), dicts(x.get("lines")))
@@ -3946,11 +4382,22 @@ def sg_kv_ecrire(ctx, c, k, v, who):
     if k not in SG_KV_FILTRES:
         if ctx is None:
             return v
-        if k in SG_KV_LECTURE:
+        if k in SG_KV_LECTURE or k in SG_KV_AFFAIRES:
             if k == "sa_adr" and not sg_niv(ctx, "contacts", "ecriture"):
                 raise SgRefus("Carnet d'adresses : lecture seule pour votre profil.", True)
+            # ⚠ JUMELLE de sgKvMarquesOk (subgestion3/sg3_plus.js) : les modifier ensemble
             if k != "sa_adr" and not (sg_niv(ctx, "contrats", "validation") or sg_niv(ctx, "factures", "validation")):
                 raise SgRefus("Données de Facturation (« %s ») : lecture seule pour votre profil." % k, True)
+            if k in SG_KV_AFFAIRES:   # ce que le poste n'a pas reçu reste ; il n'écrit pas sur une affaire cachée
+                vide, P = [] if k == "sa_affaires" else {}, _sg_portee(ctx, c)
+                neuf, actuel = _sg_texte_json(v, vide), _sg_kv_json(c, k, vide)
+                if not isinstance(neuf, type(vide)):
+                    raise SgRefus("valeur illisible")
+                cache = _sg_affaires_partie(actuel if isinstance(actuel, type(vide)) else vide, lambda a: not P["sa_pv_data"](a))
+                codes = lambda x: {str(a if isinstance(x, dict) else a.get("code")) for a in x if isinstance(x, dict) or isinstance(a, dict)}
+                if codes(neuf) & codes(cache) or any(P["_A"].code(a) and not P["sa_pv_data"](a) for a in codes(neuf)):
+                    raise SgRefus("Affaire hors de votre périmètre.")
+                return js(cache + neuf if k == "sa_affaires" else dict(cache, **neuf))
             return v
         raise SgRefus("Données réservées à l'administrateur.", True)
     try:
@@ -3975,8 +4422,9 @@ def sg_kv_ecrire(ctx, c, k, v, who):
         for a, x in actuel.items():
             if P[k](a) and a not in neuf and not sg_niv(ctx, "pv", "validation"):
                 raise SgRefus("Suppression de PV : réservée au validateur.")
-            if a in neuf and not sg_niv(ctx, "pv", "validation"):
-                _sg_refus_pv(x, neuf[a], ctx["userid"])
+        if not sg_niv(ctx, "pv", "validation"):
+            for a, x in neuf.items():
+                _sg_refus_pv(actuel.get(a) or {}, x, ctx["userid"], str(ctx["user"].get("NAME") or ctx["userid"]))
         res = {a: x for a, x in actuel.items() if not P[k](a)}
         res.update(neuf)
         return json.dumps(res, ensure_ascii=False, separators=(",", ":"))
@@ -4036,7 +4484,7 @@ def sg_kv_ecrire(ctx, c, k, v, who):
         if not dans(o):
             raise SgRefus("Projet hors de votre périmètre (vérifiez le code d'affaire).")
         o = dict(o)
-        change = old is None or (_sg_sans_calc(o) != _sg_sans_calc(old) and not (k == "sa_factures5" and _sg_impayee_auto(old, o)))
+        change = old is None or (_sg_sans_calc(o) != _sg_sans_calc(old) and not (_sg_impayee_auto(old, o) if k == "sa_factures5" else _sg_offre_marquee(old, o)))
         if change and niv == "validation":
             o["_validation"] = {"etat": "a_valider", "par": who, "le": now, "nouveau": old is None or bool((old.get("_validation") or {}).get("nouveau"))}
         elif old is not None and "_validation" in old:
@@ -4629,13 +5077,17 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/snapshot":
                 tabs = [x for x in (q.get("t") or [""])[0].split(",") if x]
                 excl = [x for x in (q.get("x") or [""])[0].split(",") if x]
-                return self._send(200, dump_json(c, None, tabs or None, excl or None, sg_filtre_dump(ctx, c)))
+                f = sg_filtre_dump(ctx, c)
+                return self._send(200, dump_json(c, None, tabs or None, excl or None, f, seq_max=ctx and ctx["seq"],
+                                                 vides=(SG_IDX.tables_projet | SG_T_AUTOUR) - SG_T_SALAIRES if f and ctx["profil"] != "aucun" else ()))
             if u.path == "/api/changes":
                 try:
                     since = int((q.get("since") or ["0"])[0])
                 except ValueError:
                     return self._send(400, js({"ok": False, "error": "since invalide"}))
-                return self._send(200, dump_json(c, since, garder=sg_filtre_dump(ctx, c)))
+                avant = sg_contexte_avant(ctx, c, since)
+                return self._send(200, dump_json(c, since, garder=sg_filtre_dump(ctx, c, avant), plus=sg_entrees(ctx, c, avant, since),
+                                                 seq_max=ctx and ctx["seq"]))
             if u.path == "/api/couts":   # coût du temps agrégé par projet et par phase : administrateur seulement
                 try:
                     return self._send(200, js({"ok": True, "projets": sg_couts(ctx, c)}))
@@ -4658,9 +5110,7 @@ class H(BaseHTTPRequestHandler):
                     since = int((q.get("since") or ["0"])[0])
                 except ValueError:
                     return self._send(400, js({"ok": False, "error": "since invalide"}))
-                d = kv_since(c, since)
-                d["items"] = sg_kv_lire(ctx, c, d["items"])
-                return self._send(200, js(d))
+                return self._send(200, js(sg_kv_releve(self, c, since)))
             if u.path == "/api/sauvegardes":   # copies horaires : la dernière, et l'échec s'il y en a un
                 if ctx is not None:
                     return self._send(403, js({"ok": False, "error": "Réservé aux administrateurs."}))
@@ -4726,7 +5176,7 @@ class H(BaseHTTPRequestHandler):
             return self._send(404, '{"error":"introuvable"}')
         c = db()
         try:
-            body = json.loads(lire_corps(self, CORPS_MAX["/api/commit"]).decode("utf-8") or "{}")
+            body = lire_json(lire_corps(self, CORPS_MAX["/api/commit"]).decode("utf-8") or "{}")
             if not isinstance(body, dict) or not isinstance(body.get("ops") or [], list):
                 raise ValueError("requête invalide")
             ops = [op for op in (body.get("ops") or []) if isinstance(op, dict)]
@@ -4759,7 +5209,7 @@ class H(BaseHTTPRequestHandler):
 
 
 def _nas_post(self, u):
-    """POST /api/kv {k, v, base} → {ok, ver} | 409 {conflit} ; POST /api/import[?remplacer=1][&facturation=1] (corps .json.gz ou .json,
+    """POST /api/kv {k, v, base[, import]} → {ok, ver[, v][, numeros : factures neuves renumérotées]} | 409 {conflit} ; POST /api/import[?remplacer=1][&facturation=1] (corps .json.gz ou .json,
     administrateur) → {ok, n, copie, facturation: {reprises, gardees}} ; POST /api/valider {k, id, decision, motif, le} → {ok, ver} | 409
     « change » si l'élément n'est plus celui que la personne a lu (le : son _validation.le) ; POST /api/sauvegarder {motif} → {ok, nom}
     (administrateur : copie « avant_<motif>_<date>.sqlite » dans les sauvegardes ; une seule par motif toutes les 5 minutes). Droits
@@ -4799,21 +5249,33 @@ def _nas_post(self, u):
             body = json.loads(raw.decode("utf-8"))
             k, v = str(body.get("k") or ""), body.get("v")
             v = None if v is None else str(v)
+            if v is not None:
+                refuser_nombres(v)
             auteur = who if ch08_auth_on(c) else str(body.get("who") or who)   # avec mot de passe : l'auteur est celui de la session
+            base, refus = None if body.get("base") is None else int(body["base"]), None
+            row = c.execute("SELECT v, ver FROM kv WHERE k=?", (k,)).fetchone()
             try:
                 v2 = sg_kv_ecrire(ctx, c, k, v, auteur)   # profils d'accès : fusion, « à valider »
             except SgRefus as e:
-                row = c.execute("SELECT v, ver FROM kv WHERE k=?", (k,)).fetchone()
-                if not e.permanent and row and body.get("base") is not None and int(body["base"]) != row[1]:
-                    raise Conflict([{"k": k, "v": row[0], "ver": row[1]}])   # poste en retard : l'ajout d'un collègue n'est pas une suppression
-                raise
-            ver = kv_put(c, k, v2, body.get("base"), auteur)
-            vue = sg_kv_lire(ctx, c, {k: {"v": v2, "ver": ver}}).get(k, {}).get("v")
-            return self._send(200, js({"ok": True, "ver": ver, "v": vue} if vue != v else {"ok": True, "ver": ver}))
+                if e.permanent:
+                    raise
+                refus = e
+            # poste en retard (l'ajout d'un collègue, une affaire qui vient de lui être attribuée ne sont pas des suppressions), ou qui n'a jamais
+            # reçu cette donnée (sans version)
+            if row and base != sg_kv_ver(ctx, c, k, row[1]):
+                raise Conflict([{"k": k, "v": row[0], "ver": row[1]}])
+            if refus:
+                raise refus
+            numeros = []
+            if k == "sa_factures5" and body.get("import") is not True:   # sauvegarde importée : ses numéros, tels quels
+                v2, numeros = sg_numeros_libres(row[0] if row else None, v2)
+            ver = kv_put(c, k, v2, row[1] if row else base, auteur)
+            vue = sg_kv_lire(sg_contexte(self, c), c, {k: {"v": v2, "ver": ver}}).get(k, {}).get("v")
+            return self._send(200, js(dict({"ok": True, "ver": ver}, **({"v": vue} if vue != v else {}), **({"numeros": numeros} if numeros else {}))))
         if raw[:2] == b"\x1f\x8b":
             raw = gzip.decompress(raw)
         oui = lambda nom: (parse_qs(u.query).get(nom) or ["0"])[0] == "1"
-        n, copie, fact = base_import(c, json.loads(raw.decode("utf-8")), oui("remplacer"), s["user"] if s else None, oui("facturation"))
+        n, copie, fact = base_import(c, lire_json(raw.decode("utf-8")), oui("remplacer"), s["user"] if s else None, oui("facturation"))
         journal(self, "import_base", who, "%d enregistrements%s%s" % (n, " ; copie " + copie if copie else "",
                                                                      " ; Facturation : " + ", ".join(fact["reprises"]) if fact["reprises"] else ""))
         return self._send(200, js({"ok": True, "n": n, "copie": copie, "facturation": fact}))
@@ -4824,7 +5286,8 @@ def _nas_post(self, u):
     except Conflict as e:
         it = e.items[0]
         if "k" in it:   # version du serveur réduite au périmètre du poste
-            it = dict(it, v=sg_kv_lire(sg_contexte(self, c), c, {it["k"]: {"v": it["v"], "ver": it["ver"]}}).get(it["k"], {}).get("v"))
+            ctx = sg_contexte(self, c)
+            it = dict(it, ver=sg_kv_ver(ctx, c, it["k"], it["ver"]), v=sg_kv_lire(ctx, c, {it["k"]: {"v": it["v"], "ver": it["ver"]}}).get(it["k"], {}).get("v"))
         return self._send(409, js({"ok": False, "conflit": it}))
     except CorpsTropGros as e:
         self._send(413, js({"ok": False, "error": str(e)}))

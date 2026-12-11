@@ -60,5 +60,27 @@ class RefusPonctuelKvBureau(unittest.TestCase):
         self.assertEqual(vu, permis)
 
 
+class MarquesTechniquesBureau(unittest.TestCase):
+    """Base neuve : Facturation pose ses marques techniques à l'ouverture ; elles ne partent que du poste d'un profil qui a le droit de les écrire."""
+
+    ENVOIS = "performance.getEntriesByType('resource').filter(e=>/\\/api\\/kv$/.test(e.name)).map(e=>e.responseStatus)"
+
+    def ouvrir(self, profil):
+        p = outillage.PosteBureau().demarrer(profil)
+        self.addCleanup(p.arreter)
+        p.geste("if(!await G.attendre(()=>{ const f=document.getElementById('fx-frame'); try{ return typeof f.contentWindow.goTab==='function'; }"
+                "catch(_){ return false; } },30000)) throw new Error('cadre Facturation');")
+        return p
+
+    def test_a_l_ouverture_un_collaborateur_n_envoie_rien_qui_lui_soit_refuse(self):
+        p = self.ouvrir("collab")
+        # absence : 5 s d'observation (l'envoi part 700 ms après l'écriture), arrêtée au premier envoi
+        self.assertEqual(outillage.attendre_que(lambda: p.evaluer(self.ENVOIS), bool, 5), [])
+
+    def test_un_chef_de_projet_qui_en_a_le_droit_les_envoie(self):
+        p = self.ouvrir("cdp")
+        self.assertEqual(outillage.attendre_que(lambda: p.kv("sa_phases_pct_migrated").get("v"), bool, 10), "1")
+
+
 if __name__ == "__main__":
     unittest.main()

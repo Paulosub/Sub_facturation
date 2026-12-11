@@ -25,7 +25,6 @@ const {DG_RH,DG_CFC,DG_HP,DG_HT,DG_TXT,deGardeRub,deNomAdr}=SGDE.livret;
 /* tableaux élargis (Paulo, 10.11.2026 : « élargir le tableau, aligner le CFC à gauche sur la marge pour élargir les colonnes du tableau ») : le CFC part de la marge de la
    page (x 28.35, comme l'en-tête) au lieu de la colonne du pied (x 85.04, devis) ; même bord droit (barre du numéro de page) : 56,69 pt de plus pour les colonnes */
 const MARGE_G=28.35, DG_X0T=MARGE_G, DG_WL=SGDE.livret.DG_WL+(SGDE.livret.DG_X0T-MARGE_G), DG_WP=SGDE.livret.DG_WP+(SGDE.livret.DG_X0T-MARGE_G);
-const ecrit=()=>{ try{ return !!sgDroit('chantier','ecriture'); }catch(_){ return true; } };
 const ETATS=typeof CC_STATE!=='undefined'?CC_STATE:{0:'Provisoire',1:'En cours',2:'Etat intermédiaire',3:'Terminé'};
 const ETAT_GARDE={0:'PROVISOIRE',1:'EN COURS',2:'ÉTAT INTERMÉDIAIRE',3:''};   /* mot rouge de la page de garde ; rien pour un contrôle terminé (comme un devis validé) */
 const sv=x=>String(x==null?'':x);
@@ -66,14 +65,14 @@ const moteurSet=(o,poser,lire)=>()=>{ const E=o.E||{}, C=E.C, id=E.id, D=o._sgD,
     fermer('Réglage non enregistré : la fenêtre est fermée, rouvrez le document pour reprendre la version à jour.'); },e=>{ console.error(e); fermer('Réglage non enregistré.'); }); };
 
 /* ── mesure du texte aux vraies polices (une seule fois) et coupure aux mots (comme hoOctets du devis) ── */
-let MES=null;
-const mesure=()=>MES||(MES=(async()=>{ const {w,R}=await SGDS.ressources(); const pd=await w.PDFLib.PDFDocument.create(); pd.registerFontkit(w.fontkit);
+let MES=null, MES_W=null;
+const mesure=async()=>{ const {w,R}=await SGDS.ressources(); if(MES&&MES_W===w) return MES; MES_W=w;   /* cadre Facturation refait : polices remesurées */ return MES=(async()=>{ const pd=await w.PDFLib.PDFDocument.create(); pd.registerFontkit(w.fontkit);
   const fL=await pd.embedFont(R.polices.light), fB=await pd.embedFont(R.polices.bold);
   const larg=(t,b)=>{ try{ return (b?fB:fL).widthOfTextAtSize(String(t),DG_TXT); }catch(_){ return String(t).length*DG_TXT*0.5; } };
   const couper=(t,b,wd)=>{ const s0=String(t); if(wd<=8||larg(s0,b)<=wd) return [s0]; const L=[]; let cur='';
     s0.split(' ').forEach(m=>{ const e=cur?cur+' '+m:m; if(larg(e,b)<=wd){ cur=e; return; } if(cur.trim()) L.push(cur); if(larg(m,b)<=wd){ cur=m; return; }
       let x=''; for(const ch of m){ if(x&&larg(x+ch,b)>wd){ L.push(x); x=ch; } else x+=ch; } cur=x; }); if(cur.trim()) L.push(cur); return L.length?L:[s0]; };
-  return {larg,couper}; })().catch(e=>{ MES=null; throw e; }));
+  return {larg,couper}; })().catch(e=>{ MES=null; throw e; }); };
 /* texte jamais coupé : une cellule de texte trop large déborde sur les colonnes de texte vides à sa droite, sinon passe à la ligne (rangées de suite k:1) */
 const etaler=(rows,cols,M)=>{ const out=[]; rows.forEach(r=>{ const c=r.c||[], b=r.s==='O'||r.s==='W'||r.s==='T';
     const place=j=>{ let wd=(+cols[j].w||0)-4; for(let k=j+1;k<cols.length&&cols[k]&&(!cols[k].r||r.debR)&&+cols[k].w&&!sv(c[k]).trim();k++) wd+=+cols[k].w; return wd-1.5; };   /* r.debR : aussi sur les colonnes de montants vides */
@@ -588,7 +587,7 @@ const GROUPES=['Format','Colonnes','Positions','Écritures','Montants','Affichag
 /* ═══ fenêtre ═══ */
 function vueCoco(D,o){ const E=o.E||{}, p=E.p||{}, rec=ch01aRec(E,o.dossier)||{}, doc=DS.get('costcontroldocument',E.id)||{}, g=genre(o);
   o._sgD=D; o._ccSeq=typeof ctBseq==='function'?ctBseq('costcontrol',E.id):null;   /* version du contrôle des coûts à l'ouverture (réglages du moteur) */
-  const peut=()=>{ try{ return ecrit()&&!(typeof ch03dLecture==='function'&&ch03dLecture(E)); }catch(_){ return true; } };
+  const peut=()=>{ try{ return !ch03dLecture(E); }catch(_){ return true; } };
   const rendre=()=>ch01aRender(o,ch01aRec(E,o.dossier));
   const actions=[]; if(false&&!g&&rec.doc&&typeof ch01aTexts==='function') actions.push({   /* « Modifier les textes… » retiré (Paulo, 11.11.2026 : « supprimer »), comme dans le devis */t:'Modifier les textes…',ico:ICO_TXT,ti:'Textes du modèle de ce document',fn:()=>{
     if(!peut()){ toast('Lecture seule : textes non modifiables.',true); return; } const cur=ch01aRec(E,o.dossier); if(cur&&cur.doc) ch01aTexts(cur,r2=>{ try{ D.maj(ch01aRender(o,r2)); }catch(e){ console.error(e); } }); }});
@@ -629,7 +628,7 @@ function comptesVue(E){ const o=COMPTES_O(E), doc=DS.get('costcontroldocument',E
     return Promise.resolve(r).then(oct=>{ dernier=oct; if(ifr._sgVue) ifr._sgVue(new Blob([oct],{type:'application/pdf'})); },e=>{ console.error(e); if(ifr._sgVueErr) ifr._sgVueErr(e); }); }};
   const nomF=()=>[p.NUMBER,'Comptes d’entreprise'].filter(Boolean).join(' ')+'.pdf';
   const tel=()=>{ if(!dernier) return; const u=URL.createObjectURL(new Blob([dernier],{type:'application/pdf'})), a=document.createElement('a'); a.href=u; a.download=nomF(); document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); };
-  const peut=()=>{ try{ return ecrit(); }catch(_){ return true; } };
+  const peut=()=>{ try{ return !ch03dLecture(E); }catch(_){ return true; } };
   SGDE.vue(D,{barre:'pdf',p,lb:'Contrôle des coûts · Documents',titre:'Comptes d’entreprise',etat:ETATS[doc.STATECODE]||'',peut,items:()=>items(o),rendre:()=>comptesOctets(E),
     pied:'Enregistrés dans le contrôle des coûts',groupes:GROUPES,groupe:(x,G)=>x.grp&&G[x.grp]?x.grp:'Autres',rang:()=>0,retrait:x=>!!x.ind});   /* Télécharger : dans la barre « Document PDF » (15.11.2026) */
   D.maj(comptesOctets(E)); }
@@ -667,7 +666,7 @@ function tableVue(E,k){ const T=TABLES[k], o=TABLE_O(E,k), doc=DS.get('costcontr
   const D={bd:dg.bd,iframe:ifr,close:dg.close,maj:r=>{ try{ if(ifr._sgVuePrep) ifr._sgVuePrep(); }catch(_){}
     return Promise.resolve(r).then(oct=>{ dernier=oct; if(ifr._sgVue) ifr._sgVue(new Blob([oct],{type:'application/pdf'})); },e=>{ console.error(e); if(ifr._sgVueErr) ifr._sgVueErr(e); }); }};
   const tel=()=>{ if(!dernier) return; const u=URL.createObjectURL(new Blob([dernier],{type:'application/pdf'})), a=document.createElement('a'); a.href=u; a.download=[p.NUMBER,T.titre].filter(Boolean).join(' ')+'.pdf'; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); };
-  const peut=()=>{ try{ return ecrit(); }catch(_){ return true; } };
+  const peut=()=>{ try{ return !ch03dLecture(E); }catch(_){ return true; } };
   SGDE.vue(D,{barre:'pdf',p,lb:'Contrôle des coûts · Documents',titre:T.titre,etat:ETATS[doc.STATECODE]||'',peut,items:()=>items(o),rendre:()=>tableOctets(E,k),
     pied:'Enregistrés dans le contrôle des coûts',groupes:GROUPES,groupe:(x,G)=>x.grp&&G[x.grp]?x.grp:'Autres',rang:()=>0,retrait:x=>!!x.ind});
   D.maj(tableOctets(E,k)); }

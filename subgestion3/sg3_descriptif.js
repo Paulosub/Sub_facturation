@@ -541,7 +541,7 @@ const rw0=svcStepRows; svcStepRows=function(et){ const L=rw0(et); if(et==='B') L
    besoin (les lignes gardent leur identifiant) puis l'écart dans S.conditionsGenerales = {v:2, modifs {id: ligne}, suppr [id], ajouts {id d'ancrage ('' = en tête): [lignes]}} (diffCG) :
    une modification de la base s'applique à toutes les soumissions, sauf sur les lignes modifiées, retirées ou déplacées dans un CFC (resoudreCG). Ancien format (feuille complète, première
    version du 07.11.2026) : gardé comme conditions propres au CFC. Lignes propres au CFC surlignées ; « Rétablir la ligne du projet », « Revenir aux conditions du projet ». */
-const CGP_T='sgcgprojet', BRP={}, ETB={rec:{},t:{},cours:{},encore:{},ed:new Set(),seq:{}};   /* seq : version de l'enregistrement copié dans ETB.rec (envoyée telle quelle, 09.12.2026) */
+const CGP_T='sgcgprojet', BRP={}, ETB={rec:{},ed:new Set()};   /* rec : copie de travail, avec la version lue (DS_LU) */
 /* conditions du projet différentes du modèle du bureau ? (une frappe effacée les enregistre telles quelles : elles ne retiennent pas la suppression d'une affaire, projSansContenu du moteur) */
 window.sgCgAdaptees=r=>{ const s=L=>JSON.stringify((L||[]).map(b=>[b.t,String(b.x||''),!!b.b,!!b.r,b.v||null,b.f||null])), sansDate=e=>JSON.stringify(['g1','g2','d1','d2'].map(k=>String((e||{})[k]||'').replace(/\d\d\.\d\d\.\d{4}/,'')));
   return s(r.blocs)!==s(modeleCG())||(!!r.entete&&sansDate(r.entete)!==sansDate(enteteProjet(DS.get('project',r.PROJECT_ID)))); };
@@ -549,17 +549,18 @@ const peutP=p=>{ try{ return !!p&&!!(sgProjetModifiable(p)&&(sgAdmin()||sgDroit(
 const enteteProjet=p=>{ const a=adrAffaire(p); return {g1:(p&&p.NUMBER)||'',g2:[p&&p.TITLE,dfr(today())].filter(Boolean).join(' – '),d1:a.rue,d2:a.loc||((p&&p.LOCATION)||'')}; };
 const baseRec=p=>p&&p.ID!=null&&DS.loaded.has(CGP_T)?DS.get(CGP_T,String(p.ID)):null;
 function baseCG(p){ const r=ETB.rec[p.ID]||baseRec(p); if(r&&Array.isArray(r.blocs)) return r; return BRP[p.ID]||(BRP[p.ID]={ID:String(p.ID),PROJECT_ID:p.ID,blocs:modeleCG(),entete:enteteProjet(p),brouillon:1}); }
-const seqB=id=>(DS.S[CGP_T]||{})[id]||0;
 /* modèle du bureau changé : les brouillons qui le reprenaient (projets consultés sans être modifiés) sont oubliés, ils seront refaits du nouveau modèle */
-const oublierModele=sauf=>{ Object.keys(BRP).forEach(k=>delete BRP[k]); Object.keys(ETB.rec).forEach(k=>{ const r=ETB.rec[k]; if(r&&r.brouillon&&String(k)!==String(sauf)&&!ETB.t[k]&&!ETB.cours[String(k)]) delete ETB.rec[k]; }); };
-async function envoiBase(p){ const id=String(p.ID); if(ETB.cours[id]){ ETB.encore[id]=true; return; } ETB.cours[id]=true;
-  try{ do{ ETB.encore[id]=false; const r=ETB.rec[p.ID]; if(!r) break; const val=JSON.parse(JSON.stringify(r)); delete val.brouillon; await DS.commit([{t:CGP_T,id,val,bseq:ETB.seq[p.ID]!=null?ETB.seq[p.ID]:seqB(id)}]); ETB.seq[p.ID]=seqB(id); delete r.brouillon; delete BRP[p.ID]; }while(ETB.encore[id]); }
-  catch(e){ if(e&&e.conflict){ ETB.rec[p.ID]=null; delete ETB.seq[p.ID]; if(e.message!=='essai') toast('Conditions du projet modifiées sur un autre poste : la version à jour est affichée.',true); const m=document.querySelector('.sgcgm'); if(m&&m._redessiner) m._redessiner(); } else toast('Conditions du projet non enregistrées : '+(e&&e.message||e),true); }
-  finally{ ETB.cours[id]=false; } }
-const planifBase=p=>{ const r=ETB.rec[p.ID]; if(!r) return; r.MODIFIE=nxMaintenant().replace('T',' '); r.PAR=(typeof ME!=='undefined'&&ME&&ME.id)||''; clearTimeout(ETB.t[p.ID]); ETB.t[p.ID]=setTimeout(()=>{ ETB.t[p.ID]=null; envoiBase(p); },600); };
-const viderBase=async p=>{ if(ETB.t[p.ID]){ clearTimeout(ETB.t[p.ID]); ETB.t[p.ID]=null; await envoiBase(p); } while(ETB.cours[String(p.ID)]) await new Promise(z=>setTimeout(z,60)); };
-const enAttente=p=>!!(ETB.t[p.ID]||ETB.cours[String(p.ID)]);
-async function assurerBase(p){ await DS.need([CGP_T,MOD_T]).catch(()=>{}); if(baseRec(p)&&!enAttente(p)) return true; if(!ETB.rec[p.ID]) (ETB.seq[p.ID]=seqB(String(p.ID)),ETB.rec[p.ID]=JSON.parse(JSON.stringify(baseCG(p)))); planifBase(p); await viderBase(p); return !!baseRec(p); }
+const oublierModele=sauf=>{ Object.keys(BRP).forEach(k=>delete BRP[k]); Object.keys(ETB.rec).forEach(k=>{ const r=ETB.rec[k]; if(r&&r.brouillon&&String(k)!==String(sauf)&&!enAttente({ID:k})) delete ETB.rec[k]; }); };
+/* enregistrement : sgEnvoi (sg3_plus.js), 600 ms après la dernière frappe ; sans réponse du serveur (réseau, session fermée), la saisie reste et repart d'elle-même ;
+   « autre poste » n'est dit que pour un vrai conflit (11.12.2026) */
+const planifBase=p=>{ const r=ETB.rec[p.ID], id=String(p.ID); if(!r) return; r.MODIFIE=nxMaintenant().replace('T',' '); r.PAR=(typeof ME!=='undefined'&&ME&&ME.id)||''; delete r.brouillon; delete BRP[p.ID];
+  sgEnvoi(CGP_T,id,'conditions générales '+(p.NUMBER||''),r,{delai:600,suite:z=>{ if(!z.conflit&&!(z.refus&&z.erreur&&z.erreur.conflict)) return; ETB.rec[p.ID]=null;   /* refus (droits) : déjà dit */
+    if(z.conflit) toast('Conditions du projet modifiées sur un autre poste : la version à jour est affichée.',true); const m=document.querySelector('.sgcgm'); if(m&&m._redessiner) m._redessiner(); }}); };
+const viderBase=p=>sgEnvoiVider(CGP_T,String(p.ID));
+const enAttente=p=>{ const k=CGP_T+'|'+p.ID; return DS_ATTENTE.has(k)||sgEnvoisEnCours().some(f=>f.t+'|'+f.id===k); };
+/* copie de travail, avec la version lue (aucune base encore : version 0, une base créée entre-temps ailleurs n'est pas écrasée) */
+function copieBase(p){ ETB.rec[p.ID]=null; const r=JSON.parse(JSON.stringify(baseCG(p))); r[DS_LU]={t:CGP_T,id:String(p.ID),s:(DS.S[CGP_T]||{})[String(p.ID)]||0}; return ETB.rec[p.ID]=r; }
+async function assurerBase(p){ await DS.need([CGP_T,MOD_T]).catch(()=>{}); if(baseRec(p)&&!enAttente(p)) return true; if(!ETB.rec[p.ID]) copieBase(p); planifBase(p); return !!(await viderBase(p)).ok; }
 /* écart d'un CFC : lignes comparées sans leur marque d'affichage */
 const pur=b=>{ const o={t:b.t,x:String(b.x==null?'':b.x)}; if(b.b) o.b=1; if(b.r) o.r=1; if(b.v&&Object.keys(b.v).length) o.v=JSON.parse(JSON.stringify(b.v)); if(b.f) o.f=JSON.parse(JSON.stringify(b.f)); return o; };
 function resoudreCG(base,ov){ ov=ov||{}; const sup=new Set(ov.suppr||[]), M=ov.modifs||{}, A=ov.ajouts||{}, ids=new Set(base.map(b=>b.id)), out=[], loc=b=>Object.assign({},b,{loc:1});
@@ -607,7 +608,7 @@ function rendreCG(X){ css(); SGCP.surRedraw(X); surRedrawD(X); const p=X.p||{}, 
   el.append(ban,bar,zone); majLoc();
   const m=ETAT.mem; ETAT.mem=null; if(m){ zone.scrollTop=m.y; const f=m.id&&F.ligne(m.id); if(f&&ed&&!document.querySelector('.ov')){ poserCurseur(f,m.a||0); zone.scrollTop=m.y; } } F.barre(); }
 /* Page du projet ▸ Chantier ▸ Conditions générales : la base du projet */
-function moduleCG(C,p){ const O=window.SGSV&&SGSV.outils, ec=peutP(p); if(!ETB.rec[p.ID]||(!enAttente(p)&&!(C.contains(document.activeElement)))){ ETB.rec[p.ID]=null; (ETB.seq[p.ID]=seqB(String(p.ID)),ETB.rec[p.ID]=JSON.parse(JSON.stringify(baseCG(p)))); } const rec=ETB.rec[p.ID];   /* rien en attente : relu de la base (ou du modèle du bureau à jour) */
+function moduleCG(C,p){ const O=window.SGSV&&SGSV.outils, ec=peutP(p); if(!ETB.rec[p.ID]||(!enAttente(p)&&!(C.contains(document.activeElement))))copieBase(p); const rec=ETB.rec[p.ID];   /* rien en attente : relu de la base (ou du modèle du bureau à jour) */
   const docs=DS.by('devisdocument','PROJECT_ID',p.ID).filter(d=>!+d.ISMARKEDASDELETED).sort((a,b)=>String(a.BKP||'').localeCompare(String(b.BKP||''),'fr',{numeric:true})), nb=new Map(docs.map(d=>[d.ID,etatCfc(d)])), nLoc=[...nb.values()].filter(x=>x!==0).length;
   const sous=[O.pl(docs.length,'soumission'),nLoc?nLoc+' avec des modifications propres':'',rec.brouillon?'modèle du bureau, pas encore adapté au projet':(rec.MODIFIE?'modifiées le '+dfrT(String(rec.MODIFIE).slice(0,10))+(rec.PAR?' par '+rec.PAR:''):'')].filter(Boolean).join(' · ');
   C.innerHTML='<div class="sgsv sgcgm">'+O.tete(p.NUMBER||'','Conditions générales',p.TITLE||'',sous,'')
@@ -636,7 +637,7 @@ function moduleCG(C,p){ const O=window.SGSV&&SGSV.outils, ec=peutP(p); if(!ETB.r
   lignes.addEventListener('click',e=>{ const b0=e.target.closest('[data-act]'); if(!b0||!ec) return; const l=b0.closest('.sgdp-l'), b=l&&rec.blocs.find(x=>x.id===l.dataset.id); if(!b) return;
     if(b0.dataset.act==='garde') gardeDlg(PX,b,()=>planifBase(p),{projet:true,avant:F.pile}); else if(b0.dataset.act==='annexe') choisirAnnexe(b,()=>{ planifBase(p); F.dessiner(); },F.pile); else if(b0.dataset.act==='annexe-x') retirerPlan(b,()=>{ F.pile(); delete b.f; planifBase(p); F.dessiner(); }); });
   box.querySelector('.sgcgm-tb')&&box.querySelector('.sgcgm-tb').addEventListener('click',async e=>{ const tr=e.target.closest('tr[data-d]'); if(!tr) return; await viderBase(p); await svOpenDoc(+tr.dataset.d); setTimeout(()=>{ if(SV_UI.ed&&SV_UI.ed.X) SV_UI.ed.X.go('tenderConditions'); },300); }); }
-DS.on(ts=>{ if(!(ts||[]).some(t=>t===CGP_T||t==='soumission'||t==='devisdocument'||t===MOD_T)) return; setTimeout(()=>{ const m=document.querySelector('.sgcgm'); if(!m||!m._redessiner||m.contains(document.activeElement)) return; const pid=Object.keys(ETB.rec).find(k=>m.isConnected); if(document.querySelector('.ov')) return; if(Object.keys(ETB.t).some(k=>ETB.t[k])||Object.values(ETB.cours).some(Boolean)) return; m._redessiner(); },0); });
+DS.on(ts=>{ if(!(ts||[]).some(t=>t===CGP_T||t==='soumission'||t==='devisdocument'||t===MOD_T)) return; setTimeout(()=>{ const m=document.querySelector('.sgcgm'); if(!m||!m._redessiner||m.contains(document.activeElement)) return; const pid=Object.keys(ETB.rec).find(k=>m.isConnected); if(document.querySelector('.ov')) return; if(sgEnvoisEnCours().length) return; m._redessiner(); },0); });
 window.sgCgModule=function(C,p){ try{ css(); C.innerHTML='<p class="sgce-note">Chargement…</p>'; DS.need([CGP_T,MOD_T,...SV_NEED,'sgfaisa']).then(()=>moduleCG(C,p)).catch(e=>{ console.error(e); C.textContent='Conditions générales : lecture impossible.'; }); }catch(e){ console.error(e); C.textContent='Conditions générales : erreur — '+String(e&&e.message||e); } };
 window.sgCgCompte=p=>{ try{ if(!DS.loaded.has(CGP_T)) return ''; const r=baseRec(p), n=DS.loaded.has('soumission')?DS.by('devisdocument','PROJECT_ID',p.ID).filter(d=>!+d.ISMARKEDASDELETED&&etatCfc(d)!==0).length:0; return n?n+' CFC modifié'+(n>1?'s':'')+(r?'':' · modèle du bureau'):(r?'conditions du projet':'modèle du bureau'); }catch(_){ return ''; } };
 

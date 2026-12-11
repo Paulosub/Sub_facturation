@@ -11,7 +11,7 @@
    tableau des contrats ; clic = fiche.
    Fiche = présentation des documents de l'app (devis général, contrôle des coûts) : bandeau au numéro du projet, chiffres, onglets Contrat · Positions et conditions ·
    Avenants · Clauses, barre Imprimer / Fonctions ; tout sur place, sans fenêtre. Signé ou résilié : données et clauses verrouillées, les avenants restent ; repasser en
-   brouillon demande confirmation. Enregistrement 500 ms après la dernière modification (planif, envoi : un seul à la fois, version vérifiée). Redessin venu d'ailleurs
+   brouillon demande confirmation. Enregistrement 500 ms après la dernière modification (planif → sgEnvoi de sg3_plus.js : un seul à la fois, version vérifiée). Redessin venu d'ailleurs
    seulement si l'on n'est pas en train de saisir.
    PDF (ouvrirPdf) : mise en page du contrat du bureau (sgDsPdf, o.contratEnt, sg3_docsub.js) — 1re page : ouvrage, maître de l'ouvrage, architecte, direction des
    travaux, lot, montants, adjudicataire, offre et délais, signatures ; 2e page : positions, conditions, totaux, avenants, remarque ; clauses particulières à la suite
@@ -38,7 +38,7 @@ const ETATS=[['brouillon','Brouillon'],['envoye','Envoyé'],['signe','Signé'],[
 const GENRES=['Prix unitaires','Forfait','Prix global'], GENRE_DOC={'Prix unitaires':'A prix unitaires','Forfait':'A prix forfaitaire','Prix global':'A prix global'};
 const ONG=[['contrat','Contrat'],['positions','Positions et conditions'],['avenants','Avenants'],['clauses','Clauses'],['preadj','Préadjudication']], TYPES=[['sou','Rubrique'],['pu','Tiret'],['txt','Texte']];
 const COND_TYPES=['Rabais','Escompte','Prorata (%)'];
-const ETAT={sel:{},ong:{},rec:null,cour:null,imp:{}}, SV={t:null,cours:false,encore:false};
+const ETAT={sel:{},ong:{},rec:null,cour:null,imp:{}};
 const PIECES=[['garde','Page de garde'],['contrat','Contrat'],['soumission','Soumission'],['cg','Conditions générales'],['preadj','PV de préadjudication']], IMP_DEF={garde:true,contrat:true,soumission:false,cg:false,preadj:false};
 const peut=p=>{ try{ return !!(sgProjetModifiable(p)&&(sgAdmin()||sgDroit('chantier','ecriture'))); }catch(_){ return false; } };
 const num2=n=>svdFmtAmt(+n||0), dmy=d=>d?dfrT(d):'', sn=v=>{ const x=parseFloat(String(v==null?'':v).replace(/['’\s]/g,'').replace(',','.')); return isFinite(x)?x:0; };
@@ -137,14 +137,19 @@ const css=()=>{ if(!document.getElementById('sgcn-css')){ const s=document.creat
 const contrats=p=>DS.all(T).filter(c=>String(c.PROJECT_ID)===String(p.ID)).sort((a,b)=>String(a.CFC||'').localeCompare(String(b.CFC||''),'fr',{numeric:true})||(+a.N||0)-(+b.N||0));
 const ttc=(ht,tva)=>svdRnd((+ht||0)*(1+(+tva||0)/100),true);   /* arrondi aux 5 centimes, comme les offres */
 const avHT=c=>(c.AVENANTS||[]).reduce((s,a)=>s+(+a.ht||0),0);
-const totalTTC=c=>ttc((+c.HT||0)+avHT(c),c.TVA);
+/* Total TTC du contrat seul : celui de l'offre reprise (OFFRE_TTC {ht, tva, ttc}) tant que le montant HT et le taux sont les siens — l'offre calcule sa TVA avant d'arrondir le HT,
+   la recalculer sur le HT arrondi donnait 5 centimes d'écart (11.12.2026) ; sinon HT + TVA */
+const ttcC=(c,ht,tva)=>{ const o=c.OFFRE_TTC, h=ht==null?+c.HT||0:ht, t=tva==null?c.TVA:tva; return o&&Math.abs(h-(+o.ht||0))<0.005&&Math.abs((+t||0)-(+o.tva||0))<1e-6?+o.ttc:ttc(h,t); };
+/* avenants TTC et total : somme des montants montrés ligne par ligne, chacun arrondi (écran et PDF) ; arrondis à part, l'addition imprimée ne tombait pas juste (11.12.2026) */
+const avTTC=c=>r2((c.AVENANTS||[]).reduce((s,a)=>s+ttc(a.ht,c.TVA),0));
+const totalTTC=c=>r2(ttcC(c)+avTTC(c));
 const entNom=c=>{ const x=c.CONTACT_ID?DS.get('contact',c.CONTACT_ID):null; return x?contactName(x):''; };
 /* positions (montants bruts HT), conditions appliquées l'une après l'autre sur le montant restant (taux) ou en montant fixe, total HT, TVA, TTC ; net de chaque position =
    sa part du TTC. Contrat sans positions (avant le 15.11.2026) : une position pour son montant HT. Arrondis aux 5 centimes, comme les offres. */
 const calc=c=>{ const P=Array.isArray(c.POSITIONS)&&c.POSITIONS.length?c.POSITIONS:[{id:'0',cfc:c.CFC||'',lib:c.LOT||'',ouv:'',brut:+c.HT||0}], tvaP=+c.TVA||0;
   const brut=r2(P.reduce((s,x)=>s+(+x.brut||0),0)); let st=brut;
   const conds=(Array.isArray(c.CONDITIONS)?c.CONDITIONS:[]).map(k=>{ const fixe=k.pct===''||k.pct==null, m=fixe?r2(+k.m||0):r5(st*(+k.pct||0)/100); st=r2(st+m); return {id:k.id,lib:k.lib||'',pct:fixe?null:+k.pct||0,m,st}; });
-  const ht=st, tt=ttc(ht,tvaP), f=brut?tt/brut:0;
+  const ht=st, tt=ttcC(c,ht,tvaP), f=brut?tt/brut:0;
   return {brut,conds,cond:r2(ht-brut),ht,tvaP,tva:r2(tt-ht),ttc:tt,lignes:P.map(x=>({id:x.id,cfc:x.cfc||'',lib:x.lib||'',ouv:x.ouv||'',brut:+x.brut||0,net:r5((+x.brut||0)*f)}))}; };
 const initPos=c=>{ if(!Array.isArray(c.POSITIONS)||!c.POSITIONS.length) c.POSITIONS=[{id:uid(),cfc:c.CFC||'',lib:c.LOT||'',ouv:'',brut:+c.HT||0}]; if(!Array.isArray(c.CONDITIONS)) c.CONDITIONS=[]; if(!Array.isArray(c.AVENANTS)) c.AVENANTS=[]; };
 /* ébauche de clauses posée d'office du 06.11 au 15.11.2026 (jamais validée par Paulo ; le contrat du bureau n'a pas de clauses) : restée telle quelle, elle est ignorée */
@@ -160,8 +165,13 @@ const estEbauche=L=>Array.isArray(L)&&L.length===EBAUCHE.length&&L.every((b,i)=>
 const offre=(S,e)=>{ const c1=((S.unites||{}).C1||{}).chapitres||[], tr=S.travail&&S.travail.modifie&&(S.travail.detail||{})[e.contactId], src=tr||(c1.length?e.detail:e.bref)||{}, O=src.offre||{}, N=src.negociee||{}, x=(+N.net||0)!==0?N:O, net=+x.net||0, tva=+x.tva||0;
   const cs=Array.isArray(x.conditions)?x.conditions:[], tv=cs.find(k=>+k.genre===2), forf=k=>{ try{ return typeof SVD_FORF!=='undefined'&&SVD_FORF.has(+k.genre); }catch(_){ return false; } };
   return {ht:net-tva,net,tva,brut:+x.brut||0,tvaP:tv&&(+tv.valeur||0)?+tv.valeur:null,conds:cs.filter(k=>+k.genre!==2&&(+k.montant||0)!==0).map(k=>({lib:String(k.texte||''),pct:forf(k)?'':+k.valeur||0,m:r2(+k.montant||0)}))}; };
+/* offre TTC telle que le contrat la portera : sans condition de TVA, l'offre est hors taxe et le contrat prend le taux habituel (creer) */
+const offreTTC=o=>o.tvaP!=null?o.net:ttc(r2(o.ht),svdVatDefault());
 const lots=p=>{ const R=[], faits=new Set(contrats(p).filter(c=>c.ETAT!=='resilie').map(c=>String(c.DOC_ID||'')));   /* contrat résilié : le lot peut être rétabli */ DS.by('devisdocument','PROJECT_ID',p.ID).filter(d=>!+d.ISMARKEDASDELETED).forEach(d=>{ const S=DS.get('soumission',d.ID), e=S&&(S.entreprises||[]).find(x=>x.proposee&&+x.contactId>0); if(e&&!faits.has(String(d.ID))) R.push({d,S,e,o:offre(S,e)}); }); return R.sort((a,b)=>String(a.d.BKP||'').localeCompare(String(b.d.BKP||''),'fr',{numeric:true})); };
-async function creer(p,lot){ const N=contrats(p).reduce((m,c)=>Math.max(m,+c.N||0),0)+1, id=p.ID+':'+uid(), d=lot&&lot.d, S=lot&&lot.S, ao=(S&&S.appelOffres)||{}, o=lot&&lot.o, ht=o?r2(o.ht):0;
+/* ETAT.essai : réponse du serveur perdue, le second clic reprend le même contrat (identifiant gardé) au lieu d'en créer un autre ; arrivé entre-temps dans la page, il est ouvert */
+async function creer(p,lot){ const cle=p.ID+'|'+(lot&&lot.d?lot.d.ID:''), repris=ETAT.essai&&ETAT.essai.cle===cle?ETAT.essai.id:null, ouvrirLe=x=>{ ETAT.essai=null; ETAT.sel[p.ID]=x; ETAT.ong[p.ID]='contrat'; ETAT.rec=null; };
+  if(repris&&DS.get(T,repris)) return ouvrirLe(repris);
+  const N=contrats(p).reduce((m,c)=>Math.max(m,+c.N||0),0)+1, id=repris||p.ID+':'+uid(), d=lot&&lot.d, S=lot&&lot.S, ao=(S&&S.appelOffres)||{}, o=lot&&lot.o, ht=o?r2(o.ht):0;
   const rec={ID:id,PROJECT_ID:p.ID,N,DOC_ID:d?d.ID:null,CFC:d?d.BKP||'':'',LOT:d?d.AWARDINGTEXT||'':'',CONTACT_ID:lot?lot.e.contactId:null,ETAT:'brouillon',DATE:today(),SIGNE_LE:'',GENRE:'Prix unitaires',
     POSITIONS:[{id:uid(),cfc:d?d.BKP||'':'',lib:d?d.AWARDINGTEXT||'':'',ouv:'',brut:o&&o.brut?r2(o.brut):ht}],CONDITIONS:o&&o.brut?o.conds.map(k=>({id:uid(),lib:k.lib,pct:k.pct,m:k.m})):[],
     HT:ht,TVA:o&&o.tvaP!=null?o.tvaP:svdVatDefault(),OFFRE_DU:(/(\d{1,2}\.\d{1,2}\.\d{4})/.exec(String((lot&&lot.e.situationOffre)||''))||[])[1]||'',CONFIRME:'',
@@ -169,28 +179,16 @@ async function creer(p,lot){ const N=contrats(p).reduce((m,c)=>Math.max(m,+c.N||
   /* le total recalculé doit être celui de l'offre : sinon (conditions à références particulières) les conditions sont reprises en montants fixes */
   if(o&&o.brut&&Math.abs(calc(rec).ht-ht)>0.051) rec.CONDITIONS=o.conds.map(k=>({id:uid(),lib:k.lib,pct:'',m:k.m}));
   if(o&&o.brut&&Math.abs(calc(rec).ht-ht)>0.051){ rec.POSITIONS[0].brut=ht; rec.CONDITIONS=[]; }
-  rec.HT=calc(rec).ht;
-  await DS.commit([{t:T,id,val:rec}]); ETAT.sel[p.ID]=id; ETAT.ong[p.ID]='contrat'; ETAT.rec=null; }
+  rec.HT=calc(rec).ht; if(o&&o.net&&Math.abs(rec.HT-ht)<=0.051&&Math.abs(ttc(rec.HT,rec.TVA)-o.net)<=0.1) rec.OFFRE_TTC={ht:rec.HT,tva:rec.TVA,ttc:r2(o.net)};
+  ETAT.essai={cle,id}; try{ await DS.commit([{t:T,id,val:rec}]); }catch(e){ if(!dsSansReponse(e)) ETAT.essai=null; throw e; } ouvrirLe(id); }
 
-/* ── enregistrement ── */
+/* ── enregistrement : sgEnvoi (sg3_plus.js), 500 ms après la dernière modification ; sans réponse du serveur, la saisie reste et repart d'elle-même (11.12.2026).
+   Version envoyée = celle de l'enregistrement copié dans la fiche (dsLu) : modifié entre-temps sur un autre poste, c'est un conflit, rien n'est écrasé (09.12.2026) ── */
 const seq=id=>(DS.S[T]||{})[id]||0;
-/* version envoyée = celle de l'enregistrement COPIÉ dans la fiche (ETAT.recSeq), mise à jour après chaque envoi réussi : un contrat modifié sur un autre
-   poste entre-temps donne un conflit au lieu d'être écrasé (09.12.2026 ; avant : version relue au moment de l'envoi) */
-async function envoi(rec){ if(SV.cours){ SV.encore=true; return; } SV.cours=true; SV.echec=false;
-  try{ do{ SV.encore=false; const b=ETAT.rec&&ETAT.rec.ID===rec.ID&&ETAT.recSeq!=null?ETAT.recSeq:seq(rec.ID);
-      await DS.commit([{t:T,id:rec.ID,val:JSON.parse(JSON.stringify(rec)),bseq:b}]); ETAT.recSeq=seq(rec.ID); }while(SV.encore); }
-  catch(e){ SV.echec=true;
-    /* vrai conflit (409) seulement : fiche à jour affichée. Session fermée (401) : la saisie reste dans la fiche et part après la reconnexion ; refus de
-       droits (403) : la base a déjà affiché le refus, la fiche n'est pas effacée (09.12.2026) */
-    if(e&&e.conflict&&e.message==='conflit'){ toast('Contrat modifié sur un autre poste : votre dernière modification n’a pas été enregistrée. La fiche à jour est affichée.',true);
-      ETAT.rec=null; if(ETAT.cour&&ETAT.cour.box.isConnected) ETAT.cour.dessiner(); }
-    else if(e&&e.message==='session'&&coupe()) apresReco(rec); } finally{ SV.cours=false; } }
-/* session fermée : renvoi de la fiche dès la reconnexion (fenêtre de reconnexion du moteur : CH08D.exp) */
-const coupe=()=>typeof CH08D==='object'&&!!CH08D&&!!CH08D.exp;
-const apresReco=rec=>{ if(SV.reco) return; SV.reco=true; const f=()=>{ if(coupe()){ setTimeout(f,800); return; } SV.reco=false;
-    if(ETAT.rec&&ETAT.rec.ID===rec.ID) planif(ETAT.rec); }; setTimeout(f,800); };
-const vider=async rec=>{ if(SV.t){ clearTimeout(SV.t); SV.t=null; await envoi(rec); } while(SV.cours) await new Promise(r=>setTimeout(r,60)); return !SV.echec; };
-const planif=rec=>{ rec.MODIFIE=today(); rec.PAR=ME.id; rec.HT=calc(rec).ht; clearTimeout(SV.t); SV.t=setTimeout(()=>{ SV.t=null; envoi(rec); },500); };
+const planif=rec=>{ rec.MODIFIE=today(); rec.PAR=ME.id; rec.HT=calc(rec).ht; const p=DS.get('project',rec.PROJECT_ID);
+  sgEnvoi(T,rec.ID,'contrat d’entreprise '+[p&&p.NUMBER,rec.CFC,rec.LOT].filter(Boolean).join(' '),rec,{delai:500,suite:r=>{ if(!r.conflit) return;   /* refus (droits) : déjà dit, la fiche n'est pas effacée */
+    toast('Contrat modifié sur un autre poste : votre dernière modification n’a pas été enregistrée. La fiche à jour est affichée.',true);
+    if(ETAT.rec&&ETAT.rec.ID===rec.ID){ ETAT.rec=null; if(ETAT.cour&&ETAT.cour.box&&ETAT.cour.box.isConnected) ETAT.cour.dessiner(); } }}); };
 
 /* ── PDF : mise en page du contrat du bureau (sgDsPdf, o.contratEnt) ── */
 function donneesPdf(p,c){ const K=calc(c), g=c.GENRE||'Prix unitaires', mt=x=>num2(x);
@@ -312,19 +310,19 @@ const catContrats=()=>{ if(SGTAB.def.contratsent) return;
     signe:{t:'Signé le',cat:'Dates',nw:1,v:c=>dmy(c.SIGNE_LE)},
     debut:{t:'Début des travaux',cat:'Dates',nw:1,v:c=>c.DEBUT_TXT||dmy(c.DEBUT)},fin:{t:'Fin des travaux',cat:'Dates',nw:1,v:c=>c.FIN_TXT||dmy(c.FIN)},
     ht:{t:'Contrat HT',cat:'Montants',r:1,nw:1,v:c=>num2(+c.HT||0)},tva:{t:'TVA %',cat:'Montants',r:1,nw:1,v:c=>c.TVA==null||c.TVA===''?'':String(c.TVA)},
-    ttc:{t:'Contrat TTC',cat:'Montants',r:1,nw:1,v:c=>num2(ttc(c.HT,c.TVA))},
+    ttc:{t:'Contrat TTC',cat:'Montants',r:1,nw:1,v:c=>num2(ttcC(c))},
     nav:{t:'Avenants',l:'Nombre d’avenants',cat:'Montants',r:1,v:c=>{ const n=(c.AVENANTS||[]).length; return n?String(n):''; }},
-    avttc:{t:'Avenants TTC',cat:'Montants',r:1,nw:1,v:c=>{ const a=avHT(c); return a?num2(ttc(a,c.TVA)):''; }},
+    avttc:{t:'Avenants TTC',cat:'Montants',r:1,nw:1,v:c=>{ return avHT(c)?num2(avTTC(c)):''; }},
     total:{t:'Total TTC',l:'Contrat et avenants TTC',cat:'Montants',r:1,nw:1,f:c=>'<b>'+num2(totalTTC(c))+'</b>',v:c=>num2(totalTTC(c))},
     ret:{t:'Retenue de garantie',cat:'Montants',nw:1,v:c=>c.RETENUE==null?'':String(c.RETENUE)},
     etat:{t:'État',cat:'Contrat',nw:1,v:c=>(ELIB[c.ETAT]||'')+(c.ETAT==='signe'&&c.SIGNE_LE?' '+dmy(c.SIGNE_LE):'')},
     rem:{t:'Remarque',cat:'Contrat',v:c=>c.REMARQUE||''}}}); };
-const lignesTableau=L=>L.map(c=>{ const a=avHT(c); return '<tr data-id="'+E(c.ID)+'"><td class="nw"><b>'+E(c.CFC||'—')+'</b></td><td>'+E(c.LOT||'(sans lot)')+'</td><td>'+E(entNom(c)||'—')+'</td><td class="nw">'+E(c.GENRE||'')+'</td><td class="nw">'+E(dmy(c.DATE))+'</td><td class="r nw">'+num2(ttc(c.HT,c.TVA))+'</td><td class="r nw">'+(a?num2(ttc(a,c.TVA)):'')+'</td><td class="r nw"><b>'+num2(totalTTC(c))+'</b></td><td class="nw">'+E(ELIB[c.ETAT]||'')+(c.ETAT==='signe'&&c.SIGNE_LE?' '+E(dmy(c.SIGNE_LE)):'')+'</td></tr>'; }).join('');
-function liste(p){ const L=contrats(p), A=lots(p), sign=L.filter(c=>c.ETAT==='signe'), vivants=L.filter(c=>c.ETAT!=='resilie'), tot=vivants.reduce((s,c)=>s+ttc(c.HT,c.TVA),0), av=vivants.reduce((s,c)=>s+ttc(avHT(c),c.TVA),0), ec=peut(p);
+const lignesTableau=L=>L.map(c=>{ return '<tr data-id="'+E(c.ID)+'"><td class="nw"><b>'+E(c.CFC||'—')+'</b></td><td>'+E(c.LOT||'(sans lot)')+'</td><td>'+E(entNom(c)||'—')+'</td><td class="nw">'+E(c.GENRE||'')+'</td><td class="nw">'+E(dmy(c.DATE))+'</td><td class="r nw">'+num2(ttcC(c))+'</td><td class="r nw">'+(avHT(c)?num2(avTTC(c)):'')+'</td><td class="r nw"><b>'+num2(totalTTC(c))+'</b></td><td class="nw">'+E(ELIB[c.ETAT]||'')+(c.ETAT==='signe'&&c.SIGNE_LE?' '+E(dmy(c.SIGNE_LE)):'')+'</td></tr>'; }).join('');
+function liste(p){ const L=contrats(p), A=lots(p), sign=L.filter(c=>c.ETAT==='signe'), vivants=L.filter(c=>c.ETAT!=='resilie'), tot=vivants.reduce((s,c)=>s+ttcC(c),0), av=vivants.reduce((s,c)=>s+avTTC(c),0), ec=peut(p);
   catContrats();
   return '<div class="sgsv sgcn">'+tete(p.NUMBER||'','Contrats d’entreprise',p.TITLE||'',[moT(p)?'Maître de l’ouvrage : '+moT(p):'',pl(L.length,'contrat')].filter(Boolean).join(' · '),(ec?btn('new','Nouveau contrat','plus',1):'')+sgtabBoutons(btn)+'<button class="nx-btn" data-a="menu" title="Copier, exporter" aria-label="Copier, exporter">⋯</button>')
     +'<div class="nx-kpis sgsv-kp sgcn-kp">'+kpi('Contrats',String(L.length),'')+kpi('Signés',String(sign.length),'')+kpi('À établir',String(A.length),'lots adjugés')+kpi('Montant des contrats',num2(tot),'TTC')+kpi('Avenants',num2(av),'TTC')+'</div>'
-    +(A.length?'<div class="sgcn-t">Lots adjugés sans contrat <small>entreprise proposée dans la soumission</small></div><table class="nx-tbl"><thead><tr><th>CFC</th><th>Lot</th><th>Entreprise proposée</th><th class="r">Offre TTC</th><th></th></tr></thead><tbody>'+A.map(x=>'<tr><td class="nw"><b>'+E(x.d.BKP||'—')+'</b></td><td>'+E(x.d.AWARDINGTEXT||'')+'</td><td>'+E(svcName(x.e))+'</td><td class="r nw">'+num2(x.o.net)+'</td><td class="r">'+(ec?btn('lot','Établir le contrat','',0,'',' data-d="'+nxE(x.d.ID)+'"'):'')+'</td></tr>').join('')+'</tbody></table>':'')
+    +(A.length?'<div class="sgcn-t">Lots adjugés sans contrat <small>entreprise proposée dans la soumission</small></div><table class="nx-tbl"><thead><tr><th>CFC</th><th>Lot</th><th>Entreprise proposée</th><th class="r">Offre TTC</th><th></th></tr></thead><tbody>'+A.map(x=>'<tr><td class="nw"><b>'+E(x.d.BKP||'—')+'</b></td><td>'+E(x.d.AWARDINGTEXT||'')+'</td><td>'+E(svcName(x.e))+'</td><td class="r nw">'+num2(offreTTC(x.o))+'</td><td class="r">'+(ec?btn('lot','Établir le contrat','',0,'',' data-d="'+nxE(x.d.ID)+'"'):'')+'</td></tr>').join('')+'</tbody></table>':'')
     +'<div class="sgcn-t">Contrats</div>'+(L.length?sgtabTableau('contratsent',L,null,c=>' data-id="'+E(c.ID)+'"'):'<p class="sgcn-note">Aucun contrat pour ce projet. Choisissez l’entreprise dans le comparatif de la soumission : le lot apparaît ici, prêt à être établi.</p>')+'</div>'; }
 
 /* ── écran : fiche d'un contrat (présentation des documents de l'app) ── */
@@ -333,9 +331,9 @@ function fiche(C,p,c,I){ const ec=peut(p), v=c.ETAT==='signe'||c.ETAT==='resilie
   const og=()=>ETAT.ong[p.ID]||'contrat', titre=()=>[c.CFC,c.LOT].map(x=>String(x||'').trim()).filter(Boolean).join(' ')||'(sans lot)';
   const meta=()=>[p.TITLE,moT(p)?'Maître de l’ouvrage : '+moT(p):'',entNom(c)||'entreprise à choisir',c.MODIFIE?'modifié le '+dmy(c.MODIFIE):''].filter(Boolean).join(' · ');
   const txt=(l,k,cl,ph,x)=>'<label class="'+(cl||'')+'">'+E(l)+(x?' <small>'+E(x)+'</small>':'')+'<input class="inp" data-f="'+k+'" type="text" value="'+E(c[k]==null?'':c[k])+'"'+(ph&&!ro?' placeholder="'+E(ph)+'"':'')+ds+'></label>';
-  const kpis=()=>{ const K=calc(c), a=avHT(c), n=(c.AVENANTS||[]).length;
+  const kpis=()=>{ const K=calc(c), n=(c.AVENANTS||[]).length;
     return kpi('Contrat brut HT',num2(K.brut),pl(K.lignes.length,'position'))+kpi('Conditions',num2(K.cond),K.conds.length?pl(K.conds.length,'condition'):'aucune')+kpi('Contrat HT',num2(K.ht),'après conditions')
-      +kpi('TVA '+pct2(K.tvaP),num2(K.tva),'')+kpi('Contrat TTC',num2(K.ttc),GENRE_DOC[c.GENRE]||c.GENRE||'')+kpi('Avenants TTC',num2(ttc(a,c.TVA)),n?pl(n,'avenant'):'aucun')+kpi('Total TTC',num2(totalTTC(c)),'contrat et avenants'); };
+      +kpi('TVA '+pct2(K.tvaP),num2(K.tva),'')+kpi('Contrat TTC',num2(K.ttc),GENRE_DOC[c.GENRE]||c.GENRE||'')+kpi('Avenants TTC',num2(avTTC(c)),n?pl(n,'avenant'):'aucun')+kpi('Total TTC',num2(totalTTC(c)),'contrat et avenants'); };
   /* onglet Contrat */
   const oContrat=()=>'<div class="sgcn-t">État du contrat'+(v?' <small>verrouillé : repassez en brouillon pour le modifier</small>':'')+'</div><div class="sgcn-etats" role="group" aria-label="État du contrat">'
       +ETATS.map(([k,t])=>'<button type="button" data-etat="'+k+'" class="'+(c.ETAT===k?'on':'')+'"'+da+'>'+E(t)+'</button>').join('')
@@ -402,7 +400,7 @@ function fiche(C,p,c,I){ const ec=peut(p), v=c.ETAT==='signe'||c.ETAT==='resilie
       if(!ro){ cb.append(...SGDP.outils(F,TYPES)); cb.addEventListener('mousedown',e=>{ if(e.target.closest('.ib')) e.preventDefault(); }); } else cb.remove(); }
     maj(); };
   /* barre : Imprimer, Fonctions (comme les autres documents de l'app) */
-  const supprimer=()=>sgConfirm('Supprimer ce contrat ? Cette action est irréversible.',async()=>{ clearTimeout(SV.t); SV.t=null; while(SV.cours) await new Promise(r=>setTimeout(r,60)); try{ await DS.commit([{t:T,id:c.ID,val:null,bseq:seq(c.ID)}]); }catch(_){ return; } ETAT.sel[p.ID]=null; ETAT.rec=null; I.dessiner(); });
+  const supprimer=()=>sgConfirm('Supprimer ce contrat ? Cette action est irréversible.',async()=>{ await sgEnvoiVider(T,c.ID); try{ await DS.commit([{t:T,id:c.ID,val:null,bseq:seq(c.ID)}]); }catch(_){ return; } ETAT.sel[p.ID]=null; ETAT.rec=null; I.dessiner(); });
   bar.append(ibtn({i:'print',label:'Imprimer',t:'Imprimer',menu:()=>[{t:'Contrat d’entreprise (PDF)',fn:()=>ouvrirDossier(p,c)},{t:'PV de préadjudication (PDF)',fn:()=>ouvrirDossier(p,c,'preadj')}]}),
     ibtn({i:'gear',label:'Fonctions',t:'Fonctions',menu:()=>[{t:'Supprimer le contrat…',dis:!(ec&&c.ETAT==='brouillon'),fn:supprimer}]}));
   { const fin=document.createElement('span'); fin.className='sgcn-fin'; bar.append(fin); if(ro){ const s=document.createElement('span'); s.className='sgcn-ro'; s.textContent=!ec?'Lecture seule':c.ETAT==='signe'?'Contrat signé : verrouillé':'Contrat résilié : verrouillé'; bar.append(s); } }
@@ -425,7 +423,7 @@ function fiche(C,p,c,I){ const ec=peut(p), v=c.ETAT==='signe'||c.ETAT==='resilie
       pn.parentNode.querySelectorAll('[data-pon]').forEach(x=>{ const on=A[k]===x.dataset.v; x.classList.toggle('on',on); x.setAttribute('aria-pressed',on?'true':'false'); }); return; }
     const b=e.target.closest('[data-a],[data-etat],[data-o]'); if(!b||!box.contains(b)) return; const a=b.dataset.a, et=b.dataset.etat, o=b.dataset.o;
     if(o){ if(o!==og()){ ETAT.ong[p.ID]=o; corps(); } return; }
-    if(a==='liste'){ vider(c).then(ok=>{ if(!ok){ toast('Contrat non enregistré : le serveur ne répond pas. La fiche reste ouverte.',true); return; } ETAT.sel[p.ID]=null; ETAT.rec=null; I.dessiner(); }); }
+    if(a==='liste'){ sgEnvoiVider(T,c.ID).then(r=>{ if(r.conflit||r.refus) return;   /* déjà dit ; la fiche reste ouverte */ ETAT.sel[p.ID]=null; ETAT.rec=null; I.dessiner(); }); }
     else if(a==='ent') pickContact('Entreprise du contrat',x=>{ if(!x) return; c.CONTACT_ID=x.ID; planif(c); b.textContent=entNom(c)||'Choisir…'; maj(); });
     else if(a==='posplus'){ c.POSITIONS.push({id:uid(),cfc:c.CFC||'',lib:'',ouv:'',brut:0}); planif(c); corps(); const L=corpsEl.querySelectorAll('tr[data-pos]'), i=L.length&&L[L.length-1].querySelector('[data-pp="lib"]'); if(i) i.focus(); }
     else if(a==='possup'){ const id=b.closest('tr').dataset.pos, x=c.POSITIONS.find(y=>y.id===id), faire=()=>{ c.POSITIONS=c.POSITIONS.filter(y=>y.id!==id); planif(c); corps(); }; if(x&&(+x.brut||0)) sgConfirm('Supprimer cette position et son montant ?',faire); else faire(); }
@@ -435,13 +433,13 @@ function fiche(C,p,c,I){ const ec=peut(p), v=c.ETAT==='signe'||c.ETAT==='resilie
     else if(a==='avsup'){ const id=b.closest('tr').dataset.av; sgConfirm('Supprimer cet avenant ?',()=>{ c.AVENANTS=(c.AVENANTS||[]).filter(x=>x.id!==id); planif(c); corps(); }); }
     else if(et&&et!==c.ETAT){ const faire=()=>{ c.ETAT=et; if(et==='signe'&&!c.SIGNE_LE) c.SIGNE_LE=today(); planif(c); I.garder=true; I.dessiner(); }; if(v&&(et==='brouillon'||et==='envoye')) sgConfirm('Ce contrat est verrouillé. Le rouvrir pour le modifier ?',faire); else faire(); } }); }
 function ouvrir(C,p){ css(); const I={box:null,garder:false,dessiner:null}; ETAT.cour=I;
-  I.dessiner=()=>{ const id=ETAT.sel[p.ID], d=id?DS.get(T,id):null; if(id&&d){ const c=I.garder&&ETAT.rec&&ETAT.rec.ID===id?ETAT.rec:(ETAT.recSeq=seq(id),ETAT.rec=JSON.parse(JSON.stringify(d))); I.garder=false; fiche(C,p,c,I); } else { ETAT.rec=null; C.innerHTML=liste(p); } I.box=C.firstElementChild; };
+  I.dessiner=()=>{ const id=ETAT.sel[p.ID], d=id?DS.get(T,id):null; if(id&&d){ const c=I.garder&&ETAT.rec&&ETAT.rec.ID===id?ETAT.rec:(ETAT.rec=dsLu(JSON.parse(JSON.stringify(d)),d)); I.garder=false; fiche(C,p,c,I); } else { ETAT.rec=null; C.innerHTML=liste(p); } I.box=C.firstElementChild; };
   C.onclick=e=>{ if(ETAT.sel[p.ID]) return; const b=e.target.closest('[data-a]'), tr=e.target.closest('tr[data-id]'); const cree=l=>{ if(I.cree) return; I.cree=true; creer(p,l).then(I.dessiner).catch(e=>{ if(!e||!e.conflict) toast('✗ Contrat non créé : '+((e&&e.message)||e),true); }).finally(()=>{ I.cree=false; }); }; if(b&&b.dataset.a==='new'){ cree(null); return; }
     if(b&&b.dataset.a==='pres'){ sgtabMenu('contratsent',b,I.dessiner); return; }
     if(b&&b.dataset.a==='imp'){ sgtabImprimer('contratsent',contrats(p),null,{titre:'Contrats d’entreprise',p,lb:'Contrats d’entreprise · Documents',type:'Chantier',meta:[['Contrats',String(contrats(p).length)]]}); return; }
-    if(b&&b.dataset.a==='menu'){ const r=b.getBoundingClientRect(); sgMenuAt(r.left,r.bottom+2,[{t:'Copier le tableau',fn:()=>sgtabCopie(C)},{t:'Exporter le tableau dans un fichier CSV …',fn:()=>sgtabCsv('contratsent',contrats(p),null,'contrats_entreprise')}]); return; } if(b&&b.dataset.a==='lot'){ const L=lots(p).find(x=>String(x.d.ID)===b.dataset.d); if(L) cree(L); return; } if(tr){ ETAT.sel[p.ID]=tr.dataset.id; ETAT.ong[p.ID]='contrat'; I.dessiner(); } };
+    if(b&&b.dataset.a==='menu'){ const r=b.getBoundingClientRect(); sgMenuAt(r.left,r.bottom+2,[{t:'Copier le tableau',fn:()=>sgtabCopie(C)},{t:'Exporter le tableau dans un fichier CSV …',fn:()=>sgtabCsv('contratsent',contrats(p),null,'contrats_entreprise')}]); return; } if(b&&b.dataset.a==='lot'){ const L=lots(p).find(x=>String(x.d.ID)===b.dataset.d); if(L) cree(L); return; } if(tr){ ETAT.essai=null; ETAT.sel[p.ID]=tr.dataset.id; ETAT.ong[p.ID]='contrat'; I.dessiner(); } };
   C.innerHTML='<p class="sgcn-note">Chargement…</p>'; DS.need([...SV_NEED,T]).then(I.dessiner).catch(e=>{ console.error(e); C.innerHTML='<p class="sgcn-note">Lecture impossible.</p>'; }); }
-DS.on(ts=>{ const I=ETAT.cour; if(!I||!I.box||!I.box.isConnected||!hit(ts,T,'devisdocument','soumission','contact','contactowner')) return; if(I.box.contains(document.activeElement)||SV.t||SV.cours) return; setTimeout(()=>{ if(I.box&&I.box.isConnected&&!I.box.contains(document.activeElement)) I.dessiner(); },0); });
+DS.on(ts=>{ const I=ETAT.cour; if(!I||!I.box||!I.box.isConnected||!hit(ts,T,'devisdocument','soumission','contact','contactowner')) return; if(I.box.contains(document.activeElement)||sgEnvoisEnCours().length) return; setTimeout(()=>{ if(I.box&&I.box.isConnected&&!I.box.contains(document.activeElement)) I.dessiner(); },0); });
 window.sgContratsEntModule=function(C,p){ try{ ouvrir(C,p); }catch(e){ console.error(e); C.textContent='Contrats d’entreprise : erreur — '+String(e&&e.message||e); } };
 window.sgContratsEntCompte=p=>{ try{ const n=contrats(p).length, a=DS.loaded.has('soumission')?lots(p).length:0; return (n?n+' contrat'+(n>1?'s':''):'aucun contrat')+(a?' · '+a+' à établir':''); }catch(_){ return ''; } };
 window.SGCE={ETAT,contrats,lots,offre,calc,donneesPdf,pdfOctets,estEbauche,PA,preadjDonnees,preadjOctets,dossierOctets,soumissionOctets,cgOctets,ouvrirDossier,impDe};

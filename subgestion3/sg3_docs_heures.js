@@ -234,8 +234,9 @@ const composer=(tl,C,V)=>{ const K=new Map(C.map(c=>[c.k,c])), a=k=>K.has(k), v=
       ['Ouvrage',r=>v('o',r),a('o')],['Phase',r=>v('ph',r),a('ph')],['Phase partielle',r=>v('sp',r),a('sp')],['Facturable',r=>v('fa',r),a('fa')],['Facturé',r=>v('fd',r),a('fd')],['Durée',r=>v('TIMEPERIOD',r),true,1]]
     :[['Date',r=>v('d',r),a('d')],['Collaborateur',r=>v('pe',r),a('pe')],['Genre de frais',r=>joint(v('g',r),v('c',r)),a('g')||a('c')],['N° pièce',r=>v('DOCUMENTNUMBER',r),a('DOCUMENTNUMBER')],['Ouvrage',r=>v('o',r),a('o')],
       ['Phase',r=>v('ph',r),a('ph')],['Phase partielle',r=>v('sp',r),a('sp')],['Statut',r=>v('s',r),a('s')],['Facturable',r=>v('fa',r),a('fa')],['Facturé',r=>v('fd',r),a('fd')],['Remboursable',r=>v('rb',r),a('rb')],
-      ['Quantité',r=>v('QUANTITY',r),a('QUANTITY'),1],['Unité',r=>v('UNIT',r),a('UNIT')],['Montant',r=>v('a',r),true,1],['Monnaie',r=>v('m',r),a('m')]];
-  const U=D.filter(x=>x[2]), cols=U.map(x=>({t:x[0],r:!!x[3]})), rows=[], jT=U.findIndex(x=>x[0]===(tl?'Durée':'Montant'));
+      ['Quantité',r=>v('QUANTITY',r),a('QUANTITY'),1],['Unité',r=>v('UNIT',r),a('UNIT')],['Montant CHF',r=>v('a',r),true,1],
+      ['Monnaie',r=>r.FOREIGNCURRENCYCODE?r.FOREIGNCURRENCYCODE+' · cours '+(+r.FOREIGNCURRENCYRATE||1):v('m',r),a('m')]];   /* montant toujours en francs (pcAmount) : la monnaie étrangère est dite avec son cours, comme le Rapport des notes de frais (11.12.2026) */
+  const U=D.filter(x=>x[2]), cols=U.map(x=>({t:x[0],r:!!x[3]})), rows=[], jT=U.findIndex(x=>x[0]===(tl?'Durée':'Montant CHF'));
   V.forEach(r=>{ rows.push({c:U.map(x=>x[1](r)),g:'',_r:r,_k:tl?v('s',r):v('pe',r),_n:tl?(+r.TIMEPERIOD||0):pcAmount(r),_d:(()=>{ try{ return tl?tlDate(r):pcDate(r); }catch(_){ return null; } })()}); const d=a('DESCRIPTION')?cellule(K.get('DESCRIPTION'),r):''; if(d&&cols.length>1){ const c=U.map(()=>''); c[1]='> '+d; rows.push({c,g:'x',debR:1});   /* « > » devant le commentaire (26.11.2026), comme les écritures du contrôle des coûts */ } });
   return {cols,rows,jT}; };
 { const p0=ctlPrint;

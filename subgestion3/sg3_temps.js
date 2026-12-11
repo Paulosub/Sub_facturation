@@ -13,7 +13,7 @@ let sgtCache={t:0,m:new Map()};
 function sgtStats(s){ const v=(VIEW&&VIEW.id)||'', k=s.ID+'|'+(SGT_FRAIS.includes(v)?'f':'h'), y=new Date().getFullYear();
   if(Date.now()-sgtCache.t>5000) sgtCache={t:Date.now(),m:new Map()};
   if(sgtCache.m.has(k)) return sgtCache.m.get(k); let r;
-  if(SGT_FRAIS.includes(v)){ const C=DS.by('projectcost','STAFF_ID',s.ID).filter(x=>+x.DATEYEAR===y), mt=C.reduce((a,x)=>a+(+x.QUANTITY||0)*(+x.UNITPRICE||0)*(+x.EXTERNALRATE||1),0);
+  if(SGT_FRAIS.includes(v)){ const C=DS.by('projectcost','STAFF_ID',s.ID).filter(x=>+x.DATEYEAR===y), mt=C.reduce((a,x)=>a+pcAmount(x),0);   /* en francs, au cours de la note (règle du moteur) */
     r=C.length?C.length+' note'+(C.length>1?'s':'')+' · '+num(mt,2)+' CHF en '+y:'aucune note en '+y; }
   else { let h=0, der=null; DS.by('timelog','STAFF_ID',s.ID).forEach(x=>{ const d=tlDate(x); if(d.getFullYear()===y) h+=+x.TIMEPERIOD||0; if(!der||d>der) der=d; });
     r=(h?num(Math.round(h),0)+' h en '+y:'aucune heure en '+y)+(der?' · dernière '+dfr(diso(der)).replace(/\.\d{2}(\d{2})$/,'.$1'):''); }   /* heures arrondies, date courte : la ligne tient dans la colonne */

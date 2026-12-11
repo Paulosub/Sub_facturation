@@ -2,7 +2,7 @@
 """Ce que fait l'app pour un collaborateur et un chef de projet : couture (1) serveur du NAS par HTTP (copie locale, base fictive) + couture (3)
 l'app dans un Chrome sans fenêtre, connectée comme un poste du bureau. Chaque commande proposée aboutit, chaque chiffre affiché est juste pour ce
 que le profil reçoit."""
-import datetime, json, os, sys, unittest
+import datetime, json, os, re, sys, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import outillage
 from outillage import PROJET_FH, STAFF_FH, HEURE_FH, PROJET_CC, DOC_CC
@@ -207,6 +207,98 @@ class LecteurDesCouts(unittest.TestCase):
         self.assertEqual(len(outillage.attendre_que(noms, delai=40)), 1, self.p.messages_affiches())
 
 
+def base_ecriture(compte):
+    """base_couts, avec un devis qui a une position chiffrée, et une seconde affaire visible dont le compte ne fait pas partie (avec une estimation)."""
+    b = base_couts(compte)
+    outillage.enregistrement(b, "costestimate", 9761)["positions"] = [{"cfc": "211", "texte": "Travaux fictifs", "parts": [
+        {"ouv": None, "mode": "inclure", "lignes": [{"commentaire": "ligne fictive", "qte": 2, "unite": "m2", "prixHT": 100, "tva": 8.1, "ttc": 216.2}]}]}]
+    outillage.ajouter(b, "project", {"ID": 9788, "NUMBER": "88AUT", "TITLE": "Autre affaire fictive", "PROJECTSTATECODE": 2})
+    outillage.ajouter(b, "costplanningdocument", {"ID": 9789, "PROJECT_ID": 9788, "VERSION": "Estimation d'ailleurs", "VERSIONNUMBER": 1, "STATECODE": 1})
+    outillage.ajouter(b, "costplanning", {"ID": 9789, "id": 9789, "projetId": 9788, "schema": 2, "elements": [], "quantitesReferentielles": []})
+    return b
+
+
+class ChantierEnEcritureSansProjetModifiable(unittest.TestCase):
+    """« Chantier : lecture et modification », « Projets modifiables : aucun » : le serveur refuse tout enregistrement, la page ne propose ni création ni saisie."""
+    LISTES = (("Chantier", "Devis général", "devis", "Devis fictif", "Nouveau devis"),
+              ("Chantier", "Contrôle des coûts", "coco", outillage.VARIANTE_CC, "Nouveau contrôle des coûts"),
+              ("Chantier", None, "soum", "Plâtrerie fictive", "Nouvelle soumission"),
+              ("Faisabilité", "Calcul des coûts", "coplan", "Estimation fictive", "Nouvelle estimation"))
+
+    @classmethod
+    def setUpClass(cls):
+        cls.p = outillage.PosteBureau(base_ecriture("collab")).demarrer()
+        cls.p.compte("collab", "collab")
+        cls.p.nas.donner_droits(cls.p.adm, "collab", {"chantier": "ecriture", "projets_modifier": "aucun"})
+        cls.p.connecter("collab")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.p.arreter()
+
+    def commandes(self, ligne):
+        """Boutons de la liste affichée, entrées de son menu « Autres actions » et du clic droit sur un document."""
+        r = self.p.geste("await G.trouve('#main table td',%s); return [...document.querySelectorAll('#main button')].filter(b=>G.visible(b)&&!b.disabled).map(b=>b.textContent.trim());" % json.dumps(ligne))
+        r += self.p.geste("await G.droit('#main table td',%s); await G.trouve('.menu div','Ouvrir'); const L=[...document.querySelectorAll('.menu>div')].map(x=>x.textContent.trim());"
+                          " document.body.dispatchEvent(new MouseEvent('mousedown',{bubbles:true})); return L;" % json.dumps(ligne))
+        r += self.p.geste("const b=await G.attendre(()=>[...document.querySelectorAll('#main button')].find(x=>G.visible(x)&&/Fonctions|⋯/.test(x.textContent))); b.click();"
+                          " await G.trouve('.menu div','CSV'); const L=[...document.querySelectorAll('.menu>div')].map(x=>x.textContent.trim());"
+                          " document.body.dispatchEvent(new MouseEvent('mousedown',{bubbles:true})); return L;")
+        return r
+
+    def test_les_listes_ne_proposent_aucune_ecriture(self):
+        for groupe, tuile, vue, ligne, _ in self.LISTES:                 # tuile None : pas de page du projet pour ce profil
+            for ou in ("projet", "bureau") if tuile else ("bureau",):
+                with self.subTest(liste=vue, ou=ou):
+                    if ou == "projet":
+                        self.p.ouvrir_dans_le_projet("88CCO", groupe, tuile)
+                    else:
+                        self.p.ouvrir_ecran(vue)                    # décor : deux de ces listes ne sont dans aucun menu de ce profil
+                    L = self.commandes(ligne)
+                    self.assertEqual([x for x in L if re.match("Nouve|Modifier|Dupliquer|Supprimer|Rétablir|Importer|Créer", x)], [], L)
+
+    def test_le_calcul_d_une_position_s_ouvre_en_lecture_seule(self):
+        self.p.ouvrir_dans_le_projet("88CCO", "Chantier", "Devis général")
+        self.p.cliquer("#main table td", "Devis fictif")
+        self.p.geste("await G.insister(()=>document.querySelector('.dlg'),()=>G.deuxClics(G.trouver('#main td','Travaux fictifs')));")
+        etat = self.p.geste("const d=await G.trouve('.dlg','Travaux fictifs'); return {boutons:[...d.querySelectorAll('.ft button')].map(b=>b.textContent.trim()),"
+                            " saisie:[...d.querySelectorAll('input,select,textarea')].filter(e=>!e.disabled&&!e.readOnly).length, vue:[...d.querySelectorAll('tbody input')].map(e=>e.value)};")
+        self.p.geste("(await G.trouve('.dlg .ft button','')).click(); await G.cliquer('#main button','Devis du projet');")
+        self.assertEqual((etat["boutons"], etat["saisie"]), (["Fermer"], 0), etat)
+        self.assertIn("ligne fictive", etat["vue"])
+
+
+class CreationDansSesProjetsSeulement(unittest.TestCase):
+    """Chef de projet, « projets visibles : tous », « projets modifiables : les siens » : il crée dans les siens ; l'affaire d'un autre n'est pas proposée."""
+    LISTES = ChantierEnEcritureSansProjetModifiable.LISTES
+
+    @classmethod
+    def setUpClass(cls):
+        cls.p = outillage.PosteBureau(base_ecriture("cdp")).demarrer()
+        cls.p.compte("cdp", "cdp")
+        cls.p.nas.donner_droits(cls.p.adm, "cdp", {"projets_voir": "tous", "projets_modifier": "siens"})
+        cls.p.connecter("cdp")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.p.arreter()
+
+    def test_creation_proposee_pour_son_affaire(self):
+        for _, _, vue, _, nouveau in self.LISTES:
+            with self.subTest(liste=vue):
+                self.p.ouvrir_ecran(vue)                            # décor : deux de ces listes ne sont dans aucun menu de ce profil
+                self.p.cliquer("#main button", nouveau)
+                choix = self.p.geste("await G.trouve('.dlg td','88CCO'); const L=[...document.querySelectorAll('.dlg td')].map(x=>x.textContent.trim()).filter(x=>/^88/.test(x));"
+                                     " await G.cliquer('.dlg button','Annuler'); return L;")
+                self.assertEqual(choix, ["88CCO"])
+
+    def test_document_d_une_affaire_des_autres(self):
+        self.p.ouvrir_ecran("coplan")                               # décor : liste dans aucun menu de ce profil
+        L = self.p.geste("await G.droit('#main table td',\"Estimation d'ailleurs\"); await G.trouve('.menu div','Ouvrir'); const L=[...document.querySelectorAll('.menu>div')].map(x=>x.textContent.trim());"
+                         " document.body.dispatchEvent(new MouseEvent('mousedown',{bubbles:true})); return L;")
+        self.assertEqual([x for x in L if re.match("Modifier|Dupliquer|Supprimer", x)], [], L)
+
+
 def contrat(affaire, i, **champs):
     return dict({"id": "c%d-%s" % (i, affaire), "affaire": affaire, "nom": "Client fictif %d" % i, "httc": 1000, "hht": 925, "phases": {}}, **champs)
 
@@ -277,6 +369,42 @@ class ChefDeProjet(unittest.TestCase):
         t = self.p.texte("Plan fictif")
         self.assertIn("Plan fictif", t)
         self.assertNotIn(".dpdoc", t)
+
+
+class OffresEnLecture(unittest.TestCase):
+    """Droit « Contrats : lecture » : les offres et les contrats de l'affaire se lisent ; rien n'y propose une saisie que le serveur refuserait."""
+    CONTRAT = {"id": "c-88ESS", "affaire": "88ESS", "nom": "Client fictif", "projet": "Affaire fictive", "hht": 100000, "httc": 108100, "tva": 8.1, "date": "2026-01-05",
+               "envoye": True, "signe": True, "phases": {"431b": 100}}
+    ECRITURE = ("Nouveau contrat", "Nouvelle offre", "pas à pas", "Modifier", "Archiver", "Marquer", "cliquer pour retirer", "Supprimer")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.p = outillage.PosteBureau(outillage.base_feuille("collab")).demarrer()
+        cls.p.nas.donner_droits(cls.p.adm, "collab", {"contrats": "lecture", "finances": "projets"})
+        cls.p.nas.deposer_kv(cls.p.adm, "sa_contrats", [cls.CONTRAT])
+        cls.p.compte("collab", "collab")
+        cls.p.connecter("collab")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.p.arreter()
+
+    def commandes(self):
+        """Textes et infobulles de ce qui se clique dans la page de l'affaire, cadre de Facturation compris."""
+        return self.p.evaluer("[document.querySelector('#main'),(f=>f&&window.__geste.visible(f)&&f.contentDocument.body)(document.getElementById('fx-frame'))].filter(Boolean)"
+                              ".flatMap(r=>[...r.querySelectorAll('button,[onclick],[data-a],[data-go]')]).filter(e=>window.__geste.visible(e)).map(e=>e.textContent.trim()+' '+(e.title||''))")
+
+    def controler(self, tuile):
+        self.p.ouvrir_dans_le_projet("88ESS", "Honoraires et facturation", tuile)
+        c = outillage.attendre_que(self.commandes, lambda L: any("Ouvrir" in x for x in L), 30)
+        self.assertTrue([x for x in c if "Ouvrir" in x], c)
+        self.assertEqual([x for x in c if any(m in x for m in self.ECRITURE)], [])
+
+    def test_offres(self):
+        self.controler("Offres d’honoraires")
+
+    def test_contrats(self):
+        self.controler("Contrats honoraires")
 
 
 if __name__ == "__main__":

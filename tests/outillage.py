@@ -1266,6 +1266,15 @@ class Navigateur:
             raise AssertionError("champ introuvable : " + champ_js)
         self.ws.cmd("Input.insertText", text=texte)
 
+    def frapper(self, *touches, rythme=0.25):
+        """Vraies touches du clavier, une à une au rythme de la main, dans le champ qui a le curseur : un caractère, ou « Enter », « Tab »."""
+        for t in touches:
+            time.sleep(rythme)
+            code = {"Enter": 13, "Tab": 9}.get(t) or ord(t.upper())
+            texte = {"text": "\r"} if t == "Enter" else {"text": t} if len(t) == 1 else {}
+            self.ws.cmd("Input.dispatchKeyEvent", type="keyDown", key=t, windowsVirtualKeyCode=code, **texte)
+            self.ws.cmd("Input.dispatchKeyEvent", type="keyUp", key=t, windowsVirtualKeyCode=code)
+
     def poser_gestes(self):
         """window.__geste dans la page affichée (à refaire après chaque ouverture : voir _JS_GESTES)."""
         self.evaluer(_JS_GESTES)
@@ -1717,6 +1726,35 @@ class PosteBureau(GestesDeLaCoquille):
     def evaluer(self, expr, attente=120):
         return self.nav.evaluer(expr, attente)
 
+    def ralentir(self, ms):
+        """Décor : liaison lente — chaque enregistrement (/api/commit) met « ms » de plus pour arriver au serveur (frontière du réseau) ; 0 : normal."""
+        self.evaluer("(()=>{ const f=window.__fetch0||(window.__fetch0=window.fetch); window.fetch=(u,o)=>%d&&/\\/api\\/commit/.test(String(u))"
+                     "?new Promise(r=>setTimeout(r,%d)).then(()=>f(u,o)):f(u,o); return true; })()" % (ms, ms))
+
+    def perdre_une_reponse(self):
+        """Décor : le prochain enregistrement arrive au serveur, sa réponse se perd (frontière du réseau) ; relevé suspendu (relever() : fait maintenant)."""
+        self.evaluer("(()=>{ DS._polling=true; const f=window.__fetch0||(window.__fetch0=window.fetch); let une=true; window.fetch=(u,o)=>une&&/api\\/commit/.test(String(u))"
+                     "?(une=false,f(u,o).then(()=>{ throw new TypeError('Failed to fetch'); })):f(u,o); return true; })()")
+
+    def relever(self):
+        """Décor : le relevé des autres postes est fait maintenant (et n'est plus suspendu)."""
+        self.evaluer("(async()=>{ DS._polling=false; await DS.poll(); return true; })()")
+
+    def valider_deux_fois(self, titre, bouton, releve=False):
+        """Fenêtre de création : réponse du serveur perdue au premier clic, la fenêtre reste ouverte, second clic. « releve » : la page a reçu entre-temps
+        ce qu'elle a créé. Rend les messages « autre poste » ou « injoignable » qui suivent le second clic (aucun attendu)."""
+        self.oublier_les_messages()
+        self.perdre_une_reponse()
+        if not self.dialogue(titre, bouton) or "injoignable" not in self.message("injoignable"):
+            raise AssertionError("la réponse perdue n'est pas annoncée : %r" % self.messages_affiches())
+        if releve:
+            self.relever()
+        self.oublier_les_messages()
+        if not self.dialogue(titre, bouton) or not self.geste("return !!await G.attendre(()=>!G.visible(document.querySelector('.dlg')),10000);"):
+            raise AssertionError("la fenêtre ne se ferme pas : %r" % self.messages_affiches())
+        self.evaluer("(DS._polling=false,true)")
+        return [m for m in self.messages_affiches() if "autre poste" in m or "injoignable" in m]
+
     def menu_de_l_inscription(self, ident):
         """Heures ▸ Feuille d'heures (semaine en cours) : clic droit sur l'inscription → libellés du menu ouvert (ou texte d'erreur)."""
         self.ouvrir_par_le_menu("h-saisie")
@@ -1814,11 +1852,12 @@ class PageFacturation:
         with open(f, "w", encoding="utf-8") as x:
             json.dump(sauvegarde, x)
         self.nav.choisir_fichier("#importFile", f)
-        self.evaluer("(window.__geste.cliquer('#ch-confirm-ov button', 'Importer').catch(e => console.error(e)), true)")
+        # __avant : page d'avant le rechargement, où peut rester le message d'un import précédent
+        self.evaluer("(window.__avant = 1, window.__geste.cliquer('#ch-confirm-ov button', 'Importer').catch(e => console.error(e)), true)")
 
         def pret():
             try:
-                return self.evaluer("document.readyState==='complete'"
+                return self.evaluer("!window.__avant && document.readyState==='complete'"
                                     " && /Import réussi/.test((document.getElementById('app-toast')||{}).textContent||'')")
             except (ErreurJS, RuntimeError):
                 return False

@@ -51,6 +51,29 @@ class ImportDUneBase(unittest.TestCase):
         self.assertEqual(set(self.adm.get("/api/snapshot?t=project").json["tables"]["project"]), {"1", "3"})
 
 
+    def test_un_enregistrement_absent_du_fichier_n_est_pas_recree_par_une_page_ouverte(self):
+        """La page ouverte avant l'import a encore la fiche ; la modifier ne la recrée pas : conflit. Les relevés la lui retirent, à un collaborateur aussi."""
+        fichier = outillage.base_feuille("collab")
+        heure = dict(outillage.enregistrement(fichier, "timelog", outillage.HEURE_FH), ID=9941)
+        self.assertEqual(self.importer(fichier).statut, 200)
+        adm = self.nas.admin_fictif()
+        col = self.nas.compte_actif(adm, "collab", ip="10.0.0.91")
+        self.assertEqual(self.nas.commit(adm, [{"t": "timelog", "id": 9941, "val": heure}, {"t": "project", "id": 9942, "val": {"ID": 9942, "NUMBER": "99NEU"}}]).statut, 200)
+        pages = {"adm": adm.get("/api/snapshot").json, "col": col.get("/api/snapshot").json}
+        self.assertTrue(all("9941" in d["tables"]["timelog"] for d in pages.values()))
+        fichier = json.loads(gzip.decompress(adm.get("/api/export").corps))
+        del fichier["tables"]["timelog"]["9941"], fichier["tables"]["project"]["9942"]
+        self.assertEqual(adm.post("/api/import?remplacer=1", gzip.compress(json.dumps(fichier).encode("utf-8"))).statut, 200)
+        adm = self.nas.connecter(ADM["USERID"], ADM["mdp"])
+        col = self.nas.connecter(outillage.COMPTES_FICTIFS["collab"]["USERID"], outillage.COMPTES_FICTIFS["collab"]["mdp"], ip="10.0.0.91")
+        for cl, page in ((adm, "adm"), (col, "col")):
+            lu = pages[page]["tables"]["timelog"]["9941"]
+            r = self.nas.commit(cl, [{"t": "timelog", "id": 9941, "bseq": lu["s"], "val": dict(lu["v"], DESCRIPTION="modifiée après l'import")}])
+            self.assertEqual(r.statut, 409, r.texte)
+            self.assertIsNone(cl.get("/api/changes?since=%d" % pages[page]["seq"]).json["tables"]["timelog"]["9941"]["v"])
+            self.assertNotIn("9941", cl.get("/api/snapshot?t=timelog").json["tables"]["timelog"])
+        self.assertGreater(min(self.nas.ids(adm, "project")), 9942)                                  # son numéro ne ressert pas pour une autre affaire
+
     # -- données de Facturation du fichier (« kv » de l'export) --
     CONTRATS, LIENS = [{"id": "C1", "affaire": "99ESS", "_validation": {"etat": "a_valider"}}], {"C1": "1"}
 

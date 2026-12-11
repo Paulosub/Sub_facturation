@@ -2487,7 +2487,9 @@ if(typeof SG_DOM!=='undefined'&&typeof VIEWS==='object'&&VIEWS){
     S.forEach(s=>{ if(s&&s.isVisible!==false&&Array.isArray(s.bands)) s.bands.forEach(b=>{ if(b&&b.class==='TableBand') n++; }); }); return n; };
 
   /* ── PDF : ressources du cadre Facturation, fonction recréée dans son domaine, cache en mémoire ── */
-  const sgdsRessources=()=>SGDS.res||(SGDS.res=(async()=>{ const w=await fxEnsure();
+  /* ressources d'un cadre Facturation refait depuis (« Actualiser », modification d'un autre poste, essai d'un profil) : reprises dans le nouveau — le code de l'ancien,
+     retiré de la page, ne rend plus la main et aucun document ne se terminait plus (11.12.2026) */
+  const sgdsRessources=()=>{ if(SGDS.w&&(SGDS.w.closed||SGDS.w!==FX.w)){ SGDS.res=null; SGDS.w=null; } return SGDS.res||(SGDS.res=(async()=>{ const w=await fxEnsure();
     if(!w||!w.PDFLib||!w.fontkit) throw new Error('pdf-lib ou fontkit absent du cadre Facturation.');
     const lire=n=>{ const v=w.eval('typeof '+n+'!=="undefined"?'+n+':null'); if(!v) throw new Error('ressource '+n+' absente du cadre Facturation.'); return v; };
     const copie=o=>w.JSON.parse(JSON.stringify(o||{}));
@@ -2496,7 +2498,7 @@ if(typeof SG_DOM!=='undefined'&&typeof VIEWS==='object'&&VIEWS){
       gabarits:{ offre:lire('OFFRE_TMPL'), facture:lire('FA_TMPL') },
       styles:{ textstyleset:copie(DS.T&&DS.T.textstyleset), rowstyleset:copie(DS.T&&DS.T.rowstyleset) } };
     const fn=w.Function('return ('+sgDsPdf.toString()+')')();
-    SGDS.w=w; return { w, R, fn }; })().catch(e=>{ SGDS.res=null; throw e; }));
+    SGDS.w=w; return { w, R, fn }; })().catch(e=>{ SGDS.res=null; throw e; })); };
   SGDS.ressources=sgdsRessources;   /* aussi pour les impressions avec données (bloc 31, sg3_impressions.js) */
   const sgdsCle=d=>String(d.id)+'|'+diso(new Date());
   const sgdsProduire=async d=>{ const k=sgdsCle(d); if(SGDS.cache.has(k)) return SGDS.cache.get(k);
@@ -2538,7 +2540,7 @@ if(typeof SG_DOM!=='undefined'&&typeof VIEWS==='object'&&VIEWS){
   /* aperçu : pages rendues par pdf.js du cadre Facturation sur des canevas, l'une sous l'autre */
   /* pages d'un PDF dessinées dans « ap » (canevas pdf.js, polices de CETTE page) ; actuel() faux = abandon (autre document choisi entre-temps) ;
      → { pages, ori, champs } — partagé par Documents Substances, Documents types et les modèles de la Bibliothèque (SGDS.pages, 29.11.2026) */
-  const sgdsPages=async(ap,octets,actuel)=>{ let pdf=null; const W=SGDS.w||(await sgdsRessources()).w;
+  const sgdsPages=async(ap,octets,actuel)=>{ let pdf=null; const W=(await sgdsRessources()).w;
     try{
       if(typeof W.offreLoadPdfJs!=='function') throw new Error('pdf.js indisponible dans le cadre Facturation.');
       await W.offreLoadPdfJs(); if(!actuel()) return null;

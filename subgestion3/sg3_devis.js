@@ -355,7 +355,7 @@ html[data-visuel="mac"] .sgde table.g.sgde-t tbody tr:nth-child(even) td:nth-chi
 const cssD=()=>{ css(); if(!document.getElementById('sgde-css')){ const s=document.createElement('style'); s.id='sgde-css'; s.textContent=CSS; document.head.appendChild(s); } };
 const el=(t,c,x)=>{ const e=document.createElement(t); if(c) e.className=c; if(x!=null) e.innerHTML=x; return e; };
 const num2=n=>{ try{ return num(n); }catch(_){ return String(n); } };
-const ecrit=()=>{ try{ return !!sgDroit('chantier','ecriture'); }catch(_){ return true; } };
+const ecrit=p=>{ try{ return !!sgChantierModifiable(p); }catch(_){ return true; } };   /* « chantier : écriture » et projet modifiable */
 const prj=d=>DS.get('project',d.PROJECT_ID)||{};
 const BESOIN=['costestimate','costestimatedocument','project'];
 const ouvrir=d=>ch02dOpen(d,VIEW&&VIEW.id!=='devis'?{view:VIEW.id,arg:VIEW.arg}:null);
@@ -370,7 +370,7 @@ const catDevis=()=>{ if(SGTAB.def.devis) return; const C=sgtabColsDoc({statut:d=
   sgtabDef('devis',{titre:'Devis généraux',std:['version','num','statut','note','ttc','modifie','par'],cat:C});
   sgtabDef('devisg',{titre:'Devis généraux · tous les projets',std:['projet','version','num','statut','note','ttc','modifie','par'],cat:C}); };
 const DEVI={
-  rendre(I){ cssD(); catDevis(); const p=I.p, u=I.u, G=!!p.GLOBAL, tous=(G?sgDocsPermis(DS.all('costestimatedocument')):DS.by('costestimatedocument','PROJECT_ID',p.ID)).filter(d=>!G||!u.mine||d.USERID===ME.id), vivant=tous.filter(d=>!+d.ISMARKEDASDELETED), base=u.supp?tous:vivant, parSt=[...new Set(base.map(d=>+d.STATECODE||0))].sort(), ec=ecrit();
+  rendre(I){ cssD(); catDevis(); const p=I.p, u=I.u, G=!!p.GLOBAL, tous=(G?sgDocsPermis(DS.all('costestimatedocument')):DS.by('costestimatedocument','PROJECT_ID',p.ID)).filter(d=>!G||!u.mine||d.USERID===ME.id), vivant=tous.filter(d=>!+d.ISMARKEDASDELETED), base=u.supp?tous:vivant, parSt=[...new Set(base.map(d=>+d.STATECODE||0))].sort(), ec=ecrit(p);
     if(u.statut!=null&&!parSt.includes(u.statut)) u.statut=null;   /* statut disparu de la liste : ses boutons aussi, le filtre ne reste pas actif */
     const st=u.statut??null;
     const R=base.filter(d=>(st==null||+d.STATECODE===st)&&trouve(u.q,d.VERSION,d.NOTE,d.USERID,d.VERSIONNUMBER,DV_STATE[d.STATECODE],G?prj(d).NUMBER:'',G?prj(d).TITLE:'')).sort((a,b)=>cmp(b.CHANGEDDATE,a.CHANGEDDATE)||(+b.ID-+a.ID)); I.R=R;
@@ -387,14 +387,14 @@ const DEVI={
         :'<p class="sgsv-rien">Aucun devis trouvé.</p>')+'</div>'; },
   action(I,a,t,e){ const p=I.p, u=I.u, d=t.dataset.d?DS.get('costestimatedocument',t.dataset.d):null;
     if(sgtabActionListe(p.GLOBAL?'devisg':'devis',I,a,t,()=>({titre:'Devis généraux',p:p.GLOBAL?null:p,lb:'Descriptifs & devis · Documents',type:'Devis',sous:p.GLOBAL?'Tous les projets':'',meta:[['Projets',p.GLOBAL?'Tous':(p.NUMBER||'')],['Recherche',u.q?'« '+u.q+' »':'']]}))) return;
-    if(a==='new'){ if(p.GLOBAL) pickProject(CH02D_L.pickP,q=>nouveau(q)); else nouveau(p); }
+    if(a==='new'){ if(p.GLOBAL) pickProject(CH02D_L.pickP,q=>nouveau(q),ecrit); else nouveau(p); }
     else if(a==='open'){ if(d&&!(e&&e.detail>1)) ouvrir(d); }
     else if(a==='mine'){ u.mine=t.dataset.v==='1'; u.statut=null; I.dessiner(); }
     else if(a==='statut'){ u.statut=t.dataset.c===''?null:+t.dataset.c; I.dessiner(); }
-    else if(a==='menu'){ const g=()=>({cols:colsListe(!!p.GLOBAL),view:I.R||[]}), ec=ecrit();
-      menuSous(t,[{t:CH02D_L.delShown,chk:!!u.supp,fn:()=>{ u.supp=!u.supp; I.dessiner(); }},...(ec?['-',{t:CH02D_L.impInt,fn:()=>{ if(p.GLOBAL) pickProject(CH02D_L.pickP,q=>ch02dImportFromProject(q)); else ch02dImportFromProject(p); }}]:[]),'-',{t:CH02D_L.tblCopy,fn:()=>sgtabCopie(I.box)},{t:CH02D_L.tblCsv,fn:()=>sgtabCsv(p.GLOBAL?'devisg':'devis',I.R||[],null,'devis')}]); } },
+    else if(a==='menu'){ const g=()=>({cols:colsListe(!!p.GLOBAL),view:I.R||[]}), ec=ecrit(p);
+      menuSous(t,[{t:CH02D_L.delShown,chk:!!u.supp,fn:()=>{ u.supp=!u.supp; I.dessiner(); }},...(ec?['-',{t:CH02D_L.impInt,fn:()=>{ if(p.GLOBAL) pickProject(CH02D_L.pickP,q=>ch02dImportFromProject(q),ecrit); else ch02dImportFromProject(p); }}]:[]),'-',{t:CH02D_L.tblCopy,fn:()=>sgtabCopie(I.box)},{t:CH02D_L.tblCsv,fn:()=>sgtabCsv(p.GLOBAL?'devisg':'devis',I.R||[],null,'devis')}]); } },
   ctx(I,t,e){ if(t.dataset.a!=='open') return false; const d=DS.get('costestimatedocument',t.dataset.d); if(!d) return false; const def=!!+d.ISMARKEDASDELETED;
-    sgMenuAt(e.clientX,e.clientY,[{t:'Ouvrir le devis',fn:()=>ouvrir(d)},...(ecrit()?[{t:'Modifier l’en-tête…',fn:()=>ch02dEditDoc(prj(d),d)},{t:'Dupliquer…',fn:()=>ch02dDuplicate(d)},...(ch02dSps(d.PROJECT_ID).length?[{t:CH02D_L.match+' …',fn:()=>ch02dMatchStructure(d)}]:[]),'-',{t:def?'Supprimer définitivement…':'Supprimer…',danger:true,fn:()=>ch02dDelete(d)}]:[])]); return true; } };
+    sgMenuAt(e.clientX,e.clientY,[{t:'Ouvrir le devis',fn:()=>ouvrir(d)},...(ecrit(prj(d))?[{t:'Modifier l’en-tête…',fn:()=>ch02dEditDoc(prj(d),d)},{t:'Dupliquer…',fn:()=>ch02dDuplicate(d)},...(ch02dSps(d.PROJECT_ID).length?[{t:CH02D_L.match+' …',fn:()=>ch02dMatchStructure(d)}]:[]),'-',{t:def?'Supprimer définitivement…':'Supprimer…',danger:true,fn:()=>ch02dDelete(d)}]:[])]); return true; } };
 ch02dDomain=function(C,top,pane,p){ monter(C,p,'devis',BESOIN,DEVI); };
 { const V=VIEWS.devis, r0=V.render; V.render=function(m,arg){ if(!DS.loaded.has('costestimate')||DV.open) return r0.call(this,m,arg); this.list=null; monter(m,{ID:'tous',GLOBAL:1,NUMBER:'',TITLE:''},'devisg',BESOIN,DEVI); }; }
 
@@ -410,7 +410,7 @@ function deco(X){ const S=X.sgde, rp=X.rp, t=rp&&rp.querySelector('table.g'); if
   const V=new Map((X.R2.view||[]).map(r=>[String(r.det?r.k:r.p.cfc),r]));
   /* lignes de calcul (Présentation ▸ avec les lignes de calcul, 07.11.2026, Paulo : « le calcul des prix ne s'affiche pas ») : le moteur les écrit dans les colonnes Commentaire et
      Descriptif, tout à droite, hors de l'écran ; elles sont montrées sous leur position — texte et quantité × prix unitaire dans la désignation, montants dans leurs colonnes */
-  const ix={}; cols.forEach((c,i)=>{ ix[c.k]=i; }); const sep=ch02aSep(X), arr=ch02aRnd(X.E), f=x=>num(ch02aR(x,arr)), modif=!S.ro&&ecrit()&&ch02aCanEdit(ch02aHdr(X));   /* S.ro : tableau en lecture seule (contrôle des coûts ▸ Devis général, 11.11.2026) */
+  const ix={}; cols.forEach((c,i)=>{ ix[c.k]=i; }); const sep=ch02aSep(X), arr=ch02aRnd(X.E), f=x=>num(ch02aR(x,arr)), modif=!S.ro&&ecrit(X.p)&&ch02aCanEdit(ch02aHdr(X));   /* S.ro : tableau en lecture seule (contrôle des coûts ▸ Devis général, 11.11.2026) */
   /* contenu écrit par les colonnes (ligneCalc, enveloppe de ch02aDraw) : ici seulement la présentation, l'infobulle et la couleur des chiffres saisis */
   const calc=(tr,r)=>{ const L=ligneCalc(X,r), d=ix.d!=null?tr.cells[ix.d]:null; if(d){ d.classList.add('sgde-dd'); d.title=[L.txt,L.note,L.form?L.form+' = '+f(L.v.ht)+(sep?' HT':''):''].filter(Boolean).join('\n'); }
     if(!L.compte) tr.classList.add('sgde-nc'); };
@@ -503,7 +503,10 @@ const HON_CFC='291';
 const honOk=()=>{ try{ return !!((sgAdmin()||sgDroit('contrats','lecture'))&&!sgFinVerrou()); }catch(_){ return false; } };
 /* projet modifiable par ce profil (même règle que le planning et le permis) : sinon aucune écriture d'office */
 const honPeut=p=>{ try{ return !!(p&&sgProjetModifiable(p)); }catch(_){ return false; } };
-const honPh=(c,src)=>{ const o=src.phases||c.phases||{}, k=Object.keys(o).filter(x=>(parseFloat(o[x])||0)>0); return {p:k.reduce((t,x)=>t+(parseFloat(o[x])||0),0),k}; };
+/* contrat qui fait foi : la version signée. Pendant un avenant pas encore signé, « signedV » n'en garde que les montants et les phases (le % le plus haut) : ses parties d'ouvrage sont
+   relues dans l'historique des versions — sans elles, un contrat partiel en plusieurs parties passait pour un mandat à 100 % et le devis baissait (11.12.2026) */
+const honSrc=c=>{ if(c.signe||!c.signedV) return c; const v=(Array.isArray(c.versions)?c.versions:[]).find(x=>x&&x.v===c.signedV.v), o=v&&v.data&&v.data.ouvrages; return o&&!c.signedV.ouvrages?{...c.signedV,ouvrages:o}:c.signedV; };
+const honPh=(c,src)=>{ const o=sgContratParts(src.phases?src:c).K, k=Object.keys(o).filter(x=>(parseFloat(o[x])||0)>0); return {p:k.reduce((t,x)=>t+(parseFloat(o[x])||0),0),k}; };
 /* montants pour 100 % des prestations (relecture du 07.11.2026 : extrapoler chaque contrat puis additionner doublait les honoraires d'un mandat partagé entre plusieurs contrats,
    p. ex. [affaire C] : 431–433 et 441–453) : contrats aux phases SIA toutes distinctes = un seul mandat → somme ÷ somme des % ; une phase commune à deux contrats = mandats distincts
    (p. ex. [affaire E], trois contrats aux mêmes phases) → chaque contrat ramené à 100 % comme dans Facturation ; contrat sans phase (faisabilité, expertise) : tel quel. Arrondi au franc
@@ -517,7 +520,7 @@ const honExtra=L=>{ const av=L.filter(x=>x.p>0.01), sans=L.filter(x=>!(x.p>0.01)
 /* null = contrats non disponibles (droits, code d'accès, Facturation pas chargée) — jamais lu comme « aucun contrat » ; {cs:[]} = aucun contrat relié */
 const honContrat=p=>{ if(!p||!honOk()) return null; const D=typeof fxData==='function'?fxData():null; if(!D) return null;
   const cs=sgContratsDuProjet(p,D).filter(c=>!c.annule);
-  const L=cs.map(c=>{ const src=c.signe?c:(c.signedV||c), h=honPh(c,src); return {s:!!(c.signe||c.signedV),mt:parseFloat(src.httc)||0,mh:parseFloat(src.hht)||0,p:h.p,k:h.k}; });
+  const L=cs.map(c=>{ const src=honSrc(c), h=honPh(c,src); return {s:!!(c.signe||c.signedV),mt:parseFloat(src.httc)||0,mh:parseFloat(src.hht)||0,p:h.p,k:h.k}; });
   const tout=honExtra(L), sig=honExtra(L.filter(x=>x.s));
   return {cs,ss:cs.filter(c=>c.signe||c.signedV),signe:L.some(x=>x.s),pct:L.reduce((t,x)=>t+x.p,0),m100ht:tout.ht,partiel:tout.ext,recoup:tout.recoup,tot:sig.ttc,part2:sig.ext}; };
 const honPos=E=>(E&&E.positions||[]).find(p=>String(p.cfc)===HON_CFC);
@@ -545,7 +548,7 @@ const honSync=async X=>{ const maj=()=>{ if(SGDE.X===X&&X.sgdeMaj) X.sgdeMaj(); 
   X._honCh='lecture'; try{ if(typeof fxEnsure==='function') await fxEnsure(); X._honCh='ok'; }catch(_){ X._honCh='echec'; return maj(); }
   if(SGDE.X!==X||!X.rp||!X.rp.isConnected) return;
   const K=honContrat(X.p); if(!K){ X._honCh='echec'; return maj(); }
-  if(!ecrit()||!ch02aCanEdit(ch02aHdr(X))||!honPeut(X.p)||honFige(X)) return maj();   /* consultation seulement : rien n'est écrit */
+  if(!ecrit(X.p)||!ch02aCanEdit(ch02aHdr(X))||!honPeut(X.p)||honFige(X)) return maj();   /* consultation seulement : rien n'est écrit */
   const E=X.E; let p=honPos(E), ch=false;
   if(!K.ss.length){   /* contrat visible mais plus signé : la ligne reprise disparaît si personne ne l'a changée (jamais sur une simple absence de données) */
     const h=honLigne(p); if(K.cs.length&&h&&h.l&&honAuto(h.l)&&!honAutres(h)){ h.pt.lignes=h.pt.lignes.filter(l=>l!==h.l); delete h.pt.sgHonPose; ch=true;
@@ -704,9 +707,9 @@ const remDe=X=>(X.E.remarques||[]).map(r=>[String((r||{}).nom||''),String((r||{}
    le PDF imprime chaque ligne d'un texte sur sa propre rangée, libellé sur la première (ch02bIntro) : même page Information qu'avec une entrée par ligne */
 const remGroupes=L=>{ const G=[]; L.forEach(r=>{ const n=String(r.nom||''), t=String(r.texte||''); if(!n.trim()&&G.length) G[G.length-1][1]+='\n'+t; else G.push([n,t]); }); return G; };
 function parSig(X){ const v=ch02aPrefInit(X.E,ch02aHdr(X)), R1=X.E.reglages||{};
-  return JSON.stringify([v.date,phDe(R1),String(R1.etatProjet||''),v.marge,v.pourcentageSur,!!v.arrondi5ct,remDe(X),!!R1.infoAffaire,nomAffaire(X.p),String(R1.datePlans||''),ecrit()&&ch02aCanEdit(ch02aHdr(X))]); }
+  return JSON.stringify([v.date,phDe(R1),String(R1.etatProjet||''),v.marge,v.pourcentageSur,!!v.arrondi5ct,remDe(X),!!R1.infoAffaire,nomAffaire(X.p),String(R1.datePlans||''),ecrit(X.p)&&ch02aCanEdit(ch02aHdr(X))]); }
 function parPage(X,par,force){ if(!par) return; const act=document.activeElement;
-  const P=CH02A_PREF, v=ch02aPrefInit(X.E,ch02aHdr(X)), peut=ecrit()&&ch02aCanEdit(ch02aHdr(X)), dis=peut?'':' disabled', y=par.scrollTop, sig=parSig(X);
+  const P=CH02A_PREF, v=ch02aPrefInit(X.E,ch02aHdr(X)), peut=ecrit(X.p)&&ch02aCanEdit(ch02aHdr(X)), dis=peut?'':' disabled', y=par.scrollTop, sig=parSig(X);
   if(!force&&par._sig===sig){ parIndice(X,par); return; }
   const fk=act&&act!==par&&par.contains(act)&&act.dataset?act.dataset.k:null, fval=act&&act.type==='radio'?act.value:null;
   const ligne=(l,ctl,aide)=>'<label>'+E(l)+'</label><div>'+ctl+(aide?'<span class="sgde-ph">'+E(aide)+'</span>':'')+'</div>';
@@ -743,6 +746,7 @@ function parPage(X,par,force){ if(!par) return; const act=document.activeElement
   /* « Titres » retiré (Paulo, 07.11.2026 : « supprimer et utiliser le nom de la version du devis lors de la création d'un devis ») : titres posés à la création (ch02dCommit) */
   if(!peut) h+='<p class="sgde-pl0">Lecture seule : vous n’avez pas le droit de modifier ce devis.</p>';
   par.innerHTML=h; par._sig=sig; par.scrollTop=y; parIndice(X,par); par.querySelectorAll('.sgde-rmt').forEach(remHaut);
+  par.querySelectorAll('input[type=date]').forEach(i=>sgDateSaisie(i,()=>{ parChange(X,par,i); }));   /* date tapée au clavier : enregistrée entière, à la sortie du champ (sg3_plus.js) */
   if(fk){ const f=par.querySelector('[data-k="'+fk+'"]'+(fval!=null?'[value="'+fval+'"]':'')); if(f&&!f.disabled) try{ f.focus({preventScroll:true}); }catch(_){ } } }
 /* indice des prix de la construction (bloc 47) : valeur, série, période et base ; jamais saisi */
 function parIndice(X,par){ const b=par&&par.querySelector('.sgde-pidx'); if(!b) return; const I=window.SGICC; let x=null; try{ x=I?I.devis(X.E,ch02aHdr(X)):null; }catch(e){ console.error(e); }
@@ -782,7 +786,7 @@ const A_COMPLETER='[date à compléter]';
 function datePlansChange(X,par,v){ const R=X.E.reglages||(X.E.reglages={}), avant=dateLongue(R.datePlans), apres=dateLongue(v)||A_COMPLETER, s0=JSON.stringify([X.E.remarques||[],R.datePlans||'']), r0=JSON.stringify(X.E.remarques||[]);
   if(v) R.datePlans=v; else delete R.datePlans; let vu=false;
   X.E.remarques=(X.E.remarques||[]).map(r=>{ let t=String((r||{}).texte||''); const t0=t; t=t.split(A_COMPLETER).join(apres); if(avant&&avant!==apres) t=t.split(avant).join(apres); if(t!==t0||t.includes(apres)) vu=true; return t===t0?r:Object.assign({},r,{texte:t}); });
-  if(JSON.stringify([X.E.remarques,R.datePlans||''])!==s0){ if(JSON.stringify(X.E.remarques)!==r0) remMarquer(R); par._sig=parSig(X); X.touch(); parPage(X,par,true); }   /* drapeau : seulement si la date a été écrite dans le texte */
+  if(JSON.stringify([X.E.remarques,R.datePlans||''])!==s0){ if(JSON.stringify(X.E.remarques)!==r0) remMarquer(R); par._sig=parSig(X); X.touch(); sgApresGeste(()=>{ if(par.isConnected) parPage(X,par,true); }); }   /* drapeau : seulement si la date a été écrite dans le texte */
   if(v&&!vu) toast('Date des plans enregistrée. Elle n’apparaît pas dans le texte Information : ajoutez-la à la phrase « Ce DG correspond aux plans datés du … ».'); }
 function parChange(X,par,t){ if(String(t.dataset.k||'').startsWith('rem.')){ remEnregistrer(X,par); return; }
   if(!ch02aCan(X)){ parPage(X,par,true); return; }
@@ -802,7 +806,7 @@ function habiller(m,X){ cssD();
   if(!bListe||!/Liste/.test(bListe.textContent)||!bEd||!bEd._sgB||!bPar||!bPar._sgB||!X.bDel||!X.bFil||!X.bDoc||!X.bWh||!X.bWh._sgB) return;   /* barre inattendue : l'écran du moteur reste tel quel */
   const S=X.sgde={ong:'pos',cfc:!(X.E.positions||[]).length,niv:niv0(),vu:X.st.sel};
   const box=el('div','sgde'), hd=el('div','sgde-tete'), kp=el('div','nx-kpis sgde-kp'), ong=el('div','sgde-ong'), ongL=el('div','sg-onglets'), niv=el('div','sgde-niv'), bar=el('div','ph2 sgde-bar'), docs=el('div','sgde-docs'), par=el('div','sgde-par');
-  const mEd=bEd._sgB.menu, mPar=bPar._sgB.menu, mWh=X.bWh._sgB.menu, ec=ecrit();
+  const mEd=bEd._sgB.menu, mPar=bPar._sgB.menu, mWh=X.bWh._sgB.menu, ec=ecrit(X.p);
   const fonctions=()=>{ const ed=mEd().slice(), dern=Object.assign(ch02aExt(X,'ch02dLastVersion',4,CH02A_L.last),{dis:ch02dLastDis(X)}), pr=mPar().filter(x=>x!=='-'&&x.t!==CH02A_L.prefs), vis=()=>Object.assign({},X.R2,{view:(X.R2.view||[]).filter(r=>!S.niv||cfcLevel((r.det?r.n:r).p.cfc)<=S.niv)}), wh=mWh().filter(x=>x==='-'||!String(x.t).startsWith(CH02A_L.docs)).map(x=>x==='-'?x:x.t===CH02A_L.copy?{t:x.t,fn:()=>{ const g=vis(); ctCopy(tableText(g,'\t'),'Tableau copié ('+g.view.length+' lignes).'); }}:x.t===CH02A_L.csv?{t:x.t,fn:()=>csvTable(vis(),'Devis_'+(X.p?X.p.NUMBER:''))}:x), rows=!!((X.R2||{}).view||[]).length;
     const fil=dvOuvCodes(X.E).length?[{t:'Filtre des ouvrages',sub:()=>ch02aSps(X).length?ch02aFilterMenu(X):[{t:'Filtre…',fn:()=>ch02aFilterDialog(X)}]},'-']:[];   /* bouton « Filtre » retiré de la barre (Paulo, 07.11.2026) : ici, seulement si le devis a des ouvrages */
     /* « Informations pour le devis » retiré du menu (Paulo, 07.11.2026 : « supprimer ») : la page Information est dans l'onglet Paramètres */
@@ -830,7 +834,7 @@ function habiller(m,X){ cssD();
   const dessOng=()=>{ ongL.innerHTML=[['pos','Devis'],['docs','Documents'],['par','Paramètres']].map(([k,t])=>'<button data-o="'+k+'" class="'+(S.ong===k?'on':'')+'">'+t+'</button>').join('');
     box.classList.toggle('docs',S.ong==='docs'); box.classList.toggle('par',S.ong==='par'); if(S.ong==='par') parPage(X,par,true); };
   S.par=par; S.ouvrirPar=k=>{ S.ong='par'; dessOng(); const f=k&&par.querySelector('[data-k="'+k+'"]'); if(f&&!f.disabled){ f.focus(); f.scrollIntoView({block:'nearest'}); } };
-  par.addEventListener('change',e=>{ const t=e.target.closest&&e.target.closest('[data-k]'); if(t) parChange(X,par,t); });
+  par.addEventListener('change',e=>{ const t=e.target.closest&&e.target.closest('[data-k]'); if(t&&t.type!=='date') parChange(X,par,t); });
   par.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.matches('input.inp:not([type=date])')){ e.preventDefault(); e.target.blur(); } });
   par.addEventListener('input',e=>{ if(e.target.classList&&e.target.classList.contains('sgde-rmt')) remHaut(e.target); });
   par.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-rm]'); if(b){ e.preventDefault(); remAction(X,par,b); } });
@@ -914,7 +918,7 @@ async function supDoc(X,i){ const id=ch02cId(X,i), rec=DS.get(CH02C_T,id); if(!r
   ch02cDocPane(X); }
 function docsLignes(X){ const dp=X.dpane, K=dp?[...dp.children]:[]; if(K.length<2||!K[1].classList.contains('pane')) return; const pdf=ch02cPdfOn(), L=el('div','sgde-dl');
   ORDRE_DOCS.forEach(i=>{ const r=CH02C_ROWS[i]; if(!r) return; const d=i===0?dgCree(X):ch02cHas(X,i), f=ch02cPdfHas(X,i), fl=pdfLigne(X,r), it=ch02cNewItems(X,i).filter(x=>x!=='-'), gen=it[2], c=el('div','sgde-dc','<div class="t"><b>'+E(r.t)+'</b><span>'+E(ETAT_DOC(d,fl,pdf))+'</span></div><div class="a"></div>'), a=c.querySelector('.a');   /* ligne 0 : devis général au modèle du bureau (bloc 46) ; « créé » = dgCree (10.11.2026) */
-    const ec=ecrit()&&ch02aCanEdit(DS.get('costestimatedocument',X.id));   /* lecture seule : rien à créer ni à supprimer (10.12.2026) */
+    const ec=ecrit(X.p)&&ch02aCanEdit(DS.get('costestimatedocument',X.id));   /* lecture seule : rien à créer ni à supprimer (10.12.2026) */
     a.append(ibtn({label:d?'Ouvrir':'Créer le document',dis:!d&&!ec,fn:()=>i===0&&!d?dgCreerDoc(X):ch02cOpen(X,i)}),...(pdf?[ibtn({label:'Créer le PDF',dis:(gen?!!gen.dis:true)||(i===0&&!d),fn:()=>gen&&gen.fn&&gen.fn()}),ibtn({label:'Ouvrir le PDF',dis:!fl,fn:()=>{ const x=pdfLigne(X,r); if(x) ch03aOuvrir(x); }})]:[]),/* « Réglages ▾ » retiré des lignes (Paulo, 10.11.2026 : « supprimer ») : les réglages sont dans le panneau de la fenêtre du document */
       /* « Supprimer le document » directement dans la ligne (Paulo, 10.11.2026 : « lorsque le document est créé, pouvoir le supprimer pour afficher Créer le document à
          nouveau », puis « appliquer à Devis général ») ; « Supprimer le PDF » seulement s'il y a un PDF du document */
@@ -1038,7 +1042,7 @@ function vueDocG(D,cfg){ const dlg=D&&D.bd&&D.bd.parentNode, ifr=D&&D.iframe; if
   setTimeout(()=>L.focus(),0); tete(); return {R,L,maj,panneau}; }
 function vueDoc(D,X,i,rec){ const hdr=ch02aHdr(X)||{};
   return vueDocG(D,{barre:(X.sgde&&X.sgde.barre)||null,p:X.p||{},lb:(X.sgde&&X.sgde.lb)||'Descriptifs & devis · Documents',titre:(rec&&rec.doc&&rec.doc.nom)||(CH02C_ROWS[i]||{}).t||'Document',etat:DV_STATE[hdr.STATECODE]||'',
-    peut:()=>ecrit()&&ch02aCanEdit(ch02aHdr(X)),items:()=>ch02cPrefItems(X,i),rendre:()=>ch02cRender(X,i,DS.get(CH02C_T,rec&&rec.ID)||rec),
+    peut:()=>ecrit(X.p)&&ch02aCanEdit(ch02aHdr(X)),items:()=>ch02cPrefItems(X,i),rendre:()=>ch02cRender(X,i,DS.get(CH02C_T,rec&&rec.ID)||rec),
     installer:({R,L,maj,reset,peut})=>{
   if(+i===0){ const cont=R.querySelector('.sglp-pages'); if(cont) new MutationObserver(()=>dgSautsMarquer(cont,X)).observe(cont,{childList:true}); }   /* sauts de page visibles à l'écran (08.11.2026) */
   if(+i===1||+i===2){ const g=SD_G[+i], cont=R.querySelector('.sglp-pages'); if(cont) new MutationObserver(()=>sdMarquer(cont,X,g)).observe(cont,{childList:true});   /* Honoraires, Devis descriptif (10.11.2026) */
@@ -1214,7 +1218,7 @@ function habCalc(dlg,X){ const bd=dlg.querySelector('.bd'), body=bd&&bd.firstEle
     const v=c.tagName==='SELECT'?((c.options[c.selectedIndex]||{}).text||''):c.type==='checkbox'?(c.checked?'oui':'non'):c.value;
     ref.innerHTML='<b>L'+(tr.sectionRowIndex+1)+'</b><span>'+E(COLN_CALC[td.cellIndex]||'')+'</span><i>'+E(v)+'</i>'; ref.title='Cellule active'; };
   host.addEventListener('focusin',e=>majRef(e.target)); host.addEventListener('input',e=>majRef(e.target)); host.addEventListener('change',e=>majRef(e.target));
-  const t=el('div','sgfh-tete','<div class="sgfh-id"><div class="sgfh-ini">'+E(pos.cfc)+'</div><div class="sgfh-nm"><div class="lb">'+E(['Calcul de la position',(ch02aHdr(X)||{}).VERSION].filter(Boolean).join(' · '))+'</div><h2>'+E([pos.texte,pos.texte2].filter(Boolean).join(' '))+'</h2></div></div><div class="sgdc-tot"></div>'), slot=t.querySelector('.sgdc-tot'); bd.prepend(t);
+  const t=el('div','sgfh-tete','<div class="sgfh-id"><div class="sgfh-ini">'+E(pos.cfc)+'</div><div class="sgfh-nm"><div class="lb">'+E(['Calcul de la position',ch02aCanEdit(ch02aHdr(X))?'':'lecture seule',(ch02aHdr(X)||{}).VERSION].filter(Boolean).join(' · '))+'</div><h2>'+E([pos.texte,pos.texte2].filter(Boolean).join(' '))+'</h2></div></div><div class="sgdc-tot"></div>'), slot=t.querySelector('.sgdc-tot'); bd.prepend(t);
   host.tabIndex=-1; host.style.outline='none'; let rep=null, ajout=null; const ctl=(tr,c)=>{ const td=tr&&tr.cells[c]; return td?td.querySelector('input,select'):null; };
   const poser=()=>{ const K=[...host.children]; if(K.length<5||K[0].classList.contains('sgdc-outils')) return; const actif=document.activeElement, [out,tab,opts,desc,bas]=K, sp=[...out.children].find(x=>x.style&&x.style.flex), tb=tab.querySelector('table'), bdy=tb&&tb.tBodies[0];
     out.classList.add('sgdc-outils'); tab.classList.add('sgdc-tab'); opts.classList.add('sgdc-opts'); desc.classList.add('sgdc-desc');

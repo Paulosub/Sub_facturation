@@ -75,7 +75,8 @@ async function enregistrer(u,inp){ const p=DS.get('project',u.p.ID)||u.p; if(!pe
   if(r0&&vb!=null&&Math.abs(+r0.VB-vb)<1e-9){ dire('Volume inchangé.'); return; }
   const val0=vb==null?null:Object.assign({},r0||{},{ID:id,PROJECT_ID:p.ID,VB:vb,MODIFIE:new Date().toISOString(),PAR:moi()||null});
   u.enCours=true; let ok=false;
-  try{ await DS.commit([{t:T,id,val:val0,bseq:ver(id)}]); ok=true; }catch(e){ if(!e||!e.conflict) console.error(e); }
+  /* sans réponse du serveur : le volume reste dans le champ et repart de lui-même (sgEnvoi, sg3_plus.js ; avant, le champ se vidait, 11.12.2026) */
+  try{ if(val0) ok=!!(await sgEnvoi(T,id,'volume '+(p.NUMBER||''),val0)).ok; else { await DS.commit([{t:T,id,val:null,bseq:ver(id)}]); ok=true; } }catch(e){ if(!e||!e.conflict) console.error(e); }
   finally{ u.enCours=false; }
   if(ok) dire(vb==null?'Volume retiré du module.':'Volume enregistré : '+mille(vb)+' m³.'); dessiner(u); }
 

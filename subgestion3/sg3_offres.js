@@ -248,10 +248,8 @@ function dessiner(box,p,mode){ const M=MODES[mode], D=fxData();
 const PP_NOM={31:'Avant-projet',32:'Projet de l’ouvrage',33:'Procédure de demande d’autorisation',41:'Appels d’offres',51:'Projet d’exécution',52:'Exécution de l’ouvrage',53:'Mise en service, achèvement'};
 const ppDe=k=>{ const m=/^4(\d)(\d)/.exec(String(k)); return m?+(m[1]+m[2]):null; };
 const cran5=v=>Math.max(0,Math.min(100,Math.round((+v||0)/5)*5));
-/* honoraires et frais TTC d'une facture (01.11.2026, « séparer les honoraires des frais ») : honoraires = _ttc (sinon ttc), frais = _fttc (sinon
-   fttc) ; une NOTE DE FRAIS (type « Note de frais… », numéro …NF01 / …NFF) garde son montant dans _ttc : il compte en frais, pas en honoraires */
-const estNF=f=>/note de frais/i.test(f.type||'')||/\.NFF?\d*$/i.test(String(f.num||''));
-const ttcBrut=f=>+f._ttc||+f.ttc||0, ttcF=f=>estNF(f)?0:ttcBrut(f), fraisF=f=>(estNF(f)?ttcBrut(f):0)+('_fttc' in f?+f._fttc||0:+f.fttc||0);
+/* honoraires et frais TTC d'une facture (01.11.2026, « séparer les honoraires des frais ») : règle commune de la coquille (sg3_plus.js) */
+const estNF=sgNoteDeFrais, ttcF=sgFactHon, fraisF=sgFactFrais;
 const isoJ=d=>{ const x=d instanceof Date?d:new Date(d); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
 const numAff=n=>{ const m=/_(\d{2}[A-Za-z][A-Za-z0-9]*)/.exec(String(n||'')); return m?m[1]:''; };
 const fxAnnulee=f=>/annul/i.test(f.statut||'');
@@ -266,7 +264,7 @@ function avEff(p){ try{ const R=DS.by('sgavancement','PROJECT_ID',p.ID).filter(r
 /* situation d'un contrat par rapport aux heures (lecture seule) : par phase partielle, heures au contrat, saisies, facturables, facturées
    (part facturée de la phase × heures du contrat) et à facturer (facturables − facturées) */
 function situation(p,D,c,fsC){
-  const auj=isoJ(new Date()), K=c.phases||{}, totC=Object.values(K).reduce((s0,v)=>s0+(+v||0),0), forfait=(sgRemuType(c)||'relatif')!=='unitaire';
+  const auj=isoJ(new Date()), {K,max}=sgContratParts(c), totC=Object.values(K).reduce((s0,v)=>s0+(+v||0),0), forfait=(sgRemuType(c)||'relatif')!=='unitaire';
   const prevs=fsC.filter(f=>String(f.contrat_id)===String(c.id)&&f.phases&&!fxAnnulee(f)&&String(f.date||'')<=auj)
     .sort((a,b)=>cmp(String(b.date||''),String(a.date||''))||cmp(String(b.num||''),String(a.num||'')));
   /* dernière facture d'honoraires (une note de frais ne porte pas l'avancement) ; déjà facturé = honoraires seuls, frais à part */
@@ -279,7 +277,7 @@ function situation(p,D,c,fsC){
   const DET=typeof FE_DET==='object'&&FE_DET?FE_DET:{};
   const L=[...new Set(Object.keys(K).filter(k=>+K[k]>0).map(ppDe).filter(Boolean))].sort((a,b)=>a-b).map(n=>{
     const det=(DET[n]||[]).map(x=>x[0]).filter(k=>+K[k]>0), keys=det.length?det:Object.keys(K).filter(k=>ppDe(k)===n&&+K[k]>0).sort();
-    const cP=keys.reduce((s0,k)=>s0+(+K[k]||0),0), fP=keys.reduce((s0,k)=>s0+Math.min(+prevK[k]||0,+K[k]||0),0), avF=cP?Math.min(100,fP/cP*100):0, s=sub[n]||{b:0,h:0,hf:0};
+    const cP=keys.reduce((s0,k)=>s0+(+K[k]||0),0), fP=keys.reduce((s0,k)=>s0+Math.min(1,(+prevK[k]||0)/(+max[k]||1))*(+K[k]||0),0), avF=cP?Math.min(100,fP/cP*100):0, s=sub[n]||{b:0,h:0,hf:0};
     const fac=forfait&&s.b?Math.min(s.hf,s.b):s.hf, hFa=s.b&&!sansPct?s.b*avF/100:null, aH=hFa==null?null:fac-hFa, hon=totC?base(c)*cP/totC:0;
     return {n,nom:(s.rec&&typeof nm==='function'&&nm(s.rec))||PP_NOM[n]||('Phase '+n),cP,fP,avF,h:s.h,b:s.b,hf:s.hf,fac,dep:s.hf-fac,hFa,aH,
       conso:s.b?s.h/s.b*100:null,aHT:aH>0&&s.b?hon*aH/s.b:0}; });
@@ -288,7 +286,7 @@ function situation(p,D,c,fsC){
     pctF:totC?prevs.length&&!sansPct?L.reduce((s0,x)=>s0+x.fP,0)/totC*100:null:null}; }
 const tauxTva=c=>c.tva!=null&&c.tva!==''&&isFinite(+c.tva)?+c.tva:8.1;
 const base=c=>+c.hht||(+c.httc||0)/(1+tauxTva(c)/100);   /* honoraires HT du contrat (rabais compris) */
-const situables=(cs)=>cs.filter(c=>!c.annule&&!c.termine&&Object.values(c.phases||{}).some(v=>+v>0)&&base(c)>0);
+const situables=(cs)=>cs.filter(c=>!c.annule&&!c.termine&&Object.values(sgContratParts(c).K).some(v=>+v>0)&&base(c)>0);
 
 const ETAT_F={};   /* par affaire : contrat choisi, année */
 /* colonnes du tableau des factures de l'affaire (bloc 57, 15.11.2026) : champs d'une facture de Facturation ; ctx = {libC (libellé de chaque contrat), auj}.
@@ -438,7 +436,9 @@ if(VIEWS['fx-factures']){ const v=VIEWS['fx-factures'], r0=v.render;
 let EMB=null, LISTE=null;
 const TABS_OK={offres:['contrats','calchono'],contrats:['contrats','calchono'],factures:['saisie'],pv:['pv-chantier']};
 const ACT={'fx-contrats:cv':'voir','fx-calchono:c':'modif','fx-calchono:newaff':'nouv','fx-saisie:nf':'nf','fx-saisie:f':'fmod','fx-factures:fv':'fvoir'};
-const listeDansProjet=()=>vueOk('fx-contrats')&&!sgFinVerrou();
+/* la liste de Facturation propose créer, modifier, archiver et les états : sans ce droit (« Contrats : lecture »), la liste en lecture de la coquille (11.12.2026 ; avant, toute
+   une offre saisie était refusée à « Créer le contrat ») */
+const listeDansProjet=()=>vueOk('fx-contrats')&&vueOk('fx-calchono')&&!sgFinVerrou();
 const proteger=v=>{ const d=typeof sgDomDe==='function'?sgDomDe(v):''; return typeof sgProtege==='function'&&typeof sgOuvert==='function'&&sgProtege(d)&&!sgOuvert(); };
 /* une action d'une page de l'affaire vers Facturation : posée dans le projet si elle s'y prête, sinon l'écran fx-* habituel */
 function allerFx(box,p,mode,vue,arg){ const a=String(arg||''), m=/^([a-z]+):(.*)$/.exec(a), k=m&&ACT[vue+':'+m[1]];

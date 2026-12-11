@@ -128,6 +128,38 @@ class Bouclement(unittest.TestCase):
         self.assertIn("essai.admin 11.12.%d" % AN, self.p.texte("essai.admin 1"))
 
 
+class BouclementDejaTransfere(unittest.TestCase):
+    """Année passée : 1'200 h dues, 1'250 h saisies dont 100 h de vacances, droit aux vacances 212,5 h → 50 h sup., 112,5 h de vacances restantes.
+    Transfert (heures sup. compensées en vacances) : 112,5 + 50 + 212,5 de droit annuel (5 semaines) = 375 h pour l'année en cours."""
+
+    def test_revalider_puis_retransferer_sans_changement_ne_perd_rien(self):
+        y = AN - 1
+        b = base_rh({"nom": "Ancienne", "fiche": {"JOININGDATE": "%d-01-01" % (AN - 5), "HOLIDAYS": 212.5, "HOLIDAYBALANCE": 212.5, "HOLIDAYBALANCEYEAR": y}})
+        outillage.ajouter(b, "stafftargettime", dict({"ID": 1, "STAFF_ID": 9640, "TARGETTIMEYEAR": y, "TARGETTIMEREDUCTION": 0}, **{"TARGETHOURS%d" % m: 100 for m in range(12)}))
+        outillage.ajouter(b, "timelog", *[{"ID": 1 + i, "STAFF_ID": 9640, "PROJECT_ID": None, "TIMEYEAR": y, "TIMEMONTH": 2 + i, "TIMEDAY": 3, "TIMEPERIOD": h, "ISHOLIDAY": v,
+                                           "TIMEHOUR1": 8, "TIMEMINUTE1": 0, "TIMELOGSTATECODE": 3} for i, (h, v) in enumerate(((1150, 0), (100, 1)))])
+        p = outillage.PosteBureau(b).demarrer("admin")
+        self.addCleanup(p.arreter)
+        solde = lambda: [p.nas.table(p.adm, "staff")["9640"]["v"].get(k) for k in ("HOLIDAYBALANCE", "HOLIDAYBALANCEYEAR")]
+        bouclement = lambda: p.nas.table(p.adm, "sgbouclement").get("%d:9640" % y) or {"s": 0, "v": {}}
+        p.ouvrir_par_le_menu("nx-bouclement")
+        p.cliquer("#main button", str(y))
+        p.texte("Heures supplémentaires et vacances — %d" % y)
+        for _ in range(2):
+            p.oublier_les_messages()
+            avant = bouclement()["s"]
+            p.cliquer("#main button", "Tout valider")
+            self.assertTrue(p.dialogue("de tous les collaborateurs", "Confirmer"))
+            self.assertEqual(outillage.attendre_que(bouclement, lambda e: e["s"] != avant, 8)["v"].get("VAC"), 112.5)
+            p.cliquer("#main button", "Transférer sur")
+            self.assertTrue(p.dialogue("VALIDÉS", "Confirmer"))
+            self.assertIn("transféré(s)", p.message("transféré(s)"))
+            self.assertEqual(solde(), [375, AN])
+            t = p.texte("transféré")
+            self.assertIn("112.50", t)
+            self.assertNotIn("modifié", t)
+
+
 class HeuresDuesDeuxPostes(unittest.TestCase):
     """Deux postes administrateur ouverts au même moment : les heures dues de l'année suivante ne sont créées qu'une fois."""
 
@@ -170,6 +202,23 @@ class LiensContratProjetLocal(unittest.TestCase):
         self.assertIn("Tous les contrats sont reliés", app.texte("Tous les contrats sont reliés", 15))
 
 
+class CodeDAccesOublie(unittest.TestCase):
+    """Réglages ▸ Accès protégé : la marche à suivre pour un code oublié est écrite là, entière, et elle marche."""
+
+    def test_la_marche_a_suivre_affichee_retire_la_protection(self):
+        app = outillage.App(concepteur=False, base=outillage.base_feuille("admin")).demarrer()
+        self.addCleanup(app.arreter)
+        app.ouvrir_par_le_menu("nx-acces")
+        self.assertNotIn(".md", app.texte("Code oublié"))            # aucun renvoi à un fichier que le poste n'a pas
+        app.cliquer("#main button", "Définir un code")
+        app.geste("const d=await G.trouve('.dlg','Définir un code'); [...d.querySelectorAll('input')].forEach(i=>i.value='1234');"
+                  " await G.dialogue('Définir un code','Enregistrer',5000); await G.attendre(()=>localStorage.getItem('sg3_acces'),8000);")
+        self.assertIn("hash", app.evaluer("localStorage.getItem('sg3_acces')"))
+        app.evaluer(app.evaluer("document.querySelector('#main code').textContent"))
+        app.recharger()
+        self.assertIn("Définir un code", app.geste("go('nx-acces'); await G.trouve('#main button','Définir un code'); return " + AFF))
+
+
 class CodeDAccesPendantLEssai(unittest.TestCase):
     """L'essai d'un profil n'enregistre rien : ni code d'accès, ni minuteur."""
 
@@ -185,6 +234,18 @@ class CodeDAccesPendantLEssai(unittest.TestCase):
         app.ouvrir_par_la_recherche("Démarrer le minuteur")
         app.geste("const m=await G.attendre(()=>[...document.querySelectorAll('.menu div')].find(x=>G.visible(x)&&x.textContent.includes('88ESS')),3000); if(m) m.click();")
         self.assertEqual(app.evaluer("[localStorage.getItem('sg3_acces'),localStorage.getItem('sg3_minuteur')].map(x=>x&&/hash|projet/.test(x)?'enregistré':'')"), ["", ""])
+
+
+class CompteSansCollaborateur(unittest.TestCase):
+    """Profils et accès : le chemin indiqué pour lier un compte à un collaborateur mène à un écran du menu."""
+
+    def test_chemin_indique(self):
+        p = outillage.PosteBureau().demarrer("admin")
+        self.addCleanup(p.arreter)
+        p.ouvrir_par_le_menu("nx-profils")
+        self.assertIn("aucun — à lier (Réglages ▸ Gestion des utilisateurs)", p.texte("à lier"))
+        p.ouvrir_par_le_menu("nx-utilisateurs")
+        self.assertIn("Gestion des utilisateurs", p.titre())
 
 
 if __name__ == "__main__":

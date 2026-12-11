@@ -272,5 +272,41 @@ class CollaborateurConnecte(AucunIbanAuCollaborateur, PosteDuCollaborateur):
         cls.p.connecter("collab")
 
 
+class SansChantierNiContrats:
+    """Collaborateur réglé sur « Chantier : aucun accès » et « Contrats : aucun » : les fichiers de ces dossiers ne sont pas dans la page Documents
+    du projet, comme s'il était connecté (le serveur ne les sert pas)."""
+
+    @classmethod
+    def setUpClass(cls):
+        b = base_avec_paiement()
+        racine = "ProjectDocuments/Documents/%d/" % outillage.PROJET_CC
+        for n, (dos, nom) in enumerate(((racine + "Documents", "note fictive.pdf"), (racine + "Contracts", "contrat fictif.pdf"))):
+            outillage.ajouter(b, "depotfichier", {"ID": dos + "/" + nom, "PROJECT_ID": outillage.PROJET_CC, "DOSSIER": dos, "NOM": nom, "EXT": "pdf",
+                                                  "SHA256": "d%063d" % n, "TAILLE": 10, "MODIFIED": "2026-03-01T08:00:00"})
+        cls.p = outillage.PosteBureau(b).demarrer()
+        cls.p.nas.donner_droits(cls.p.adm, "collab", {"chantier": "aucun", "contrats": "aucun", "documents": "lecture"})
+        cls.entrer()
+
+    def test_documents_du_projet(self):
+        self.p.ouvrir_dans_le_projet("88CCO", "Projet", "Documents")
+        t = self.lu("note fictive.pdf")
+        self.assertNotIn("plan fictif.pdf", t)
+        self.assertNotIn("contrat fictif.pdf", t)
+
+
+class SansChantierEnEssai(SansChantierNiContrats, Poste):
+    @classmethod
+    def entrer(cls):
+        cls.p.connecter("admin")
+        cls.p.essai("collab", MOI)
+
+
+class SansChantierConnecte(SansChantierNiContrats, Poste):
+    @classmethod
+    def entrer(cls):
+        cls.p.compte("collab", "collab")
+        cls.p.connecter("collab")
+
+
 if __name__ == "__main__":
     unittest.main()

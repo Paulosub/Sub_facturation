@@ -452,9 +452,7 @@ select.ck-header-select:focus{outline:2px solid rgba(255,242,102,.4);outline-off
 .home-card .ico svg{width:34px;height:34px;display:block}
 .home-card .ct{font-size:13.5px;font-weight:600;color:#1a1a1a;letter-spacing:.2em;text-transform:uppercase}
 .home-card .ct::after{content:'';display:block;width:24px;height:2px;background:#1a1a1a;margin:13px 0 17px}
-.home-card.locked .ct::after{background:#b7a06a}
 .home-card .cd{font-size:12px;color:#6c7174;line-height:1.7}
-.home-card .lock{position:absolute;top:30px;right:26px;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:#b7a06a;font-weight:600}
 .home-foot{margin-top:auto;padding:18px 64px;font-size:10.5px;letter-spacing:.05em;color:#a8acae;border-top:1px solid #ededed}
 .bk-sec{padding:0 64px 8px;font-size:12px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:#1a1a1a}
 .bk-status{font-size:12px;letter-spacing:.03em;padding-left:64px}
@@ -688,8 +686,7 @@ select.ck-header-select:focus{outline:2px solid rgba(255,242,102,.4);outline-off
     <div class="home-title">Application de facturation</div>
     <div class="home-sub">Substances Architectes Sàrl — contrats, factures et suivi</div>
     <div class="home-grid">
-      <div class="home-card locked" onclick="openHub('admin')">
-        <span class="lock" title="Accès réservé (protection prête, non activée)">Réservé</span>
+      <div class="home-card" onclick="openHub('admin')">
         <div class="ico"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8.5" r="2.6"/><path d="M4 8.5h3.4M12.6 8.5H28"/><circle cx="22" cy="16" r="2.6"/><path d="M4 16h15.4M24.6 16H28"/><circle cx="13" cy="23.5" r="2.6"/><path d="M4 23.5h6.4M15.6 23.5H28"/></svg></div>
         <div class="ct">Admin</div>
         <div class="cd">Affaires, collaborateurs et heures — gestion administrative du bureau.</div>
@@ -697,38 +694,34 @@ select.ck-header-select:focus{outline:2px solid rgba(255,242,102,.4);outline-off
       <div class="home-card" onclick="openHub('contrats')">
         <div class="ico"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3.75h9l5 5V27a1 1 0 0 1-1 1H10a1 1 0 0 1-1-1z"/><path d="M18 3.75V8.75H23"/><path d="M12.5 13.5h8M12.5 17h8"/><path d="M12.5 21.4c1-1 2 .7 3 0s2-1 3 .2"/></svg></div>
         <div class="ct">Contrats</div>
-        <div class="cd">Créer un contrat, consulter la liste des contrats en cours et calculer les honoraires. Accès libre.</div>
+        <div class="cd">Créer un contrat, consulter la liste des contrats en cours et calculer les honoraires.</div>
       </div>
       <div class="home-card" onclick="goTab('hub-affaires')">
         <div class="ico"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h22v16H5z"/><path d="M12 10V7a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3"/><path d="M5 17h22"/></svg></div>
         <div class="ct">Affaires</div>
-        <div class="cd">Suivi des affaires en cours : PV de chantier, contrôle du coût, devis. Accès libre.</div>
+        <div class="cd">Suivi des affaires en cours : PV de chantier, contrôle du coût, devis.</div>
       </div>
       <div class="home-card" onclick="goTab('hub-collabs')">
         <div class="ico"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M5 25c0-4 3.5-6.5 7-6.5s7 2.5 7 6.5"/><path d="M21 9.2a4 4 0 0 1 0 7.6"/><path d="M22.5 18.6c2.7.6 4.5 2.8 4.5 6.4"/></svg></div>
         <div class="ct">Collaborateurs</div>
-        <div class="cd">Espace des collaborateurs : feuille d'heures et vacances. Accès libre.</div>
+        <div class="cd">Espace des collaborateurs : feuille d'heures et vacances.</div>
       </div>
-      <div class="home-card locked" onclick="openHub('factures')">
-        <span class="lock" title="Accès protégé">Réservé</span>
+      <div class="home-card" onclick="openHub('factures')">
         <div class="ico"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 4h15v23l-2.5-1.7-2.5 1.7-2.5-1.7-2.5 1.7-2.5-1.7L8.5 27z"/><path d="M12 10.5h8M12 14.5h8M12 18.5h5"/></svg></div>
         <div class="ct">Factures</div>
-        <div class="cd">Établir et consulter les factures (Factures + Saisie facture). Accès réservé aux collaborateurs autorisés.</div>
+        <div class="cd">Établir et consulter les factures (Factures + Saisie facture).</div>
       </div>
-      <div class="home-card locked" onclick="openHub('cockpit')">
-        <span class="lock" title="Accès protégé">Réservé</span>
+      <div class="home-card" onclick="openHub('cockpit')">
         <div class="ico"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 23a11 11 0 0 1 22 0"/><path d="M16 12.5v2M7.5 16l1.5 1.4M24.5 16l-1.5 1.4"/><path d="M16 23l5.2-4.6"/><circle cx="16" cy="23" r="1.7" fill="currentColor" stroke="none"/></svg></div>
         <div class="ct">Cockpit</div>
-        <div class="cd">Tableaux de bord et suivi (Cockpit Excel / Claude). Accès réservé aux collaborateurs autorisés.</div>
+        <div class="cd">Tableaux de bord et suivi (Cockpit Excel / Claude).</div>
       </div>
-      <div class="home-card locked" onclick="openBackup()">
-        <span class="lock" title="Accès réservé (protection prête, non activée)">Réservé</span>
+      <div class="home-card" onclick="openBackup()">
         <div class="ico"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 7l-4 4 4 4"/><path d="M7 11h14a4 4 0 0 1 0 8h-1"/><path d="M21 25l4-4-4-4"/><path d="M25 21H11a4 4 0 0 1 0-8h1"/></svg></div>
         <div class="ct">Import / Export</div>
         <div class="cd">Sauvegarde des données : export vers un dossier, import d'un fichier, et sauvegarde automatique.</div>
       </div>
     </div>
-    <div class="home-foot">Les sections « Admin », « Factures », « Cockpit » et « Import / Export » seront protégées par mot de passe (protection prête, non encore activée).</div>
   </div>
 </div>
 
@@ -1851,10 +1844,10 @@ input, textarea, [contenteditable="true"], [contenteditable=""], [contenteditabl
         <div style="padding:10px 14px;border-top:1px solid #eee;display:flex;gap:16px;align-items:flex-start">
           <span style="font-size:11px;font-weight:bold;color:#003346;text-transform:uppercase;letter-spacing:.3px;padding-top:3px;white-space:nowrap">Type de prestations :</span>
           <div style="display:grid;grid-template-columns:repeat(2,minmax(160px,1fr));gap:8px 22px;flex:1">
-            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12.5px"><input type="checkbox" id="ch_chk_ord" onchange="updChSections()" style="width:15px;height:15px;cursor:pointer"> Prestations ordinaires</label>
-            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12.5px"><input type="checkbox" id="ch_chk_no" onchange="updChSections()" style="width:15px;height:15px;cursor:pointer"> Prestation non ordinaire</label>
+            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12.5px"><input type="checkbox" id="ch_chk_ord" onchange="updChSections();updCalcHono()" style="width:15px;height:15px;cursor:pointer"> Prestations ordinaires</label>
+            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12.5px"><input type="checkbox" id="ch_chk_no" onchange="updChSections();updCalcHono()" style="width:15px;height:15px;cursor:pointer"> Prestation non ordinaire</label>
             <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12.5px"><input type="checkbox" id="ch_chk_expertise" onchange="chOnExpertiseToggle()" style="width:15px;height:15px;cursor:pointer"> Expertise</label>
-            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12.5px"><input type="checkbox" id="ch_chk_faisa" onchange="updChSections()" style="width:15px;height:15px;cursor:pointer"> Faisabilité</label>
+            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12.5px"><input type="checkbox" id="ch_chk_faisa" onchange="updChSections();updCalcHono()" style="width:15px;height:15px;cursor:pointer"> Faisabilité</label>
           </div>
         </div>
       </div>
@@ -2424,7 +2417,7 @@ input, textarea, [contenteditable="true"], [contenteditable=""], [contenteditabl
           </div>
           <div class="row" id="row-contrat">
             <div class="field grow"><label>Contrat / Affaire</label>
-              <select id="f_contrat" onchange="onSelectContrat()">
+              <select id="f_contrat" onchange="faChoixContrat()">
                 <option value="">— Sélectionner un contrat —</option>
               </select>
             </div>
@@ -2452,7 +2445,7 @@ input, textarea, [contenteditable="true"], [contenteditable=""], [contenteditabl
             <div class="field grow"><label>Description de la facture</label><input id="f_type" placeholder="Demande d'acompte n° 1" oninput="upd_f()"></div>
           </div>
           <div class="row">
-            <div class="field"><label>Date</label><input id="f_date" type="date" oninput="upd_f()"></div>
+            <div class="field"><label>Date</label><input id="f_date" type="date" oninput="faDateChange()"></div>
             <div class="field"><label>Échéance paiement</label>
               <select id="f_ech_j" onchange="upd_f()" style="border:1px solid #ccc;border-radius:3px;padding:5px 6px;font-size:12px">
                 <option value="10">10 jours</option>
@@ -2477,6 +2470,9 @@ input, textarea, [contenteditable="true"], [contenteditable=""], [contenteditabl
             Montant déterminant : <strong id="ci-det"></strong> Fr.<br>
             Honoraires HT contrat : <strong id="ci-hht"></strong> Fr.<br>
             Honoraires TTC contrat : <strong id="ci-httc"></strong> Fr.
+          </div>
+          <div id="f_fige" style="display:none;font-size:11px;color:#444;margin-top:6px;border-left:3px solid #003346;padding:4px 10px">
+            <span id="f_fige_txt"></span> <button type="button" class="btn btn-sm" style="background:#0a4a5e;color:#fff" onclick="faRecalculer()">Recalculer d’après le contrat actuel…</button>
           </div>
         </div>
       </div>
@@ -3138,13 +3134,13 @@ async function generateInvoicePDF(returnBytes) {
           resp: gv('f2_resp'), lieu:'Cully', delai:20, dg:0, hht:0, httc:0, phases:{} };
   } else {
     const contratsList = JSON.parse(localStorage.getItem('sa_contrats') || '[]');
-    c = contratsList.find(x => x.id === cid) || {};
+    c = Object.assign({}, contratsList.find(x => x.id === cid) || {}, (FA_FIGE && FA_FIGE.contrat) || {});   // facture enregistrée : montants du contrat d'alors
   }
 
   const r = calcF();
-  const facc_val = parseFloat(document.getElementById('f_facc')?.value) || 0;
+  const facc_val = r.facc;
   const combinedHT    = r.ht + r.fht;
-  const combinedRA    = r.rp > 0 ? combinedHT * r.rp / 100 : 0;
+  const combinedRA    = r.ra;   // rabais sur les honoraires seuls, comme calcF (10.12.2026 : appliqué aussi aux frais, l'écart s'imprimait « Arrondi »)
   const combinedHTR   = combinedHT - combinedRA;
   const combinedTTCAuto = combinedHTR * (1 + r.tp / 100);
   const combinedTTC   = r.ttc + r.fttc;
@@ -3157,7 +3153,7 @@ async function generateInvoicePDF(returnBytes) {
   const loc   = c.loc  || '';
   const lieu  = c.lieu || 'Cully';
   const resp  = c.resp || '';
-  const hht   = c.hht  || 0;
+  const hht   = r.hht  || 0;   // base répartie sur les phases (calcF)
   const delai = c.delai || 20;
 
   const num   = gv('f_num')  || '';
@@ -3413,6 +3409,14 @@ async function generateInvoicePDF(returnBytes) {
     drawR(page1, fontR, s8, cDGray, (sf||0).toFixed(2)+'%', 346, cy(iy));
     drawL(page1, fontR, s8, cLGray, '/', 354.4, cy(iy));
     drawR(page1, fontR, s8, cDGray, (sc||0).toFixed(2)+'%', 402, cy(iy));
+    drawL(page1, fontR, s75, cGray, 'Fr.', 414, cy(iy));
+    drawR(page1, fontR, s8, cNear, fmtCHF(r.tot_ord), 491.5, cy(iy));
+    iy += step;
+  }
+
+  // Facture reprise sans détail, sans ligne pour ses honoraires (contrat sans prestations ordinaires, facture sans contrat) : une ligne au montant
+  if(FA_FIGE && FA_FIGE.seul && (saisieMode==='nonordinaire' || !_hasOrdPrest) && Math.abs(r.tot_ord)>0.005) {
+    drawL(page1, fontR, s8, cNear, 'Honoraires', 114.7, cy(iy));
     drawL(page1, fontR, s75, cGray, 'Fr.', 414, cy(iy));
     drawR(page1, fontR, s8, cNear, fmtCHF(r.tot_ord), 491.5, cy(iy));
     iy += step;
@@ -3819,6 +3823,13 @@ const CHF = (n, d=2) => {
   return dec != null ? entS + '.' + dec : entS;
 };
 const PCT = n => (n||0) === 0 ? '00.00%' : Number(n).toFixed(2) + '%';
+/* date du calendrier local « AAAA-MM-JJ » (10.12.2026 ; toISOString donne l'heure universelle : la veille après minuit) */
+const jourLocal = d => { d = d || new Date(); const p = n => String(n).padStart(2,'0'); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()); };
+/* CSV : une valeur qui ouvrirait une formule dans un tableur (=, @, +, -, tabulation, retour) est précédée d'une apostrophe ; « -12.50 », « +3 % »
+   restent des nombres. Même règle que csvSur du moteur ; les copies en tabulations restent telles quelles, comme là-bas (10.12.2026). */
+const csvSur = v => { v = v==null ? '' : String(v); return /^[=@\t\r]/.test(v) || (/^[+-]/.test(v) && !/^[+-][\d'’ .,]*\d[\d'’ .,]*%?$/.test(v)) ? "'"+v : v; };
+const csvGuillemets = v => '"'+csvSur(v).replace(/"/g,'""')+'"';
+const csvCellule = v => { v = csvSur(v); return /[;"\r\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
 const UID = () => Date.now().toString(36) + Math.random().toString(36).slice(2,5);
 const MO = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const DL = d => { if(!d) return ''; const [y,m,j]=String(d).split('-'); return `${parseInt(j)} ${MO[parseInt(m)-1]} ${sansBalise(y)}`; };
@@ -3999,13 +4010,12 @@ function faFillHLFromContrat(force){
   let prevHL = null;
   if(!force){
     const curDate = gv('f_date') || '9999-12-31', curNum = gv('f_num') || '';
-    const prev = factures
-      .filter(f => f.id !== curFid && f.contrat_id === c.id && Array.isArray(f.hl) && f.hl.length)
-      .filter(f => { const fd=f.date||''; return fd!==curDate ? fd<curDate : (!curNum || String(f.num||'')<curNum); })
-      .sort((a,b) => (b.date||'').localeCompare(a.date||'') || String(b.num||'').localeCompare(String(a.num||'')))[0];
+    const prev = faPrecedentes(c.id, curDate, curNum).filter(f => Array.isArray(f.hl) && f.hl.length)[0];
     prevHL = prev ? prev.hl : null;
   }
-  HL = c.nonord.filter(l=>(l.lbl||'').trim() || (l.amt||0)>0)
+  const lignes = c.nonord.filter(l=>!l.option && ((l.lbl||'').trim() || (l.amt||0)>0));   // « option » : hors du total du contrat, jamais facturée d'office (10.12.2026)
+  if(!lignes.length) return false;
+  HL = lignes
                .map(l=>{
                  const base = {lbl:l.lbl||'', heures:l.heures||0, refHeures:l.heures||0, fromContrat:true,
                                hUnit:l.hUnit||'h', prix:l.prix||0, pUnit:l.pUnit||'Frs/h', amt:l.amt||0,
@@ -4014,11 +4024,21 @@ function faFillHLFromContrat(force){
                    const pl = prevHL && prevHL.find(x=>(x.lbl||'').trim()===(l.lbl||'').trim());
                    base.heures = pl ? (pl.heures||0) : 0;
                    base.amt = base.hideDetail ? (pl ? (pl.amt||0) : 0) : base.heures*(base.prix||0);
+                   base.rep = faLigneSig(base);
                  }
                  return base;
                });
   buildHL();
   return true;
+}
+/* Facture neuve : lignes de la facture précédente (maquette, supplément…) reprises d'office (10.12.2026) — une facture est cumulative et l'acompte
+   déduit comprend ces lignes : sans elles, l'acompte suivant les remboursait. Celles du contrat (faFillHLFromContrat) sont déjà là. */
+const faLigneSig = l => (l.heures||0)+'|'+(l.prix||0)+'|'+(l.amt||0);   // « rep » : ligne posée d'office, telle qu'elle a été posée
+function faReprendreLignes(prev){
+  const cle = l => (l.lbl||'').trim();
+  ((prev && prev.hl) || []).filter(l => (cle(l) || (l.amt||0)>0) && !HL.some(x => cle(x)===cle(l)))
+    .forEach(l => HL.push(Object.assign(JSON.parse(JSON.stringify(l)), {rep:faLigneSig(l)})));
+  buildHL();
 }
 /* Bouton « ↺ Reprendre du contrat » (en-tête de la carte honoraires) : réimporte les prestations du
    contrat — confirmation si la facture a déjà des lignes. */
@@ -4174,6 +4194,7 @@ function uiCaptureFactDraft(){
     });
     localStorage.setItem(UI_FACT_DRAFT_KEY, JSON.stringify({v:1, ts:Date.now(), fid:(typeof curFid!=='undefined'&&curFid)?curFid:'',
       smode:(typeof saisieMode!=='undefined'?saisieMode:''), stype:(typeof saisieSousType!=='undefined'?saisieSousType:''), fields, checks,
+      main:['f_ttc','f_fttc'].filter(faEstMain), recalc:!FA_FIGE,   // totaux saisis à la main ; facture enregistrée recalculée, pas encore mise à jour
       hl: JSON.parse(JSON.stringify(typeof HL!=='undefined'?HL:[]))}));
   }catch(_){}
 }
@@ -4188,6 +4209,8 @@ function uiApplyFactDraft(d){
     // recalculé (autre année ou n° d'ordre) ; sans la case « Manuel », c'est le numéro enregistré qui est repris.
     { const inv = d.fid && factures.find(f => f.id === d.fid), base = n => (String(n||'').match(/^FA\d{2}\.\d+/) || [''])[0];
       if(inv && inv.num && !(d.checks||{}).f_num_manuel && base(gv('f_num')) !== base(inv.num)) sv('f_num', inv.num); }
+    if(d.recalc) FA_FIGE=null;
+    if(Array.isArray(d.main)) ['f_ttc','f_fttc'].forEach(i=>faMain(i, d.main.includes(i)));
     if(Array.isArray(d.hl)){ HL=JSON.parse(JSON.stringify(d.hl)); buildHL(); }
     if(typeof faAdaptSaisie==='function') faAdaptSaisie();
     if(typeof upd_f==='function') upd_f();
@@ -4256,30 +4279,9 @@ function goBack(){
   if(currentView==='controle-cout' && typeof _ccAff!=='undefined' && _ccAff){ ccSelAff(null); return; }
   goTab(VIEW_PARENT[currentView] || 'home');
 }
-/* Ouvre un sous-hub depuis l'accueil (contrôle d'accès pour Factures / Cockpit, désactivé pour l'instant). */
-function openHub(section){
-  const protectedHubs=['factures','cockpit','admin'];
-  if(protectedHubs.includes(section) && !requireAccess(section)) return;
-  goTab('hub-'+section);
-}
-
-/* ═══ Page d'accueil (pilote) : contrôle d'accès + navigation ═══ */
-const ACCESS_ENABLED = false;   // ⚠ Protection par mot de passe NON encore activée (à activer plus tard)
-const ACCESS_PW = { factures:'', saisie:'', cockpit:'', cockpit2:'', backup:'', admin:'' };  // mots de passe à définir plus tard
-function requireAccess(section){
-  if(!ACCESS_ENABLED) return true;   // accès libre tant que la protection n'est pas activée
-  const pw = prompt('Section protégée — entrez le mot de passe :');
-  if(pw !== null && pw === (ACCESS_PW[section]||'')) return true;
-  if(pw !== null) alert('Mot de passe incorrect — accès refusé.');
-  return false;
-}
-/* Navigation depuis l'accueil / les onglets. Contrats & Calcul honoraires = libres ; Factures / Saisie
-   facture / Cockpit = protégés (une fois la protection activée). La lecture des archives est désactivée. */
-function homeGo(section){
-  const protectedSections = ['factures','saisie','cockpit','cockpit2'];
-  if(protectedSections.includes(section) && !requireAccess(section)) return;
-  goTab(section);
-}
+/* Ouvre un sous-hub depuis l'accueil. Aucun contrôle d'accès ici (10.12.2026 : les mentions « Réservé » annonçaient une protection qui n'a jamais
+   existé) : les droits sont ceux de SUBGestion 3 et du serveur du bureau. */
+function openHub(section){ goTab('hub-'+section); }
 // Logo de l'accueil = même image PNG que l'en-tête (affichée en grand, non inversée, sur fond clair).
 document.addEventListener('DOMContentLoaded', ()=>{
   const src = document.querySelector('#hdr h1 img')?.src;
@@ -4699,7 +4701,10 @@ function updCalcHono() {
 
   const Tm = B * (p/100) * n * (q/100) * r * U;
   const Tp = Tm * i;
-  const H  = Tp * s * h;
+  // « Prestations ordinaires » non coché et une autre nature cochée : les phases et le coût restés dans le formulaire (cartes masquées)
+  // ne comptent pas (10.12.2026) ; aucune case cochée (contrat ancien en cours de chargement) = ordinaires.
+  const _seulNonOrd = !document.getElementById('ch_chk_ord')?.checked && ['ch_chk_no','ch_chk_expertise','ch_chk_faisa'].some(id=>document.getElementById(id)?.checked);
+  const H  = _seulNonOrd ? 0 : Tp * s * h;
 
   // Honoraires non ordinaires (prestations hors barème SIA 102) — s'ajoutent à H avant rabais,
   // comme dans la saisie de facture (tot_ord + no).
@@ -4712,6 +4717,7 @@ function updCalcHono() {
   const isMulti = chOuvrages.length > 1;
   if(isMulti && !_chRecomputing){
     const co = chOuvrages[chOuvrageIdx]; if(co){ co.H = H; co.cfcTot = cfcTot; co.B = B; }
+    chRecapHMaj();
     Hsum = chOuvrages.reduce((s,o)=>s+(o.H||0),0);
   }
   if(!_chRecomputing) chRenderOuvrageRecap();
@@ -4732,17 +4738,7 @@ function updCalcHono() {
   const _hideArrondi = _isNoOnly && !!document.getElementById('ch_hide_arrondi')?.checked;   // masquer l'arrondi seul
   let hOrd, Htot, aggRabaisPct, montantRabais, sousTotal, htAuto, htManuel, htFinal, arrondi;
   if(isMulti){
-    const _tgt2=document.getElementById('ch_target');
-    const _sc2=(_tgt2&&_tgt2.value)?contrats.find(x=>x.id===_tgt2.value):null;
-    const _srcOuv=(_sc2&&Array.isArray(_sc2.ouvrages)&&_sc2.ouvrages.length===chOuvrages.length)?_sc2.ouvrages:chOuvrages;
-    let sumPartHT=0;
-    _srcOuv.forEach((o,idx)=>{
-      const dd=(o.detail&&o.detail.inputs)||{};
-      const savedHTp=_pnum(dd['ch_res_ht']);
-      const Hp=(Array.isArray(_chRecapH)&&_chRecapH[idx]!=null)?_chRecapH[idx]:(o.H||0);
-      const rabp=_pnum(dd['ch_rabais']!=null?dd['ch_rabais']:5)||5;
-      sumPartHT += savedHTp>0 ? savedHTp : Math.floor((Hp-Hp*rabp/100)/100)*100;   // Total HT arrêté de la partie
-    });
+    const sumPartHT=chOuvrages.reduce((s,o,idx)=>s+chPartieHT(idx).ht,0);   // Total HT de chaque partie (arrêté à la main, sinon calculé)
     // « H — Honoraires HT bruts (ordinaires) » = somme des Total HT arrêtés des parties. Le rabais % et
     // l'arrondi du récap s'appliquent à cette somme. Total HT = auto (somme − rabais, centaine inf.) OU saisi
     // manuellement (override AGRÉGÉ mémorisé dans _chAggHtManual, indépendant des parties → n'écrit pas Maison).
@@ -5340,16 +5336,39 @@ function offreGather(){
 // (23108 au lieu de 127267, car le B de chaque partie déduit les honoraires agrégés des autres). On s'appuie
 // donc sur _chRecapH partout (récap app + PDF ch.8 + H des pages ch.7) pour des valeurs correctes et cohérentes.
 let _chRecapH = null;
+/* Une partie MODIFIÉE reprend son calcul (10.12.2026 : le total d'un contrat rouvert ne suivait plus ses parties) : _chRecapBase = H recalculés au
+   chargement ; tant que le H calculé d'une partie n'en bouge pas, la valeur enregistrée fait foi ; dès qu'il change, c'est lui qui compte. */
+let _chRecapBase = null, _chGather = false;   // _chGather : parties chargées tour à tour pour le PDF (H de passage, à ignorer)
+function chRecapHMaj(){
+  if(_chGather || !Array.isArray(_chRecapH) || !Array.isArray(_chRecapBase) || _chRecapH.length!==chOuvrages.length) return;
+  chOuvrages.forEach((o,i)=>{ const h=o.H||0; if(Math.abs(h-(_chRecapBase[i]||0))>0.5){ _chRecapH[i]=h; _chRecapBase[i]=h; } });
+}
+/* Total HT d'une partie d'ouvrage — une seule règle pour l'écran et l'agrégat : montant arrêté à la main (marque « manual »), sinon H − rabais
+   de la partie (0 % respecté), à la centaine inférieure. La partie affichée est lue dans le formulaire, les autres dans chOuvrages. */
+function chPartieHT(i){
+  const num=x=>parseFloat(String(x==null?'':x).replace(/\s/g,'').replace(',','.'))||0;
+  const o=chOuvrages[i], inp=(o.detail&&o.detail.inputs)||{}, ds=((o.detail&&o.detail.dsets)||{})['ch_res_ht']||{};
+  const H=(Array.isArray(_chRecapH) && _chRecapH.length===chOuvrages.length && _chRecapH[i]!=null) ? _chRecapH[i] : (o.H||0);
+  const val=(id,def)=>(i===chOuvrageIdx && !_chGather && !_chRecomputing) ? gn(id) : num(inp[id]!=null?inp[id]:def);
+  const rab=val('ch_rabais',5), tva=val('ch_tva',8.1), arrete=num(inp['ch_res_ht']), manuel=ds.manual==='1' && arrete>0;
+  return { H, rab, tva, manuel, ht: manuel ? arrete : Math.floor((H-H*rab/100)/100)*100 };
+}
 function offreGatherParts(){
   if(!(typeof chOuvrages!=='undefined' && Array.isArray(chOuvrages) && chOuvrages.length>1)) return null;
   const saved = chOuvrageIdx;
   chSaveCurrentOuvrage();                                    // capture les edits courants du formulaire
   const snapshot = JSON.parse(JSON.stringify(chOuvrages));  // snapshot EXACT (après capture) pour restauration
   let parts;
+  _chGather = true;
   try {
     parts = chOuvrages.map((o,i)=>{
       chLoadOuvrageState(o);
       const dd = offreGather();
+      // montants de CETTE partie (10.12.2026 : ses pages montraient le total du contrat entier et un « arrondi » aberrant)
+      { const p=chPartieHT(i), k=dd.R.htFinal>0 ? p.ht/dd.R.htFinal : 0;
+        if(!dd.R.forfaitOn) dd.phases.forEach(ph=>ph.subs.forEach(s=>{ s.mnt*=k; }));
+        dd.R=Object.assign({}, dd.R, {htFinal:p.ht, rabaisPct:p.rab, tvaMontant:p.ht*p.tva/100, ttc:p.ht*(1+p.tva/100)});
+        dd.Htot=p.H; dd.rabaisMnt=p.H*p.rab/100; dd.sousTot=p.H-dd.rabaisMnt; dd.arrondi=dd.sousTot-p.ht; }
       return { name:(o.name||('Ouvrage '+(i+1))), phases:dd.phases, R:dd.R, Htot:dd.Htot, cfc:dd.cfc,
                cat:dd.cat, rabaisMnt:dd.rabaisMnt, sousTot:dd.sousTot, arrondi:dd.arrondi };
     });
@@ -5359,6 +5378,7 @@ function offreGatherParts(){
     chOuvrages = snapshot;
     chOuvrageIdx = saved;
     chLoadOuvrageState(chOuvrages[saved]);
+    _chGather = false;
     updCalcHono();
   }
   return parts;
@@ -7996,6 +8016,7 @@ function loadContratIntoCalcHono(id, verData) {
     if(c.phases) SIA.forEach(ph => ph.s.forEach(sub => sv('ch_cc_'+sub.k, c.phases[sub.k]||0)));
     // Zone Frais : pré-reset (contrats antérieurs sans ces clés → pas de fuite du contrat précédent)
     chFraisReset();
+    { const rb=document.querySelector('input[name="ch_forfait_base"][value="'+(c.forfaitBase==='ht'?'ht':'ttc')+'"]'); if(rb) rb.checked=true; }   // base du contrat (détail ancien sans la clé)
     chRestoreDetail(c.detail);
     // Migration des enregistrements antérieurs : (a) case « offerts » historique → déplacements offerts ;
     // (b) sélecteurs mode/depl/repro de l'UI intermédiaire (2026-09-02 matin) → cases équivalentes.
@@ -8060,7 +8081,12 @@ function loadContratIntoCalcHono(id, verData) {
   // B est un agrégat stocké (les CFC détaillés ne sont pas connus sur un contrat existant) → on le verrouille
   // sur la valeur enregistrée (mode manuel), déverrouillable au clic.
   { const de=document.getElementById('ch_det'); if(de){ de.dataset.manual='1'; de.readOnly=true; de.style.background='#eef0ec'; de.style.cursor='pointer'; } const ba=document.getElementById('ch_det_auto'); if(ba) ba.style.display=''; }
-  { const he=document.getElementById('ch_res_ht'); if(he) delete he.dataset.manual; }   // Total HT : arrondi auto au rechargement
+  // Facteurs et tarif : valeurs de base (10.12.2026) — avant, ceux du contrat ouvert juste avant restaient dans le formulaire
+  sv('ch_cat','IV'); sv('ch_r',1); sv('ch_u',1); sv('ch_i',1); sv('ch_s',1); sv('ch_h',135); sv('ch_tarif_moyen','135.00');
+  { const tr=document.getElementById('ch_tarif_rabais'); if(tr) tr.textContent=(135*(1-(c.rabais ?? 5)/100)).toFixed(2); }
+  // Total HT : le montant enregistré est repris comme total arrêté (10.12.2026 ; avant : recalculé, donc 0.00 sans coût déterminant) ;
+  // « ↺ auto » revient au calcul.
+  { const he=document.getElementById('ch_res_ht'); if(he){ if(!c.forfait && (c.hht||0)>0){ he.dataset.manual='1'; he.value=moneyFormatFull((+c.hht).toFixed(2)); } else delete he.dataset.manual; } }
   chFraisReset();
   sv('ch_det', c.det||0);
   sv('ch_rabais', c.rabais ?? 5); sv('ch_tva', c.tva ?? lastTva());   // TVA du contrat ; ancien contrat sans TVA → dernier taux connu
@@ -8210,6 +8236,8 @@ function chDeleteLastVersion(){
       const dataCopy = Object.assign({}, nl.data); delete dataCopy.versions;  // ne jamais laisser un « versions » imbriqué écraser l'historique
       Object.assign(c, dataCopy);                                             // le 1er niveau reflète la nouvelle version courante
       c.versions = keepVersions;                                              // garantit l'historique en mémoire
+      // la version redevenue courante est celle qui a été signée : contrat de nouveau signé (donc envoyé) et verrouillé (10.12.2026)
+      if(c.signedV && c.signedV.v===nl.v){ c.signe=true; c.envoye=true; c.signedV=null; }
       persist();
       updateContratSelect(); updateChTargetSelect();
       loadContratIntoCalcHono(id);
@@ -8267,7 +8295,9 @@ function chRestoreDetail(d){
   // valeurs et cases
   Object.entries(d.inputs||{}).forEach(([id,v])=>{ const e=document.getElementById(id); if(e) e.value=v; });
   Object.entries(d.checks||{}).forEach(([id,v])=>{ const e=document.getElementById(id); if(e) e.checked=!!v; });
-  { const rb=document.querySelector('input[name="ch_forfait_base"][value="'+CSS.escape(String(d.forfaitBase||'ttc'))+'"]'); if(rb) rb.checked=true; }
+  // base HT/TTC du forfait : niveau CONTRAT — absente du détail d'une partie d'ouvrage, la base en cours est gardée
+  // (10.12.2026 : le recalcul fait à l'enregistrement remettait « TTC », un forfait HT perdait la TVA)
+  if(d.forfaitBase){ const rb=document.querySelector('input[name="ch_forfait_base"][value="'+CSS.escape(String(d.forfaitBase))+'"]'); if(rb) rb.checked=true; }
   { const rb2=document.querySelector('input[name="ch_frais_perso_base"][value="'+CSS.escape(String(d.fraisPersoBase||'ttc'))+'"]'); if(rb2) rb2.checked=true; }
   // textes riches
   if(d.conditions!==undefined){ rtSetValue('ch_conditions', d.conditions); const e=document.getElementById('ch_conditions'); if(e){ if(d.conditionsEdited) e.dataset.edited='1'; else delete e.dataset.edited; } }
@@ -8335,8 +8365,8 @@ function chSaveCurrentOuvrage(){
   const prevHT = (o.detail && o.detail.inputs) ? o.detail.inputs['ch_res_ht'] : undefined;
   const prevDS = (o.detail && o.detail.dsets) ? o.detail.dsets['ch_res_ht'] : undefined;
   const c=chCaptureOuvrageState(); o.detail=c.detail; o.phases=c.phases;
-  if(chOuvrages.length>1 && prevHT!==undefined){
-    o.detail.inputs = o.detail.inputs || {}; o.detail.inputs['ch_res_ht']=prevHT;
+  if(chOuvrages.length>1){
+    o.detail.inputs = o.detail.inputs || {}; if(prevHT!==undefined) o.detail.inputs['ch_res_ht']=prevHT; else delete o.detail.inputs['ch_res_ht'];
     o.detail.dsets  = o.detail.dsets  || {};
     if(prevDS) o.detail.dsets['ch_res_ht']=prevDS; else delete o.detail.dsets['ch_res_ht'];
   }
@@ -8356,7 +8386,7 @@ function chRecomputeAll(){
 
 function chInitOuvrages(list){
   if(Array.isArray(list) && list.length){ chOuvrages = JSON.parse(JSON.stringify(list)); }
-  else { chOuvrages = [{ name:'Ouvrage principal', detail:chCaptureDetail(), phases:chCapturePhases(), H:0 }]; }
+  else { chOuvrages = [{ name:'Ouvrage principal', detail:chCaptureDetail(), phases:chCapturePhases(), H:0 }]; _chRecapH = null; _chRecapBase = null; }   // plus rien du contrat ouvert avant
   chOuvrageIdx = 0;
 }
 /* Après chargement d'un contrat : reconstruit l'état multi-ouvrage (ou une seule partie). */
@@ -8369,7 +8399,8 @@ function chSetupOuvragesAfterLoad(c){
     chLoadOuvrageState(chOuvrages[0]);   // affiche la 1re partie
     chRecomputeAll();                    // recalcule H/cfcTot/B de toutes les parties
     // Amorce les H fiables du récap avec les H sauvés du contrat (corrects, y compris 0 pour une partie vide).
-    _chRecapH = c.ouvrages.map(o=>o.H||0);
+    _chRecapH = c.ouvrages.map(o=>o.H||0); _chRecapBase = chOuvrages.map(o=>o.H||0);
+    updCalcHono();
   } else {
     chInitOuvrages(null);                // contrat mono-ouvrage : une seule partie = état courant
   }
@@ -8385,26 +8416,11 @@ function chRenderOuvrageBar(){
 function chRenderOuvrageRecap(){
   const tb=document.getElementById('ch-ouvrages-recap'); if(!tb) return;
   if(chOuvrages.length<=1){ tb.innerHTML=''; return; }
-  const gnum = s => parseFloat(String(s==null?'':s).replace(/\s/g,'').replace(',','.'))||0;
-  // Source FIABLE des valeurs par partie = le contrat SAUVÉ (immuable en édition), car chOuvrages[].detail/H
-  // sont mutés/corrompus par le calcul multi-ouvrage (bassin de convergence).
-  const _tgt=document.getElementById('ch_target');
-  const _sc=(_tgt && _tgt.value) ? contrats.find(x=>x.id===_tgt.value) : null;
-  const savedOuv=(_sc && Array.isArray(_sc.ouvrages) && _sc.ouvrages.length===chOuvrages.length) ? _sc.ouvrages : chOuvrages;
-  const Hval = i => (Array.isArray(_chRecapH) && _chRecapH.length===chOuvrages.length && _chRecapH[i]!=null) ? _chRecapH[i] : (savedOuv[i].H||0);
   let html='';
-  // ── BLOC A : calcul détaillé PAR PARTIE d'ouvrage (parties non vides) — valeurs sauvées du contrat (fiables) ──
-  savedOuv.forEach((o,i)=>{
-    const H = Hval(i); if(H<=0) return;                       // on saute les parties vides (H=0)
-    const det = (o.detail && o.detail.inputs) || {};
-    const rabPct = gnum(det['ch_rabais']!=null?det['ch_rabais']:5);
-    const tva = gnum(det['ch_tva']!=null?det['ch_tva']:8.1);
+  // ── BLOC A : calcul détaillé PAR PARTIE d'ouvrage (parties non vides) ──
+  chOuvrages.forEach((o,i)=>{
+    const { H, rab:rabPct, tva, ht:totalHT } = chPartieHT(i); if(H<=0) return;   // on saute les parties vides (H=0)
     const rabais = H*rabPct/100, sousTot = H-rabais;
-    // Total HT introduit AUTOMATIQUEMENT (arrondi à la centaine inférieure du sous-total) tant qu'aucune
-    // valeur n'est arrêtée. Toute valeur déjà arrêtée est CONSERVÉE : montant forfaitaire
-    // ou saisie manuelle (flag « manual »).
-    const savedHT = gnum(det['ch_res_ht']);
-    const totalHT = savedHT>0 ? savedHT : Math.floor(sousTot/100)*100;
     const arrondi = sousTot - totalHT;
     const tvaMnt = totalHT*tva/100, ttc = totalHT+tvaMnt;
     html += `<tr><td colspan="4" class="sec" style="text-align:left">Calcul — ${escH(o.name||('Ouvrage '+(i+1)))}</td></tr>`
@@ -8438,12 +8454,7 @@ function chRenderOuvrageRecap(){
   html += `<tr><td colspan="4" class="sec" style="text-align:left">Récapitulatif général par partie d'ouvrage</td></tr>`
     + `<tr><td></td><td colspan="2" class="num" style="font-size:9.5px;color:#8a979c;font-weight:normal">Honoraires HT bruts</td><td class="num" style="font-size:9.5px;color:#8a979c;font-weight:normal">Total HT arrêté</td></tr>`;
   chOuvrages.forEach((o,i)=>{
-    const H = Hval(i);
-    const detB = (savedOuv[i] && savedOuv[i].detail && savedOuv[i].detail.inputs) || {};
-    const rabPctB = gnum(detB['ch_rabais']!=null?detB['ch_rabais']:5);
-    const savedHTB = gnum(detB['ch_res_ht']);
-    // Total HT arrêté de la partie : valeur introduite manuellement (forfait/manuel) si présente, sinon arrondi auto.
-    const partHT = savedHTB>0 ? savedHTB : Math.floor((H - H*rabPctB/100)/100)*100;
+    const { H, ht:partHT } = chPartieHT(i);
     html += `<tr><td style="text-align:left;padding-left:22px;color:#0a6e84">${i===chOuvrageIdx?'▸ ':'&nbsp;&nbsp;'}${escH(o.name||('Ouvrage '+(i+1)))}</td>`
       + `<td colspan="2" class="num" style="color:#0a6e84">${CHF(H)} Fr.</td>`
       + `<td class="num" style="color:#0a6e84;font-weight:bold">${CHF(partHT)} Fr.</td></tr>`;
@@ -8453,41 +8464,28 @@ function chRenderOuvrageRecap(){
   tb.innerHTML = html;
 }
 /* Modifie le Total HT arrêté d'une partie d'ouvrage depuis le Formulaire 8 (bloc de calcul par partie).
-   Écrit la valeur (marquée « manuelle ») dans le contrat SAUVÉ (source fiable du récap) ET dans chOuvrages
+   Écrit la valeur (marquée « manuelle ») dans chOuvrages — plus dans le contrat enregistré (10.12.2026) —
    (pour la génération PDF et la sauvegarde), puis enregistre et recalcule l'affichage. */
 function chSetPartTotalHT(i, raw){
   if(String(raw==null?'':raw).trim()==='') return;   // garde-fou : ignore une valeur vide (évite un écrasement accidentel)
   const v = parseFloat(String(raw).replace(/\s/g,'').replace(',','.'))||0;
   const fmt = CHF(v);
-  const tgt=document.getElementById('ch_target');
-  const sc=(tgt && tgt.value) ? contrats.find(x=>x.id===tgt.value) : null;
-  [ (sc && Array.isArray(sc.ouvrages) && sc.ouvrages[i]) || null, chOuvrages[i]||null ].forEach(o=>{
+  [ chOuvrages[i]||null ].forEach(o=>{
     if(!o) return;
     o.detail = o.detail || {}; o.detail.inputs = o.detail.inputs || {}; o.detail.dsets = o.detail.dsets || {};
     o.detail.inputs['ch_res_ht'] = fmt;
     o.detail.dsets['ch_res_ht'] = Object.assign({}, o.detail.dsets['ch_res_ht']||{}, {manual:'1'});   // Total HT arrêté (manuel)
   });
   // NB : le champ Total HT principal (#ch_res_ht) affiche l'AGRÉGAT (lecture seule) → on ne l'écrit PAS ici ;
-  // la valeur de la partie vit dans chOuvrages[i].detail / sc.ouvrages[i].detail.
+  // la valeur de la partie vit dans chOuvrages[i].detail.
   // On NE persiste PAS ici (enregistré avec « Mettre à jour le contrat »).
   updCalcHono();                           // recalcule le récap agrégé (H = somme des parties) + l'affichage
 }
 /* ↺ auto d'une partie : remet son Total HT à l'arrondi automatique (centaine inférieure du sous-total = H − rabais). */
 function chPartHtAuto(i){
-  const tgt=document.getElementById('ch_target');
-  const sc=(tgt && tgt.value) ? contrats.find(x=>x.id===tgt.value) : null;
-  const src=(sc && Array.isArray(sc.ouvrages) && sc.ouvrages[i]) || chOuvrages[i];
-  const H=(Array.isArray(_chRecapH) && _chRecapH[i]!=null) ? _chRecapH[i] : ((src&&src.H)||0);
-  const rabPct=(src && src.detail && src.detail.inputs) ? (parseFloat(String(src.detail.inputs['ch_rabais']!=null?src.detail.inputs['ch_rabais']:5).replace(/\s/g,'').replace(',','.'))||5) : 5;
-  const sousTot=H - H*rabPct/100;
-  const auto=Math.floor(sousTot/100)*100;
-  const fmt=CHF(auto);
-  [ (sc && Array.isArray(sc.ouvrages) && sc.ouvrages[i]) || null, chOuvrages[i]||null ].forEach(o=>{
-    if(!o) return; o.detail=o.detail||{}; o.detail.inputs=o.detail.inputs||{}; o.detail.dsets=o.detail.dsets||{};
-    o.detail.inputs['ch_res_ht']=fmt;
-    if(o.detail.dsets['ch_res_ht']) delete o.detail.dsets['ch_res_ht'].manual;   // retire le flag « manuel » (retour à l'auto)
-  });
-  // Le champ principal affiche l'agrégat (lecture seule) → pas d'écriture ici. Pas de persist (voir chSetPartTotalHT).
+  const d=chOuvrages[i] && chOuvrages[i].detail; if(!d) return;
+  if(d.inputs) delete d.inputs['ch_res_ht'];
+  if(d.dsets) delete d.dsets['ch_res_ht'];   // plus de montant arrêté : chPartieHT calcule
   updCalcHono();
 }
 function chSwitchOuvrage(i){
@@ -8499,8 +8497,10 @@ function chAddOuvrage(){
   if(!chOuvrages.length) chInitOuvrages(null);   // capture l'état courant comme 1re partie
   chSaveCurrentOuvrage();
   const cap = chCaptureOuvrageState();   // la nouvelle partie démarre comme copie de la courante (tarif/coefficients hérités)
+  delete cap.detail.inputs['ch_res_ht']; delete cap.detail.dsets['ch_res_ht'];   // … sauf son total : calculé (10.12.2026, celui de la première était recopié)
   chOuvrages.push({ name:'Ouvrage '+(chOuvrages.length+1), detail:cap.detail, phases:cap.phases, H:0 });
   chOuvrageIdx = chOuvrages.length-1;
+  if(Array.isArray(_chRecapH)){ _chRecapH.push(0); _chRecapBase.push(0); }
   chLoadOuvrageState(chOuvrages[chOuvrageIdx]);
   chRecomputeAll();   // calcule le H de TOUTES les parties (notamment la 1re, non stockée tant qu'il n'y en avait qu'une)
   chRenderOuvrageBar(); updEstimCout(); updCalcHono();
@@ -8552,6 +8552,7 @@ function chDeleteOuvrage(){
     +'Ses chapitres 5 / 6 / 7 seront retirés. Pensez à « Mettre à jour le contrat » pour enregistrer.',
     function(){
       chOuvrages.splice(chOuvrageIdx,1);
+      if(Array.isArray(_chRecapH)){ _chRecapH.splice(chOuvrageIdx,1); _chRecapBase.splice(chOuvrageIdx,1); }
       chOuvrageIdx=Math.max(0,chOuvrageIdx-1);
       chLoadOuvrageState(chOuvrages[chOuvrageIdx]);
       chRecomputeAll();                                    // recalcule H des parties restantes
@@ -8562,7 +8563,7 @@ function chDeleteOuvrage(){
   );
 }
 
-function applyCalcHono(asNewVersion) {
+function applyCalcHono(asNewVersion, zeroVoulu) {
   if(!chOuvrages.length) chInitOuvrages(null);
   chSaveCurrentOuvrage();
   chRecomputeAll();          // recalcule H de toutes les parties (le tarif partagé courant s'applique)
@@ -8575,8 +8576,11 @@ function applyCalcHono(asNewVersion) {
   SIA.forEach(ph => ph.s.forEach(sub => { phases[sub.k] = gn('ch_cc_'+sub.k); }));
   // Mandat forfaitaire : si activé, le montant arrêté remplace le TTC calculé selon SIA 102,
   // et le % de frais forfaitaire alimente le champ « Frais % » utilisé pour les factures du contrat.
-  const httcFinal = r.forfaitOn ? r.forfaitTTC : r.ttc;
+  let httcFinal = r.forfaitOn ? r.forfaitTTC : r.ttc;
   const hhtFinal  = r.forfaitOn ? r.forfaitHT  : r.htFinal;
+  // HT et TVA inchangés : le TTC enregistré est gardé tel quel (10.12.2026 ; anciens contrats au TTC arrondi ou d'un autre taux)
+  { const cible = contrats.find(x => x.id === gv('ch_target'));
+    if(cible && !cible.forfait && !r.forfaitOn && cible.httc>0 && Math.abs(cible.hht-hhtFinal)<0.005 && (cible.tva ?? 8.1)===r.tva) httcFinal = cible.httc; }
   const fraisFinal = r.forfaitFraisPct;  // frais en % (appliqué au TTC honoraires du contrat, forfait ou non)
 
   const base = {
@@ -8603,8 +8607,9 @@ function applyCalcHono(asNewVersion) {
     nonordTitres: JSON.parse(JSON.stringify(CH_NO_TITRES))
   };
   const vComment = (gv('ch_version_comment')||'').trim();
-  const today = (new Date()).toISOString().slice(0,10);
+  const today = jourLocal();
   const targetId = gv('ch_target');
+  const avant = JSON.stringify(contrats.find(x => x.id === targetId) || null);
   let id, isNew = false, verMsg = '';
   if(targetId) {
     const c = contrats.find(x => x.id === targetId);
@@ -8616,6 +8621,12 @@ function applyCalcHono(asNewVersion) {
       chConfirm('Ce contrat est marqué SIGNÉ : sa version courante est verrouillée et ne peut plus être modifiée.\n\nEnregistrer vos modifications comme une NOUVELLE VERSION du contrat ?\n(La version signée est conservée dans l\'historique ; la nouvelle version repart « non envoyée / non signée ».)',
         ()=>applyCalcHono(true),
         {title:'Contrat signé — verrouillé', yesText:'＋ Nouvelle version', yesColor:'#0a6e84'});
+      return;
+    }
+    // Jamais 0 à la place d'un montant enregistré sans question (10.12.2026)
+    if(!zeroVoulu && (c.hht||0)>0 && !((hhtFinal||0)>0)){
+      chConfirm('Le calcul donne 0.00 : ce contrat est enregistré à '+CHF(c.hht)+' Fr. HT.\n\nEnregistrer quand même un montant de 0.00 ?',
+        ()=>applyCalcHono(asNewVersion, true), {title:'Montant à 0.00', yesText:'Enregistrer 0.00', yesColor:'#b04a4a'});
       return;
     }
     // AVENANT (2026-10-20) : une nouvelle version créée après la signature (contrat signé, ou avenant déjà en cours : signedV) est un avenant
@@ -8645,7 +8656,10 @@ function applyCalcHono(asNewVersion) {
     contrats.push(Object.assign({id, num: affaire, delai:20, frais:3, forfait:false}, base, {versions:[v1]}));
     verMsg = ' (version 1)';
   }
-  persist();
+  if(!persist()){   // pas enregistré : contrat remis dans son état d'avant, formulaire gardé ouvert
+    if(isNew) contrats.pop(); else contrats.splice(contrats.findIndex(x => x.id === id), 1, JSON.parse(avant));
+    return;
+  }
   if(typeof uiClearDraft==='function') uiClearDraft();   // contrat enregistré → le brouillon de reprise n'a plus lieu d'être
   const tgtEl=document.getElementById('ch_target'); if(tgtEl) tgtEl.value=id;   // cible désormais ce contrat
   updateContratSelect();
@@ -8907,7 +8921,7 @@ function chSetContratFlag(id, flag, val){
   c[flag] = !!val;
   if(flag==='signe' && val){ if(!c.envoye) c.envoye = true; c.annule = false; c.signedV = null; }   // signé ⇒ envoyé, jamais annulé ; la version courante devient LA version signée
   // date de signature (2026-10-20) : posée sur la version courante (dernière) quand on coche « signé », retirée quand on décoche
-  if(flag==='signe'){ const V=chEnsureVersions(c), last=V[V.length-1]; if(val) last.signeLe=(new Date()).toISOString().slice(0,10); else if(last) delete last.signeLe; }
+  if(flag==='signe'){ const V=chEnsureVersions(c), last=V[V.length-1]; if(val) last.signeLe=jourLocal(); else if(last) delete last.signeLe; }
   if(flag==='annule' && val && !c.envoye) c.envoye = true;                        // on n'annule qu'un contrat envoyé
   // TERMINÉ et ANNULÉ archivent automatiquement le contrat (demande 2026-09-20) ; retirer l'état le
   // désarchive, sauf si l'autre motif d'archivage automatique est encore actif.
@@ -9076,6 +9090,11 @@ function editContratCalc(id){
 /* « + Nouveau contrat » : nouveau contrat, édité dans Calcul honoraires. */
 function newContratCalc(){
   newContrat();
+  // formulaire entièrement vide (10.12.2026) : avant, client, adresse, coût, phases, rabais et lignes du contrat précédent restaient
+  CH_DETAIL_CHECKS.forEach(id=>{ const e=document.getElementById(id); if(e) e.checked=e.defaultChecked; });   // natures, masquages… : état d'origine de la page
+  { const e=document.getElementById('ch_modecalc_type'); if(e) e.value=[...e.options].find(o=>o.defaultSelected)?.value||e.options[0].value; }
+  ['ch_conditions','ch_modecalc'].forEach(id=>{ rtSetValue(id,''); const e=document.getElementById(id); if(e) delete e.dataset.edited; });   // textes types remis par chInitBoiler (goTab)
+  resetCalcHono(true);
   const tgt=document.getElementById('ch_target'); if(tgt){ tgt.value=''; }
   const btn=document.getElementById('ch_btn_apply'); if(btn) btn.textContent='Créer le contrat';
   chSyncVersionUI();
@@ -9282,6 +9301,133 @@ function updateInvNum(existingCode) {
   upd_f();
 }
 
+/* ═══ Facture ENREGISTRÉE : montants figés (10.12.2026) ═══
+   Avant, l'ouvrir (Modifier, PDF) la recalculait sur le contrat et les acomptes du jour : le PDF d'un acompte déjà envoyé changeait de montant après un
+   avenant, un total arrêté à la main était perdu, et « Mettre à jour » enregistrait le nouveau montant. Désormais :
+   • enregistrer une facture garde sa base de calcul (inv.base : montants et phases du contrat à ce moment, acompte de frais, totaux saisis à la main) ;
+   • facture plus ancienne, sans base : celle du contrat actuel si elle redonne les montants enregistrés, sinon « seul » — montant enregistré montré
+     tel quel (rabais compris), sans calcul ;
+   • recalculer = geste explicite (faRecalculer : écart montré, confirmation), ou choisir un autre contrat.
+   FA_FIGE = null : facture neuve, calculée sur le contrat actuel. */
+let FA_FIGE = null;
+const FA_CONTRAT_CLES = ['hht','httc','dg','det','rabais','phases','nonord'];
+const faBaseContrat = c => { const o={}; if(c) FA_CONTRAT_CLES.forEach(k=>{ if(c[k]!==undefined) o[k]=JSON.parse(JSON.stringify(c[k])); }); return c ? o : null; };
+/* contrat de la facture ouverte, avec ses montants figés s'il y en a */
+function faContrat() {
+  const c = contrats.find(x => x.id === gv('f_contrat'));
+  return FA_FIGE && FA_FIGE.contrat ? Object.assign({}, c||{}, FA_FIGE.contrat) : c;
+}
+const faMain = (id, oui) => { const e=document.getElementById(id); if(e){ if(oui) e.dataset.manual='1'; else delete e.dataset.manual; } };
+const faEstMain = id => document.getElementById(id)?.dataset.manual==='1';
+function faLabels() {
+  [['f_rabais_lbl','f_rabais'],['f_tva_lbl','f_tva'],['f_frais_lbl','f_frais'],['f_frais_tva_lbl','f_tva']].forEach(([l,i])=>{ const e=document.getElementById(l); if(e) e.textContent = gn(i).toFixed(2)+' %'; });
+}
+/* taux légal de TVA à la date de la facture (factures reprises : leur champ « tva » contient un montant) */
+const faTvaLegale = d => !d ? 8.1 : d>='2024' ? 8.1 : d>='2018' ? 7.7 : d>='2011' ? 8 : 7.6;
+/* pose les montants enregistrés de la facture dans le formulaire ; appelée une fois client, contrat, % et lignes remplis */
+function faFiger(inv) {
+  const net = inv._ttc!=null ? +inv._ttc : (inv.ttc!=null ? +inv.ttc : null), fnet = +(inv._fttc||0);
+  const tvaOk = inv.tva>0 && inv.tva<=10;
+  if(inv.base){
+    const b = inv.base; FA_FIGE = { contrat: b.contrat||null };
+    sv('f_rabais', inv.rabais||0); sv('f_tva', inv.tva||8.1); sv('f_frais', inv.frais||0);
+    sv('f_acc', (+(inv.acc||0)).toFixed(2)); sv('f_facc', (+(b.facc||0)).toFixed(2));
+    faMain('f_ttc', b.ttcMain); faMain('f_fttc', b.fttcMain);
+    if(b.ttcMain) sv('f_ttc', (+(inv._brut_ttc||0)).toFixed(2)); if(b.fttcMain) sv('f_fttc', (+(inv._brut_fttc||0)).toFixed(2));
+    faLabels(); return;
+  }
+  faMain('f_ttc', false); faMain('f_fttc', false);
+  if(net==null) return;                                   // rien d'enregistré : calcul ordinaire
+  const acc = inv._brut_ttc!=null ? inv._brut_ttc-net : (inv.sansContrat ? (inv.acc||0) : gn('f_acc')), facc = inv._brut_fttc!=null ? inv._brut_fttc-fnet : 0;
+  // base d'après le contrat actuel : bonne si elle redonne les montants enregistrés
+  if(tvaOk && !(inv.rabais>0 && inv.rabais<1)){
+    FA_FIGE = { contrat: inv.sansContrat ? null : faBaseContrat(contrats.find(x=>x.id===inv.contrat_id)) };
+    if(!inv.sansContrat){ sv('f_rabais', inv.rabais||0); sv('f_tva', inv.tva); sv('f_frais', inv.frais||0); }
+    sv('f_acc', acc.toFixed(2)); sv('f_facc', facc.toFixed(2));
+    const x = calcF(); if(Math.abs(x.sol-net)<0.06 && Math.abs(x.fsol-fnet)<0.06){ faLabels(); return; }
+  }
+  FA_FIGE = { seul:true, ttc: net+acc, fttc: fnet+facc };
+  sv('f_rabais', 0); sv('f_frais', 0); sv('f_tva', tvaOk ? inv.tva : faTvaLegale(inv.date)); sv('f_acc', acc.toFixed(2)); sv('f_facc', facc.toFixed(2));
+  faLabels();
+}
+/* ligne sous le contrat : montants figés qui ne correspondent plus au contrat d'aujourd'hui */
+function faFigeInfo() {
+  const box = document.getElementById('f_fige'); if(!box) return;
+  const c = contrats.find(x => x.id === gv('f_contrat')), b = FA_FIGE && FA_FIGE.contrat;
+  let m = '';
+  if(FA_FIGE && FA_FIGE.seul) m = 'Montant enregistré, repris tel quel (sans détail de calcul).';
+  else if(c && b && (Math.abs((c.hht||0)-(b.hht||0))>0.005 || JSON.stringify(c.phases||{})!==JSON.stringify(b.phases||{})))
+    m = 'Montants de la facture enregistrée, d’après le contrat d’alors (' + CHF(b.hht) + ' Fr. HT ; aujourd’hui ' + CHF(c.hht) + ' Fr. HT).';
+  document.getElementById('f_fige_txt').textContent = m;
+  box.querySelector('button').style.display = c ? '' : 'none';
+  box.style.display = m ? '' : 'none';
+}
+/* « Recalculer d’après le contrat actuel… » : écart montré, appliqué seulement si confirmé (puis « Mettre à jour la facture ») */
+function faRecalculer() {
+  const c = contrats.find(x => x.id === gv('f_contrat')); if(!c) return;
+  const avant = { f: FA_FIGE, v: ['f_rabais','f_tva','f_frais','f_acc','f_facc','f_ttc','f_fttc'].map(i=>[i,gv(i)]), m: ['f_ttc','f_fttc'].map(i=>[i,faEstMain(i)]) };
+  const a = calcF();
+  const poser = () => { FA_FIGE=null; faMain('f_ttc',false); faMain('f_fttc',false); faParametres(c); faAcomptes(c.id); };
+  const rendre = () => { FA_FIGE=avant.f; avant.v.forEach(([i,v])=>sv(i,v)); avant.m.forEach(([i,v])=>faMain(i,v)); faLabels(); };
+  poser(); const b = calcF(); rendre(); calcF();
+  chConfirm('Facture enregistrée : ' + CHF(a.ttc) + ' Fr. TTC d’honoraires, frais ' + CHF(a.fttc) + ' Fr.\nD’après le contrat actuel : ' + CHF(b.ttc) + ' Fr. TTC, frais ' + CHF(b.fttc) + ' Fr.'
+    + '\nÉcart : ' + (b.ttc+b.fttc<a.ttc+a.fttc ? '− ' : '+ ') + CHF(b.ttc+b.fttc-a.ttc-a.fttc) + ' Fr.\n\nRemplacer les montants de la facture ?',
+    () => { poser(); upd_f(); }, {title:'Recalculer la facture', yesText:'Recalculer', yesColor:'#0a6e84'});
+}
+/* Reprise de la facture précédente dans une facture NEUVE : % réalisés et lignes. _faRep = ce qui a été posé : une date changée les refait
+   seulement si la facture précédente n'est plus la même, et ne touche pas à un % changé à la main. */
+let _faRep = {id:null, pct:{}};
+function faReprendre(prev, tout) {
+  SIA.forEach(ph => ph.s.forEach(sub => {
+    const id = 'ff_'+sub.k, v = (+(prev?.phases?.[sub.k])||0).toFixed(2);   // format 2 décimales, comme % contrat
+    if(tout || gv(id) === _faRep.pct[id]) sv(id, v);
+    _faRep.pct[id] = v;
+  }));
+  _faRep.id = prev ? prev.id : null;
+  if(!faFactureEnregistree()) faReprendreLignes(prev);
+}
+/* date changée : acomptes, référence et reprise selon les factures antérieures à la nouvelle date (10.12.2026) */
+function faDateChange() {
+  const c = contrats.find(x => x.id === gv('f_contrat'));
+  if(saisieMode!=='nonordinaire' && c && !FA_FIGE){
+    const prev = faAcomptes(c.id);
+    if(!faFactureEnregistree() && (prev ? prev.id : null) !== _faRep.id){
+      HL = HL.filter(l => l.rep !== faLigneSig(l)); faFillHLFromContrat(false); faReprendre(prev);   // lignes posées d'office et non modifiées
+    }
+  }
+  upd_f();
+}
+/* autre contrat choisi dans la liste : calcul neuf */
+function faChoixContrat() { FA_FIGE = null; faMain('f_ttc', false); faMain('f_fttc', false); onSelectContrat(); }
+/* rabais, TVA et frais du contrat ; rabais masqué au contrat (expertise / non ord. / faisabilité) → 0 */
+function faParametres(c) {
+  const ck = (c.detail&&c.detail.checks) || (c.ouvrages&&c.ouvrages[0]&&c.ouvrages[0].detail&&c.ouvrages[0].detail.checks) || {};
+  const noOrd = !chContratPrestTypes(c).includes('Ordinaires');
+  sv('f_rabais', (noOrd && ck.ch_hide_rabais) ? 0 : (c.rabais||0)); sv('f_tva', c.tva||8.1); sv('f_frais', c.frais||0);
+  faLabels();
+}
+/* ordre des numéros « FA26.07_… » : année puis n° d'ordre, en NOMBRES (10.12.2026 : comme du texte, 26.100 passait avant 26.99) */
+function faNumCmp(a, b) {
+  const k = n => { const m = String(n||'').match(/^FA(\d{2})\.(\d+)/); return m ? +m[1]*1e6 + +m[2] : null; }, x = k(a), y = k(b);
+  return x!=null && y!=null && x!==y ? x-y : String(a||'').localeCompare(String(b||''));
+}
+/* factures du contrat antérieures à cette date (à date égale : à ce numéro ; n° vide = facture neuve, vient après), la plus récente d'abord */
+function faPrecedentes(cid, date, num) {
+  return factures.filter(f => f.id !== curFid && f.contrat_id === cid)
+    .filter(f => { const fd = f.date || ''; return fd !== date ? fd < date : (!num || faNumCmp(f.num, num) < 0); })
+    .sort((a,b) => (b.date||'').localeCompare(a.date||'') || faNumCmp(b.num, a.num));
+}
+/* Acomptes versés : factures PRÉCÉDENTES du contrat seulement (2026-09-20) — date antérieure, à date égale numéro antérieur → la précédente */
+function faAcomptes(cid) {
+  const curDate = gv('f_date') || '9999-12-31', curNum = gv('f_num') || '';   // pas encore de date → tout est « précédent »
+  const prevInvs = faPrecedentes(cid, curDate, curNum).filter(f => f.phases);
+  sv('f_acc', prevInvs.reduce((s, f) => s + (f._ttc || 0), 0).toFixed(2));
+  sv('f_facc', prevInvs.reduce((s, f) => s + (f._fttc || 0), 0).toFixed(2));
+  const prevLbl = document.getElementById('prev-inv-lbl');
+  if(prevLbl) prevLbl.textContent = prevInvs[0] ? '— Réf. ' + (prevInvs[0].num||'?') : '';
+  return prevInvs[0] || null;
+}
+
 function onSelectContrat() {
   const cid = gv('f_contrat');
   const c = contrats.find(x => x.id === cid);
@@ -9300,9 +9446,6 @@ function onSelectContrat() {
       const el = document.getElementById('fc_'+sub.k);
       if(el) el.textContent = PCT(c.phases?.[sub.k] || 0);
     }));
-    // inherit params from contract
-    // Conditions du contrat REPRISES selon son type : rabais masqué au contrat (expertise/non-ord/faisa) → 0.
-    const _ck = (c.detail&&c.detail.checks) || (c.ouvrages&&c.ouvrages[0]&&c.ouvrages[0].detail&&c.ouvrages[0].detail.checks) || {};
     const _adapt = faAdaptSaisie();
     // « Détail des prestations en page 2 » par DÉFAUT (2026-09-21) pour les contrats SANS
     // prestations ordinaires (non ordinaires / expertise / faisabilité) ; décoché dès qu'un
@@ -9310,49 +9453,16 @@ function onSelectContrat() {
     // déjà enregistrée garde le choix restauré par fillFacture.
     { const e = document.getElementById('f_hl_p2');
       if(e && !factures.some(f=>f.id===curFid)) e.checked = _adapt.noOrd; }
-    sv('f_rabais', (_adapt.noOrd && _ck.ch_hide_rabais) ? 0 : (c.rabais||0));
-    sv('f_tva', c.tva||8.1);
-    sv('f_frais', c.frais||0);
+    faParametres(c);   // conditions du contrat
     // Contrat sans prestations ordinaires (expertise / faisabilité / non ord.) : pré-remplir les lignes
     // d'honoraires depuis les prestations du contrat — uniquement si la facture n'en a pas encore.
+    if(!faFactureEnregistree()) HL = HL.filter(l => !l.rep);   // lignes posées pour un autre contrat
     faFillHLFromContrat(false);
-    const rl = document.getElementById('f_rabais_lbl');
-    const tl = document.getElementById('f_tva_lbl');
-    const fl = document.getElementById('f_frais_lbl');
-    const ftl = document.getElementById('f_frais_tva_lbl');
-    if(rl) rl.textContent = gn('f_rabais').toFixed(2) + ' %';   // valeur effective (0 si rabais masqué au contrat)
-    if(tl) tl.textContent = (c.tva||8.1).toFixed(2) + ' %';
-    if(fl) fl.textContent = (c.frais||0).toFixed(2) + ' %';
-    if(ftl) ftl.textContent = (c.tva||8.1).toFixed(2) + ' %';
-    // reset arrondi fields so calcF auto-calculates for new contract
-    // Calculer total des acomptes versés — UNIQUEMENT les factures PRÉCÉDENTES (2026-09-20) :
-    // date antérieure à la facture courante ; à date égale, numéro antérieur. En MODIFICATION
-    // d'une demande d'acompte, les factures postérieures du contrat ne comptent donc plus
-    // (avant : TOUTES les autres factures du contrat entraient dans le cumul).
-    const curDate = gv('f_date') || '9999-12-31';   // pas encore de date → tout est « précédent »
-    const curNum  = gv('f_num')  || '';
-    const prevInvs = factures
-      .filter(f => f.id !== curFid && f.contrat_id === cid && f.phases)
-      .filter(f => {
-        const fd = f.date || '';
-        if(fd !== curDate) return fd < curDate;
-        return !curNum || String(f.num||'') < curNum;   // même date : ordre des n° (n° vide = facture neuve, vient après)
-      })
-      .sort((a,b) => (b.date||'').localeCompare(a.date||'') || String(b.num||'').localeCompare(String(a.num||'')));
-    const totalAcc = prevInvs.reduce((s, f) => s + (f._ttc || 0), 0);
-    sv('f_acc', totalAcc.toFixed(2));
-    const totalFacc = prevInvs.reduce((s, f) => s + (f._fttc || 0), 0);
-    sv('f_facc', totalFacc.toFixed(2));
-    const prevInv = prevInvs[0] || null;
-    const prevLbl = document.getElementById('prev-inv-lbl');
-    if(prevLbl) prevLbl.textContent = prevInv ? '— Réf. ' + (prevInv.num||'?') : '';
-    // Pré-remplir % réalisé avec les valeurs de la facture précédente (format 2 décimales, comme % contrat)
-    SIA.forEach(ph => ph.s.forEach(sub => {
-      const val = prevInv?.phases?.[sub.k] || 0;
-      sv('ff_'+sub.k, (+val||0).toFixed(2));
-    }));
+    const prevInv = faAcomptes(cid);
+    faReprendre(prevInv, true);   // % réalisés et lignes de la facture précédente
   } else {
     info.style.display = 'none';
+    sv('f_acc', '0.00'); sv('f_facc', '0.00');   // sans contrat : aucun acompte (avant, ceux du contrat précédent restaient)
     SIA.forEach(ph => ph.s.forEach(sub => sv('ff_'+sub.k, (0).toFixed(2))));
     const prevLbl = document.getElementById('prev-inv-lbl');
     if(prevLbl) prevLbl.textContent = '';
@@ -9364,12 +9474,12 @@ function onSelectContrat() {
 }
 
 function newFacture() {
-  curFid = UID();
+  curFid = UID(); FA_FIGE = null;
   sv('f_contrat', '');
   { const e=document.getElementById('f_hl_p2'); if(e) e.checked=false; }
   updateContratSelect();   // repurge la liste (une option « archivé » gardée pour une facture existante disparaît) (2026-09-21)
   sv('f_num',''); sv('f_num_type','AC01'); sv('f_type',"Demande d'acompte n° 1");
-  sv('f_date', new Date().toISOString().slice(0,10));
+  sv('f_date', jourLocal());
   sv('f_statut','Envoyée');
   sv('f_rabais',0); sv('f_tva',8.1); sv('f_frais',0); sv('f_acc',0); sv('f_facc',0);
   const ft = document.getElementById('f_ttc'); if(ft){ ft.value=''; delete ft.dataset.manual; }
@@ -9408,7 +9518,7 @@ function readFacture() {
     forfait: document.getElementById('f_forfait')?.checked || false,
     hl_p2: !!document.getElementById('f_hl_p2')?.checked,   // détail des prestations en page 2 (2026-09-21)
     phases,
-    hl: JSON.parse(JSON.stringify(HL)),
+    hl: JSON.parse(JSON.stringify(HL, (k,v)=>k==='rep'?undefined:v)),
     ech_j: parseInt(document.getElementById('f_ech_j')?.value||'20'),
     ech: echDate(),
     frais: gn('f_frais'), rabais: gn('f_rabais'), tva: gn('f_tva'),
@@ -9419,19 +9529,13 @@ function readFacture() {
 }
 
 function fillFacture(inv) {
+  FA_FIGE = null; faMain('f_ttc', false); faMain('f_fttc', false);
   if(inv.contrat_id) updateContratSelect(inv.contrat_id);   // le contrat de la facture reste listé même archivé (2026-09-21)
   sv('f_contrat', inv.contrat_id||'');
   sv('f_num', inv.num||'');
   sv('f_type', inv.type||''); sv('f_date', inv.date);
   sv('f_statut', inv.statut||'Envoyée');
-  sv('f_rabais', inv.rabais||0); sv('f_tva', inv.tva||8.1);
-  const rl2 = document.getElementById('f_rabais_lbl');
-  const tl2 = document.getElementById('f_tva_lbl');
-  if(rl2) rl2.textContent = (inv.rabais||0).toFixed(2) + ' %';
-  if(tl2) tl2.textContent = (inv.tva||8.1).toFixed(2) + ' %';
   const ej2 = document.getElementById('f_ech_j'); if(ej2) ej2.value = inv.ech_j || '20';
-  const ft2 = document.getElementById('f_ttc'); if(ft2) ft2.value = inv.ttc ? moneyFormatFull(inv.ttc.toFixed(2)) : '';
-  const ff2 = document.getElementById('f_fttc'); if(ff2) ff2.value = inv.fttc ? moneyFormatFull(inv.fttc.toFixed(2)) : '';
   const forf = document.getElementById('f_forfait'); if(forf) forf.checked = inv.forfait || false;
   const hp2 = document.getElementById('f_hl_p2'); if(hp2) hp2.checked = inv.hl_p2 || false;
   if(inv.sansContrat) {
@@ -9450,10 +9554,8 @@ function fillFacture(inv) {
   }
   if(inv.phases) SIA.forEach(ph => ph.s.forEach(sub => sv('ff_'+sub.k, (+(inv.phases[sub.k])||0).toFixed(2))));   // format 2 décimales, identique au % contrat
   HL = inv.hl ? JSON.parse(JSON.stringify(inv.hl)) : [];
-  // Édition d'une facture liée à un contrat sans prestations ordinaires et SANS lignes propres →
-  // reprendre les honoraires du contrat (heures, taux horaire, montants), comme à la création.
-  if(!inv.sansContrat) faFillHLFromContrat(false);
   buildHL();
+  faFiger(inv);   // montants enregistrés (10.12.2026)
   document.getElementById('saisie-title').childNodes[0].textContent = (inv.num||'Facture') + ' ';
   upd_f();
 }
@@ -9462,9 +9564,8 @@ function echDate() {
   const d = gv('f_date');
   if(!d) return '';
   const j = parseInt(document.getElementById('f_ech_j')?.value || '20');
-  const dt = new Date(d);
-  dt.setDate(dt.getDate() + j);
-  return dt.toISOString().slice(0,10);
+  const [a,m,q] = d.split('-').map(Number);
+  return jourLocal(new Date(a, m-1, q+j));   // calendrier, sans passer par l'heure universelle (un jour de moins au passage à l'heure d'été)
 }
 
 
@@ -9478,7 +9579,9 @@ function onFttcInput() { document.getElementById('f_fttc').dataset.manual='1'; u
 function resetTtcAuto(id){ const e=document.getElementById(id); if(e) delete e.dataset.manual; upd_f(); }
 
 function saveFacture() {
-  const inv = readFacture(); inv.id = curFid;
+  const ancien = factures.find(x => x.id === curFid);
+  const inv = Object.assign({}, ancien, readFacture()); inv.id = curFid;   // champs absents du formulaire gardés (date de paiement, validation…)
+  if(ancien && ancien.contrat_id && !inv.contrat_id && !inv.sansContrat && !contrats.some(x => x.id === ancien.contrat_id)) inv.contrat_id = ancien.contrat_id;   // contrat supprimé : lien gardé
   // AFFAIRE TERMINÉE (2026-09-20) : il n'est plus possible de LANCER un paiement — la création d'une
   // NOUVELLE facture liée à un contrat marqué « terminé » (🏁) est refusée. La modification d'une
   // facture existante de l'affaire reste possible (corrections).
@@ -9496,9 +9599,15 @@ function saveFacture() {
   inv._fttc = r.fsol;
   inv._brut_ttc  = r.ttc;    // valeur cumulée avant déduction (référence)
   inv._brut_fttc = r.fttc;
+  if(FA_FIGE && ancien){   // valeurs inchangées : gardées au chiffre près (le formulaire n'a que deux décimales)
+    ['_ttc','_fttc'].forEach(k=>{ if(ancien[k]!=null && Math.abs(inv[k]-ancien[k])<0.006) inv[k]=ancien[k]; });
+    Object.keys(inv.phases).forEach(k=>{ const v=(ancien.phases||{})[k]; if(v!=null && Math.abs(inv.phases[k]-v)<0.006) inv.phases[k]=v; });
+  }
+  if(FA_FIGE && FA_FIGE.seul){ ['tva','rabais','frais'].forEach(k=>{ if(ancien && ancien[k]!==undefined) inv[k]=ancien[k]; }); delete inv.base; }   // facture reprise : ses valeurs d'origine
+  else inv.base = { contrat: inv.sansContrat ? null : faBaseContrat(r.c), facc: r.facc, ttcMain: faEstMain('f_ttc'), fttcMain: faEstMain('f_fttc') };
   const idx = factures.findIndex(x => x.id === curFid);
   if(idx >= 0) factures[idx] = inv; else factures.push(inv);
-  persist();
+  if(!persist()){ if(idx >= 0) factures[idx] = ancien; else factures.pop(); return; }   // pas enregistrée : la saisie reste ouverte
   if(typeof uiClearFactDraft==='function') uiClearFactDraft();   // facture enregistrée → brouillon de reprise purgé
   goTab('factures');
 }
@@ -9796,6 +9905,7 @@ function chOnExpertiseToggle(){
     const vide = !CH_NO.some(l => (l.lbl||'').trim() || (l.amt||0)>0);   // ne pas écraser des lignes existantes
     if(vide) chnoFillExpertiseExemple();
   }
+  updCalcHono();   // prestations ordinaires comptées ou non selon les cases (10.12.2026)
 }
 
 /* ═══ Annexes du document (liste + annexes personnalisées) ═══
@@ -9838,8 +9948,14 @@ function chDelAnnexe(i){ ANNEXES_CUSTOM.splice(i,1); chRenderAnnexes(); }
 function calcF() {
   // get contract for hht and % contrat
   const cid = gv('f_contrat');
-  const c = contrats.find(x => x.id === cid);
-  const hht = c ? c.hht : 0;
+  const c = faContrat();
+  let hht = c ? (c.hht||0) : 0;
+
+  // Contrat à prestations ordinaires ET non ordinaires : son HT comprend déjà les non ordinaires. Dès que la facture a des lignes reprises du
+  // contrat, les phases ne portent plus que la part ordinaire (10.12.2026 : comptées deux fois avec « Reprendre du contrat »).
+  const ordC = c ? chContratPrestTypes(c).includes('Ordinaires') : true;
+  const noC = c ? (c.nonord||[]).reduce((s,l)=>s+(l.option?0:(l.amt||0)),0) : 0, noF = HL.reduce((s,l)=>s+(l.fromContrat?(l.amt||0):0),0);
+  if(ordC && noC>0 && HL.some(l=>l.fromContrat)) hht = Math.max(0, hht - noC*(1-(c.rabais||0)/100));
 
   // sum % contrat
   let totC = 0;
@@ -9847,6 +9963,16 @@ function calcF() {
 
   let tot_ord = 0, sf = 0, sc = 0;
   const phT = {};
+  // Facture reprise sans détail : le montant enregistré (moins ses lignes éventuelles) est réparti sur les % réalisés
+  const seul = FA_FIGE && FA_FIGE.seul ? FA_FIGE : null;
+  if(seul){
+    if(faEstMain('f_ttc')) seul.ttc = gn('f_ttc') || seul.ttc;
+    if(faEstMain('f_fttc')) seul.fttc = gn('f_fttc');
+    const real = SIA.reduce((s,ph)=>s+ph.s.reduce((x,sub)=>x+gn('ff_'+sub.k),0),0), base = seul.ttc/(1+gn('f_tva')/100) - HL.reduce((s,l)=>s+(l.amt||0),0);
+    if(!totC) totC = 100;
+    hht = real>0 ? base*totC/real : 0;
+    seul.reste = real>0 ? 0 : base;   // aucun % : montant sans phase
+  }
 
   SIA.forEach(ph => {
     let pht = 0;
@@ -9863,7 +9989,7 @@ function calcF() {
     if(ep) ep.textContent = CHF(pht);
   });
 
-  tot_ord = Object.values(phT).reduce((a,b) => a+b, 0);
+  tot_ord = Object.values(phT).reduce((a,b) => a+b, 0) + (seul ? seul.reste : 0);
 
   const estf = document.getElementById('f_stf'); if(estf) estf.textContent = PCT(sf);
   const estc2 = document.getElementById('f_stc'); if(estc2) estc2.textContent = PCT(sc);
@@ -9880,8 +10006,10 @@ function calcF() {
 
   // honoraires: user edits f_ttc, HT arrondi back-calculated
   const ttcEl = document.getElementById('f_ttc');
-  const htraAuto = Math.round(htr * 20) / 20;
-  const ttcAuto = htraAuto * (1 + tp / 100);
+  // Contrat SANS prestations ordinaires facturé en entier : l'arrondi du contrat est repris, la facture ne dépasse pas son montant (10.12.2026)
+  const arrC = (!ordC && saisieMode!=='nonordinaire' && noC>0 && noF>=noC-0.005 && c.hht>0) ? Math.max(0, noC*(1-rp/100)-c.hht) : 0;
+  const htraAuto = seul ? htr : Math.round((htr-arrC) * 20) / 20;
+  const ttcAuto = seul ? seul.ttc : htraAuto * (1 + tp / 100);
   let ttc = (arrOn && ttcEl?.dataset.manual === '1') ? (gn('f_ttc') || ttcAuto) : ttcAuto;
   if(ttcEl && (!arrOn || ttcEl.dataset.manual !== '1')) ttcEl.value = moneyFormatFull(ttcAuto.toFixed(2));   // format money (milliers)
   { const b=document.getElementById('f_ttc_auto'); if(b) b.style.display = (arrOn && ttcEl?.dataset.manual==='1') ? '' : 'none'; }   // « ↺ auto » si TTC modifié à la main
@@ -9893,9 +10021,9 @@ function calcF() {
 
   // frais: user edits f_fttc, frais HT arrondi back-calculated
   const fp = gn('f_frais');
-  const fht = ht * fp / 100;
+  const fht = seul ? seul.fttc/(1+tp/100) : (!ordC && saisieMode!=='nonordinaire' ? htra : ht) * fp / 100;   // sans prestations ordinaires : après rabais et arrondi, comme au contrat
   const fttcEl = document.getElementById('f_fttc');
-  const fhtraAuto = Math.round(fht * 20) / 20;
+  const fhtraAuto = seul ? fht : Math.round(fht * 20) / 20;
   const fttcAuto = fhtraAuto * (1 + tp / 100);
   let fttc = (arrOn && fttcEl?.dataset.manual === '1') ? (gn('f_fttc') || fttcAuto) : fttcAuto;
   if(fttcEl && (!arrOn || fttcEl.dataset.manual !== '1')) fttcEl.value = moneyFormatFull(fttcAuto.toFixed(2));   // format money (milliers)
@@ -9929,6 +10057,7 @@ function calcF() {
 
 function upd_f() {
   calcF();                       // met à jour les totaux du récapitulatif
+  faFigeInfo();
   refreshFacturePreviewSoon();   // aperçu = PDF fidèle (identique au contrat)
 }
 
@@ -10007,12 +10136,12 @@ function renderPreview(r) {
 
   // Totaux combinés honoraires + frais pour impression
   const combinedHT  = r.ht + r.fht;
-  const combinedRA  = r.rp > 0 ? combinedHT * r.rp / 100 : 0;
+  const combinedRA  = r.ra;
   const combinedHTR = combinedHT - combinedRA;
   const combinedTTCAuto = combinedHTR * (1 + r.tp / 100);
   const combinedTTC = r.ttc + r.fttc;
   const combinedARR = combinedTTC - combinedTTCAuto;
-  const facc = parseFloat(document.getElementById('f_facc')?.value) || 0;
+  const facc = r.facc;
   const combinedACC = r.acc + facc;
   const combinedSOL = combinedTTC - combinedACC;
   const formuleClose = formule.replace(/,$/, '');
@@ -10239,10 +10368,11 @@ function renderFacturesList() {
   updFactureArrows();
   updFactureAnnees();
 
-  // Marquage auto « Impayée » : sur TOUTES les factures, indépendamment du filtre d'affichage
+  // Marquage auto « Impayée » : sur TOUTES les factures, indépendamment du filtre d'affichage, sauf les annulées.
+  // ⚠ JUMELLE de _sg_impayee_auto (serveur_deltasub.py) : les modifier ensemble
   let majStatut = false;
   factures.forEach(inv => {
-    if(inv.ech && !inv.date_paiement && inv.statut !== 'Payée' && inv.statut !== 'Impayée') {
+    if(inv.ech && !inv.date_paiement && inv.statut !== 'Payée' && inv.statut !== 'Impayée' && ckFactOk(inv)) {
       if(Math.floor((new Date() - new Date(inv.ech)) / 86400000) >= 1) { inv.statut = 'Impayée'; majStatut = true; }
     }
   });
@@ -10750,7 +10880,7 @@ function renderCockpit2(){
   const el=document.getElementById('ck2'); if(!el) return;
   const D=ck2Compute(cockpit2Year);
   if(D.nContrat===0 && D.nFact===0){
-    el.innerHTML=`<div class="ck2-head"><div><h2>Cockpit</h2><div class="sub">Proposition de design — Claude</div></div></div>
+    el.innerHTML=`<div class="ck2-head"><div><h2>Cockpit</h2></div></div>
       <div class="ck2-card"><div class="ck2-empty">Aucune donnée pour le moment.<br>Créez des contrats et des factures pour alimenter le tableau de bord.</div></div>`;
     return;
   }
@@ -10897,15 +11027,47 @@ function ck2Gauge2(pct){
 /* ═══════════════════════════════════════════════════
    PERSIST
 ═══════════════════════════════════════════════════ */
+/* Écriture refusée par le navigateur (stockage plein) : dit à l'écran (10.12.2026 ; avant, un avertissement dans la console seulement :
+   la facture s'affichait dans la liste et disparaissait au rechargement). Les images des PV occupent le même espace. */
+function faNonEnregistre(e) {
+  console.warn('localStorage indisponible:', e);
+  chConfirm('Le stockage de ce navigateur est plein : la dernière modification n\'est PAS enregistrée (NON enregistré).\n\nLibérez de la place (images des PV de chantier), puis enregistrez de nouveau.',
+    null, {title:'NON enregistré', yesText:'OK', yesColor:'#b04a4a', noText:'Fermer'});
+  return false;
+}
+/* Deux fenêtres sur les mêmes données (deux onglets, poste du bureau qui relève un autre poste) : FA_VU = texte lu ou écrit en dernier par CETTE
+   fenêtre. S'il a changé entre-temps, une autre fenêtre a enregistré : ses modifications sont réunies aux nôtres, élément par élément (identifiant,
+   et rang parmi les homonymes) ; même élément modifié des deux côtés : le nôtre est gardé, et c'est dit (10.12.2026 ; avant : effacées sans un mot). */
+const FA_VU = {sa_contrats:null, sa_factures5:null};
+function faFusion(vu, miens, autre) {
+  const cles = L => { const n = {}; return new Map(L.map(o => { const k = String(o && o.id); n[k] = (n[k]||0)+1; return [k+'#'+n[k], o]; })); };
+  const s = x => JSON.stringify(x), b = cles(vu), m = cles(miens), a = cles(autre), liste = [], conflits = [];
+  new Set([...a.keys(), ...m.keys()]).forEach(k => {
+    const vb = b.get(k), vm = m.get(k), va = a.get(k), moi = s(vm)!==s(vb), lui = s(va)!==s(vb);
+    if(moi && lui && s(vm)!==s(va)) conflits.push(vm||va);
+    const v = moi || !lui ? vm : va; if(v!==undefined) liste.push(v);
+  });
+  return {liste, conflits};
+}
 function persist() {
   try {
-    localStorage.setItem('sa_contrats', JSON.stringify(contrats));
-    localStorage.setItem('sa_factures5', JSON.stringify(factures));
+    const conflits = [];
+    [['sa_contrats', contrats], ['sa_factures5', factures]].forEach(([cle, liste]) => {
+      const la = localStorage.getItem(cle);
+      if(la !== null && FA_VU[cle] !== null && la !== FA_VU[cle]){
+        const f = faFusion(JSON.parse(FA_VU[cle]), liste, JSON.parse(la));
+        liste.splice(0, liste.length, ...f.liste); conflits.push(...f.conflits);
+      }
+      localStorage.setItem(cle, JSON.stringify(liste));
+      FA_VU[cle] = localStorage.getItem(cle);   // relu : l'essai des profils (SUBGestion 3) n'écrit rien
+    });
+    if(conflits.length) toast('« ' + conflits.slice(0,3).map(o => o.num || o.affaire || '?').join(' », « ') + ' » : aussi modifié dans une autre fenêtre — votre version est gardée.', true);
   } catch(e) {
-    console.warn('localStorage indisponible:', e);
+    return faNonEnregistre(e);
   }
   // Sauvegarde automatique (si activée) : POST silencieux vers le serveur local, débounce.
   try { backupAutoTrigger(); } catch(e) {}
+  return true;
 }
 
 /* ═══════════════════════════════════════════════════
@@ -11110,7 +11272,7 @@ async function fsaPickFolder(){
     // Vérification RÉELLE : autorisation d'écriture accordée, et écriture test.
     if(!(await fsaEnsurePerm(true))){
       _fsaHandle = null; fsaStatus();
-      toast('✗ Le navigateur a refusé l\'écriture dans « ' + h.name + ' ». Testez dans Chrome (hors aperçu Claude), ou utilisez le serveur local.', true);
+      toast('✗ Le navigateur a refusé l\'écriture dans « ' + h.name + ' ». Utilisez Chrome ou Edge, ou le serveur local.', true);
       return;
     }
     try{
@@ -11119,7 +11281,7 @@ async function fsaPickFolder(){
       await h.removeEntry('.sa_test_ecriture');
     }catch(e){
       _fsaHandle = null; fsaStatus();
-      toast('✗ Écriture impossible dans « ' + h.name + ' » (' + (e.name||'') + '). Testez dans Chrome (hors aperçu Claude), ou utilisez le serveur local.', true);
+      toast('✗ Écriture impossible dans « ' + h.name + ' » (' + (e.name||'') + '). Utilisez Chrome ou Edge, ou le serveur local.', true);
       return;
     }
     try{ await _fsaStore(h); }catch(_){/* mémorisation impossible : la session courante fonctionne quand même */}
@@ -11186,6 +11348,8 @@ document.addEventListener('DOMContentLoaded', function(){
   try{
     const m = sessionStorage.getItem('sa_import_ok');
     if(m){ sessionStorage.removeItem('sa_import_ok'); setTimeout(()=>toast('✓ ' + m), 500); }
+    const a = sessionStorage.getItem('sa_import_avis');
+    if(a){ sessionStorage.removeItem('sa_import_avis'); faAvis(a); }
   }catch(_){}
 });
 
@@ -11205,6 +11369,7 @@ function buildBackupPayload(){
     sa_affaires_analyse: g('sa_affaires_analyse') || {},
     sa_vacances: g('sa_vacances') || {},
     sa_vac_saisies: g('sa_vac_saisies') || [],
+    sa_rap_hjour: g('sa_rap_hjour') || {}, sa_rap_vacinit: g('sa_rap_vacinit') || {},   // Heures · Rapport : heures par jour, solde de vacances initial
     sa_pv_data: g('sa_pv_data') || {},
     sa_cout: g('sa_cout') || {},
     sa_devis: g('sa_devis') || {},
@@ -11370,6 +11535,18 @@ async function backupImportLatest(){
   }catch(e){ toast('✗ Impossible de lire le dernier export — ' + e.message, true); }
 }
 
+/* Deux factures au même identifiant (données reprises) : chaque geste de la liste agissait sur la première. La seconde reçoit un identifiant
+   neuf, toujours le même pour les mêmes données ; son numéro ne change pas (10.12.2026) → texte à montrer, ou « ». */
+function faIdsUniques(L){
+  const pris = new Set(L.map(f => f && f.id)), vus = new Set(), avis = [];
+  L.forEach(f => { if(!f) return;
+    if(vus.has(f.id)){ let n = 2; while(pris.has(f.id+'-'+n)) n++; f.id = f.id+'-'+n; pris.add(f.id);
+      avis.push('« '+(f.num||'sans numéro')+' »'+(f.date ? ' du '+DL(f.date) : '')+', '+CHF(f._ttc||0)+' Fr. TTC'); }
+    vus.add(f.id); });
+  return avis.length ? 'Facture enregistrée sous le même identifiant qu\'une autre :\n'+avis.join('\n')
+    +'\n\nElle peut maintenant être ouverte et modifiée séparément ; son numéro n\'a pas changé. Vérifiez si c\'est une vraie facture ou une saisie en double.' : '';
+}
+const faAvis = m => { if(m) chConfirm(m, null, {title:'Factures en double', yesText:'OK', yesColor:'#0a6e84', noText:'Fermer'}); };
 /* Applique un jeu de données importé (remplace tout, avec confirmation). */
 function applyBackupData(data, name){
   const c = data && data.sa_contrats, f = data && data.sa_factures5;
@@ -11381,6 +11558,10 @@ function applyBackupData(data, name){
     + curC + ' contrat(s), ' + curF + ' facture(s)).';
   // Modale intégrée (confirm() natif peu fiable dans ce contexte — cf. chConfirm)
   chConfirm(msg, function(){
+    const avis = faIdsUniques(f);
+    // sauvegarde d'avant le 30.08.2026 : avancements en fractions — décidé sur le fichier importé (10.12.2026 ; le drapeau de ce navigateur était déjà posé)
+    if(String(data._exportedAt||'9') < '2026-08-30' && !f.some(x=>Object.values((x&&x.phases)||{}).some(v=>+v>1))) phasesEnPourcents(f);
+    try{
     localStorage.setItem('sa_contrats', JSON.stringify(c));
     localStorage.setItem('sa_factures5', JSON.stringify(f));
     if(Array.isArray(data.sa_collaborateurs)) localStorage.setItem('sa_collaborateurs', JSON.stringify(data.sa_collaborateurs));
@@ -11390,6 +11571,7 @@ function applyBackupData(data, name){
     if(data.sa_affaires_analyse && typeof data.sa_affaires_analyse==='object') localStorage.setItem('sa_affaires_analyse', JSON.stringify(data.sa_affaires_analyse));
     if(data.sa_vacances && typeof data.sa_vacances==='object') localStorage.setItem('sa_vacances', JSON.stringify(data.sa_vacances));
     if(Array.isArray(data.sa_vac_saisies)) localStorage.setItem('sa_vac_saisies', JSON.stringify(data.sa_vac_saisies));
+    ['sa_rap_hjour','sa_rap_vacinit'].forEach(k=>{ if(data[k] && typeof data[k]==='object') localStorage.setItem(k, JSON.stringify(data[k])); });
     if(data.sa_pv_data && typeof data.sa_pv_data==='object') localStorage.setItem('sa_pv_data', JSON.stringify(data.sa_pv_data));
     if(data.sa_cout && typeof data.sa_cout==='object'){ localStorage.setItem('sa_cout', JSON.stringify(data.sa_cout)); try{ ccData=JSON.parse(JSON.stringify(data.sa_cout)); }catch(e){} }
     if(data.sa_devis && typeof data.sa_devis==='object'){ localStorage.setItem('sa_devis', JSON.stringify(data.sa_devis)); try{ dvData=JSON.parse(JSON.stringify(data.sa_devis)); }catch(e){} }
@@ -11400,8 +11582,9 @@ function applyBackupData(data, name){
     if(data.sa_banques_ent && typeof data.sa_banques_ent==='object') localStorage.setItem('sa_banques_ent', JSON.stringify(data.sa_banques_ent));
     if(data.sa_collab_annuel && typeof data.sa_collab_annuel==='object') localStorage.setItem('sa_collab_annuel', JSON.stringify(data.sa_collab_annuel));
     if(data.sa_collab_mensuel && typeof data.sa_collab_mensuel==='object') localStorage.setItem('sa_collab_mensuel', JSON.stringify(data.sa_collab_mensuel));
+    }catch(e){ faNonEnregistre(e); return; }   // stockage plein : import incomplet, dit à l'écran
     // Message de réussite : posé AVANT le rechargement, affiché en toast au démarrage (sinon il disparaîtrait).
-    try{ sessionStorage.setItem('sa_import_ok', 'Import réussi' + (name?(' de « '+name+' »'):'') + ' : ' + c.length + ' contrat(s), ' + f.length + ' facture(s).'); }catch(_){}
+    try{ sessionStorage.setItem('sa_import_ok', 'Import réussi' + (name?(' de « '+name+' »'):'') + ' : ' + c.length + ' contrat(s), ' + f.length + ' facture(s).'); if(avis) sessionStorage.setItem('sa_import_avis', avis); }catch(_){}
     location.reload();
   }, {title:'Importer des données', yesText:'Importer', yesColor:'#2E9E5B'});
 }
@@ -11524,10 +11707,8 @@ async function refreshBackupFiles(){
   }
 }
 
-/* Ouvre la page « Import / Export ». Protégée par le MÊME mécanisme que Factures / Cockpit
-   (requireAccess) : la protection est prête mais NON activée pour le moment (ACCESS_ENABLED=false).
-   Pour l'activer plus tard : passer ACCESS_ENABLED à true et définir ACCESS_PW.backup. */
-function openBackup(){ if(requireAccess('backup')) goTab('backup'); }
+/* Ouvre la page « Import / Export ». */
+function openBackup(){ goTab('backup'); }
 
 /* ═══════════════════════════════════════════════════
    ADMIN — Collaborateurs · Affaires · Heures
@@ -11574,21 +11755,18 @@ const ROLES_TARIFS = [
 ];
 const AFF_STATUTS = ['En cours','En attente','Terminée','Archivée'];
 
+/* registres de Facturation hors contrats et factures (FA_VU, persist) : ce que cette fenêtre a en mémoire depuis sa lecture ou son dernier
+   enregistrement. Un registre qu'elle n'a pas changé n'est pas réécrit : une autre fenêtre l'a peut-être fait entre-temps (enregistrer un
+   collaborateur effaçait les PV saisis dans un autre onglet, 10.12.2026) */
+const FA_MEM = {};
+function faEcrire(cle, val){ const t=JSON.stringify(val); if(FA_MEM[cle]===t && localStorage.getItem(cle)!==null) return; localStorage.setItem(cle, t); FA_MEM[cle]=t; }
+const faRegistres = () => ({sa_collaborateurs:collaborateurs, sa_heures:heures, sa_affaires:affairesManuelles, sa_affaires_statut:affairesStatut, sa_affaires_analyse:analyseAffaires, sa_vacances:vacances, sa_vac_saisies:vacSaisies, sa_pv_data:pvData, sa_adr:adrData, sa_collab_annuel:collabAnnuel, sa_collab_mensuel:collabMensuel, sa_cout:ccData, sa_devis:dvData});
 function persistAdmin(){
   try{
-    localStorage.setItem('sa_collaborateurs', JSON.stringify(collaborateurs));
-    localStorage.setItem('sa_heures', JSON.stringify(heures));
-    localStorage.setItem('sa_affaires', JSON.stringify(affairesManuelles));
-    localStorage.setItem('sa_affaires_statut', JSON.stringify(affairesStatut));
-    localStorage.setItem('sa_affaires_analyse', JSON.stringify(analyseAffaires));
-    localStorage.setItem('sa_vacances', JSON.stringify(vacances));
-    localStorage.setItem('sa_vac_saisies', JSON.stringify(vacSaisies));
-    localStorage.setItem('sa_pv_data', JSON.stringify(pvData));
-    localStorage.setItem('sa_adr', JSON.stringify(adrData));
-    localStorage.setItem('sa_collab_annuel', JSON.stringify(collabAnnuel));
-    localStorage.setItem('sa_collab_mensuel', JSON.stringify(collabMensuel));
-  }catch(e){ console.warn('localStorage indisponible:', e); }
+    const R=faRegistres(); ['sa_collaborateurs', 'sa_heures', 'sa_affaires', 'sa_affaires_statut', 'sa_affaires_analyse', 'sa_vacances', 'sa_vac_saisies', 'sa_pv_data', 'sa_adr', 'sa_collab_annuel', 'sa_collab_mensuel'].forEach(k=>faEcrire(k, R[k]));
+  }catch(e){ return faNonEnregistre(e); }
   try{ backupAutoTrigger(); }catch(e){}
+  return true;
 }
 
 /* ── Collaborateurs ── */
@@ -12217,7 +12395,7 @@ let adrData={ent:[],adr:[],seq:1}, _adrEnt=null, _adrAdr=null, _adrTab='adr', _a
 let _adrPickCb=null, _adrPickCfc='', _adrPickMode='adr';
 const ADR_TYPES={soc:['S','Nouvelle société …'],pers:['P','Nouvelle personne …'],fam:['F','Nouvelle famille …'],com:['C','Nouvelle communauté …'],ass:['A','Nouvelle association …']};
 function adrId(){ return 'a'+(adrData.seq++)+Math.random().toString(36).slice(2,6); }
-function adrPersist(){ try{ localStorage.setItem('sa_adr', JSON.stringify(adrData)); }catch(e){ toast('Stockage plein — carnet non enregistré.'); } }
+function adrPersist(){ try{ faEcrire('sa_adr', adrData); }catch(e){ toast('Stockage plein — carnet non enregistré.'); } }
 function adrEntById(id){ return adrData.ent.find(e=>e.id===id); }
 function adrCfcMatch(field, code){
   const cs=String(field||'').split(',').map(x=>x.trim()).filter(Boolean);
@@ -12725,7 +12903,7 @@ function adrCopy(){
 }
 function adrCSV(){
   document.getElementById('adr_out_menu').style.display='none';
-  const q=v=>{ v=String(v||''); return (v.includes(';')||v.includes('"'))?'"'+v.split('"').join('""')+'"':v; };
+  const q=v=>csvCellule(v||'');
   const rows=adrData.adr.map(a=>{ const e=adrEntById(a.entId)||{};
     return [e.nom,e.comp||'',a.parent||'',a.typ||'',a.rue||'',a.npa||'',a.loc||'',a.tel||'',a.mob||'',a.mail||'',a.cfc||'',a.statut||''].map(q).join(';'); });
   const t=['Entité;Complément;Appartient à;Type;Rue;NPA;Localité;Téléphone;Mobile;Courriel;CFC;Statut'].concat(rows).join(RAP_NL);
@@ -12907,7 +13085,7 @@ function pvDpt(iso){ const pr=sansBalise(iso||'').split('-'); return pr.length==
 function pvId(){ return 'x'+Math.random().toString(36).slice(2,9); }
 /* ── PV : suivi des modifications par auteur (07.10.2026, SUBGestion) ──
    Dans SUBGestion (cadre), une personne sans le droit « validation » des PV (collaborateur) qui ajoute, modifie ou supprime un
-   élément le marque à son nom et à sa couleur (ln._a / ln._sup / sec._a / pv._ent) : cellule teintée dans l'app seulement. Le chef de
+   élément le marque à son nom et à sa couleur (ln._a / ln._sup / sec._a / sec._sup / pv._ent) : cellule teintée dans l'app seulement. Le chef de
    projet ou l'administrateur valide (« Valider les modifications ») ; l'envoi n'est possible qu'une fois tout validé, et les marques
    (couleurs, auteurs) sont retirées avant l'envoi : le PDF n'en garde aucune trace. Facturation seule : aucun changement. */
 const pvMaintenant=()=>{ const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16); };   // heure locale
@@ -12917,19 +13095,24 @@ function pvAuteur(){ try{ return (window.parent!==window&&window.parent.sgPvAute
 function faUtilisateur(){ const a=pvAuteur(); return (a&&a.n)?String(a.n).trim():''; }
 function faUtilisateurPrenom(){ return faUtilisateur().split(/\s+/)[0]||''; }
 const pvValideur=()=>{ const a=pvAuteur(); return !a||!!a.valideur; };
-function pvMarque(o){ const a=pvAuteur(); if(!a||a.valideur||!o) return false; const neuf=!o._a; o._a={u:a.u,n:a.n,le:pvMaintenant()}; const pv=pvCurPv(); if(pv) pv._a=1; return neuf; }
+/* _a.mod : élément qu'elle n'a pas ajouté elle-même, seulement modifié (ajout : pvMarque(o,true)) */
+const pvAjoutDe=(o,a)=>!!(o&&a&&o._a&&o._a.u===a.u&&!o._a.mod);
+function pvMarque(o,ajout){ const a=pvAuteur(); if(!a||a.valideur||!o) return false; const neuf=!o._a, mod=!ajout&&!pvAjoutDe(o,a); o._a={u:a.u,n:a.n,le:pvMaintenant()}; if(mod) o._a.mod=1; const pv=pvCurPv(); if(pv) pv._a=1; return neuf; }
 function pvCoul(m){ try{ return (window.parent.sgCouleur&&window.parent.sgCouleur(m.u))||'#4cbab5'; }catch(e){ return '#4cbab5'; } }
 function pvMk(o){ const m=o&&(o._sup||o._a); if(!m) return {st:'',ti:''}; const c=pvCoul(m);
   return {st:';background:'+c+'26;box-shadow:inset 4px 0 0 '+c+(o._sup?';text-decoration:line-through;opacity:.75':''),
     ti:' title="'+escH((o._sup?'Suppression demandée par ':'Ajouté / modifié par ')+m.n+' le '+String(m.le||'').replace('T',' à ')+' — à valider')+'"'}; }
-function pvMarques(pv){ const L=[]; if(!pv) return L; if(pv._ent) L.push(pv._ent); (pv.secs||[]).forEach(s=>{ if(s._a) L.push(s._a); (s.lines||[]).forEach(l=>{ if(l._a) L.push(l._a); if(l._sup) L.push(l._sup); }); }); return L; }
-function pvSansMarques(pv){ (pv.secs||[]).forEach(s=>{ delete s._a; s.lines=(s.lines||[]).filter(l=>!l._sup); s.lines.forEach(l=>{ delete l._a; }); }); delete pv._a; delete pv._ent; }
+function pvMarques(pv){ const L=[]; if(!pv) return L; if(pv._ent) L.push(pv._ent); (pv.secs||[]).forEach(s=>{ if(s._a) L.push(s._a); if(s._sup) L.push(s._sup); (s.lines||[]).forEach(l=>{ if(l._a) L.push(l._a); if(l._sup) L.push(l._sup); }); }); return L; }
+function pvSansMarques(pv){ pv.secs=(pv.secs||[]).filter(s=>!s._sup); pv.secs.forEach(s=>{ delete s._a; s.lines=(s.lines||[]).filter(l=>!l._sup); s.lines.forEach(l=>{ delete l._a; }); }); delete pv._a; delete pv._ent; delete pv._par; }
+/* PV supprimable par cette personne : le validateur ; sinon seulement celui qu'elle a commencé (pv._par) et que personne n'a encore validé (10.12.2026).
+   ⚠ JUMELLE, avec pvAjoutDe, pvSecDel et pvLineDel, de _sg_refus_pv (serveur_deltasub.py) : les modifier ensemble */
+const pvSupprimable=pv=>{ const a=pvAuteur(); return pv.statut!=='definitif'&&(!a||!!a.valideur||!!(pv._par&&pv._par.u===a.u)); };
 function pvValiderMods(){ const pv=pvCurPv(); if(!pv) return; if(!pvValideur()){ toast('La validation est réservée au chef de projet ou à l’administrateur.'); return; }
   const n=pvMarques(pv).length; pvSansMarques(pv); pvPersist(); pvRender(); toast(n+' modification(s) validée(s).'); }
 function pvMarquesHTML(pv){ const L=pvMarques(pv); if(!L.length) return ''; const par={}; L.forEach(m=>{ (par[m.u]=par[m.u]||{m,n:0}).n++; });
   return '<span class="pv-mods" style="display:inline-flex;gap:8px;align-items:center;font-size:12px;flex-wrap:wrap">À valider :'+Object.values(par).map(x=>'<span style="display:inline-flex;align-items:center;gap:4px"><i style="width:11px;height:11px;display:inline-block;background:'+pvCoul(x.m)+'"></i>'+escH(x.m.n)+' ('+x.n+')</span>').join('')+
     (pvValideur()?'<button class="btn btn-sm" style="font-weight:700" onclick="pvValiderMods()">Valider les modifications</button>':'')+'</span>'; }
-function pvPersist(){ try{ localStorage.setItem('sa_pv_data', JSON.stringify(pvData)); pvPrevSched(); return true; }
+function pvPersist(){ try{ faEcrire('sa_pv_data', pvData); pvPrevSched(); return true; }
   catch(e){ toast('Stockage plein — modification NON enregistrée (réduisez les images du PV).'); return false; } }
 function pvAffName(code){ const f=(typeof affairesAll==='function')?affairesAll().find(x=>x.code===code):null;
   return f&&f.projet ? f.projet : ''; }
@@ -13008,7 +13191,7 @@ function pvListHTML(out){
         '<button class="btn btn-sm pv-mini" onclick="pvOpen('+PV_Q+escJ(pv.id)+PV_Q+')">Ouvrir</button> '+
         '<button class="btn btn-sm pv-mini" onclick="pvPDF('+PV_Q+escJ(_pvAff)+PV_Q+','+PV_Q+escJ(pv.id)+PV_Q+','+PV_Q+'open'+PV_Q+')">Aperçu PDF</button> '+
         (an&&pvValideur()?'<button class="btn btn-sm pv-mini" onclick="pvEnvoyer('+PV_Q+escJ(pv.id)+PV_Q+')" style="color:#1e6b2d">À envoyer</button> ':'')+(an&&pvMarques(pv).length?'<span class="pv-badge an" title="Modifications à valider">à valider</span> ':'')+
-        (an?'<button class="btn btn-sm pv-mini" onclick="pvDel('+PV_Q+escJ(pv.id)+PV_Q+')" style="color:#b00">−</button>':'')+
+        (pvSupprimable(pv)?'<button class="btn btn-sm pv-mini" onclick="pvDel('+PV_Q+escJ(pv.id)+PV_Q+')" style="color:#b00">−</button>':'')+
         '</td></tr>';
     });
     h+='</tbody></table>';
@@ -13017,6 +13200,7 @@ function pvListHTML(out){
 }
 function pvOpen(id){ _pvCur=id; _pvTab='pv'; pvRender(); }
 function pvDel(id){ const A=pvA(); const pv=A.pvs.find(x=>x.id===id); if(!pv) return;
+  if(!pvSupprimable(pv)){ toast('La suppression de ce PV est réservée au chef de projet ou à l’administrateur.', true); return; }
   chConfirm('Supprimer définitivement le PV PVCH '+pvPad(pv.num,4)+' (annotation) ?', ()=>{
     A.pvs=A.pvs.filter(x=>x.id!==id); if(_pvCur===id) _pvCur=null; pvPersist(); pvRender(); }); }
 function pvCreate(){
@@ -13031,7 +13215,7 @@ function pvCreate(){
   const today=fhISO(new Date());
   let secs;
   const RAS=()=>[{k:'t',v:'Ràs.'}];
-  if(prev){ secs=JSON.parse(JSON.stringify(prev.secs));
+  if(prev){ secs=JSON.parse(JSON.stringify(prev.secs.filter(s2=>!s2._sup)));
     // Les travaux TERMINÉS et les IMAGES sont affichés dans leur PV puis PURGÉS au suivant.
     secs.forEach(s2=>{ if(s2.cfc) s2.lines=s2.lines.filter(l=>l.k!=='fini');
       if(s2.img2) s2.lines=[]; });
@@ -13055,6 +13239,7 @@ function pvCreate(){
     prochaine:'', approb: prev? ('Le procès-verbal PVCH'+pvPad(prev.num,3)+' de la séance du '+pvDpt(prev.date)+' est approuvé:') : '',
     approbMode:'sans', approbRem:'', presH: (prev&&prev.presH)?JSON.parse(JSON.stringify(prev.presH)):{},
     pres, secs };
+  { const a=pvAuteur(); if(a&&!a.valideur) pv._par={u:a.u,n:a.n,le:pvMaintenant()}; }   // commencé par un collaborateur : lui peut encore le retirer
   A.pvs.push(pv); pvPersist(); _pvCur=pv.id; _pvTab='pv'; pvRender();
 }
 /* ── configuration « Général » de l'affaire ── */
@@ -13240,7 +13425,7 @@ function pvSecHTML(pv,sec,si,RO){
   const A=pvA(), dis=RO?' disabled':'';
   const titre = sec.cfc ? (sec.cfc+' '+pvCfcLabel(sec.cfc)+' — '+((A.cfg.ent[sec.cfc]||{}).soc||'')) : sec.t;
   let h='<div class="pv-sec"><div class="hd">'+
-    (sec.cfc?'<b style="flex:1;font-size:12.5px">'+escH(titre)+'</b>'
+    (sec.cfc?'<b style="'+escH('flex:1;font-size:12.5px'+pvMk(sec).st)+'"'+pvMk(sec).ti+'>'+escH(titre)+'</b>'
             :'<input value="'+escH(sec.t)+'" style="'+escH(pvMk(sec).st.slice(1))+'"'+pvMk(sec).ti+' onchange="pvSecTitre('+si+',this.value)"'+dis+'>')+
     (RO?'':((sec.cfc||sec.img2?'':'<button class="btn btn-sm pv-mini" onclick="pvLineAdd('+si+')">+ ligne</button>')+
       '<button class="btn btn-sm pv-mini" onclick="document.getElementById('+PV_Q+'pv_f_'+si+PV_Q+').click()">+ image'+(sec.img2?'s':'')+'</button>'+
@@ -13323,14 +13508,14 @@ function pvPresTog(key,x){ const pv=pvCurPv(); if(!pv||pv.statut==='definitif') 
 function pvSecTitre(si,v){ const pv=pvCurPv(); if(!pv||pv.statut==='definitif') return; pv.secs[si].t=v; const nv=pvMarque(pv.secs[si]); pvPersist(); if(nv) pvRender(); }
 function pvLineSet(si,li,v){ const pv=pvCurPv(); if(!pv||pv.statut==='definitif') return; pv.secs[si].lines[li].v=v; const nv=pvMarque(pv.secs[si].lines[li]); pvPersist(); if(nv) pvRender(); }
 function pvLineAdd(si){ const pv=pvCurPv(); if(!pv||pv.statut==='definitif') return;
-  const sec=pv.secs[si]; sec.lines.push(sec.cfc?{k:'exec',v:'',d:''}:{k:'t',v:''}); pvMarque(sec.lines[sec.lines.length-1]); pvPersist(); pvRender(); }
+  const sec=pv.secs[si]; sec.lines.push(sec.cfc?{k:'exec',v:'',d:''}:{k:'t',v:''}); pvMarque(sec.lines[sec.lines.length-1],true); pvPersist(); pvRender(); }
 function pvLineType(si,li,t){ const pv=pvCurPv(); if(!pv||pv.statut==='definitif') return; pv.secs[si].lines[li].k=t; pvMarque(pv.secs[si].lines[li]); pvPersist(); pvRender(); }
 function pvLineAddK(si,k){ const pv=pvCurPv(); if(!pv||pv.statut==='definitif') return;
   const lines=pv.secs[si].lines;
   const tyOf=l=>(l.k==='fini'||l.k==='rem')?l.k:(l.k==='t'||l.k==='exec')?'exec':null;
   let idx=-1;
   lines.forEach((l,i2)=>{ if(tyOf(l)===k) idx=i2; });
-  const row={k, v:'', d:''}; pvMarque(row);
+  const row={k, v:'', d:''}; pvMarque(row,true);
   if(idx>=0) lines.splice(idx+1,0,row);
   else {
     const order={exec:0,fini:1,rem:2}; let at=lines.length;
@@ -13356,7 +13541,7 @@ function pvLineCopy(si,li){ const pv=pvCurPv(); if(!pv) return;
   toast('Cellule copiée — bouton « ⧉ Coller » d’un chapitre, ou ⌘V dans une cellule.');
   pvRender(); }
 function pvPasteK(si,ch){ const pv=pvCurPv(); if(!pv||pv.statut==='definitif'||!_pvCellBuf) return;
-  const copie=JSON.parse(JSON.stringify(_pvCellBuf)); delete copie._a; delete copie._sup; pvMarque(copie);
+  const copie=JSON.parse(JSON.stringify(_pvCellBuf)); delete copie._a; delete copie._sup; pvMarque(copie,true);
   const typed=x=>x==='exec'||x==='fini'||x==='rem'||x==='t';
   if(typed(copie.k)) copie.k=ch;
   const lines=pv.secs[si].lines;
@@ -13387,7 +13572,7 @@ document.addEventListener('keydown', function(e){
     if(!_pvCellBuf||pv.statut==='definitif') return;
     e.preventDefault();
     const lines=pv.secs[si].lines, cible=lines[li];
-    const copie=JSON.parse(JSON.stringify(_pvCellBuf)); delete copie._a; delete copie._sup; pvMarque(copie);
+    const copie=JSON.parse(JSON.stringify(_pvCellBuf)); delete copie._a; delete copie._sup; pvMarque(copie,true);
     const typed=x=>x==='exec'||x==='fini'||x==='rem'||x==='t';
     if(cible&&typed(cible.k)&&typed(copie.k)) copie.k=(cible.k==='t')?'exec':cible.k;
     lines.splice(li+1,0,copie);
@@ -13423,22 +13608,25 @@ function pvDropHead(e,si,ch){ e.preventDefault(); e.stopPropagation();
 function pvPresH(key,v){ const pv=pvCurPv(); if(!pv||pv.statut==='definitif') return; pv.presH=pv.presH||{}; pv.presH[key]=v; pvPersist(); }
 function pvLineDel(si,li){ const pv=pvCurPv(); if(!pv||pv.statut==='definitif') return;
   const ln=pv.secs[si].lines[li], a=pvAuteur();   // collaborateur : suppression demandée (barrée), sauf son propre ajout pas encore validé
-  if(ln&&a&&!a.valideur&&!(ln._a&&ln._a.u===a.u)){ ln._sup={u:a.u,n:a.n,le:pvMaintenant()}; pv._a=1; pvPersist(); pvRender(); return; }
+  if(ln&&a&&!a.valideur&&!pvAjoutDe(ln,a)){ ln._sup={u:a.u,n:a.n,le:pvMaintenant()}; pv._a=1; pvPersist(); pvRender(); return; }
   pv.secs[si].lines.splice(li,1); pvPersist(); pvRender(); }
 function pvPbAdd(si){ const pv=pvCurPv(); if(!pv||pv.statut==='definitif') return; pv.secs[si].lines.push({k:'pb'}); pvPersist(); pvRender(); }
-function pvSecAdd(){ const pv=pvCurPv(); if(!pv||pv.statut==='definitif') return; pv.secs.push({t:'Nouvelle section',lines:[{k:'t',v:''}]}); pvPersist(); pvRender(); }
+function pvSecAdd(){ const pv=pvCurPv(); if(!pv||pv.statut==='definitif') return; pv.secs.push({t:'Nouvelle section',lines:[{k:'t',v:''}]}); pvMarque(pv.secs[pv.secs.length-1],true); pvPersist(); pvRender(); }
 function pvSecDel(si){ const pv=pvCurPv(); if(!pv||pv.statut==='definitif') return;
   const sec=pv.secs[si]; if(!sec) return;
   const nom=sec.cfc?(sec.cfc+' '+pvCfcLabel(sec.cfc)):(String(sec.t||'cette section'));
   chConfirm('Supprimer la section « '+nom+' » et tout son contenu ?', ()=>{
-    pv.secs.splice(si,1); pvPersist(); pvRender(); }); }
+    const a=pvAuteur(), sienne=x=>!!(x&&x._a&&x._a.u===a.u);   // même règle que pour une ligne : suppression demandée (barrée), sauf son propre ajout pas encore validé
+    if(a&&!a.valideur&&!(pvAjoutDe(sec,a)&&(sec.lines||[]).every(l=>!l._a||sienne(l)))){ sec._sup={u:a.u,n:a.n,le:pvMaintenant()}; pv._a=1; }
+    else pv.secs.splice(si,1);
+    pvPersist(); pvRender(); }); }
 function pvSecAddCfc(){ const pv=pvCurPv(); if(!pv||pv.statut==='definitif') return;
   const A=pvA(); const dispo=A.cfg.cfc.filter(c=>!pv.secs.some(x=>x.cfc===c));
   if(!dispo.length){ toast('Tous les CFC du projet ont déjà leur section.'); return; }
   chPrompt('Code CFC à ajouter ('+dispo.join(', ')+') :', c=>{ c=String(c||'').trim();
     if(!dispo.includes(c)){ toast('CFC inconnu ou déjà présent.'); return; }
     const i=pv.secs.findIndex(x=>String(x.t||'').startsWith('10.'));
-    pv.secs.splice(i<0?pv.secs.length:i,0,{cfc:c,lines:[{k:'exec',v:'',d:''}]}); pvPersist(); pvRender(); }); }
+    const sec={cfc:c,lines:[{k:'exec',v:'',d:''}]}; pv.secs.splice(i<0?pv.secs.length:i,0,sec); pvMarque(sec,true); pvPersist(); pvRender(); }); }
 function pvImgAdd(si,inp){
   const pv=pvCurPv(); if(!pv||pv.statut==='definitif') return;
   const files=[...(inp.files||[])]; if(!files.length) return;
@@ -13999,7 +14187,7 @@ function rapCopy(){ document.getElementById('rap_out_menu').style.display='none'
   const t=[_rapTbl.head.join(RAP_TAB)].concat(_rapTbl.rows.map(r=>r.join(RAP_TAB))).join(RAP_NL);
   navigator.clipboard.writeText(t).then(()=>toast('Tableau copié dans le presse-papier.')).catch(()=>toast('Copie impossible dans ce navigateur.')); }
 function rapCSV(){ document.getElementById('rap_out_menu').style.display='none'; if(!_rapTbl) return;
-  const q=v=>{ v=String(v); return (v.indexOf(';')>=0||v.indexOf('"')>=0||v.indexOf(RAP_NL)>=0||v.indexOf(RAP_CR)>=0)?'"'+v.split('"').join('""')+'"':v; };
+  const q=csvCellule;
   const t=[_rapTbl.head.map(q).join(';')].concat(_rapTbl.rows.map(r=>r.map(q).join(';'))).join(RAP_NL);
   const bl=new Blob([String.fromCharCode(65279)+t],{type:'text/csv;charset=utf-8'});
   const aa=document.createElement('a'); aa.href=URL.createObjectURL(bl);
@@ -14932,8 +15120,8 @@ function renderAnalyseGlobale(){
 }
 
 function loadPersist() {
-  try { const d=localStorage.getItem('sa_contrats'); if(d) contrats=JSON.parse(d); } catch(e){}
-  try { const d=localStorage.getItem('sa_factures5'); if(d) factures=JSON.parse(d); } catch(e){}
+  try { const d=localStorage.getItem('sa_contrats'); if(d) contrats=JSON.parse(d); FA_VU.sa_contrats=d||'[]'; } catch(e){}
+  try { const d=localStorage.getItem('sa_factures5'); if(d) factures=JSON.parse(d); FA_VU.sa_factures5=d||'[]'; } catch(e){}
   try { const d=localStorage.getItem('sa_collaborateurs'); if(d) collaborateurs=JSON.parse(d); } catch(e){}
   try { const d=localStorage.getItem('sa_heures'); if(d) heures=JSON.parse(d); } catch(e){}
   { let n=0; (heures||[]).forEach(h=>{ if(h && h.source && h.source!=='fh' && h.source!=='csv'){ h.source='csv'; n++; } });   // heures importées : provenance « csv »
@@ -14950,6 +15138,7 @@ function loadPersist() {
   (adrData.adr||[]).forEach(a=>{ if(a&&a.langue&&a.langue!=='Français') a.langue='Français'; });   /* français seulement (07.10.2026) */
   try { const d=localStorage.getItem('sa_collab_annuel'); if(d) collabAnnuel=JSON.parse(d); } catch(e){}
   try { const d=localStorage.getItem('sa_collab_mensuel'); if(d) collabMensuel=JSON.parse(d); } catch(e){}
+  { const R=faRegistres(); for(const k in R) FA_MEM[k]=JSON.stringify(R[k]); }
   migratePhasesPct();
 }
 
@@ -14958,21 +15147,23 @@ function loadPersist() {
    d'où « 0.03 » affiché au lieu de « 3 » et des montants de phase ~100× trop petits au PDF.
    Conversion ×100 des factures dont TOUS les avancements sont ≤ 1 (signature d'une fraction), une seule
    fois (drapeau sa_phases_pct_migrated) pour ne jamais reconvertir une vraie petite facture future. */
+function phasesEnPourcents(L){
+  let n=0;
+  L.forEach(f=>{
+    const ph=f&&f.phases; if(!ph || typeof ph!=='object') return;
+    const vals=Object.values(ph).map(Number).filter(v=>v>0);
+    if(!vals.length || Math.max.apply(null,vals)>1) return;
+    Object.keys(ph).forEach(k=>{ ph[k]=Math.round(((+ph[k]||0)*100)*1000)/1000; });
+    n++;
+  });
+  return n;
+}
 function migratePhasesPct(){
   try{
     if(localStorage.getItem('sa_phases_pct_migrated')==='1') return;
-    let n=0;
-    (factures||[]).forEach(f=>{
-      const ph=f.phases; if(!ph || typeof ph!=='object') return;
-      const vals=Object.values(ph).map(Number).filter(v=>v>0);
-      if(!vals.length) return;
-      if(Math.max.apply(null,vals)<=1){
-        Object.keys(ph).forEach(k=>{ ph[k]=Math.round(((+ph[k]||0)*100)*1000)/1000; });
-        n++;
-      }
-    });
+    const n=phasesEnPourcents(factures||[]);
     localStorage.setItem('sa_phases_pct_migrated','1');
-    if(n){ try{ localStorage.setItem('sa_factures5', JSON.stringify(factures)); }catch(_){}
+    if(n){ try{ localStorage.setItem('sa_factures5', JSON.stringify(factures)); FA_VU.sa_factures5=localStorage.getItem('sa_factures5'); }catch(_){}
            console.log('Migration avancements de phase : '+n+' facture(s) converties fractions → pourcents'); }
   }catch(e){ console.error('migratePhasesPct', e); }
 }
@@ -14986,7 +15177,7 @@ function migratePhasesPct(){
    (sa_cout), manipulation directe dans le tableau + dialogues d'écriture.
 ═══════════════════════════════════════════════════════════════════════════ */
 let ccData={}, _ccAff=null, _ccOpen={};
-function ccPersist(){ try{ localStorage.setItem('sa_cout', JSON.stringify(ccData)); return true; }
+function ccPersist(){ try{ faEcrire('sa_cout', ccData); return true; }
   catch(e){ toast('Stockage plein — modification NON enregistrée.'); return false; } }
 function ccP(v){ const n=parseFloat(String(v==null?'':v).replace(/[’'\s]/g,'').replace(',','.')); return isNaN(n)?0:n; }
 function ccF(n){ n=+n||0; const neg=n<-0.004; n=Math.abs(n); let p=n.toFixed(2).split('.');
@@ -17824,7 +18015,7 @@ function ccListCopy(){
 }
 function ccListCsv(){
   const T=ccListTable();
-  const esc=v=>('"'+String(v).split('"').join('""')+'"');
+  const esc=csvGuillemets;
   const csv=String.fromCharCode(65279)+[T.head.map(esc).join(';')].concat(T.rows.map(r=>r.map(esc).join(';'))).join(T.NL);
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
@@ -18021,7 +18212,7 @@ function ccDgCopy(){
 }
 function ccDgCsv(){
   const NL=String.fromCharCode(10);
-  const esc=v=>('"'+String(v).split('"').join('""')+'"');
+  const esc=csvGuillemets;
   const csv=String.fromCharCode(65279)+ccDgRowsTxt().map(r=>r.map(esc).join(';')).join(NL);
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
@@ -19670,7 +19861,7 @@ function ccSavePoste(){ const A=ccA();
    Honoraires HT en tête, zone Documents. Envoi vers le contrôle du coût (DG).
 ═══════════════════════════════════════════════════════════════════════════ */
 let dvData={}, _dvAff=null;
-function dvPersist(){ try{ localStorage.setItem('sa_devis', JSON.stringify(dvData)); return true; }
+function dvPersist(){ try{ faEcrire('sa_devis', dvData); return true; }
   catch(e){ toast('Stockage plein — modification NON enregistrée.'); return false; } }
 function dvA(){ return dvData[_dvAff]; }
 /* Plusieurs devis (versions) par affaire : la clé de dvData identifie le devis, D.aff donne
@@ -20110,7 +20301,7 @@ function dvListCopy(){
     ()=>toast('Liste des devis copiée dans le presse-papier.'), ()=>toast('Copie impossible dans ce navigateur.'));
 }
 function dvListCsv(){
-  const esc=v=>('"'+String(v==null?'':v).split('"').join('""')+'"');
+  const esc=csvGuillemets;
   const csv=String.fromCharCode(65279)+dvListTable().map(r=>r.map(esc).join(';')).join('\r\n');
   dvExpSave(csv, 'liste_devis.csv', 'Exporter le tableau dans un fichier CSV', 'text/csv;charset=utf-8');
 }
@@ -20554,7 +20745,7 @@ function dvTblCopy(){
 }
 function dvTblCsv(){
   const NL=String.fromCharCode(10);
-  const esc=v=>('"'+String(v).split('"').join('""')+'"');
+  const esc=csvGuillemets;
   const csv=String.fromCharCode(65279)+dvTblRows().map(r=>r.map(esc).join(';')).join(NL);
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
@@ -20636,7 +20827,7 @@ function dvExpItems(D){
 }
 function dvExpDl(rows, suffixe){
   const NL=String.fromCharCode(13)+String.fromCharCode(10);
-  const esc=v=>('"'+String(v==null?'':v).split('"').join('""')+'"');
+  const esc=csvGuillemets;
   const csv=String.fromCharCode(65279)+rows.map(r=>r.map(esc).join(';')).join(NL);
   dvExpSave(csv, (dvAffCode()||'devis')+'_'+suffixe+'.csv', 'Exporter le descriptif', 'text/csv;charset=utf-8');
 }
@@ -22577,7 +22768,7 @@ function dvCalcTsv(sep){
   p.calc.rows.forEach(r=>{ const q=ccP(r.qty), m=(q>0?q:1)*ccP(r.pttc);
     lines.push([r.com||'', r.base||'', r.qexp||'', (r.qty===''||r.qty==null)?'':r.qty, r.unit||'',
       ccP(r.pht)?ccP(r.pht).toFixed(2):'', (r.tva!=null?r.tva:''), ccP(r.pttc)?ccP(r.pttc).toFixed(2):'',
-      ccP(r.pttc)?m.toFixed(2):'', (r.on===false?'vue':'x')].join(sep)); });
+      ccP(r.pttc)?m.toFixed(2):'', (r.on===false?'vue':'x')].map(v=>sep===';'?csvCellule(v):v).join(sep)); });
   const t=dvCalcTot();
   lines.push(['TOTAL','','','','', t.ht.toFixed(2),'', '', t.ttc.toFixed(2),''].join(sep));
   return lines.join('\n');
@@ -22634,6 +22825,9 @@ function dvCalcCancel(){
    stockage du navigateur (sa_*) et n'y entrent que par Importer (fichier .json) ou, dans SUBGestion 3 en mode
    bureau, depuis le serveur. L'app démarre vide si le navigateur n'a encore rien enregistré. */
 document.addEventListener('DOMContentLoaded', () => {
+  // Champs de montant en texte AVANT tout chargement de contrat ou de facture (10.12.2026) : un champ « number » refuse
+  // « 5 000 000.00 » (espaces) et reste vide — le premier contrat ouvert sortait à 0.00, et « Mettre à jour » enregistrait 0.
+  chInitMoneyInputs(); faInitMoneyInputs();
 
   // Build SIA tables first
   buildSIAContrat();
@@ -22767,7 +22961,8 @@ const WIZ2_SCREENS=[
  {id:'hono', q:'Les honoraires', sub:'La part du mandat, la catégorie d’ouvrage et les facteurs du calcul SIA 102.',
   vis(){ return !!WIZ2.d.types.ord; },
   html(){ const P=WIZ2.d.part; const tile=(k,titre,desc)=>`<div class="w2-tile ${P===k?'sel':''}" onclick="wiz2Part('${k}')"><b>${titre}</b><span>${desc}</span></div>`;
-   const catSel=document.getElementById('ch_cat'); const catOpts=catSel?catSel.innerHTML:'';
+   // la catégorie choisie dans le formulaire (10.12.2026 : innerHTML ne copie pas le choix, la liste retombait sur « I »)
+   const catSel=document.getElementById('ch_cat'); const catOpts=catSel?[...catSel.options].map(o=>`<option value="${escH(o.value)}"${o.value===catSel.value?' selected':''}>${escH(o.text)}</option>`).join(''):'';
    const F=(id,rid,val)=>escH(document.getElementById(rid)?document.getElementById(rid).value:val);
    return `
    <label style="display:block;font-size:12px;font-weight:600;color:#6a7c82;margin-bottom:8px">QUELLE PART DU MANDAT VOUS EST CONFIÉE ?</label>
@@ -22790,8 +22985,11 @@ const WIZ2_SCREENS=[
     <div class="w2-field" style="max-width:160px"><label>RABAIS (%)</label><input id="w2_rab" inputmode="decimal" value="${escH(F('rab','ch_rabais','5'))}"></div>
    </div>
    <div class="w2-note">r, U, i et s valent 1 par défaut — ne les modifiez que si le projet le justifie (complexité, rénovation, ouvrages groupés, prestations spéciales).</div>`; },
+  valid(){ if(!WIZ2.d.part){ chConfirm('Choisissez la part du mandat, ou « Je préciserai plus tard ».', null, {title:'Part du mandat', yesText:'OK', yesColor:'#0071e3', noText:'Fermer'}); return false; } return true; },
   commit(){ if(WIZ2.d.part==='full') chFillFull(); else if(WIZ2.d.part==='enquete') chFillEnquete(); else if(WIZ2.d.part==='exec') chFillExecution();
-    const cat=document.getElementById('w2_cat'); const catR=document.getElementById('ch_cat'); if(cat&&catR) catR.value=cat.value;
+    this.garder(); },
+  /* facteurs de l'écran → formulaire : à la validation, et avant chaque nouveau dessin (choix d'une part du mandat), sinon ils seraient perdus */
+  garder(){ const cat=document.getElementById('w2_cat'); if(!cat) return; const catR=document.getElementById('ch_cat'); if(catR) catR.value=cat.value;
     sv('ch_r',W2_NUM(document.getElementById('w2_r').value)||1); sv('ch_u',W2_NUM(document.getElementById('w2_u').value)||1);
     sv('ch_i',W2_NUM(document.getElementById('w2_i').value)||1); sv('ch_s',W2_NUM(document.getElementById('w2_s').value)||1);
     const h=document.getElementById('ch_h'); if(h){ h.value=W2_NUM(document.getElementById('w2_h').value)||135; if(typeof chHChange==='function') chHChange(); }
@@ -22940,7 +23138,7 @@ function wiz2Back(){ if(WIZ2.i>0){ const scr=wiz2Visible(); const sc=scr[WIZ2.i]
 function wiz2Tile(k){ WIZ2.d.types[k]=!WIZ2.d.types[k]; wiz2Render(); }
 function wiz2Remu(k){ WIZ2.d.remu=k; wiz2Render(); }
 function wiz2Base(b){ const el=document.getElementById('w2_mnt'); if(el) WIZ2.d.mnt=el.value; WIZ2.d.base=b; wiz2Render(); }
-function wiz2Part(k){ WIZ2.d.part=k; wiz2Render(); }
+function wiz2Part(k){ WIZ2.d.part=k; WIZ2_SCREENS.find(s=>s.id==='hono').garder(); wiz2Render(); }
 function wiz2CoutMode(m){ const el=document.getElementById('w2_cfc2'); if(el) WIZ2.d.cfc2=el.value; WIZ2.d.coutMode=m; wiz2Render(); }
 function wiz2Tva(t){ WIZ2.d.tva=t; wiz2Render(); }
 function wiz2Frais(m){ ['w2_fpct','w2_fmnt','w2_fdepl','w2_frepro'].forEach(id=>{ const e=document.getElementById(id); if(!e) return;

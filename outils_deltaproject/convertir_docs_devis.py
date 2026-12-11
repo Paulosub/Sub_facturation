@@ -44,6 +44,9 @@ import re
 import sys
 import zipfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # « python3 -I » n'ajoute pas le dossier du script
+import sans_noms_internes
+
 GENRES = {  # genre -> (type attendu, libellé de la ligne du panneau Documents du devis)
     "estimate": ("costEstimateEstimate", "Devis général"),
     "honorar": ("costEstimateHonorar", "Honoraires"),
@@ -115,7 +118,8 @@ def convertir(racine, entetes=None, journal=print):
         rid = "%s/%s" % (d_id, genre)
         out[rid] = {
             "ID": rid, "DOCUMENT_ID": entier(d_id), "PROJECT_ID": pid, "genre": genre,
-            "doc": {"nom": nom, "type": typ, "jeu": None, "fichier": None, "templateDesc": "", "report": rep,
+            "doc": {"nom": nom, "type": typ, "jeu": None, "fichier": None, "templateDesc": "",
+                    "report": sans_noms_internes.champs(rep),
                     "creeLe": mtime.strftime("%Y-%m-%d"), "creePar": None},
             "source": {"fichier": "Costestimate/%s/%s/documents/%s.dpdoc" % (p_id, d_id, genre),
                        "date": mtime.isoformat(timespec="seconds")},

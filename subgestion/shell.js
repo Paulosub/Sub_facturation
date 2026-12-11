@@ -92,12 +92,12 @@ const SG_HUBS=[
     {tab:'contrats',t:'Liste des contrats',ico:'liste',d:'Consulter, ouvrir et gérer les contrats existants.'},
     {fn:'newContratCalc',views:['calchono'],t:'Nouveau contrat',ico:'nouveau',d:'Créer un contrat et calculer les honoraires selon SIA 102.'},
     {ds:'mg-contrats',t:'Contrats des affaires',ico:'contrat',d:'Contrats honoraires des affaires (Management).'}]},
-  {k:'factures',sec:'Finances',t:'Factures',ico:'facture',lock:1,d:'Établir, consulter et contrôler les factures.',items:[
+  {k:'factures',sec:'Finances',t:'Factures',ico:'facture',d:'Établir, consulter et contrôler les factures.',items:[
     {tab:'factures',t:'Liste des factures',ico:'facture',d:'Consulter et gérer les factures établies.'},
     {tab:'saisie',t:'Saisie facture',ico:'saisie',d:'Établir une nouvelle facture à partir d’un contrat.'},
     {ds:'fact-controle',t:'Contrôle de factures',ico:'regle',d:'Contrôle des factures reçues des entreprises.'},
     {ds:'mg-factures',t:'Factures des affaires',ico:'liste',d:'Factures d’honoraires des affaires (Management).'}]},
-  {k:'management',sec:'Finances',t:'Management',ico:'management',lock:1,d:'Genres d’affaires, heures, controlling, planification RH, reporting.',items:[
+  {k:'management',sec:'Finances',t:'Management',ico:'management',d:'Genres d’affaires, heures, controlling, planification RH, reporting.',items:[
     {ds:'mg-genres',t:'Genres d’affaires',ico:'genres',d:'Genres d’affaires et leur paramétrage.'},
     {ds:'mg-heures',t:'Heures',ico:'heures',d:'Heures de tous les collaborateurs.'},
     {ds:'mg-controlling',t:'Controlling',ico:'courbe',d:'Controlling du bureau.'},
@@ -107,7 +107,7 @@ const SG_HUBS=[
     {ds:'mg-collab',t:'Collaborateurs',ico:'collab',d:'Gestion des collaborateurs : taux, objectifs, soldes.'},
     {ds:'mg-mo',t:'Maître d’ouvrage',ico:'mo',d:'Suivi par maître d’ouvrage.'},
     {ds:'mg-reporting',t:'Reporting',ico:'rapport',d:'Rapports de gestion.'}]},
-  {k:'cockpit',sec:'Finances',t:'Cockpit',ico:'cockpit',lock:1,d:'Tableaux de bord et suivi.',items:[
+  {k:'cockpit',sec:'Finances',t:'Cockpit',ico:'cockpit',d:'Tableaux de bord et suivi.',items:[
     {tab:'cockpit',t:'Cockpit Excel',ico:'tableur',d:'Tableau de bord et suivi au format tableur.'},
     {tab:'cockpit2',t:'Cockpit Claude',ico:'cockpit',d:'Tableau de bord et analyses assistées.'}]},
   {k:'modeles',sec:'Système',t:'Modèles',ico:'modeles',d:'Images, arrière-plans et modèles d’adresses, d’affaires, de documents…',items:[
@@ -121,8 +121,8 @@ const SG_HUBS=[
     {ds:'tpl-timeTemplates',t:'Modèles de temps de travail',ico:'heures',d:'Horaires et temps de travail.'},
     {ds:'tpl-managementTemplates',t:'Modèles de management',ico:'management',d:'Modèles de management.'},
     {ds:'tpl-documents',t:'Modèles de documents',ico:'devis',d:'Modèles de lettres, factures et documents.'}]},
-  {k:'admin',sec:'Système',t:'Admin',ico:'admin',lock:1,hub:'hub-admin',d:'Registres Facturation : affaires, collaborateurs, heures, import Deltaproject, analyse globale.'},
-  {k:'donnees',sec:'Système',t:'Import / Export',ico:'donnees',lock:1,d:'Sauvegardes : données Facturation et base DeltaSub.',items:[
+  {k:'admin',sec:'Système',t:'Admin',ico:'admin',hub:'hub-admin',d:'Registres Facturation : affaires, collaborateurs, heures, import Deltaproject, analyse globale.'},
+  {k:'donnees',sec:'Système',t:'Import / Export',ico:'donnees',d:'Sauvegardes : données Facturation et base DeltaSub.',items:[
     {tab:'backup',t:'Sauvegarde Facturation',ico:'donnees',d:'Contrats, factures et registres Facturation : export, import, sauvegarde automatique.'},
     {act:'sgDsExport',t:'Exporter la base DeltaSub',ico:'export',d:'Télécharge toute la base DeltaSub (.json.gz) — affaires, adresses, heures, bâtiment…'},
     {act:'sgDsImport',t:'Importer une base DeltaSub',ico:'import',d:'Remplace la base DeltaSub de ce navigateur par un fichier .json.gz.'}]}
@@ -137,8 +137,8 @@ try{ SG.dsHub=localStorage.getItem('sg_ds_hub'); }catch(_){}
 const sgEsc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sgSvg=k=>'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+(SG_ICO[k]||SG_ICO.liste)+'</svg>';
 function sgCard(onclick,ico,t,d,corner,extra){
-  return '<div class="home-card'+(corner&&corner.lock?' locked':'')+'" onclick="'+onclick+'">'
-    +(corner?'<span class="'+(corner.lock?'lock':'tag')+'">'+sgEsc(corner.t)+'</span>':'')
+  return '<div class="home-card" onclick="'+onclick+'">'
+    +(corner?'<span class="tag">'+sgEsc(corner.t)+'</span>':'')
     +'<div class="ico">'+sgSvg(ico)+'</div><div class="ct">'+sgEsc(t)+'</div><div class="cd">'+sgEsc(d)+'</div>'+(extra||'')+'</div>'; }
 
 /* ── Accueil : un bloc par domaine ── */
@@ -148,11 +148,9 @@ function sgBuildHome(){
   const s=home.querySelector('.home-sub'); if(s) s.textContent='Substances Architectes Sàrl — affaires, adresses, bâtiment, heures, contrats, factures et gestion du bureau';
   const g=home.querySelector('.home-grid'); if(!g) return;
   const html=SG_SECTIONS.map(sec=>'<div class="sg-sec"><div class="sg-sec-t">'+sgEsc(sec)+'</div><div class="home-grid">'
-    +SG_HUBS.filter(hb=>hb.sec===sec).map(hb=>sgCard("sgOpenHub('"+hb.k+"')",hb.ico,hb.t,hb.d,hb.lock?{lock:1,t:'Réservé'}:null,
+    +SG_HUBS.filter(hb=>hb.sec===sec).map(hb=>sgCard("sgOpenHub('"+hb.k+"')",hb.ico,hb.t,hb.d,null,
       hb.items?'<div class="cn">'+sgEsc(hb.items.map(i=>i.t).join(' · '))+'</div>':'')).join('')+'</div></div>').join('');
   const wrap=document.createElement('div'); wrap.id='sg-home'; wrap.innerHTML=html; g.replaceWith(wrap);
-  const f=home.querySelector('.home-foot');
-  if(f) f.textContent='SUBGestion réunit Facturation et DeltaSub dans une seule app ; les sections « Réservé » seront protégées par mot de passe (protection prête, non encore activée). Données de ce navigateur : Facturation (contrats, factures) et base DeltaSub — sauvegardes dans Import / Export.';
 }
 /* ── Hubs (un panneau par domaine) ── */
 function sgBuildHubs(){
@@ -198,7 +196,6 @@ function sgSyncHeader(){
 /* ── Navigation ── */
 function sgOpenHub(k){
   const hb=SG_HUB[k]; if(!hb) return;
-  if(hb.lock&&typeof requireAccess==='function'&&!requireAccess(k)) return;
   if(hb.hub){ goTab(hb.hub); return; }
   goTab('sg-'+k);
 }

@@ -156,19 +156,19 @@ function sgEpOrga(p,o){ const E=nxE, pid=p?p.ID:null, AUJ=today(), S=x=>String(x
         rows+='<tr><td class="no">'+(estN(s.ID)&&!ro?inNo('sp:'+s.ID+':NUMBER',s.NUMBER):E(s.NUMBER==null?'':s.NUMBER))+'</td><td>'+inT('sp:'+s.ID+':NAMEFR',s.NAMEFR,ro,{ph:'Nom de la phase partielle'})+'</td>'
           +(cP?'<td class="r">'+pctS(s.NUMBER)+'</td>':'')+PHK.map(k=>'<td class="r">'+inN('sp:'+s.ID+':'+k,s[k],ro,fl.has(S(s.ID))&&k!=='COSTBUDGET'?'flash':'')+'</td>').join('')
           +'<td>'+(ro?(lk?'<span class="sg-epo-ic on" title="Verrouillée : plus de saisie d’heures ni de frais">'+CAD+'</span>':'')
-            :'<button type="button" class="sg-epo-ic'+(lk?' on':'')+'" data-oa="lock:'+s.ID+'" title="'+(lk?'Verrouillée : plus de saisie d’heures ni de frais (cliquer pour rouvrir)':'Verrouiller la saisie des heures et des frais')+'">'+(lk?CAD:CAD_O)+'</button>')+'</td>'
+            :'<button type="button" class="sg-epo-ic'+(lk?' on':'')+'" data-oa="lock:'+nxE(s.ID)+'" title="'+(lk?'Verrouillée : plus de saisie d’heures ni de frais (cliquer pour rouvrir)':'Verrouiller la saisie des heures et des frais')+'">'+(lk?CAD:CAD_O)+'</button>')+'</td>'
           +'<td class="act">'+(ro?'':ic('delsp:'+s.ID,X,'Supprimer la phase partielle'))+'</td></tr>'; }); });
     const tt=k=>somme(P,k), nc=cP?8:7;
     h+='<table class="sg-epo-t"><tr><th>N°</th><th>Phase / phase partielle</th>'+(cP?'<th class="r">% contrat</th>':'')+'<th class="r">Heures prévues</th><th class="r">Honoraires CHF</th><th class="r">Frais CHF</th><th title="Phase partielle verrouillée">'+CAD+'</th><th></th></tr>'
       +(rows||vide(nc,'Aucune phase : les heures ne peuvent pas être saisies si la phase est obligatoire.'))
       +(P.length?'<tr class="tot"><td></td><td>Total</td>'+(cP?'<td></td>':'')+PHK.map(k=>'<td class="r">'+(tt(k)?fmt(tt(k)):'')+'</td>').join('')+'<td></td><td></td></tr>':'')+'</table>';
     return h+(ro?lect('phases'):'<div class="sg-epo-sug">'+lien('addph','Phase','plus')+(manquePhases()?lien('stdph','Insérer les phases du bureau manquantes','import'):'')+'</div>'); }
-  const selType=(a,ro)=>'<select class="sg-epo-in" data-of="ac:'+a.ID+':TYPECODE"'+(ro?' disabled':'')+'>'+Object.entries(ACT_T).map(([k,t])=>'<option value="'+k+'"'+(+k===(+a.TYPECODE||0)?' selected':'')+'>'+E(t)+'</option>').join('')+'</select>';
-  const selTarif=(a,ro)=>'<select class="sg-epo-in" data-of="ac:'+a.ID+':PROJECTRATEGROUP_ID"'+(ro?' disabled':'')+'><option value="">—</option>'
+  const selType=(a,ro)=>'<select class="sg-epo-in" data-of="ac:'+nxE(a.ID)+':TYPECODE"'+(ro?' disabled':'')+'>'+Object.entries(ACT_T).map(([k,t])=>'<option value="'+k+'"'+(+k===(+a.TYPECODE||0)?' selected':'')+'>'+E(t)+'</option>').join('')+'</select>';
+  const selTarif=(a,ro)=>'<select class="sg-epo-in" data-of="ac:'+nxE(a.ID)+':PROJECTRATEGROUP_ID"'+(ro?' disabled':'')+'><option value="">—</option>'
     +niveaux().map(g=>{ const r=enVigueur(g); return '<option value="'+E(g.ID)+'"'+(S(a.PROJECTRATEGROUP_ID)===S(g.ID)?' selected':'')+'>'+E(g.NAMEFR||'(sans nom)')+(r&&r.RATE!=null?' · '+fmt(r.RATE):'')+'</option>'; }).join('')+'</select>';
   function pastilles(a,eq,ro){ if(!eq.length) return '<span class="sg-epo-eq">aucun collaborateur attribué</span>'; const tous=eq.every(s=>voit(a,s.ID));
     return '<span class="sg-epo-pills">'+eq.map(s=>{ const on=voit(a,s.ID), nom=staffName(s);
-      return '<button type="button" class="sg-epo-pill'+(on?' on':'')+'" data-oa="pill:'+a.ID+':'+s.ID+'" title="'+E(nom+(on?' peut saisir ses heures sur cette activité':' ne peut pas saisir sur cette activité'))+'"'+(ro?' disabled':'')+'>'+E(s.INITIALS||'?')+'</button>'; }).join('')+'</span>'
+      return '<button type="button" class="sg-epo-pill'+(on?' on':'')+'" data-oa="pill:'+nxE(a.ID)+':'+nxE(s.ID)+'" title="'+E(nom+(on?' peut saisir ses heures sur cette activité':' ne peut pas saisir sur cette activité'))+'"'+(ro?' disabled':'')+'>'+E(s.INITIALS||'?')+'</button>'; }).join('')+'</span>'
       +(tous?'<span class="sg-epo-eq">toute l’équipe</span>':''); }
   function htmlActivites(){ const ro=!DR.ac, eq=o.equipe?o.equipe():[]; let rows='';
     groupes().forEach(g=>{ const L=actsDe(g);

@@ -171,6 +171,23 @@ class AucunCompteBancaireAuCollaborateur(unittest.TestCase):
             self.assertNotIn("seq", r.json)                      # la version du fichier caché n'est pas donnée
         self.assertEqual(self.servi(self.adm, "depotfichier"), avant)
 
+    def test_aucun_bon_depose_dans_les_dossiers_de_paiement(self):
+        # il n'en reçoit pas le contenu : il n'y dépose rien non plus (un faux bon paraîtrait venir du bureau) ; une facture d'entreprise
+        # remise dans « Documents » reste permise
+        dos, cl = "Construction/Costcontrol/1/1/coco/", self.cl["collab"]
+        def deposer(client, dossier, nom, ident=None):
+            i = ident or dos + dossier + "/" + nom
+            return i, self.nas.commit(client, [{"t": "depotfichier", "id": i, "bseq": 0, "val": {
+                "ID": i, "PROJECT_ID": 1, "DOSSIER": dos + dossier, "NOM": nom, "EXT": "pdf", "SHA256": "c" * 64}}])
+        for dossier in ("payments", "payments/bons", "paymentorder/1", "entrepreneurInvoices/1"):
+            i, r = deposer(cl, dossier, "essai.pdf")
+            self.assertEqual(r.statut, 403, (dossier, r.texte))
+            self.assertNotIn(i, self.servi(self.adm, "depotfichier"))
+        self.assertEqual(deposer(cl, "award", "essai.pdf", dos + "payments/essai.pdf")[1].statut, 403)
+        self.assertEqual(deposer(cl, "documents", "Facture 77.pdf")[1].statut, 200)
+        self.addCleanup(self.nas.commit, self.adm, [{"t": "depotfichier", "id": dos + "documents/Facture 77.pdf", "val": None}])
+        self.assertEqual(deposer(self.cl["cdp"], "payments/bons", "Bon fictif.pdf")[1].statut, 200)
+
     def test_presentation_de_la_liste_comptes_d_entreprise_servie_et_enregistree(self):
         # « comptes » y désigne la liste des entreprises, pas des comptes bancaires
         cl, col = self.cl["collab"], {"paiements": ["numero"], "comptes": ["ent", "contrats"]}

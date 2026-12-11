@@ -150,7 +150,7 @@ VIEWS['adr-liste']={
     const cols=sgtabCols('adresses'), parC=new Map(L.map(x=>[String(x.c.ID),x]));
     const row=x=>{ const c=x.c, cats=contactProps(c).map(nm).filter(Boolean);
       const q=lc([x.nom,x.rel,c.NAME1,c.NAME2,c.NAME3,c.STREET,c.POBOX,locality(c),c.EMAIL1,c.BKP,c.SHORTLABEL,phone(c,1),phone(c,2),cats.join(' ')].filter(Boolean).join(' '));
-      return '<tr class="nx-row'+(String(c.ID)===String(SGL.der)?' sgl-der':'')+'"'+(x.o?' data-o="'+x.o.ID+'"':'')+' data-c="'+c.ID+'" data-t="'+x.t+'" data-q="'+nxE(q)+'" title="Clic : fiche du contact · clic droit : modifier l’adresse, listes, catégories, courriel">'
+      return '<tr class="nx-row'+(String(c.ID)===String(SGL.der)?' sgl-der':'')+'"'+(x.o?' data-o="'+nxE(x.o.ID)+'"':'')+' data-c="'+nxE(c.ID)+'" data-t="'+x.t+'" data-q="'+nxE(q)+'" title="Clic : fiche du contact · clic droit : modifier l’adresse, listes, catégories, courriel">'
         +sgtabCellules(cols,x)+'</tr>'; };
     /* bandeau, chiffres, onglets des types et recherche à droite, barre en texte (Imprimer ▾, Courriel …, Fonctions ▾) : comme les autres listes (15.11.2026,
        navigation et paramètres du devis ouvert) */

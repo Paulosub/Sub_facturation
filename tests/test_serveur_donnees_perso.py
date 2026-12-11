@@ -22,14 +22,16 @@ class DonneesPersonnellesDUnCollegue(unittest.TestCase):
         cls.cl = {"cdp": nas.compte_actif(adm, "cdp", ip="10.0.0.41"), "collab": nas.compte_actif(adm, "collab", ip="10.0.0.42")}
         cls.depuis = (adm.get("/api/changes?since=0").json or {}).get("seq") or 0
         ids = lambda t: nas.ids(adm, t)[0]
-        cls.pers, cls.maison, cls.st = ids("contactowner"), ids("contact"), ids("staff")
+        # la fiche (staff) désigne deux CONTACTS : la personne et son adresse privée ; l'entité (contactowner) a son propre numéro
+        cls.pers, cls.pro, cls.maison, cls.st = ids("contactowner"), 9571, 9572, ids("staff")
         cls.banque, cls.cible, cls.dispo = ids("bankaccount"), ids("stafftargettime"), ids("staffprojecttime")
         ops = [
             {"t": "contactowner", "id": cls.pers, "bseq": 0, "val": {"ID": cls.pers, "NAME1": "Fictif", "NAME2": "Collègue",
                                                                      "BIRTHDAY": "1980-01-02", "SOCIALSECURITYNUMBER": "756.0000.0000.00"}},
+            {"t": "contact", "id": cls.pro, "bseq": 0, "val": {"ID": cls.pro, "CONTACTOWNER_ID": cls.pers, "NAME1": "Fictif"}},
             {"t": "contact", "id": cls.maison, "bseq": 0, "val": {"ID": cls.maison, "CONTACTOWNER_ID": cls.pers,
                                                                  "STREET": "Chemin fictif 1", "CITY": "Exempleville"}},
-            {"t": "staff", "id": cls.st, "bseq": 0, "val": {"ID": cls.st, "SORTORDER": 5, "PERSON_ID": cls.pers,
+            {"t": "staff", "id": cls.st, "bseq": 0, "val": {"ID": cls.st, "SORTORDER": 5, "PERSON_ID": cls.pro,
                                                             "HOMECONTACT_ID": cls.maison, "HOLIDAYS": 212.5, "HOLIDAYBALANCE": 17,
                                                             "REMARK": "Remarque fictive"}},
             {"t": "bankaccount", "id": cls.banque, "bseq": 0, "val": {"ID": cls.banque, "CONTACTOWNER_ID": cls.pers,
@@ -111,6 +113,114 @@ class DonneesPersonnellesDUnCollegue(unittest.TestCase):
         for p in ("cdp", "collab"):
             for voie in ("snapshot", "changes"):
                 self.assertIsNone(self.servi(p, voie, "staffprojecttime", self.dispo), (p, voie))
+
+
+class SaPropreNaissance(unittest.TestCase):
+    """Chacun reçoit sa propre date de naissance, jamais celle d'une entité dont le numéro est par hasard celui de son contact."""
+
+    def test_la_sienne_seulement(self):
+        b = outillage.fiche_liee(outillage.base_fictive(), "collab", 9564, 9565)          # fiche liée au compte, contact n° 9565
+        outillage.ajouter(b, "contact", {"ID": 9565, "CONTACTOWNER_ID": 9566, "NAME1": "Fictif"})
+        outillage.ajouter(b, "contactowner", {"ID": 9566, "NAME1": "Fictif", "BIRTHDAY": "1980-01-02"},
+                          {"ID": 9565, "NAME1": "Autre personne fictive", "BIRTHDAY": "1990-03-04"})
+        with outillage.ServeurNAS(base=b) as nas:
+            cl = nas.compte_actif(nas.admin_fictif(), "collab", ip="10.0.0.45")
+            e = cl.get("/api/snapshot?t=contactowner").json["tables"]["contactowner"]
+        self.assertEqual({i: x["v"].get("BIRTHDAY") for i, x in e.items()}, {"9566": "1980-01-02", "9565": None})
+
+
+class NomDUnCollegueDontLAdressePriveePorteLeNom(unittest.TestCase):
+    """Même contact pour la personne et pour son adresse privée (PERSON_ID = HOMECONTACT_ID) : le nom reste servi — la page affiche un
+    collaborateur, un intervenant, un participant de séance d'après ce contact —, l'adresse, les téléphones et le courriel jamais (R4)."""
+    PERS, MAISON, ST = 9561, 9562, 9563
+    PRIVES = {"STREET": "Chemin fictif 1", "POSTALCODE": "1000", "LOCATION": "Exempleville", "PHONENUMBER1": "000 00 00",
+              "PHONENUMBER2": "000 00 01", "EMAIL1": "prive@exemple.invalid", "REMARK": "Remarque fictive"}
+
+    @classmethod
+    def setUpClass(cls):
+        b = outillage.base_avec(
+            contactowner=[{"ID": cls.PERS, "TYPECODE": 1, "NAME1": "Fictif", "NAME2": "Collègue"}],
+            contact=[dict({"ID": cls.MAISON, "CONTACTOWNER_ID": cls.PERS, "NAME1": "Fictif", "NAME2": "Collègue", "COMPANYROLE": "Architecte"}, **cls.PRIVES)],
+            staff=[{"ID": cls.ST, "INITIALS": "EFC", "ISACTIVE": 1, "PERSON_ID": cls.MAISON, "HOMECONTACT_ID": cls.MAISON}])
+        nas = cls.nas = outillage.ServeurNAS(base=b).demarrer()
+        cls.adm = nas.admin_fictif()
+        cls.cl = {"cdp": nas.compte_actif(cls.adm, "cdp", ip="10.0.0.43"), "collab": nas.compte_actif(cls.adm, "collab", ip="10.0.0.44")}
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.nas.arreter()
+
+    def contact(self, cl, chemin="/api/snapshot?t=contact"):
+        return ((cl.get(chemin).json["tables"].get("contact") or {}).get(str(self.MAISON)) or {})
+
+    def test_le_nom_et_la_fonction_sont_servis_sans_les_coordonnees_privees(self):
+        for p, cl in self.cl.items():
+            for chemin in ("/api/snapshot?t=contact", "/api/changes?since=0"):
+                self.assertEqual(self.contact(cl, chemin).get("v"), {"ID": self.MAISON, "CONTACTOWNER_ID": self.PERS, "NAME1": "Fictif",
+                                                                     "NAME2": "Collègue", "COMPANYROLE": "Architecte"}, (p, chemin))
+
+    def test_modifier_ce_contact_garde_les_coordonnees_cachees(self):
+        e = self.contact(self.cl["cdp"])
+        r = self.nas.commit(self.cl["cdp"], [{"t": "contact", "id": self.MAISON, "bseq": e["s"], "val": dict(e["v"], COMPANYROLE="Associé")}])
+        self.assertEqual(r.statut, 200, r.texte)
+        v = self.contact(self.adm)["v"]
+        self.assertEqual(v["COMPANYROLE"], "Associé")
+        self.assertEqual({k: v.get(k) for k in self.PRIVES}, self.PRIVES)
+
+
+class FicheCacheeRattacheeAUnProjet(unittest.TestCase):
+    """Un chef de projet ajoute le numéro d'un de SES projets à une donnée générale du bureau (compte bancaire ou adresse d'un collègue, fiche de
+    collaborateur, modèle, jour férié) : elle ne devient pas une donnée de ce projet, donc pas modifiable pour autant."""
+    MIEN, OWN, PRO, PRIVE, FICHE, BANQUE = 9701, 9580, 9581, 9582, 9583, 9584
+
+    @classmethod
+    def setUpClass(cls):
+        b = outillage.fiche_liee(outillage.base_fictive(), "cdp", 9564, 9565)
+        outillage.ajouter(b, "project", {"ID": cls.MIEN, "NUMBER": "99RAT", "TITLE": "Affaire fictive", "PROJECTSTATECODE": 2})
+        outillage.ajouter(b, "projectmember", {"ID": 9702, "PROJECT_ID": cls.MIEN, "RESPCONTACT_ID": 9565, "TEAMROLECODE": 12})
+        outillage.ajouter(b, "contactowner", {"ID": cls.OWN, "NAME1": "Fictif"})
+        outillage.ajouter(b, "contact", {"ID": cls.PRO, "CONTACTOWNER_ID": cls.OWN, "NAME1": "Fictif"},
+                          {"ID": cls.PRIVE, "CONTACTOWNER_ID": cls.OWN, "STREET": "Chemin fictif 1"})
+        outillage.ajouter(b, "staff", {"ID": cls.FICHE, "PERSON_ID": cls.PRO, "HOMECONTACT_ID": cls.PRIVE, "INITIALS": "FIC", "ISACTIVE": 1})
+        outillage.ajouter(b, "bankaccount", {"ID": cls.BANQUE, "CONTACTOWNER_ID": cls.OWN, "IBAN": "CH00 0000 0000 0000 0000 0"})
+        outillage.ajouter(b, "publicholiday", {"ID": 9585, "NAMEFR": "Férié fictif"})
+        outillage.ajouter(b, "modeledocument", {"ID": 9586, "NAME": "Modèle fictif"})
+        cls.nas = outillage.ServeurNAS(base=b).demarrer()
+        cls.adm = cls.nas.admin_fictif()
+        cls.cdp = cls.nas.compte_actif(cls.adm, "cdp", ip="10.0.0.46")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.nas.arreter()
+
+    def ecrire(self, t, i, **champs):
+        """Le chef de projet enregistre t/i avec ces champs, rattaché à son projet → (statut, valeur relue par l'administrateur)."""
+        e = self.nas.table(self.adm, t).get(str(i)) or {}
+        r = self.nas.commit(self.cdp, [{"t": t, "id": i, "bseq": e.get("s") or 0, "val": dict(e.get("v") or {"ID": i}, PROJECT_ID=self.MIEN, **champs)}])
+        return r.statut, (self.nas.table(self.adm, t).get(str(i)) or {}).get("v")
+
+    def test_son_projet_lui_est_bien_ouvert(self):
+        self.assertEqual(self.ecrire("projectnote", 9590, TITLE="Note fictive")[0], 200)   # garde : le projet est modifiable par lui
+
+    def test_donnees_d_un_collegue(self):
+        for t, i, champs in (("bankaccount", self.BANQUE, {"IBAN": "CH11 1111"}), ("contact", self.PRIVE, {"STREET": "Ailleurs"}),
+                             ("staff", self.FICHE, {"INITIALS": "XXX", "ISACTIVE": 0})):
+            avant = self.nas.table(self.adm, t)[str(i)]["v"]
+            self.assertEqual(self.ecrire(t, i, **champs), (403, avant), t)
+
+    def test_parametres_et_modeles_du_bureau(self):
+        for t, i in (("publicholiday", 9585), ("modeledocument", 9586)):
+            avant = self.nas.table(self.adm, t)[str(i)]["v"]
+            self.assertEqual(self.ecrire(t, i, NAMEFR="Changé"), (403, avant), t)
+
+    def test_fiche_creee_de_toutes_pieces(self):
+        self.assertEqual(self.ecrire("staff", 9587, INITIALS="NEW"), (403, None))
+
+    def test_rattachement_par_une_subdivision_du_projet(self):
+        self.assertEqual(self.ecrire("subproject", 9588, NAMEFR="Ouvrage fictif")[0], 200)
+        e = self.nas.table(self.adm, "staff")[str(self.FICHE)]
+        r = self.nas.commit(self.cdp, [{"t": "staff", "id": self.FICHE, "bseq": e["s"], "val": dict(e["v"], SUBPROJECT_ID=9588, INITIALS="XXX")}])
+        self.assertEqual((r.statut, self.nas.table(self.adm, "staff")[str(self.FICHE)]["v"]["INITIALS"]), (403, "FIC"))
 
 
 if __name__ == "__main__":

@@ -85,7 +85,7 @@ function sgcFenetre(p,o){ o=o||{}; const O=CTL_W.o, sl=p?ctlStaffs(p,'timelog'):
     const sc0=cal&&cal.querySelector('.sgc-fsc'), y0=!haut&&sc0?sc0.scrollTop:null, D=sgfhDonnees({staff:W.staff,a,b,filtre:own,O,prevues});
     liste.innerHTML='<div class="sgc-fch">'+nxE(p?'Collaborateurs du projet':'Collaborateurs')+'</div>'+sl.map(x=>{ const k=x.ID===W.staff?c:sgcCompte(sgfhEntrees(x.ID,a,b).filter(own));
       const det=[nxH(k.h)+' h',k.ctl?k.ctl+' à contrôler':'',k.ref?k.ref+' refusée'+(k.ref>1?'s':''):''].filter(Boolean).join(' · ');
-      return '<button type="button" class="sgc-fcol'+(x.ID===W.staff?' on':'')+(sgcEngage(x,diso(a))||sgcEngage(x,diso(b))?'':' ancien')+'" data-s="'+x.ID+'" title="'+nxE(staffName(x))+'">'
+      return '<button type="button" class="sgc-fcol'+(x.ID===W.staff?' on':'')+(sgcEngage(x,diso(a))||sgcEngage(x,diso(b))?'':' ancien')+'" data-s="'+nxE(x.ID)+'" title="'+nxE(staffName(x))+'">'
         +'<span class="ini">'+nxE(sgtIni(x))+'</span><span class="nm"><b>'+nxE(staffName(x))+'</b><small'+(k.ctl?' class="ctl"':'')+'>'+nxE(det)+'</small></span></button>'; }).join('');
     const dt=x=>dfr(String(x).slice(0,10)), meta=s?[s.JOININGDATE?'Au bureau depuis le '+dt(s.JOININGDATE):'',s.TIMELOGCOMPLETEDDATE?'heures complètes jusqu’au '+dt(s.TIMELOGCOMPLETEDDATE):'heures pas encore taguées',
       s.ISTIMELOGFROZEN&&s.TIMELOGFREEZINGDATE?'saisie bloquée jusqu’au '+dt(s.TIMELOGFREEZINGDATE):''].filter(Boolean).join(' · '):'';
@@ -159,7 +159,7 @@ VIEWS['nx-controle']={
     S.forEach(s=>{ const Ls=parS.get(s.ID)||[], byK=new Map(); Ls.forEach(r=>{ const k=tlKey(r); if(!byK.has(k)) byK.set(k,[]); byK.get(k).push(r); });
       const M=hrMaps(s.ID,P.a,P.b), prev=fin>=P.a?M.sum(P.a,fin).P:0, pp=M.sum(P.a,P.b).P, hf=Ls.reduce((t,r)=>t+(tlKey(r)<=kf?+r.TIMEPERIOD||0:0),0);
       SS.set(s.ID,{Ls,c:sgcCompte(Ls),byK,prev,pp,hf}); pP+=pp; pT+=prev; hfT+=hf; });
-    const ctrl=(sid,d)=>' data-fn="ctl" data-s="'+sid+'" data-d="'+diso(d)+'"';
+    const ctrl=(sid,d)=>' data-fn="ctl" data-s="'+nxE(sid)+'" data-d="'+diso(d)+'"';
     let corps='';
     if(st.vue!=='projet'){
       const tete='<tr><th>Collaborateur</th>'+(sem?J.map(j=>'<th class="sgc-j'+(!j.ouvre?' off':'')+(j.auj?' auj':'')+'"'+(j.ferie?' title="'+nxE(j.ferie)+'"':'')+'><span class="j">'+JOURS[j.d.getDay()]+'</span> <span class="n">'+j.d.getDate()+'</span></th>').join('')
@@ -181,7 +181,7 @@ VIEWS['nx-controle']={
         lignes+='<tr'+(parti?' class="sgt-parti"':'')+'><td class="sgc-n" data-csv="'+nxE(staffName(s))+'"><div class="sgt-row"><span class="sgt-ini">'+nxE(sgtIni(s))+'</span><span class="sgt-nm"><b>'+nxE(staffName(s))+'</b>'+(info?'<small>'+nxE(info)+'</small>':'')+'</span></div></td>'
           +cells+'<td class="r"><b>'+nxH(c.h)+'</b></td><td class="r">'+(prev?nxH(prev):'—')+'</td><td class="r'+(prev&&ec<-.25?' sg-neg':'')+'"'+(prev?' title="'+nxE(nxH(hf)+' h saisies jusqu’à hier − '+nxH(prev)+' h prévues')+'"':'')+'>'+(prev?(ec>0?'+':'')+nxH(ec):'—')+'</td>'
           +'<td class="sgc-et">'+sgcEtatHtml(c)+'</td><td class="sgc-act"><button class="nx-btn sm"'+ctrl(s.ID,P.a)+' title="Ouvrir la semaine de '+nxE(staffName(s))+' pour approuver, refuser ou corriger ses inscriptions">'+nxSvg('cal')+'<span>Contrôler</span></button>'
-          +'<button class="nx-btn sm" data-fn="app" data-s="'+s.ID+'"'+(c.ctl?'':' disabled')+' title="Approuver ses '+c.ctl+' inscription(s) à contrôler de la période">'+nxSvg('check')+'<span>Approuver</span></button></td></tr>'; });
+          +'<button class="nx-btn sm" data-fn="app" data-s="'+nxE(s.ID)+'"'+(c.ctl?'':' disabled')+' title="Approuver ses '+c.ctl+' inscription(s) à contrôler de la période">'+nxSvg('check')+'<span>Approuver</span></button></td></tr>'; });
       const pied='<tr class="tot"><td>Total</td>'+(sem?J.map(j=>'<td class="sgc-j'+(!j.ouvre?' off':'')+'">'+(tot.j.get(j.k)?nxH(tot.j.get(j.k)):'')+'</td>').join(''):W.map(x=>'<td class="sgc-j">'+(tot.j.get(x.w)?nxH(tot.j.get(x.w)):'')+'</td>').join(''))
         +'<td class="r">'+nxH(tot.h)+'</td><td class="r">'+(tot.p?nxH(tot.p):'—')+'</td><td class="r">'+(tot.p?((tot.hf-tot.p)>0?'+':'')+nxH(tot.hf-tot.p):'—')+'</td><td class="sgc-et">'+sgcEtatHtml(C)+'</td><td class="sgc-act"></td></tr>';
       corps=S.length?'<div class="sgc-tab"><table class="nx-tbl sgc-t" id="sgc-t">'+tete+lignes+pied+'</table></div>'
@@ -197,7 +197,7 @@ VIEWS['nx-controle']={
           +Ps.map(x=>{ const ss=[...new Set(x.L.map(r=>r.STAFF_ID))].map(id=>DS.get('staff',id)).filter(Boolean).sort((a2,b2)=>cmp(staffName(a2),staffName(b2)));
             return '<tr><td><b>'+nxE(x.p.NUMBER||'')+'</b> '+nxE(x.p.TITLE||'')+'</td><td class="sgc-ss" data-csv="'+nxE(ss.map(staffName).join(', '))+'">'+ss.map(s=>'<span class="sgt-ini" title="'+nxE(staffName(s))+'">'+nxE(sgtIni(s))+'</span>').join('')+'</td>'
               +'<td class="r"><b>'+nxH(x.c.h)+'</b></td><td class="sgc-et">'+sgcEtatHtml(x.c)+'</td><td class="r">'+kd(der(x.L))+'</td>'
-              +'<td class="sgc-act"><button class="nx-btn sm" data-fn="ctlp" data-p="'+x.p.ID+'" title="Fenêtre de contrôle de l’affaire : collaborateurs, semaine à contrôler">'+nxSvg('cal')+'<span>Contrôler</span></button></td></tr>'; }).join('')
+              +'<td class="sgc-act"><button class="nx-btn sm" data-fn="ctlp" data-p="'+nxE(x.p.ID)+'" title="Fenêtre de contrôle de l’affaire : collaborateurs, semaine à contrôler">'+nxSvg('cal')+'<span>Contrôler</span></button></td></tr>'; }).join('')
           +'<tr class="tot"><td>Total</td><td></td><td class="r">'+nxH(C.h)+'</td><td class="sgc-et">'+sgcEtatHtml(C)+'</td><td></td><td class="sgc-act"></td></tr></table></div>'
           +'<div class="sgfh-leg sgc-leg2"><span>'+SGC_OK+'approuvée</span><span>'+SGC_REF+'refusée</span><span>'+SGC_COR+'corrigée</span><span class="g">« Contrôler » ouvre la fenêtre de contrôle de l’affaire : ses collaborateurs, la semaine à contrôler.</span></div>'
         :'<div class="nx-empty">Aucune heure sur cette période.</div>'; }

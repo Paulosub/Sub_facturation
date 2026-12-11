@@ -14,6 +14,8 @@ import datetime, glob, gzip, json, os, sqlite3, sys
 from urllib.parse import quote
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # « python3 -I » n'ajoute pas le dossier du script
+import sans_noms_internes
 
 
 def main():
@@ -41,6 +43,7 @@ def main():
             if t != cur_t:
                 f.write(("}," if cur_t is not None else "") + json.dumps(t) + ":{")
                 cur_t, first = t, True
+            val = json.dumps(sans_noms_internes.enregistrement(t, json.loads(val)), ensure_ascii=False)
             f.write(("" if first else ",") + json.dumps(i) + ':{"s":%d,"v":%s}' % (s, val))
             first = False; n += 1
         f.write(("}" if cur_t is not None else "") + "}}")

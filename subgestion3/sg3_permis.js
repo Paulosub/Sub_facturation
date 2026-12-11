@@ -139,7 +139,7 @@ const ver=id=>{ try{ return ((DS.S&&DS.S[T])||{})[String(id)]||0; }catch(_){ ret
 const moi=()=>{ try{ return typeof ME==='object'&&ME&&ME.id?String(ME.id):''; }catch(_){ return ''; } };
 const dire=(m,err)=>{ if(typeof toast==='function') toast(m,err); };
 const confirmer=(m,f,o)=>{ if(typeof sgConfirm==='function') sgConfirm(m,f,o); else if(typeof confirmDlg==='function') confirmDlg(m,o&&o.yesText).then(r=>{ if(r) f(); }); };
-const peut=p=>{ try{ return !!(sgAdmin()||sgDroit('projets_modifier','tous')||(sgDroit('projets_modifier','siens')&&sgMesProjets().has(String(p.ID)))); }catch(_){ return false; } };
+const peut=p=>{ try{ return !!sgProjetModifiable(p); }catch(_){ return false; } };
 const pl=(n,s,s2)=>n+' '+(n>1?(s2||s+'s'):s);
 const jourLoc=iso=>{ try{ return iso?diso(new Date(iso)):''; }catch(_){ return ''; } };
 const numN=r=>{ const n=+r.N; return Number.isInteger(n)&&n>0?n:0; };

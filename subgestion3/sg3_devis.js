@@ -383,7 +383,7 @@ const DEVI={
       +'<div class="sgsv-fil">'+(G?[['0','Tous'],['1','Mes devis']].map(([v,t])=>'<button data-a="mine" data-v="'+v+'" class="'+((+v===1)===!!u.mine?'on':'')+'">'+t+'</button>').join('')+'<span style="width:10px"></span>':'')
       +(parSt.length>1?[['','Tous les statuts'],...parSt.map(c=>[c,DV_STATE[c]||String(c)])].map(([c,t])=>{ const v=c===''?null:+c; return '<button data-a="statut" data-c="'+c+'" class="'+(v===st?'on':'')+'" aria-pressed="'+(v===st)+'">'+E(t)+'</button>'; }).join(''):'')
       +'<span class="dr"><input class="inp" data-q type="search" style="width:240px" placeholder="Rechercher un devis" aria-label="Rechercher un devis" value="'+E(u.q||'')+'"></span></div>'
-      +(R.length?sgtabTableau(G?'devisg':'devis',R,null,d=>' data-a="open" data-d="'+d.ID+'"'+(+d.ISMARKEDASDELETED?' class="supp"':''),'sgde-lt')
+      +(R.length?sgtabTableau(G?'devisg':'devis',R,null,d=>' data-a="open" data-d="'+nxE(d.ID)+'"'+(+d.ISMARKEDASDELETED?' class="supp"':''),'sgde-lt')
         :'<p class="sgsv-rien">Aucun devis trouvé.</p>')+'</div>'; },
   action(I,a,t,e){ const p=I.p, u=I.u, d=t.dataset.d?DS.get('costestimatedocument',t.dataset.d):null;
     if(sgtabActionListe(p.GLOBAL?'devisg':'devis',I,a,t,()=>({titre:'Devis généraux',p:p.GLOBAL?null:p,lb:'Descriptifs & devis · Documents',type:'Devis',sous:p.GLOBAL?'Tous les projets':'',meta:[['Projets',p.GLOBAL?'Tous':(p.NUMBER||'')],['Recherche',u.q?'« '+u.q+' »':'']]}))) return;
@@ -502,7 +502,7 @@ const HON_CFC='291';
 /* contrats lisibles (administrateur ou « contrats : lecture ») et finances non verrouillées : sinon ni montant de contrat affiché, ni reprise */
 const honOk=()=>{ try{ return !!((sgAdmin()||sgDroit('contrats','lecture'))&&!sgFinVerrou()); }catch(_){ return false; } };
 /* projet modifiable par ce profil (même règle que le planning et le permis) : sinon aucune écriture d'office */
-const honPeut=p=>{ try{ return !!(p&&(sgAdmin()||sgDroit('projets_modifier','tous')||(sgDroit('projets_modifier','siens')&&sgMesProjets().has(String(p.ID))))); }catch(_){ return false; } };
+const honPeut=p=>{ try{ return !!(p&&sgProjetModifiable(p)); }catch(_){ return false; } };
 const honPh=(c,src)=>{ const o=src.phases||c.phases||{}, k=Object.keys(o).filter(x=>(parseFloat(o[x])||0)>0); return {p:k.reduce((t,x)=>t+(parseFloat(o[x])||0),0),k}; };
 /* montants pour 100 % des prestations (relecture du 07.11.2026 : extrapoler chaque contrat puis additionner doublait les honoraires d'un mandat partagé entre plusieurs contrats,
    p. ex. [affaire C] : 431–433 et 441–453) : contrats aux phases SIA toutes distinctes = un seul mandat → somme ÷ somme des % ; une phase commune à deux contrats = mandats distincts
@@ -902,7 +902,7 @@ const ORDRE_DOCS=[0,2,1];
    (ch02cHas) compte comme créé. « Créer le document » enregistre l'état puis ouvre le document ; « Supprimer le document » le remet à « Créer le document » (les PDF déjà
    créés sont gardés ; refusé s'il reste le PDF du document, comme les autres lignes). Imprimer ▸ « Devis général (PDF) » de l'onglet Devis n'en dépend pas. */
 const dgCree=X=>{ const R=((X&&X.E)||{}).reglages||{}; return R.dgDoc===true||(R.dgDoc!==false&&ch02cHas(X,0)); };
-function dgCreerDoc(X){ if(!ch02aCan(X)) return; const R=X.E.reglages||(X.E.reglages={}); R.dgDoc=true; X.touch(); ch02cDocPane(X); return ch02cOpen(X,0); }
+async function dgCreerDoc(X){ if(!ch02aCan(X)) return; const R=X.E.reglages||(X.E.reglages={}); R.dgDoc=true; X.touch(); const r=await X.q; ch02cDocPane(X); if(r&&r.conflict) return; return ch02cOpen(X,0); }   /* refusé par le serveur : la ligne garde son état */
 async function supDG(X){ if(!dgCree(X)||!ch02aCan(X)) return; if(ch02cPdfHas(X,0)){ await ch02aInfo('Erreur','Ce document a un PDF enregistré, qui est une archive définitive : le document ne peut plus être supprimé.'); return; }
   if((await ivAsk('Supprimer le document','Supprimer le document « Devis général » ? La ligne repassera sur « Créer le document » : il pourra être recréé à tout moment. Les fichiers PDF déjà créés sont gardés.'))!==true) return;
   const R=X.E.reglages||(X.E.reglages={}); R.dgDoc=false; X.touch(); ch02cDocPane(X); }
@@ -914,10 +914,11 @@ async function supDoc(X,i){ const id=ch02cId(X,i), rec=DS.get(CH02C_T,id); if(!r
   ch02cDocPane(X); }
 function docsLignes(X){ const dp=X.dpane, K=dp?[...dp.children]:[]; if(K.length<2||!K[1].classList.contains('pane')) return; const pdf=ch02cPdfOn(), L=el('div','sgde-dl');
   ORDRE_DOCS.forEach(i=>{ const r=CH02C_ROWS[i]; if(!r) return; const d=i===0?dgCree(X):ch02cHas(X,i), f=ch02cPdfHas(X,i), fl=pdfLigne(X,r), it=ch02cNewItems(X,i).filter(x=>x!=='-'), gen=it[2], c=el('div','sgde-dc','<div class="t"><b>'+E(r.t)+'</b><span>'+E(ETAT_DOC(d,fl,pdf))+'</span></div><div class="a"></div>'), a=c.querySelector('.a');   /* ligne 0 : devis général au modèle du bureau (bloc 46) ; « créé » = dgCree (10.11.2026) */
-    a.append(ibtn({label:d?'Ouvrir':'Créer le document',fn:()=>i===0&&!d?dgCreerDoc(X):ch02cOpen(X,i)}),...(pdf?[ibtn({label:'Créer le PDF',dis:(gen?!!gen.dis:true)||(i===0&&!d),fn:()=>gen&&gen.fn&&gen.fn()}),ibtn({label:'Ouvrir le PDF',dis:!fl,fn:()=>{ const x=pdfLigne(X,r); if(x) ch03aOuvrir(x); }})]:[]),/* « Réglages ▾ » retiré des lignes (Paulo, 10.11.2026 : « supprimer ») : les réglages sont dans le panneau de la fenêtre du document */
+    const ec=ecrit()&&ch02aCanEdit(DS.get('costestimatedocument',X.id));   /* lecture seule : rien à créer ni à supprimer (10.12.2026) */
+    a.append(ibtn({label:d?'Ouvrir':'Créer le document',dis:!d&&!ec,fn:()=>i===0&&!d?dgCreerDoc(X):ch02cOpen(X,i)}),...(pdf?[ibtn({label:'Créer le PDF',dis:(gen?!!gen.dis:true)||(i===0&&!d),fn:()=>gen&&gen.fn&&gen.fn()}),ibtn({label:'Ouvrir le PDF',dis:!fl,fn:()=>{ const x=pdfLigne(X,r); if(x) ch03aOuvrir(x); }})]:[]),/* « Réglages ▾ » retiré des lignes (Paulo, 10.11.2026 : « supprimer ») : les réglages sont dans le panneau de la fenêtre du document */
       /* « Supprimer le document » directement dans la ligne (Paulo, 10.11.2026 : « lorsque le document est créé, pouvoir le supprimer pour afficher Créer le document à
          nouveau », puis « appliquer à Devis général ») ; « Supprimer le PDF » seulement s'il y a un PDF du document */
-      ibtn({label:'Supprimer le document',dis:!d,fn:()=>i===0?supDG(X):supDoc(X,i)})); L.append(c); });   /* plus de « Supprimer le PDF » : PDF enregistré = archive (10.11.2026) */
+      ibtn({label:'Supprimer le document',dis:!d||!ec,fn:()=>i===0?supDG(X):supDoc(X,i)})); L.append(c); });   /* plus de « Supprimer le PDF » : PDF enregistré = archive (10.11.2026) */
   K[0].remove(); K[1].replaceWith(L); dp.querySelectorAll(':scope>.sgde-dh').forEach(x=>x.remove()); L.before(el('div','ph2 sgde-dh','<b>Devis</b>'));   /* titre de la section, comme « Fichiers PDF » (Paulo, 07.11.2026 : « ajouter ici Devis ») */
   const bz=K[2]&&K[2].querySelector('.ib'); if(bz) bz.style.display='none';
   { const hz=K[2], zEl=hz&&hz.nextElementSibling; if(hz&&zEl&&zEl._sgPdf&&zEl._sgPdf.devis()){ pdfEtCss(); pdfStock(zEl); } }   /* Archivés et Effacés sous la liste (10.11.2026) */   /* « Fonctions » retiré (Paulo, 08.11.2026 : « supprimer et ajouter la fonction au bouton de droite ») : même menu au clic droit sur la liste */

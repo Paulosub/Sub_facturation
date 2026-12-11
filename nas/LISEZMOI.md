@@ -28,7 +28,8 @@ subgestion/
 2. Panneau de configuration ▸ Dossier partagé ▸ Créer ▸ `subgestion` (Corbeille activée, masqué ; votre compte en
    Lecture/Écriture, les autres « Pas d'accès »).
 3. Sur le Mac : Finder ▸ Aller ▸ Se connecter au serveur (⌘K) ▸ `smb://192.168.1.100/subgestion`, puis dans le Terminal,
-   depuis le dossier de l'application : `nas/preparer.sh` (copie dans `/Volumes/subgestion/app`).
+   depuis le dossier de l'application : `bash nas/preparer.sh` (copie dans `/Volumes/subgestion/app`). Toujours avec `bash` devant : une
+   copie du dossier (partage réseau, clone) ne garde pas forcément le droit d'exécution du script.
 4. Avant le premier démarrage : propriétaire des dossiers de données (le serveur ne tourne pas en root, voir « Mise à jour
    de sécurité » plus bas, points 1 et 2).
 5. Container Manager ▸ Projet ▸ Créer : nom `subgestion`, chemin `subgestion/app`, source « Utiliser le
@@ -40,6 +41,9 @@ subgestion/
 1. Sur votre poste actuel (SUBGestion 3 en double-clic) :
    - Configuration ▸ **Données & sauvegarde** ▸ **Exporter** → `deltasub_base_….json.gz` (base de gestion) ;
    - Configuration ▸ **Sauvegarde Facturation** ▸ **Exporter** → `facturation_data_….json`.
+   Puis, dans le Terminal, depuis le dossier de l'application : `python3 -I outils_deltaproject/sans_noms_internes.py <base exportée>.json.gz`
+   → `<base exportée>_propre.json.gz` (sans noms de programme, chemins ni libellés de l'ancien logiciel) ; c'est CE fichier qu'on importe.
+   Inutile pour un fichier produit par `reprise_subgestion.py` depuis le 10.12.2026 : c'est déjà fait.
 2. Copier le `.json.gz` dans le dossier `subgestion/donnees/` du NAS (Finder, partage monté), puis Container Manager ▸
    Conteneur ▸ subgestion ▸ **Terminal** ▸ Créer ▸ `sh` :
    `python3 /app/serveur_subgestion.py --importer-base /donnees/<fichier exporté>.json.gz`
@@ -54,6 +58,13 @@ subgestion/
 Plus tard, un administrateur connecté peut aussi remplacer la base depuis l'app (Données & sauvegarde ▸ Importer) : copie de
 sécurité faite d'abord, toutes les sessions fermées, mots de passe gardés pour les comptes identiques (même numéro et même nom
 d'utilisateur), perdus pour un compte renuméroté ou renommé (lui donner un nouveau code d'activation).
+
+### Base reprise avant le 10.12.2026 (une fois, facultatif)
+Une base reprise avant cette date contient encore, dans des champs techniques invisibles à l'écran, des noms de programme et des chemins de
+l'ancien logiciel (envoyés à chaque poste connecté). Pour les retirer, personne ne saisissant pendant ce temps : Configuration ▸ Données &
+sauvegarde ▸ **Exporter** (administrateur) ; sur le Mac, `python3 -I outils_deltaproject/sans_noms_internes.py <export>.json.gz` ; puis
+**Importer** `<export>_propre.json.gz`. Comme pour tout import : copie de sécurité faite d'abord, sessions fermées, mots de passe gardés.
+Les textes saisis par le bureau (tâches, heures) ne sont pas modifiés, les données de Facturation et les fichiers joints non plus.
 
 ## Accès protégé (mots de passe) — obligatoire (09.12.2026)
 La base du bureau n'a **plus de mode sans mot de passe** (ni « Qui utilise ce poste ? », ni réglage pour le désactiver) :
@@ -81,7 +92,7 @@ pas se connecter (la page répond comme pour un mot de passe faux).
 
 **Premier administrateur, ou mot de passe administrateur perdu (secours)** : Container Manager ▸ Conteneur ▸ subgestion ▸
 Terminal ▸ Créer ▸ `sh` ▸ `python3 /app/serveur_subgestion.py --mot-de-passe <NOM_D_UTILISATEUR> --administrateur` (sans
-`--administrateur` : le profil du compte ne change pas). Les sessions du compte sont fermées. Cette commande exige un accès à DSM :
+`--administrateur` : le profil du compte ne change pas ; avec lui, un compte désactivé est aussi réactivé). Les sessions du compte sont fermées. Cette commande exige un accès à DSM :
 c'est voulu. (Conteneur pas encore reconstruit depuis le passage au nouveau nom : le lanceur de transition
 `/app/serveur_deltasub.py` accepte les mêmes options ; après « Construire » et `--retirer-ancien`, seul `serveur_subgestion.py` existe.)
 
@@ -112,7 +123,7 @@ s'arrête si une mention, un site externe ou une donnée du bureau subsiste, et 
   d'hôte non admis).
 
 ## Mise à jour de l'app
-`nas/preparer.sh` (partage monté) dépose la page et le serveur ensemble : ne jamais déposer l'un sans l'autre (ils suivent les
+`bash nas/preparer.sh` (partage monté) dépose la page et le serveur ensemble : ne jamais déposer l'un sans l'autre (ils suivent les
 mêmes contrats). Exemples du 10.12.2026 : la « lecture seule » d'une donnée Facturation est réservée aux refus permanents (une page d'avant
 renverrait la donnée refusée toutes les 30 s) ; le coût de revient (`/api/couts`) est refusé à tout profil autre qu'administrateur (une page
 d'avant afficherait à un chef de projet un coût à 0). Les droits sur les montants liés aux salaires et les IBAN (`CLAUDE.md`, « Sécurité et
@@ -123,10 +134,11 @@ données ») ne valent sur le NAS qu'une fois la page ET le serveur déposés et
 - puis **recharger tous les postes** (page ouverte avant le dépôt = ancienne page face au nouveau serveur).
 Passage au nouveau nom du serveur (une fois, installation antérieure au 09.12.2026) : `nas/preparer.sh` remplace l'ancien
 `serveur_deltasub.py` du NAS par un **lanceur de transition** (l'ancienne configuration démarre ainsi le nouveau serveur) ; faire
-**Construire**, ouvrir l'app et vérifier la connexion, puis sur le Mac : `nas/preparer.sh --retirer-ancien` (retire le lanceur).
+**Construire**, ouvrir l'app et vérifier la connexion, puis sur le Mac : `bash nas/preparer.sh --retirer-ancien` (retire le lanceur).
 
 ## Sauvegardes et restauration
-- Automatiques : `sauvegardes/deltasub_AAAAMMJJ_HHMM.sqlite` (toutes les heures s'il y a eu des modifications, 48 gardées)
+- Automatiques : `sauvegardes/subgestion_AAAAMMJJ_HHMM.sqlite` (copies d'avant le 10.12.2026 : `deltasub_…`), toutes les heures s'il y a eu
+  des modifications, 48 gardées ; Configuration ▸ Données & sauvegarde montre la dernière, ou l'échec
   + Hyper Backup quotidien du dossier `subgestion` (à configurer : Hyper Backup ▸ + ▸ Tâche de sauvegarde des données).
 - Export manuel à tout moment (administrateur) : Configuration ▸ Données & sauvegarde ▸ Exporter (base complète + données Facturation).
 - Restaurer une sauvegarde horaire : Container Manager ▸ arrêter le projet ; remplacer `donnees/deltasub.sqlite` par la
@@ -143,11 +155,12 @@ Le serveur ne tourne plus en root et le conteneur du certificat n'est plus sur l
 3. **Certificat** : le conteneur `subgestion-certificat` recopie désormais le certificat et sa clé dans
    `certificats/installe/` (clé lisible par le seul utilisateur du serveur), au démarrage et à chaque renouvellement. Après
    le déploiement, son journal doit montrer l'installation, et celui de `subgestion` « HTTPS actif ».
-4. **Images figées** : `python:3.12.11-slim-bookworm` et `neilpang/acme.sh:3.1.0`. Avant le déploiement, vérifier qu'elles
-   existent (Container Manager ▸ Registre, ou `docker pull` dans une tâche root). Pour figer par empreinte : après un premier
-   téléchargement, `docker inspect --format '{{index .RepoDigests 0}}' python:3.12.11-slim-bookworm` donne
-   `python@sha256:…` à écrire à la place du nom dans `docker-compose.yml` (idem pour acme.sh). Mise à jour d'une image : changer
-   la version (ou l'empreinte) dans le fichier, puis Projet ▸ Action ▸ Construire.
+4. **Images figées par empreinte** (10.12.2026) : `python:3.12.11-slim-bookworm@sha256:…` et `neilpang/acme.sh:3.1.0@sha256:…` dans
+   `docker-compose.yml`. L'empreinte fait foi : même si l'étiquette est changée chez l'éditeur, c'est toujours la même image qui est
+   téléchargée, sinon « Construire » échoue. Empreintes relevées le 10.12.2026 dans le registre Docker Hub (index de toutes les architectures,
+   recalculées sur le contenu reçu), images pas encore essayées sur le NAS. Mise à jour d'une image : écrire la nouvelle version ET sa
+   nouvelle empreinte (page de l'image sur Docker Hub ▸ Tags ▸ « Index digest », ou sur le NAS, dans une tâche root après `docker pull
+   python:<version>` : `docker inspect --format '{{index .RepoDigests 0}}' python:<version>`), puis Projet ▸ Action ▸ Construire.
 5. **Hôtes admis** : `SUBGESTION_HOTES` (`DELTASUB_HOTES` dans la source `nas/docker-compose.yml`) liste les noms sous lesquels
    l'app est ouverte (gestion.substances.ch, nom Tailscale du NAS).
    Les adresses IP du réseau local et du VPN sont admises d'office. Un autre nom (alias DSM, nouveau nom de NAS) : l'ajouter, sinon
@@ -175,7 +188,7 @@ Réseau Tailscale « paulosub.github » (compte GitHub Paulosub), MagicDNS `tail
   reçu, port compris, ou donner `X-Forwarded-Host` ; sinon, par une adresse http, la connexion est refusée (403 « origine » ; 10.12.2026 ; pas
   encore vérifié sur le NAS avec Tailscale serve ni le proxy de DSM). Chrome ▸ ⋮ ▸ Caster, enregistrer et partager ▸ Installer la page
   en tant qu'application.
-- **Partage** (déploiement avec `nas/preparer.sh` depuis un Mac hors du bureau) : `open smb://nas-substances.tail7f12b9.ts.net/subgestion`.
+- **Partage** (déploiement avec `bash nas/preparer.sh` depuis un Mac hors du bureau) : `open smb://nas-substances.tail7f12b9.ts.net/subgestion`.
 - **DSM** : http://nas-substances.tail7f12b9.ts.net:5000 (le navigateur intégré de Claude ne l'affiche pas : utiliser Chrome / Safari).
 - Relais installé par **DSM ▸ Planificateur de tâches ▸ « Tailscale serve SUBGestion »** (tâche déclenchée au démarrage,
   utilisateur root ; résultats dans `subgestion/Tailscale serve SUBGestion/`) ; à relancer (Exécuter) si le relais disparaît :

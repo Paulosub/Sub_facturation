@@ -241,8 +241,8 @@ const SG_DOM=[
     {v:'mq-vignettes-pdf',grp:'Maquettes',dom:'reglages',t:'Vignettes des PDF',ico:'pdf',d:'Variante C du statut des PDF du devis (10.11.2026), gardée pour plus tard : maquette avec des données d’exemple.'},
     {v:'mq-ecritures-a',grp:'Maquettes',dom:'reglages',t:'Fenêtres des écritures · Avant / après',ico:'trend',d:'Proposition A des fenêtres de mutation, de paiement et de contrat du contrôle des coûts (11.11.2026), gardée pour plus tard : maquette avec des données d’exemple.'},
     {v:'mq-bon-arrete-4',grp:'Maquettes',dom:'reglages',t:'Bon de paiement et arrêté · Deux colonnes',ico:'pdf',d:'Variante 4 des maquettes du bon de paiement et de l’arrêté de compte (14.11.2026), gardée pour plus tard : maquette avec des données d’exemple.'},
-    {v:'mq-conditions-1',grp:'Maquettes',dom:'reglages',t:'Conditions générales · propositions 1 à 5',ico:'pdf',d:'Propositions 1 à 5 de mise en page des conditions générales d’un appel d’offres (22.11.2026), gardées pour plus tard : maquette avec des données d’exemple (bloc 59, sg3_mq_conditions.js).'},
-    {v:'mq-conditions-2',grp:'Maquettes',dom:'reglages',t:'Conditions générales · propositions 6 à 10',ico:'pdf',d:'Propositions 6 à 10 de mise en page des conditions générales d’un appel d’offres (22.11.2026), gardées pour plus tard : maquette avec des données d’exemple (bloc 59, sg3_mq_conditions.js).'},
+    {v:'mq-conditions-1',grp:'Maquettes',dom:'reglages',t:'Conditions générales · propositions 1 à 5',ico:'pdf',d:'Propositions 1 à 5 de mise en page des conditions générales d’un appel d’offres (22.11.2026), gardées pour plus tard : maquette avec des données d’exemple.'},
+    {v:'mq-conditions-2',grp:'Maquettes',dom:'reglages',t:'Conditions générales · propositions 6 à 10',ico:'pdf',d:'Propositions 6 à 10 de mise en page des conditions générales d’un appel d’offres (22.11.2026), gardées pour plus tard : maquette avec des données d’exemple.'},
     /* sous-menu « Heures » (Configuration → Archives le 24.10.2026, demande de Paulo) : dom:'temps' garde leurs droits, leur code d'accès et leur
        visuel — les collaborateurs ont toujours accès à leurs notes de frais et rapports de temps */
     {v:'h-journal',t:'Journal des heures',grp:'Heures',dom:'temps',ico:'list',d:'Les saisies de la semaine, jour par jour, pour l’information du collaborateur (venu du chapitre Heures le 24.11.2026).'},
@@ -282,6 +282,8 @@ const nxNorm=s=>String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toL
 const nxH=v=>{ v=Math.round((+v||0)*100)/100; return num(v,2); };
 const nxCHF=v=>num(Math.round(+v||0),0);
 const nxIni=s=>{ const w=String(s||'').replace(/[^\p{L}\s-]/gu,' ').trim().split(/[\s-]+/).filter(Boolean); return ((w[0]||'?')[0]+(w.length>1?w[w.length-1][0]:(w[0]||'')[1]||'')).toUpperCase(); };
+/* date et heure du bureau « AAAA-MM-JJTHH:MM » (toISOString rend l'heure universelle : la veille entre minuit et 1 h ou 2 h) */
+const nxMaintenant=()=>{ const d=new Date(), z=n=>String(n).padStart(2,'0'); return diso(d)+'T'+z(d.getHours())+':'+z(d.getMinutes()); };
 const nxDay=d=>d.toLocaleDateString('fr-CH',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const nxCap=s=>String(s).replace(/^./,x=>x.toUpperCase());
 function dayStart(d){ return new Date(d.getFullYear(),d.getMonth(),d.getDate()); }
@@ -291,6 +293,9 @@ const nxMe=()=>ME.staff;
 function nxFirstName(){ const s=nxMe(), c=s&&DS.get('contact',s.PERSON_ID), o=c&&DS.get('contactowner',c.CONTACTOWNER_ID); return (o&&o.TYPECODE===1&&o.NAME2)||(ME.u&&ME.u.NAME)||''; }
 function nxWorkdays(y,m){ let n=0; const d=new Date(y,m,1); while(d.getMonth()===m){ const w=d.getDay(); if(w&&w<6) n++; d.setDate(d.getDate()+1); } return n; }
 function nxTarget(staffId,y,m){ const t=DS.by('stafftargettime','STAFF_ID',staffId).find(x=>+x.TARGETTIMEYEAR===y); const v=t?+t['TARGETHOURS'+m]:NaN; return isFinite(v)&&v>0?v:nxWorkdays(y,m)*8.5; }
+/* heures dues de la semaine : celles de la feuille d'heures (heures du mois réparties sur ses jours ouvrés, sans les fériés ; 10.12.2026) ; sans heures dues enregistrées : 8,5 h par jour */
+function nxObjectifSemaine(me,mon,y,mo,mois){ if(!me||!mois) return 42.5; if(!targetFor(me.ID,y)) return mois/nxWorkdays(y,mo)*5;
+  const dim=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+6); return Math.round(hrMaps(me.ID,mon,dim).sum(mon,dim).P*100)/100; }
 function nxRate(staffId,d){ const rs=DS.by('staffrate','STAFF_ID',staffId).filter(r=>r.VALIDFROM).sort((a,b)=>cmp(a.VALIDFROM,b.VALIDFROM)); const k=diso(d); let r=0; for(const x of rs){ if(x.VALIDFROM<=k) r=+x.RATE||0; } return r||(rs[0]?+rs[0].RATE||0:0); }
 const nxCan=v=>(typeof sgVueOk!=='function'||sgVueOk(v))&&(typeof sgMenuVu!=='function'||sgMenuVu(v))&&(/^(fx-|nx-|dom-)/.test(v)||typeof ch08bViewOk!=='function'||ch08bViewOk(v));   // sgVueOk : profil d'accès (sg3_plus.js)
 
@@ -311,7 +316,7 @@ function sgSide(){ const nav=document.getElementById('nx-nav'); if(!nav) return;
       +((c.m&&c.m.d===d&&(c.m.fiche||(c.m.it&&c.m.it.hide&&!c.m.it.parent)))?'<div class="nx-it on fiche">'+nxE(VIEW.nxTitle||c.m.t)+'</div>':'')   // fiche ouverte juste sous le titre du chapitre (19.10.2026)
       +sgSideItems(d,its,c)+'</div></div>'; });
   const pins=nxLS.get('nx_pins3',[]).map(nxRef).filter(Boolean);
-  if(pins.length) s+='<div class="nx-pins"><div class="nx-sep">Favoris</div>'+pins.map(r=>'<div class="nx-pin" data-ref="'+r.k+':'+r.id+'" title="'+nxE(r.t)+'">'+(r.tag?'<i>'+nxE(r.tag)+'</i>':nxSvg(r.ico))+'<span>'+nxE(r.t)+'</span></div>').join('')+'</div>';
+  if(pins.length) s+='<div class="nx-pins"><div class="nx-sep">Favoris</div>'+pins.map(r=>'<div class="nx-pin" data-ref="'+r.k+':'+nxE(r.id)+'" title="'+nxE(r.t)+'">'+(r.tag?'<i>'+nxE(r.tag)+'</i>':nxSvg(r.ico))+'<span>'+nxE(r.t)+'</span></div>').join('')+'</div>';
   nav.innerHTML=s; const on=nav.querySelector('.nx-it.on'); if(on) on.scrollIntoView({block:'nearest'}); }
 /* tâches : une seule règle dans toute l'app, celle des listes Tâches du moteur (ptModuleRows) — tâche d'un projet en cours (état 2) ;
    ouverte = « en traitement » (état 1), réglée = état 3 ; la date de réglage n'entre pas en compte (une date saisie sans changer l'état laisse
@@ -376,7 +381,7 @@ function nxPinned(k,id){ return nxLS.get('nx_pins3',[]).some(x=>x.k===k&&String(
 function nxTogglePin(k,id){ let a=nxLS.get('nx_pins3',[]); const on=a.some(x=>x.k===k&&String(x.id)===String(id));
   a=on?a.filter(x=>!(x.k===k&&String(x.id)===String(id))):[...a,{k,id:String(id)}]; nxLS.set('nx_pins3',a); sgSide(); toast(on?'Retiré des favoris.':'Ajouté aux favoris (menu et accueil).'); return !on; }
 function nxFoot(){ const f=document.getElementById('nx-who'); if(!f) return; const s=nxMe(), n=(s&&staffName(s))||(ME.u&&ME.u.NAME)||'Utilisateur';
-  f.innerHTML='<div class="nx-av" title="'+nxE(n)+' — base locale de ce navigateur">'+nxE(nxIni(n))+'</div><div class="who"><b>'+nxE(n)+'</b><span>Base locale</span></div>'; }
+  f.innerHTML='<div class="nx-av" title="'+nxE(n)+' — '+(typeof dsEstBureau==='function'&&dsEstBureau()?'base du bureau (NAS)':'base locale de ce navigateur')+'">'+nxE(nxIni(n))+'</div><div class="who"><b>'+nxE(n)+'</b><span>Base locale</span></div>'; }
 function nxNewMenu(el){ popMenu(el,[
   {t:'Projet',fn:()=>editProject()},{t:'Contact — société',fn:()=>editOwner(null,0)},{t:'Contact — personne',fn:()=>editOwner(null,1)},'-',
   {t:'Contrat d’honoraires',fn:()=>go('fx-calchono','new')},{t:'Facture ou acompte',fn:()=>go('fx-saisie','new')},'-',
@@ -566,7 +571,7 @@ VIEWS['nx-home']={
     const logs=DS.all('timelog'), mine=me?logs.filter(r=>String(r.STAFF_ID)===String(me.ID)):[];
     const sum=(a,f)=>a.reduce((s,r)=>s+(f(r)?+r.TIMEPERIOD||0:0),0);
     const wk=sum(mine,r=>tlKey(r)>=k0&&tlKey(r)<=kSun), mth=sum(mine,r=>+r.TIMEYEAR===y&&+r.TIMEMONTH===mo);
-    const tMonth=me?nxTarget(me.ID,y,mo):0, tWeek=tMonth?tMonth/nxWorkdays(y,mo)*5:42.5;
+    const tMonth=me?nxTarget(me.ID,y,mo):0, tWeek=nxObjectifSemaine(me,mon,y,mo,tMonth);
     const teamM=logs.filter(r=>+r.TIMEYEAR===y&&+r.TIMEMONTH===mo), teamH=sum(teamM,()=>1), teamC=sum(teamM,r=>+r.ISCHARGEABLE);
     const lim30=dayKey(new Date(y,mo,now.getDate()-30)), per={};
     mine.forEach(r=>{ const k=tlKey(r), x=per[r.PROJECT_ID]||(per[r.PROJECT_ID]={h30:0,last:0}); if(k>=lim30) x.h30+=+r.TIMEPERIOD||0; if(k>x.last){ x.last=k; x.d=tlDate(r); } });
@@ -590,24 +595,25 @@ VIEWS['nx-home']={
       +(D_('factures','validation')?'<button class="nx-btn" data-go="fx-saisie" data-arg="new">'+nxSvg('receipt')+'Nouvelle facture</button>':'')
       +'<button class="nx-btn" data-go="frais">'+nxSvg('coins')+'Note de frais</button><button class="nx-btn" data-fn="pal">'+nxSvg('search')+'Rechercher <span class="nx-kbd" style="margin-left:auto">⌘K</span></button></div>';
     const tache=t=>{ const p=DS.get('project',t.PROJECT_ID), late=t.DEADLINE&&t.DEADLINE<today();
-      return '<div class="nx-row" '+(p?'data-ref="p:'+p.ID+'"':'data-go="taches-encours"')+'>'+nxSvg('task')+'<div class="t"><b>'+nxE(t.SUBJECT||'(sans objet)')+'</b><span>'+nxE(p?projLabel(p):'')+'</span></div>'
+      const dom=p&&(typeof sgPdomListe!=='function'||sgPdomListe().some(([,L])=>L.includes('Tâches')));   /* la tâche elle-même : page du projet ▸ Tâches (le tableau de bord n'a plus d'onglet des tâches, 10.12.2026) */
+      return '<div class="nx-row" '+(dom?'data-go="nx-pdom" data-arg="'+nxE(p.ID)+'|Tâches"':'data-go="taches-encours"')+'>'+nxSvg('task')+'<div class="t"><b>'+nxE(t.SUBJECT||'(sans objet)')+'</b><span>'+nxE(p?projLabel(p):'')+'</span></div>'
         +(+t.ISURGENT?'<span class="nx-tag urg">Urgent</span>':'')+'<span class="m"'+(late?' style="color:var(--s-rouge)"':'')+'>'+(t.DEADLINE?dfr(t.DEADLINE):'')+'</span></div>'; };
     const right='<div class="nx-kpis">'
-      +nxKpi('timer','Mon temps cette semaine',nxH(wk)+'<small>/ '+nxH(tWeek)+' h</small>',me?Math.round(wk/tWeek*100)+' % de l’objectif':'',tWeek?wk/tWeek*100:0,'h-saisie',1)
+      +nxKpi('timer','Mon temps cette semaine',nxH(wk)+'<small>/ '+nxH(tWeek)+' h</small>',me&&tWeek?Math.round(wk/tWeek*100)+' % de l’objectif':'',tWeek?wk/tWeek*100:0,'h-saisie',1)
       +nxKpi('cal','Mon temps ce mois',nxH(mth)+'<small>/ '+nxH(tMonth)+' h</small>',MOISL[mo]+' '+y,tMonth?mth/tMonth*100:0,'h-rapport')
       +nxKpi('folder',titreP,String(enCours.length),'en cours',null,'nx-mesprojets')
       +(equipe?nxKpi('users',adm?'Temps de l’équipe ce mois':'Temps sur mes projets ce mois',nxH(teamH)+'<small>h</small>',adm?(teamH?Math.round(teamC/teamH*100):0)+' % facturable':'',adm?(teamH?teamC/teamH*100:0):null,(typeof sgVueOk!=='function'||sgVueOk('mg-heures'))?'mg-heures':null)   /* part facturable (texte et jauge) : administrateur seulement (05.12.2026, Paulo, essai « Chef de projet » : « supprimer chez collaborateur et chef de projet ») */
 
               :nxKpi('task','Mes tâches à exécuter',String(taches.length),taches.filter(t=>t.DEADLINE&&t.DEADLINE<today()).length+' en retard',null,'taches-encours'))
       +'</div><div class="nx-grid">'
-      +nxCard('c7',titreP,myP.length?'<div class="b flush">'+myP.slice(0,8).map(x=>'<div class="nx-row" data-ref="p:'+x.p.ID+'"><span class="nx-tag num">'+nxE(x.p.NUMBER)+'</span><div class="t"><b>'+nxE(x.p.TITLE)+'</b><span>'+(x.d?'Ma dernière saisie '+nxRel(x.d):'Pas encore de saisie')+'</span></div>'
+      +nxCard('c7',titreP,myP.length?'<div class="b flush">'+myP.slice(0,8).map(x=>'<div class="nx-row" data-ref="p:'+nxE(x.p.ID)+'"><span class="nx-tag num">'+nxE(x.p.NUMBER)+'</span><div class="t"><b>'+nxE(x.p.TITLE)+'</b><span>'+(x.d?'Ma dernière saisie '+nxRel(x.d):'Pas encore de saisie')+'</span></div>'
         +nxMiniBar(x.h30,maxP)+'<span class="m">'+nxH(x.h30)+' h</span></div>').join('')+(myP.length>8?'<div class="nx-row" data-go="nx-mesprojets"><div class="t"><span>… et '+(myP.length-8)+' autre(s)</span></div></div>':'')+'</div>'
         :'<div class="nx-empty">Aucun projet en cours dans votre équipe.</div>','<span class="n">mes heures, 30 jours</span><span class="a" data-go="nx-mesprojets">Mes projets</span>')
       +nxCard('c5','Mes tâches à exécuter',taches.length?'<div class="b flush">'+taches.slice(0,8).map(tache).join('')+'</div>':'<div class="nx-empty">Aucune tâche qui vous est attribuée.</div>','<span class="a" data-go="taches-encours">Tâches</span>')
       +(argent&&D_('factures','lecture')&&(typeof sgAdmin!=='function'||sgAdmin())?nxCard('c5','Factures à suivre','<div class="b flush" id="sg-home-fx"><div class="nx-empty">Chargement de la facturation…</div></div>','<span class="a" data-go="fx-factures">Factures</span>'):'')   /* Factures à suivre : administrateur seulement (05.12.2026, Paulo, essai « Chef de projet » : « supprimer pour chef de projet et collaborateur ») */
       +(adm?nxCard('c7',equipe?(adm?'Temps de l’équipe — 12 semaines':'Temps sur mes projets — 12 semaines'):'Mon temps — 12 semaines','<div class="b">'+nxBars(weeks,{la:'facturable',lb:'non facturable'})+nxLegend()+'</div>','<span class="a" data-go="h-rapport">Rapports</span>'):'')   /* carte des 12 semaines : administrateur seulement — retirée pour le chef de projet (05.12.2026, Paulo : « supprimer chez chef de projet »), puis pour le collaborateur (même jour, « supprimer pour collaborateur ») */
-      +(equipe?nxCard('c5',adm?'Équipe cette semaine':'Sur mes projets cette semaine','<div class="b flush">'+(team.length?team.map(x=>'<div class="nx-person" data-ref="s:'+x.s.ID+'"><div class="nx-av">'+nxE(nxIni(staffName(x.s)))+'</div><div class="t"><b>'+nxE(staffName(x.s))+'</b><span>'+nxE(x.s.INITIALS||'')+'</span></div>'+nxMiniBar(x.h,tWeek)+'<span class="m" style="min-width:48px;text-align:right">'+nxH(x.h)+' h</span></div>').join(''):'<div class="nx-empty">Aucune saisie cette semaine.</div>')+'</div>'):'')
-      +((typeof SG_ACC==='undefined'||SG_ACC.profil!=='collab')?nxCard('c5','Favoris',pins.length?'<div class="b flush">'+pins.map(r=>'<div class="nx-row" data-ref="'+r.k+':'+r.id+'">'+nxSvg(r.ico)+'<div class="t"><b>'+nxE(r.t)+'</b><span>'+nxE(r.tag||r.sub||'')+'</span></div></div>').join('')+'</div>':'<div class="nx-empty">Épinglez un projet, un contact ou un membre depuis sa fiche pour le retrouver ici.</div>'):'')   /* Favoris : pas pour le collaborateur (05.12.2026, Paulo : « supprimer pour collaborateur ») */
+      +(equipe?nxCard('c5',adm?'Équipe cette semaine':'Sur mes projets cette semaine','<div class="b flush">'+(team.length?team.map(x=>'<div class="nx-person" data-ref="s:'+nxE(x.s.ID)+'"><div class="nx-av">'+nxE(nxIni(staffName(x.s)))+'</div><div class="t"><b>'+nxE(staffName(x.s))+'</b><span>'+nxE(x.s.INITIALS||'')+'</span></div>'+nxMiniBar(x.h,tWeek)+'<span class="m" style="min-width:48px;text-align:right">'+nxH(x.h)+' h</span></div>').join(''):'<div class="nx-empty">Aucune saisie cette semaine.</div>')+'</div>'):'')
+      +((typeof SG_ACC==='undefined'||SG_ACC.profil!=='collab')?nxCard('c5','Favoris',pins.length?'<div class="b flush">'+pins.map(r=>'<div class="nx-row" data-ref="'+r.k+':'+nxE(r.id)+'">'+nxSvg(r.ico)+'<div class="t"><b>'+nxE(r.t)+'</b><span>'+nxE(r.tag||r.sub||'')+'</span></div></div>').join('')+'</div>':'<div class="nx-empty">Épinglez un projet, un contact ou un membre depuis sa fiche pour le retrouver ici.</div>'):'')   /* Favoris : pas pour le collaborateur (05.12.2026, Paulo : « supprimer pour collaborateur ») */
       +'</div>';
     const pg=nxPage(m,'<div class="sg-split">'+sgIntro('',nxE(greet)+(fn?' <br>'+nxE(fn):''),nxE(nxCap(nxDay(now)))+' · semaine '+isoWeek(now)[1],acts)+'<div>'+right+'</div></div>');
     pg._fn.np=()=>editProject(); pg._fn.pal=()=>nxPal();
@@ -687,9 +693,9 @@ VIEWS['nx-projet']={
       +nxKpi('coins','Coût de revient',nxCHF(cost)+'<small>CHF</small>','au taux de chaque membre')+nxKpi('receipt','Notes de frais',nxCHF(costs)+'<small>CHF</small>','frais saisis sur le projet')
       +nxKpi('wallet','Contrats',nxCHF(contr)+'<small>CHF</small>',contr&&cost?'temps consommé : '+Math.round(cost/contr*100)+' % du contrat':'montant des contrats',contr?cost/contr*100:null)+'</div>'
       +'<div class="nx-grid">'+nxCard('c8','Temps par mois','<div class="b">'+nxBars(months,{every:months.length>14?2:1})+'</div>')
-      +nxCard('c4','Équipe','<div class="b flush">'+(team.length?team.slice(0,9).map(x=>'<div class="nx-person" data-ref="s:'+x.s.ID+'"><div class="nx-av">'+nxE(nxIni(staffName(x.s)))+'</div><div class="t"><b>'+nxE(staffName(x.s))+'</b><span>'+Math.round(x.v/tot*100)+' % du temps</span></div><span class="m">'+nxH(x.v)+' h</span></div>').join(''):'<div class="nx-empty">Aucune saisie de temps.</div>')+'</div>')
+      +nxCard('c4','Équipe','<div class="b flush">'+(team.length?team.slice(0,9).map(x=>'<div class="nx-person" data-ref="s:'+nxE(x.s.ID)+'"><div class="nx-av">'+nxE(nxIni(staffName(x.s)))+'</div><div class="t"><b>'+nxE(staffName(x.s))+'</b><span>'+Math.round(x.v/tot*100)+' % du temps</span></div><span class="m">'+nxH(x.v)+' h</span></div>').join(''):'<div class="nx-empty">Aucune saisie de temps.</div>')+'</div>')
       +nxCard('c6','Intervenants','<div class="b flush">'+(mem.length?mem.map(x=>{ const c=DS.get('contact',x.CONTACT_ID), o=c&&DS.get('contactowner',c.CONTACTOWNER_ID);
-          return '<div class="nx-person"'+(o?' data-ref="c:'+o.ID+'"':'')+'><div class="nx-av ext">'+nxE(nxIni(contactName(c)))+'</div><div class="t"><b>'+nxE(contactName(c)||'—')+'</b><span>'+nxE(teamRole(x.TEAMROLECODE))+(x.BKP?' · CFC '+nxE(x.BKP):'')+'</span></div>'+(c&&c.PHONENUMBER1?'<span class="m">'+nxE([c.PHONEAREA1,c.PHONENUMBER1].filter(Boolean).join(' '))+'</span>':'')+'</div>'; }).join(''):'<div class="nx-empty">Aucun intervenant.</div>')+'</div>','<span class="n">'+mem.length+'</span><span class="a" data-fn="mem">Gérer</span>')
+          return '<div class="nx-person"'+(o?' data-ref="c:'+nxE(o.ID)+'"':'')+'><div class="nx-av ext">'+nxE(nxIni(contactName(c)))+'</div><div class="t"><b>'+nxE(contactName(c)||'—')+'</b><span>'+nxE(teamRole(x.TEAMROLECODE))+(x.BKP?' · CFC '+nxE(x.BKP):'')+'</span></div>'+(c&&c.PHONENUMBER1?'<span class="m">'+nxE([c.PHONEAREA1,c.PHONENUMBER1].filter(Boolean).join(' '))+'</span>':'')+'</div>'; }).join(''):'<div class="nx-empty">Aucun intervenant.</div>')+'</div>','<span class="n">'+mem.length+'</span><span class="a" data-fn="mem">Gérer</span>')
       +nxCard('c6','Phases',phases.length?'<div class="b flush"><table class="nx-tbl"><tr><th>Phase</th><th class="r">Temps</th><th class="r">Budget</th><th></th></tr>'+phases.map(f=>{ const v=byPh[f.ID]||0, b=+f.TIMEBUDGET||0;
           return '<tr><td>'+nxE((f.NUMBER!=null?f.NUMBER+' · ':'')+nm(f))+'</td><td class="r">'+nxH(v)+' h</td><td class="r">'+(b?nxH(b)+' h':'—')+'</td><td style="width:100px">'+(b?nxMiniBar(v,b):'')+'</td></tr>'; }).join('')+'</table></div>':'<div class="nx-empty">Aucune phase configurée.</div>','<span class="a" data-fn="ph">Configurer</span>')
       +nxCard('c7','Dernières saisies',last.length?'<div class="b flush"><table class="nx-tbl"><tr><th>Date</th><th>Membre</th><th>Activité</th><th class="r">Durée</th></tr>'+last.map(r=>{ const s=DS.get('staff',r.STAFF_ID), a=DS.get('projectactivity',r.ACTIVITY_ID)||DS.get('activity',r.ACTIVITY_ID);
@@ -733,10 +739,10 @@ VIEWS['nx-contact']={
         +(c.INTERNET?'<dt>Site</dt><dd><a href="'+nxE(/^https?:/i.test(c.INTERNET)?c.INTERNET:'https://'+c.INTERNET)+'" target="_blank" rel="noopener">'+nxE(c.INTERNET)+'</a></dd>':'')
         +(c.REMARK?'<dt>Remarque</dt><dd>'+nxE(c.REMARK)+'</dd>':'')+'</dl></div>'; }).join('');
     const html='<div class="nx-hero"><div class="ic">'+(o.TYPECODE===1?nxE(nxIni(name)):nxSvg('building'))+'</div><div class="tx"><h2>'+nxE(name)+'</h2><div class="meta"><span class="nx-tag">'+nxE(OWNER_T[o.TYPECODE]||'')+'</span>'
-      +(o.UID?'<span>IDE '+nxE(o.UID)+'</span>':'')+(o.CREATED?'<span>'+nxSvg('cal')+'Créé le '+dfr(o.CREATED)+'</span>':'')+(st?'<span class="nx-tag num" data-ref="s:'+st.ID+'" style="cursor:pointer">Membre de l’équipe</span>':'')+'</div></div>'
+      +(o.UID?'<span>IDE '+nxE(o.UID)+'</span>':'')+(o.CREATED?'<span>'+nxSvg('cal')+'Créé le '+dfr(o.CREATED)+'</span>':'')+(st?'<span class="nx-tag num" data-ref="s:'+nxE(st.ID)+'" style="cursor:pointer">Membre de l’équipe</span>':'')+'</div></div>'
       +'<div class="nx-acts"><button class="nx-btn'+(pin?' on':'')+'" data-fn="pin">'+nxSvg('pin')+'Favori</button><button class="nx-btn" data-fn="adr">'+nxSvg('plus')+'Adresse</button><button class="nx-btn" data-go="adr-entites">'+nxSvg('contacts')+'Annuaire</button><button class="nx-btn pri" data-fn="edit">'+nxSvg('edit')+'Modifier</button></div></div>'
       +'<div class="nx-grid">'+nxCard('c5','Coordonnées','<div class="b flush">'+(adr||'<div class="nx-empty">Aucune adresse.</div>')+'</div>','<span class="n">'+cs.length+'</span>')
-      +nxCard('c7','Projets',plist.length?'<div class="b flush">'+plist.map(x=>'<div class="nx-row" data-ref="p:'+x.p.ID+'"><span class="nx-tag num">'+nxE(x.p.NUMBER)+'</span><div class="t"><b>'+nxE(x.p.TITLE)+'</b><span>'+nxE([...x.r].join(', '))+'</span></div>'+nxStateTag(x.p)+'</div>').join('')+'</div>':'<div class="nx-empty">Intervenant d’aucun projet.</div>','<span class="n">'+plist.length+'</span>')
+      +nxCard('c7','Projets',plist.length?'<div class="b flush">'+plist.map(x=>'<div class="nx-row" data-ref="p:'+nxE(x.p.ID)+'"><span class="nx-tag num">'+nxE(x.p.NUMBER)+'</span><div class="t"><b>'+nxE(x.p.TITLE)+'</b><span>'+nxE([...x.r].join(', '))+'</span></div>'+nxStateTag(x.p)+'</div>').join('')+'</div>':'<div class="nx-empty">Intervenant d’aucun projet.</div>','<span class="n">'+plist.length+'</span>')
       +(props.length?nxCard('c5','Catégories','<div class="b" style="display:flex;flex-wrap:wrap;gap:6px">'+props.map(x=>'<span class="nx-tag">'+nxE(x)+'</span>').join('')+'</div>'):'')
       +((notes.length||o.REMARK)?nxCard('c7','Notes','<div class="b flush">'+(o.REMARK?'<div class="nx-row" style="cursor:default">'+nxSvg('info')+'<div class="t"><b>Remarque</b><span style="white-space:normal">'+nxE(o.REMARK)+'</span></div></div>':'')
         +notes.map(n=>'<div class="nx-row" style="cursor:default">'+nxSvg('doc')+'<div class="t"><b>'+nxE(n.SUBJECT||'Note')+'</b><span>'+nxE([n.OWNER,dfrT(n.CHANGEDDATE),n.CONTENT].filter(Boolean).join(' · '))+'</span></div></div>').join('')+'</div>'):'')
@@ -762,14 +768,14 @@ VIEWS['nx-collab']={
     const html='<div class="nx-hero"><div class="ic">'+nxE(nxIni(name))+'</div><div class="tx"><h2>'+nxE(name)+'</h2><div class="meta">'+(s.INITIALS?'<span class="nx-tag num">'+nxE(s.INITIALS)+'</span>':'')
       +'<span class="nx-tag '+(+s.ISACTIVE?'s2':'s5')+'">'+(+s.ISACTIVE?'Actif':'Ancien membre')+'</span>'+(s.JOININGDATE?'<span>'+nxSvg('cal')+'Depuis le '+dfr(s.JOININGDATE)+(s.QUITTINGDATE?' · jusqu’au '+dfr(s.QUITTINGDATE):'')+'</span>':'')
       +(c&&c.EMAIL1?'<span>'+nxSvg('mail')+'<a href="mailto:'+nxE(c.EMAIL1)+'" style="color:inherit">'+nxE(c.EMAIL1)+'</a></span>':'')+'</div></div>'
-      +'<div class="nx-acts"><button class="nx-btn'+(pin?' on':'')+'" data-fn="pin">'+nxSvg('pin')+'Favori</button>'+(o?'<button class="nx-btn" data-ref="c:'+o.ID+'">'+nxSvg('contacts')+'Coordonnées</button>':'')
+      +'<div class="nx-acts"><button class="nx-btn'+(pin?' on':'')+'" data-fn="pin">'+nxSvg('pin')+'Favori</button>'+(o?'<button class="nx-btn" data-ref="c:'+nxE(o.ID)+'">'+nxSvg('contacts')+'Coordonnées</button>':'')
       +(soi||sgAdmin()?'<button class="nx-btn" data-go="h-rapport">'+nxSvg('analyse')+'Rapports</button><button class="nx-btn pri" data-go="h-saisie">'+nxSvg('timer')+'Feuille d’heures</button>':'')+'</div></div>'
       +(!detail?'<div class="nx-empty">Fiche d’un membre de l’équipe : ses heures, ses vacances et ses projets ne sont visibles que par lui-même et par l’administrateur.</div>':'<div class="nx-kpis">'+nxKpi('clock','Temps ce mois',nxH(mth)+'<small>/ '+nxH(tM)+' h</small>',MOISL[mo],tM?mth/tM*100:0,null,1)+nxKpi('cal','Temps '+y,nxH(yr)+'<small>/ '+nxH(tY)+' h</small>','objectif à fin '+MOISL[mo].toLowerCase(),tY?yr/tY*100:0)
       +nxKpi('trend','Part facturable '+y,(yr?Math.round(yrC/yr*100):0)+'<small>%</small>',nxH(yrC)+' h facturables',yr?yrC/yr*100:0)
       +(s.HOLIDAYBALANCE!=null?nxKpi('cal','Solde de vacances',nxH(s.HOLIDAYBALANCE)+'<small>h</small>',s.HOLIDAYBALANCECHANGEDDATE?'au '+dfr(s.HOLIDAYBALANCECHANGEDDATE):''):'')
       +(rate?nxKpi('coins','Taux horaire',num(rate,0)+'<small>CHF/h</small>','taux interne en vigueur'):'')+'</div>'
       +'<div class="nx-grid">'+nxCard('c8','Temps par mois '+y,'<div class="b">'+nxBars(months,{la:'facturable',lb:'non facturable'})+nxLegend(1)+'</div>')
-      +nxCard('c4','Projets '+y,pl.length?'<div class="b flush">'+pl.map(x=>'<div class="nx-row" data-ref="p:'+x.p.ID+'"><span class="nx-tag num">'+nxE(x.p.NUMBER)+'</span><div class="t"><b>'+nxE(x.p.TITLE)+'</b></div><span class="m">'+nxH(x.v)+' h</span></div>').join('')+'</div>':'<div class="nx-empty">Aucune saisie cette année.</div>')
+      +nxCard('c4','Projets '+y,pl.length?'<div class="b flush">'+pl.map(x=>'<div class="nx-row" data-ref="p:'+nxE(x.p.ID)+'"><span class="nx-tag num">'+nxE(x.p.NUMBER)+'</span><div class="t"><b>'+nxE(x.p.TITLE)+'</b></div><span class="m">'+nxH(x.v)+' h</span></div>').join('')+'</div>':'<div class="nx-empty">Aucune saisie cette année.</div>')
       +'</div>')+'';
     const pg=nxPage(m,html); pg._fn.pin=b=>{ const on=nxTogglePin('s',s.ID); b.classList.toggle('on',on); }; },
   refresh(ts){ if(hit(ts,'staff','timelog','stafftargettime')) go('nx-collab',VIEW.arg); }

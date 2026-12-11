@@ -173,7 +173,7 @@ function duree(n){ if(n==null||n<1) return ''; if(n<14) return n+' j'; if(n<=120
   const m=Math.round(n/30.44); if(m<24) return m+' mois'; const a=Math.floor(m/12), r=m%12; return a+' ans'+(r?' '+r+' mois':''); }
 const fx=()=>{ try{ return typeof fxData==='function'?fxData():null; }catch(_){ return null; } };
 const contratsOk=()=>typeof sgAdmin==='function'&&(sgAdmin()||(typeof sgDroit==='function'&&sgDroit('contrats','lecture')));
-const peut=p=>{ try{ return !!(sgAdmin()||sgDroit('projets_modifier','tous')||(sgDroit('projets_modifier','siens')&&sgMesProjets().has(String(p.ID)))); }catch(_){ return false; } };
+const peut=p=>{ try{ return !!sgProjetModifiable(p); }catch(_){ return false; } };
 const recDe=(pid,type)=>DS.get(T,pid+':'+type)||null;
 /* versions archivées (indices émis, copies automatiques) du planning d'un projet et d'une sorte */
 const verA=id=>{ try{ return ((DS.S&&DS.S[TA])||{})[String(id)]||0; }catch(_){ return 0; } };

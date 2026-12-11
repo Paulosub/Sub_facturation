@@ -80,3 +80,14 @@ Hors de cette vague : réécriture des moteurs de calcul portés de l'ancien log
   (`_hors_git/CLAUDE_avant_anonymisation_20261210.md`). (b) et (c) : règles dans CLAUDE.md, « Sécurité et données », tests `test_serveur_salaires` et
   `test_coquille_salaires`. R2 couvert par `test_serveur_activation` ; R5 « listes Facturation » par `test_facturation_injection` : plus de critère
   R1 à R5 sans test. Limite connue : le verrou des soumissions (`devisdocument.LOCKUSERID`) est à part de ceux de l'essai d'un profil.
+- 11.12.2026, vague 2 terminée (120 défauts confirmés ; règles : CLAUDE.md, « Vague 2 ») — questions ouvertes à Paulo, l'état actuel du code entre parenthèses :
+  - Facturation : (1) facture à 100 % = contrat TTC exactement ? (le rabais est retiré deux fois par `calcF`) ; (2) contrat à plusieurs parties : le récapitulatif
+    additionne-t-il les parties déjà nettes, sans second rabais, comme le PDF ? (second rabais) ; (3) ligne « Frais » sur une facture sans contrat ? (retirée le
+    21.09) ; (4) deux paires de factures au même numéro : vraies factures ou saisies en double ? ; (5) deux contrats repris changent de montant à « Mettre à jour » :
+    à contrôler par Paulo ; (6) deux personnes sur la même facture : garder la première version enregistrée ou la dernière ? (la première, au bureau).
+  - Droits : (7) le responsable d'une tâche peut-il la régler et la commenter ? (non) ; (8) montrer téléphone et courriel professionnels des collègues ? (cachés
+    quand la personne n'a qu'une fiche) ; (9) validation d'un PDF du registre réservée au chef de projet et à l'administrateur ? (tous ceux qui déposent) ;
+    (10) le validateur d'un PV doit-il voir l'ancien texte d'une ligne modifiée ? (non gardé) ; (11) montant d'un contrat dans « À valider » ? (absent).
+  - Autres : (12) blocage de 1 à 30 minutes d'un compte visé, sur un appareil jamais utilisé ? (oui) ; (13) en-tête d'un devis : date et auteur du contenu ?
+    (de la fiche) ; (14) Rapport des heures sans heures dues enregistrées : calcul CCT ? (heures générales) ; (15) termes d'échange de l'ancien logiciel dans quatre
+    documents types : par quoi les remplacer ? ; (16) nettoyage de la base du NAS et nom du fichier `deltasub.sqlite` au prochain « Construire » ?

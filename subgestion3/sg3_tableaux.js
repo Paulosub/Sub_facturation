@@ -193,7 +193,7 @@ function sgtabColsDoc(o){ const E=nxE, prj=d=>DS.get('project',d.PROJECT_ID)||{}
     statut:{t:'Statut',cat:'Document',nw:1,v:d=>o.statut(d)||''},
     note:{t:o.note||'Note',cat:'Document',f:d=>'<span class="sgtab-note" title="'+E(d.NOTE||'')+'">'+E(d.NOTE||'')+'</span>',v:d=>d.NOTE||''},
     supp:{t:'Supprimé',l:'Document supprimé (corbeille)',cat:'Document',nw:1,v:d=>+d.ISMARKEDASDELETED?'Oui':''},
-    modifie:{t:'Modifié',l:'Date de modification',cat:'Suivi',nw:1,v:d=>dfrT(d.CHANGEDDATE)},par:{t:'Par',l:'Modifié par (utilisateur)',cat:'Suivi',nw:1,v:d=>d.USERID||''}}; }
+    modifie:{t:'Modifié',l:'Date de modification',cat:'Suivi',nw:1,v:d=>dfrT(d.CHANGEDDATE)},par:{t:'Par',l:'Modifié par (utilisateur)',cat:'Suivi',nw:1,v:d=>d.CHANGEDBY||d.USERID||''   /* CHANGEDBY : qui a modifié en dernier ; USERID : l'auteur du document */}}; }
 /* colonne d'un tableau du moteur ({k,t,cls,f,v} : colonnes de l'ancien logiciel déjà reproduites) → colonne d'un catalogue ; texte = ce qui est affiché */
 const sgtabMoteur=(c,cat,o)=>Object.assign({t:c.t,cat,f:r=>c.f?c.f(r):nxE(r[c.k]==null?'':String(r[c.k])),v:r=>c.f?sgtabBrut(c.f(r)):(r[c.k]==null?'':String(r[c.k])),r:c.cls==='r'?1:0,c:c.cls==='c'?1:0},o||{});
 /* contexte commun des listes de projets : heures par projet (total, 30 jours, dernière saisie, par collaborateur), phase actuelle, catégorie, heures prévues */
@@ -288,8 +288,8 @@ if(typeof PTC==='object'&&PTC){ const prj=t=>DS.get('project',t.PROJECT_ID)||{},
    naissance restent des champs de saisie (data-occ, data-nais), le bouton « Appliquer » reste en dernière colonne */
 { const sumT=t=>t?[...Array(12)].reduce((a,_,i)=>a+(+t['TARGETHOURS'+i]||0),0):null, M=(typeof MOIS!=='undefined'&&MOIS)||['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc'];
   const C={coll:{t:'Collaborateur',cat:'Collaborateur',w:150,f:x=>'<b>'+nxE(staffName(x.s))+'</b>',v:x=>staffName(x.s)},
-    occ:{t:'Occupation %',l:'Taux d’occupation (saisie)',cat:'Collaborateur',f:x=>'<input class="inp" type="number" step="5" min="0" max="100" data-occ="'+x.s.ID+'" value="'+Math.round(x.c.occ*100)+'" style="width:70px;text-align:right">',v:x=>Math.round(x.c.occ*100)+' %'},
-    nais:{t:'Naissance',l:'Date de naissance (saisie)',cat:'Collaborateur',f:x=>'<input class="inp" type="date" data-nais="'+x.s.ID+'" value="'+(x.c.nais||'')+'" style="width:140px">',v:x=>x.c.nais?dfrT(x.c.nais):''},
+    occ:{t:'Occupation %',l:'Taux d’occupation (saisie)',cat:'Collaborateur',f:x=>'<input class="inp" type="number" step="5" min="0" max="100" data-occ="'+nxE(x.s.ID)+'" value="'+Math.round(x.c.occ*100)+'" style="width:70px;text-align:right">',v:x=>Math.round(x.c.occ*100)+' %'},
+    nais:{t:'Naissance',l:'Date de naissance (saisie)',cat:'Collaborateur',f:x=>'<input class="inp" type="date" data-nais="'+nxE(x.s.ID)+'" value="'+(x.c.nais||'')+'" style="width:140px">',v:x=>x.c.nais?dfrT(x.c.nais):''},
     age:{t:'Âge au 31.12',cat:'Collaborateur',r:1,v:x=>x.c.age==null?'—':String(x.c.age)},
     eng:{t:'Engagement',l:'Période d’engagement',cat:'Collaborateur',nw:1,v:x=>(x.c.deb?dfrT(x.c.deb):'')+(x.c.fin?' → '+dfrT(x.c.fin):'')},
     du:{t:'Heures dues',l:'Heures dues de l’année',cat:'Heures dues',r:1,nw:1,f:x=>'<b>'+nxH(x.c.an)+'</b>',v:x=>nxH(x.c.an),sum:L=>nxH(L.reduce((a,x)=>a+(+x.c.an||0),0))},

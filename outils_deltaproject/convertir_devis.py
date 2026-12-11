@@ -546,7 +546,7 @@ def convert(raw, header_row=None, desc=None):
         "schema": SCHEMA_VERSION,
         "DOCUMENT_ID": doc_id,
         "PROJECT_ID": prj_id,
-        "source": {"fichier": fichier, "versionJava": raw.get("version"), "date": raw.get("date"),
+        "source": {"fichier": "", "versionJava": raw.get("version"), "date": raw.get("date"),   # jamais le chemin d’origine : servi aux postes
                    "desc": bool(desc), "converti": datetime.datetime.now().isoformat(timespec="seconds")},
         "reglages": {
             "arrondi5ct": bool(raw.get("round", False)),

@@ -27,6 +27,14 @@ Sommaire : 1. Données et stockage · 2. Moteur DeltaSub · 3. Facturation · 4.
   costplanning, modele, modeledocument, image, arriereplan…), `DS.on(fn(tables))` pour réagir aux changements,
   `DS.seq`, `DS.linfo`. Base du bureau (`DSB`) : seuls le premier chargement et le relevé (`poll`) avancent `DS.seq` ; `DS.need` ne le touche
   pas, sinon les modifications des autres postes seraient perdues. Import/export : `lbImport(file)`, `lbImportDlg(first)`, `lbExport()`.
+- **Version lue (10.12.2026)** : chaque enregistrement rendu par `DS` porte la version lue (`DS_LU`, clé Symbol jamais enregistrée ni envoyée) et la
+  transmet à ses copies `{...r}` et `Object.assign({}, r)` ; `DS.commit` l'envoie (`bseq`). Si un autre poste — ou un autre onglet en base locale — a enregistré
+  entre-temps : conflit annoncé (`e.conflict`), version à jour affichée, rien n'est écrasé. **Une copie par `JSON.parse(JSON.stringify(r))` (ou
+  `structuredClone`) perd la marque** : sans elle, c'est la version COURANTE qui part et l'autre poste est écrasé en silence. Après une telle copie :
+  `dsLu(copie, r)`, ou donner `bseq` (version notée à l'ouverture : `DS.S[t][id]`). Document ouvert qui s'enregistre au fil de la saisie : un envoi à la fois ; sans
+  réponse du serveur (`dsSansReponse(e)`), `dsAttendre(t, id, libellé, valeur, renvoyer)` garde la saisie et la renvoie au relevé suivant.
+- Relevé automatique d'une page (minuterie) : l'ajouter à `CH08_RELEVES` (`serveur_deltasub.py`), sinon il compte comme une activité et la session d'un poste
+  laissé ouvert ne se ferme jamais.
 - Navigation : `go(id, arg)` ; `VIEWS[id] = {render(main, arg, id), refresh(tables), leave(), tools(), search(q)}` ;
   `VIEW = {id, v, arg}` (vue courante) ; `NAV` (arbre d'origine, masqué dans SUBGestion).
 - Composants : `h(tag, attrs, ...enfants)`, `esc`, `num(v, déc)` (1'234.50), `dfr` (JJ.MM.AAAA), `diso`, `today()`,
@@ -41,7 +49,9 @@ Sommaire : 1. Données et stockage · 2. Moteur DeltaSub · 3. Facturation · 4.
 - Barre de menus d'origine (Fichier, Réglages, Aide) : `ch10aModel(ch10aCtx(false))` → éléments, `ch10aRun(action, arg)`.
 - **Base du bureau (NAS, 07.10.2026)** : si la page est servie par `serveur_deltasub.py` (`/api/ping` → `bureau:true`),
   `dsBureau()` remplace les méthodes de `DS` par `DSB` (serveur partagé, conflits 409, `DS.poll` toutes les 4 s, comptes CH-08) ;
-  tester avec `dsEstBureau()`. SUBGestion 3 : `SGKV` (fin de `sg3_plus.js`) synchronise les données Facturation (`/api/kv`).
+  tester avec `dsEstBureau()`. SUBGestion 3 : `SGKV` (fin de `sg3_plus.js`) synchronise les données Facturation (`/api/kv`) : écriture du cadre notée au moment même
+  (`sgKvCadreEcrit`, par l'enveloppe de stockage posée à la naissance du cadre, `sgCadreNe`), envoi 0,7 s après, relevé toutes les 5 s ; l'événement `storage`
+  n'envoie rien.
   Depuis le 09.12.2026, ouverture de session toujours exigée pour la base du bureau (§ 7).
   Installation et exploitation : `nas/LISEZMOI.md`. Test local : config `nas-test` (port 7796, base dans /tmp/nas_test).
 - Restes « serveur » : verrous `POST /api/commit` (CH-10c), dépôt de fichiers `/api/file`, PDF `/api/pdf`, modèles

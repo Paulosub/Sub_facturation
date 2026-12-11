@@ -5,11 +5,12 @@
 # Adresse des postes : https://gestion.substances.ch:7443 (http://192.168.1.100:7790 y renvoie dès que le certificat existe).
 # Sécurité (09.12.2026) : le serveur tourne SANS les droits root (utilisateur SUBGESTION_UID:SUBGESTION_GID, 1026:100 par défaut =
 # premier compte DSM, groupe « users »), système de fichiers du conteneur en lecture seule, aucune capacité Linux ; images figées
-# sur une version (voir nas/LISEZMOI.md ▸ Mise à jour de sécurité : propriétaire des dossiers, empreinte des images).
+# par leur empreinte (@sha256 : c'est elle qui compte, l'étiquette dit seulement la version ; voir nas/LISEZMOI.md ▸ Mise à jour de
+# sécurité : propriétaire des dossiers, changement d'image).
 # « python3 -B » : aucun fichier .pyc écrit (dossier /app monté en lecture seule).
 services:
   subgestion:
-    image: python:3.12.11-slim-bookworm
+    image: python:3.12.11-slim-bookworm@sha256:519591d6871b7bc437060736b9f7456b8731f1499a57e22e6c285135ae657bf7
     container_name: subgestion
     restart: unless-stopped
     network_mode: host
@@ -53,7 +54,7 @@ services:
   # recopiés dans certificats/installe/ (clé lisible par l'utilisateur du serveur seulement), à chaque démarrage et à chaque
   # renouvellement (--install-cert … --reloadcmd).
   certificat:
-    image: neilpang/acme.sh:3.1.0
+    image: neilpang/acme.sh:3.1.0@sha256:219ea1d5d6f2142ccec9b1f07b9af76dd5a0f7ae47d2a1b3ae6e96b3d56fc1f8
     container_name: subgestion-certificat
     restart: unless-stopped
     env_file: ../certificats/infomaniak.env

@@ -22,7 +22,7 @@ function sgPlanCfcOps(pid){ const std=sgPlanCfcStd(); if(!std) return [];
     ...src.map((x,i)=>({t:'projectcatalogpos',id:ids[i],val:{ID:ids[i],TEXT1:x.TEXT1??null,HINT:null,UNIT:null,TEXT2:x.TEXT2??null,CODE:x.CODE,PROJECTCATALOG_ID:cid}}))]; }
 /* qui peut écrire le plan : comme le planning (projet modifiable) + droit « chantier : écriture » ; jamais pendant l'essai d'un profil (visite) */
 function sgPlanCfcPeut(p){ try{ if(!p) return false; if(typeof SGESSAI!=='undefined'&&SGESSAI.etat().on) return false; if(!sgDroit('chantier','ecriture')) return false;
-  return !!(sgAdmin()||sgDroit('projets_modifier','tous')||(sgDroit('projets_modifier','siens')&&sgMesProjets().has(String(p.ID)))); }catch(_){ return false; } }
+  return !!sgProjetModifiable(p); }catch(_){ return false; } }
 const SGPCFC_COURS=new Map();
 /* tables à charger pour une copie : le plan standard ; les plans des affaires (table lourde, ~18 Mo) seulement en base locale sans compteur
    d'identifiants (la numérotation doit alors voir les positions existantes) — relecture du 09.12.2026 */

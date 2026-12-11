@@ -88,6 +88,14 @@ VISUELS = ('papier', 'brume', 'signaletique', 'nocturne', 'mac')
 VISUEL_SCRIPT = ("<script>try{var v=JSON.parse(localStorage.getItem('sg3_visuel'));if(/^(" + '|'.join(VISUELS) + ")$/.test(v))"
                  "document.documentElement.setAttribute('data-visuel',v)}catch(e){}</script>")
 
+# déconnexion qui n'a pas atteint le serveur (marque « sg3_deco » posée par sgDeconnecter, sg3_plus.js) : refaite avant tout chargement de données ;
+# serveur injoignable : rien n'est chargé
+DECO_SCRIPT = ("<script>(function(){try{if(!localStorage.getItem('sg3_deco'))return;var ok=false;try{var x=new XMLHttpRequest();x.open('POST','/api/logout',false);"
+               "x.setRequestHeader('Content-Type','application/json');x.send('{}');ok=x.status===200}catch(e){}"
+               "if(ok){localStorage.removeItem('sg3_deco');location.reload()}else{document.write('<p style=\"font:16px sans-serif;margin:20vh auto;max-width:460px;text-align:center\">"
+               "Session NON fermée sur le serveur : le serveur du bureau ne répond pas.<br><br><button onclick=\"location.reload()\">Réessayer</button></p>');window.stop()}"
+               "}catch(e){}})()</script>")
+
 # Facturation dans le cadre : sans en-tête, sans reprise de session propre, navigation signalée à la coquille
 FX_HEAD = '''<script>window.SG_EMBED=1;</script>
 <style id="sg-fx">#hdr{display:none!important}body{background:#fff}</style>
@@ -187,7 +195,7 @@ def main():
     i = s.find('<style>'); j = s.find('</style>', i)
     if not (0 < i < j < s.find('</head>')):
         sys.exit('✗ feuille de style principale de DeltaSub.html introuvable')
-    s = (s[:i] + VISUEL_SCRIPT + '<style id="sg3-css">\n' + lire(os.path.join(ICI, 'sg3.css')) + '</style>'
+    s = (s[:i] + DECO_SCRIPT + VISUEL_SCRIPT + '<style id="sg3-css">\n' + lire(os.path.join(ICI, 'sg3.css')) + '</style>'
          + '<style id="sg3-visuel">\n' + lire(os.path.join(ICI, 'visuels_jetons.css')) + lire(os.path.join(ICI, 'visuels.css'))
          + lire(os.path.join(ICI, 'visuels_variantes.css')) + '</style>' + s[j + len('</style>'):])
 

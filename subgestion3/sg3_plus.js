@@ -97,7 +97,9 @@ const sgSauvAJour=()=>SAUV.etat.quand&&SAUV.etat.seq===DS.seq;
 const sgSauvEchec=()=>!(typeof dsEstBureau==='function'&&dsEstBureau())&&!!SAUV.etat.erreur&&!sgSauvAJour();
 function sgSauvPlanifier(){ clearTimeout(SAUV.t); SAUV.t=setTimeout(()=>{ if(!sgSauvAJour()) sgSauver(false); },120000); sgSauvAff(); }
 function sgSauvAff(enCours){ const f=document.querySelector('#nx-who .who span'); if(!f) return;
-  if(typeof dsEstBureau==='function'&&dsEstBureau()){ f.textContent='Base du bureau (NAS)'; f.className=''; f.title='Sauvegardes faites par le serveur du bureau (toutes les heures) et par Hyper Backup.'; return; }
+  if(typeof dsEstBureau==='function'&&dsEstBureau()){ const att=SGKV.alerte>0&&SGKV.reel.size>0; if(!att) SGKV.alerte=0;   /* envoi Facturation raté, encore à refaire (sgKvEchec) */
+    if(att){ f.textContent='Envoi en attente'; f.className='echec'; f.title='Des modifications Facturation sont gardées sur ce poste : elles partent dès que le serveur du bureau répond. Ne vous déconnectez pas avant.'; return; }
+    f.textContent='Base du bureau (NAS)'; f.className=''; f.title='Sauvegardes faites par le serveur du bureau (toutes les heures) et par Hyper Backup.'; return; }
   let adm=true; try{ adm=sgAdmin(); }catch(_){}
   if(!adm){ f.textContent='Base de ce navigateur'; f.className=''; f.title=''; f.onclick=null; const w0=document.getElementById('nx-who'); if(w0) w0.classList.remove('sg-echec'); return; }   // état de la sauvegarde : administrateur seulement (09.12.2026)
   const e=SAUV.etat, vieux=!e.quand||Date.now()-e.quand>48*3600e3, ko=!enCours&&sgSauvEchec();
@@ -123,7 +125,9 @@ DS.on(ts=>{ if(ts.some(t=>t!=='sg_meta')) sgSauvPlanifier(); });
 setInterval(()=>{ if(NX.booted&&!sgSauvAJour()&&(!SAUV.etat.quand||Date.now()-SAUV.etat.quand>30*60e3||SAUV.etat.erreur)) sgSauver(false); },5*60e3);
 setInterval(()=>sgSauvAff(),60e3);
 function sgSauvDemarrage(){ if(!SAUV.etat.quand||Date.now()-SAUV.etat.quand>12*3600e3||!sgSauvAJour()) setTimeout(()=>sgSauver(false),20000); }
-async function sgRestaurer(nom){ if(sgEssaiRefus('restaurer')) return; sgConfirm('Restaurer la sauvegarde « '+nom+' » ?\n\nLa base de gestion de ce navigateur sera REMPLACÉE par cette sauvegarde (la base actuelle est d’abord sauvegardée).',async()=>{
+async function sgRestaurer(nom){ if(sgEssaiRefus('restaurer')) return;
+  if(dsEstBureau()){ sgAlert('La base du bureau ne se restaure pas depuis les sauvegardes de ce Mac : « Importer » (administrateur) ou les copies du NAS, voir le mode d’emploi du serveur.'); return; }   /* elle écrivait dans la base locale du navigateur en annonçant la restauration */
+  sgConfirm('Restaurer la sauvegarde « '+nom+' » ?\n\nLa base de gestion de ce navigateur sera REMPLACÉE par cette sauvegarde (la base actuelle est d’abord sauvegardée).',async()=>{
   try{ for(let i=0;i<400&&SAUV.enCours;i++) await new Promise(res=>setTimeout(res,300));   // sauvegarde automatique en cours : attendre sa fin
     if(!(await sgSauver(true))){ toast('✗ Copie de sécurité de la base actuelle impossible : restauration annulée.',true); return; }
     const r=await sgMac('/gestion/lire?nom='+encodeURIComponent(nom)); if(!r.ok) throw new Error(await sgMacErreur(r,'lecture impossible'));
@@ -156,6 +160,15 @@ function sgAdrInjecter(){ if(!FX.ready) return; try{ const a=sgAnnuaireCarnet(),
   }catch(e){ console.error(e); } }
 /* contrats ↔ affaires */
 function sgLiens(){ return nxLS.get('sg3_liens',{}); }
+/* base de ce navigateur (app ouverte seule) : liens et heures reprises recopiés dans la base de gestion (sg_meta/liens), donc dans toutes ses sauvegardes et ses
+   exports ; à l'ouverture, la base fait foi (base restaurée, autre machine). Base du bureau : le serveur les garde déjà (/api/kv) ; 10.12.2026 */
+const SG_LIENS_CLES=['sg3_liens','sg3_heures_reprises'];
+async function sgLiensVersBase(){ if(dsEstBureau()||!DS.linfo) return; await DS.need(['sg_meta']); const v={ID:'liens',LIENS:nxLS.get(SG_LIENS_CLES[0],{}),HEURES:nxLS.get(SG_LIENS_CLES[1],[])};
+  if(JSON.stringify(DS.get('sg_meta','liens'))===JSON.stringify(v)) return; await DS.commit([{t:'sg_meta',id:'liens',val:v}]); sgSauvPlanifier(); }
+{ const t=setInterval(()=>{ if(!NX.booted) return; clearInterval(t); if(dsEstBureau()||!DS.linfo) return;
+    DS.need(['sg_meta']).then(()=>{ const r=DS.get('sg_meta','liens'); let chg=false; if(r) [r.LIENS||{},r.HEURES||[]].forEach((x,i)=>{ if(JSON.stringify(nxLS.get(SG_LIENS_CLES[i],i?[]:{}))!==JSON.stringify(x)){ sgKvEcrire(SG_LIENS_CLES[i],JSON.stringify(x)); chg=true; } });
+      if(chg) DS._emit(['project']);
+      if(!r&&SG_LIENS_CLES.some(k=>localStorage.getItem(k))) return sgLiensVersBase(); }).catch(e=>console.error(e)); },500); }
 function sgProjetDuContrat(c){ if(!c) return null; const l=sgLiens()[c.id]; if(l) return DS.get('project',l);
   const k=sgCle(c.affaire); if(!k) return null; const ps=DS.all('project');
   return ps.find(p=>sgCle(p.NUMBER)===k)||ps.filter(p=>p.NUMBER&&k.startsWith(sgCle(p.NUMBER)+' ')).sort((a,b)=>b.NUMBER.length-a.NUMBER.length)[0]||null; }
@@ -194,7 +207,7 @@ function sgHeuresAReprendre(){ let hs=[]; try{ hs=JSON.parse(FX.w.localStorage.g
     if(+p.ISTIMEPHASEMANDATORY&&!v.PHASE_ID){ out.pb='phase « '+(x.phaseGroupe||'?')+' » introuvable (obligatoire)'; return out; }
     if(typeof hsOverlap==='function'&&hsOverlap(v)){ out.pb='déjà dans la Feuille d’heures (même créneau)'; out.doublon=true; return out; }
     out.ok=true; out.v=v; out.p=p; out.st=st; return out; }); }
-async function sgReunirAppliquer(){ await fxEnsure(); const ok=await sgSauver(false);
+async function sgReunirAppliquer(){ await fxEnsure(); const bur=dsEstBureau(), ok=await sgSauver(bur); if(bur&&!ok) return;   /* base du bureau : jamais sans la copie annoncée */
   const r=sgCarnetReste(sgCarnetOriginal()), ops=[], nO=DS.newIds('contactowner',Math.max(1,r.ent.length)), nC=DS.newIds('contact',Math.max(1,r.adr.length)), idO={};
   r.ent.forEach((e,i)=>{ idO[e.id]=nO[i]; ops.push({t:'contactowner',id:nO[i],val:{ID:nO[i],TYPECODE:Math.max(0,SG_TYPES_ADR.indexOf(e.type)),NAME1:e.nom||'',NAME2:e.comp||null,
     FORMOFADDRESS:e.type==='pers'?null:OWNER_T[Math.max(0,SG_TYPES_ADR.indexOf(e.type))],ISHIDDEN:e.masque?1:0,CREATED:today(),REMARK:'Repris du carnet de Facturation'}}); });
@@ -214,7 +227,7 @@ VIEWS['nx-reunir']={ render(m){ const pg0=nxPage(m,'<div class="nx-empty">Analys
   fxEnsure().then(()=>{ if(!VIEW||VIEW.id!=='nx-reunir') return; const D=fxData()||{c:[],f:[]};
     const r=sgCarnetReste(sgCarnetOriginal()), hs=sgHeuresAReprendre(), hOk=hs.filter(x=>x.ok), hKo=hs.filter(x=>!x.ok&&!x.doublon), dbl=hs.filter(x=>x.doublon);
     const cs=D.c.filter(c=>!c.annule), sans=cs.filter(c=>!sgProjetDuContrat(c)), avec=cs.length-sans.length, fait=nxLS.get('sg3_reunion',null);
-    const projOpts=DS.all('project').sort((a,b)=>cmp(b.NUMBER,a.NUMBER)).map(p=>'<option value="'+p.ID+'">'+nxE(projLabel(p))+'</option>').join('');
+    const projOpts=DS.all('project').sort((a,b)=>cmp(b.NUMBER,a.NUMBER)).map(p=>'<option value="'+nxE(p.ID)+'">'+nxE(projLabel(p))+'</option>').join('');
     const html='<div class="sg-split">'+sgTete('Configuration','Réunir les registres','Une seule référence par donnée : l’<b>Annuaire</b> pour les adresses, la <b>Feuille d’heures</b> pour les heures, et chaque contrat relié à son projet. Rien n’est effacé : les anciens registres restent consultables dans Configuration ▸ Archives.'
         ,'<div class="sg-figs"><div class="sg-fig"><div class="n">'+r.ent.length+'</div><div class="t">entités du carnet à reprendre</div></div><div class="sg-fig"><div class="n">'+hOk.length+'</div><div class="t">saisies de temps à reprendre</div></div><div class="sg-fig"><div class="n">'+avec+'/'+cs.length+'</div><div class="t">contrats reliés</div></div>'+(fait?'<div class="sg-fig"><div class="n">'+nxE(new Date(fait.le).toLocaleDateString('fr-CH'))+'</div><div class="t">dernière réunion</div></div>':'')+'</div>'
         /* l'action de la page dans la barre en texte (15.11.2026, navigation et paramètres comme le devis ouvert) */
@@ -230,22 +243,28 @@ VIEWS['nx-reunir']={ render(m){ const pg0=nxPage(m,'<div class="nx-empty">Analys
   }).catch(e=>toast('✗ '+(e.message||e),true)); } };
 
 /* ── Données & sauvegarde (remplace l'écran de sg3.js) : sauvegarde automatique, restauration, export, outils ── */
-VIEWS['nx-data']={ render(m){ const li=DS.linfo||{}, n=t=>DS.all(t).length, cmds=nxMenuCmds(), e=SAUV.etat;
+/* base du bureau : dernière copie horaire faite par le serveur, ou son échec (GET /api/sauvegardes, administrateur) */
+async function sgCopieHoraire(){ let d=null; try{ const r=await fetch('/api/sauvegardes',{cache:'no-store'}); if(r.ok) d=await r.json(); }catch(_){}
+  const et=document.getElementById('sg-sv-etat'); if(!et||!d) return; const q=t=>dfrT(String(t).slice(0,10))+' à '+String(t).slice(11,16), x=h('div',{},'Dernière copie horaire : '+(d.derniere?q(d.derniere.le):'aucune'));
+  et.append(x); if(d.erreur) et.append(h('div',{style:{color:'var(--s-rouge)'},title:d.erreur.quoi},'Copie horaire en échec (dernier essai : '+q(d.erreur.le)+') : prévenez la personne qui s’occupe du NAS')); }
+VIEWS['nx-data']={ render(m){ const li=DS.linfo||{}, n=t=>DS.all(t).length, cmds=nxMenuCmds(), bur=dsEstBureau(), e=bur&&SAUV.etat.ou==='serveur du bureau'&&!SAUV.etat.nom&&!SAUV.etat.erreur?{}:SAUV.etat;   /* bur : base du bureau (NAS) — ses propres textes ; un ancien état « à l'instant » sans copie réelle n'est pas repris */
   /* chiffres dans l'en-tête (une rangée, sans icônes) et actions de la page dans la barre en texte (15.11.2026, navigation et paramètres comme le devis ouvert) ;
      « Fonctions ▾ » : dossier, fichiers joints, Sauvegarde Facturation, Réunir les registres, outils */
-  const fon=[{t:'Choisir un dossier de sauvegarde …',fn:()=>sgChoisirDossier()},{t:'Rapatrier les fichiers joints',fn:()=>sgRapatrier()},'-',{t:'Sauvegarde Facturation',fn:()=>go('fx-backup')},{t:'Réunir les registres',fn:()=>go('nx-reunir')},
+  const fon=[...(bur?[]:[{t:'Choisir un dossier de sauvegarde …',fn:()=>sgChoisirDossier()},{t:'Rapatrier les fichiers joints',fn:()=>sgRapatrier()},'-']),{t:'Sauvegarde Facturation',fn:()=>go('fx-backup')},{t:'Réunir les registres',fn:()=>go('nx-reunir')},
     ...(cmds.length?['-',...cmds.flatMap(g=>g.items.map(x=>({t:x.t,fn:x.fn})))]:[])];
-  const pg=nxPage(m,'<div class="sg-split">'+sgTete('Configuration','Données &amp; sauvegarde','Toutes les données sont dans ce navigateur. La base de gestion est sauvegardée automatiquement après chaque modification ; Facturation a sa propre sauvegarde.',
-      sgKpis([sgKpi('Dernière sauvegarde',e.quand?sgDepuis(e.quand):'jamais',e.quand?(e.ou==='serveur'?'Serveur · Sauvegarde Gestion':e.lieu||''):'à faire','txt'),sgKpi('Projets',String(n('project'))),sgKpi('Contacts',String(n('contactowner')),n('contact')+' adresses'),sgKpi('Saisies de temps',num(n('timelog'),0))])
-      +sgPageNav({gauche:[{t:'Sauvegarder maintenant',i:'save',fn:'now'},'-',{t:'Exporter',i:'export',fn:'exp',ti:'Toute la base dans un fichier .json.gz'},{t:'Importer',i:'import',fn:'imp',ti:'Remplace la base de ce navigateur'}],droite:[{t:'Fonctions',i:'gear',fn:'fonctions',dd:1}]}))
+  const pg=nxPage(m,'<div class="sg-split">'+sgTete('Configuration','Données &amp; sauvegarde',bur?'Toutes les données sont sur le serveur du bureau (NAS), communes à tous les postes. Le serveur en fait une copie toutes les heures quand elles ont changé.':'Toutes les données sont dans ce navigateur. La base de gestion est sauvegardée automatiquement après chaque modification ; Facturation a sa propre sauvegarde.',
+      sgKpis([bur?sgKpi('Copie demandée d’ici',e.quand&&e.nom?sgDepuis(e.quand):'aucune',e.nom?nxE(e.nom):'','txt'):sgKpi('Dernière sauvegarde',e.quand?sgDepuis(e.quand):'jamais',e.quand?(e.ou==='serveur'?'Serveur · Sauvegarde Gestion':e.lieu||''):'à faire','txt'),sgKpi('Projets',String(n('project'))),sgKpi('Contacts',String(n('contactowner')),n('contact')+' adresses'),sgKpi('Saisies de temps',num(n('timelog'),0))])
+      +sgPageNav({gauche:[{t:'Sauvegarder maintenant',i:'save',fn:'now'},'-',{t:'Exporter',i:'export',fn:'exp',ti:'Toute la base dans un fichier .json.gz'},{t:'Importer',i:'import',fn:'imp',ti:bur?'Remplace la base de tout le bureau, pour tous les postes':'Remplace la base de ce navigateur'}],droite:[{t:'Fonctions',i:'gear',fn:'fonctions',dd:1}]}))
     +'<div>'
     +'<div class="nx-grid">'+nxCard('c6','Sauvegarde automatique','<div class="b"><dl class="nx-dl"><dt>État</dt><dd id="sg-sv-etat">…</dd><dt>Destination</dt><dd id="sg-sv-dest">…</dd>'+(e.erreur?'<dt>Dernier incident</dt><dd style="color:var(--s-rouge)">'+nxE(e.erreur)+'</dd>':'')+'</dl></div>')
-    +nxCard('c6','Sauvegardes disponibles','<div class="b flush" id="sg-sv-liste"><div class="nx-empty">Recherche du serveur de sauvegarde…</div></div>')
-    +nxCard('c6','Export / import manuel','<div class="b"><p style="margin:0;font-weight:300">« Exporter » : fichier <b>.json.gz</b> de toute la base (pour une autre machine). « Importer » <b>remplace</b> la base de ce navigateur.</p></div>')
+    +nxCard('c6','Sauvegardes disponibles',bur?'<div class="b"><p style="margin:0;font-weight:300">Copies horaires (les 48 dernières) et copies demandées d’ici : dossier « sauvegardes » du NAS. Les restaurer se fait sur le NAS (mode d’emploi du serveur).</p></div>':'<div class="b flush" id="sg-sv-liste"><div class="nx-empty">Recherche du serveur de sauvegarde…</div></div>')
+    +nxCard('c6','Export / import manuel','<div class="b"><p style="margin:0;font-weight:300">« Exporter » : fichier <b>.json.gz</b> '+(bur?'de toute la base du bureau, données Facturation comprises. « Importer » <b>remplace la base de tout le bureau</b>, pour tous les postes, et ferme toutes les sessions ; une copie est faite avant.':'de toute la base (pour une autre machine). « Importer » <b>remplace</b> la base de ce navigateur.')+'</p></div>')
     +nxCard('c6','Facturation et registres','<div class="b"><p style="margin:0;font-weight:300">Contrats, factures et registres Facturation : sauvegarde automatique propre (Fonctions ▸ Sauvegarde Facturation) ; registres en double : Fonctions ▸ Réunir les registres.</p></div>')
-    +nxCard('c6','Fichiers joints','<div class="b"><p style="margin:0;font-weight:300">Les fichiers joints sont gardés dans ce navigateur, avec une copie sur le serveur de sauvegarde. Ceux qui ne sont pas encore ici sont lus au besoin sur le serveur ; Fonctions ▸ « Rapatrier les fichiers joints » les copie tous ici.</p></div>')
-    +nxCard('c6','Origine de la base','<div class="b"><dl class="nx-dl"><dt>Source</dt><dd>'+nxE(li.source||'—')+'</dd><dt>Importée le</dt><dd>'+nxE(li.imported?dfrT(li.imported.slice(0,10))+' '+li.imported.slice(11,16):'—')+'</dd><dt>Version</dt><dd>'+nxE(String(DS.seq))+'</dd></dl></div>')+'</div></div></div>');
+    +nxCard('c6','Fichiers joints','<div class="b"><p style="margin:0;font-weight:300">'+(bur?'Les fichiers joints sont sur le serveur du bureau ; aucun n’est gardé sur ce poste.':'Les fichiers joints sont gardés dans ce navigateur, avec une copie sur le serveur de sauvegarde. Ceux qui ne sont pas encore ici sont lus au besoin sur le serveur ; Fonctions ▸ « Rapatrier les fichiers joints » les copie tous ici.')+'</p></div>')
+    +nxCard('c6','Origine de la base','<div class="b"><dl class="nx-dl">'+(bur?'<dt>Source</dt><dd>Serveur du bureau (NAS)</dd>':'<dt>Source</dt><dd>'+nxE(li.source||'—')+'</dd><dt>Importée le</dt><dd>'+nxE(li.imported?dfrT(li.imported.slice(0,10))+' '+li.imported.slice(11,16):'—')+'</dd>')+'<dt>Version</dt><dd>'+nxE(String(DS.seq))+'</dd></dl></div>')+'</div></div></div>');
   Object.assign(pg._fn,{now:()=>sgSauver(true).then(()=>go('nx-data')),dir:()=>sgChoisirDossier(),exp:()=>lbExport(),imp:()=>lbImportDlg(false),rap:()=>sgRapatrier(),fonctions:b=>sgMenuSous(b,fon)});
+  if(bur){ document.getElementById('sg-sv-etat').textContent=e.erreur?'Échec de la dernière copie demandée (voir « Dernier incident ») : prévenez la personne qui s’occupe du NAS':'Copie automatique du serveur toutes les heures ; « Sauvegarder maintenant » en fait une tout de suite et dit si elle a réussi';
+    if(e.erreur) document.getElementById('sg-sv-etat').style.color='var(--s-rouge)'; document.getElementById('sg-sv-dest').textContent='Serveur du bureau (NAS), dossier « sauvegardes »'; sgCopieHoraire(); return; }
   (async()=>{ const srv=await sgSrv(true,{auto:true}), hd=await sgDossierSauv(), et=document.getElementById('sg-sv-etat'), de=document.getElementById('sg-sv-dest'), li2=document.getElementById('sg-sv-liste'); if(!et) return;
     /* état selon la destination RÉELLE (21.10.2026) : serveur joignable, ou dossier choisi ET autorisé ; avant, « prochaine
        automatiquement » s'affichait même sans aucune destination */
@@ -303,7 +322,11 @@ const sgPct=v=>v==null?'—':Math.round(v*100)+' %';
    Phase actuelle = phase (groupe 0 à 8 de la base : 1 Relevé, 2 Faisabilité, 3 Étude du projet, 4 Appel d'offres, 5 Réalisation…) qui
    totalise le plus d'heures dans les 30 jours qui précèdent la dernière saisie du projet (feuille d'heures), avec sa sous-phase la plus
    saisie ; « recent » = dernière saisie il y a 45 jours au plus. */
-function sgPhaseActuelle(p){ const L=DS.by('timelog','PROJECT_ID',p.ID).filter(r=>r.PHASE_ID!=null); if(!L.length) return null;
+/* droit « heures : les siennes » : la page ne reçoit que les heures de la personne — jamais présentées comme celles du projet : « mes heures », sans écart,
+   phase hors budget, phase actuelle ni frise, qui demandent les heures de toute l'équipe (10.12.2026) */
+const sgHeuresPartielles=()=>!sgDroit('heures','projets');
+function sgLogsProjet(p){ const L=DS.by('timelog','PROJECT_ID',p.ID); if(!sgHeuresPartielles()) return L; const m=new Set(sgMesFiches().map(s=>String(s.ID))); return L.filter(r=>m.has(String(r.STAFF_ID))); }
+function sgPhaseActuelle(p){ if(sgHeuresPartielles()) return null; const L=DS.by('timelog','PROJECT_ID',p.ID).filter(r=>r.PHASE_ID!=null); if(!L.length) return null;
   let last=0, d=null; L.forEach(r=>{ const k=tlKey(r); if(k>last){ last=k; d=tlDate(r); } });
   const lim=dayKey(new Date(d.getFullYear(),d.getMonth(),d.getDate()-30)), W=L.filter(r=>tlKey(r)>=lim), byP={};
   W.forEach(r=>{ byP[r.PHASE_ID]=(byP[r.PHASE_ID]||0)+(+r.TIMEPERIOD||0); });
@@ -399,7 +422,7 @@ VIEWS['nx-renta']={ render(m){ const pg0=nxPage(m,'<div class="nx-empty">Calcul 
           gauche:[{t:'Présentation',i:'list',fn:'pres',dd:1,ti:'Colonnes du tableau : Standard, présentations enregistrées, Personnalisé …'},{t:'Imprimer',i:'print',fn:'imp',ti:'Rentabilité des projets (PDF)'}],droite:[{t:'Fonctions',i:'gear',fn:'fonctions',dd:1}]}))
       +'<div>'
       /* colonnes de la présentation (bloc 57, catalogue « renta », 15.11.2026) ; ligne de total sous les colonnes de montants */
-      +nxCard('c12','Par projet','<div class="b flush" style="overflow:auto">'+sgtabTableauX('renta',L,null,{tr:x=>' class="nx-row" data-ref="p:'+x.p.ID+'" style="display:table-row"',tot:{lib:'Total'}})+'</div>')+'</div></div>';
+      +nxCard('c12','Par projet','<div class="b flush" style="overflow:auto">'+sgtabTableauX('renta',L,null,{tr:x=>' class="nx-row" data-ref="p:'+nxE(x.p.ID)+'" style="display:table-row"',tot:{lib:'Total'}})+'</div>')+'</div></div>';
     const pg=m.querySelector('.nx-page'); pg.querySelector('.nx-wrap').innerHTML=html;
     pg0._fn.tous=b=>{ const v=b.dataset.arg==='1'; if(v!==tous){ nxLS.set('sg3_renta_tous',v); go('nx-renta'); } };
     pg0._fn.fonctions=b=>sgMenuSous(b,sgFnTable(pg.querySelector('table.nx-tbl'),()=>sgtabCsv('renta',L,null,'rentabilite')));
@@ -554,7 +577,7 @@ VIEWS['nx-projet']={
          l'app, petite frise, durée en mois comptés du premier au dernier mois (« 1 an 11 mois ») ; dates exactes en infobulle ; rien sans heure */
       +sgFriseHeures(DS.by('timelog','PROJECT_ID',p.ID))
       +'</div></div>'   /* indications « Coût au-delà des honoraires », « Facturation en retard », « phases hors budget » retirées de l'en-tête (20.10.2026) */   /* 19.10.2026 : boutons Facturer, PV de chantier, épingle, « … » et Modifier retirés du tableau de bord */
-      +'<div class="sg-onglets">'+SG_ONGLETS.filter(o=>okP(o[0])).map(([k,t])=>'<button data-fn="o_'+k+'" class="'+(k===ong?'on':'')+'">'+t+'</button>').join('')+'</div><div id="sg-onglet"><div class="nx-empty">…</div></div>';
+      +'<div class="sg-onglets">'+SG_ONGLETS.filter(o=>okP(o[0])).map(([k,t])=>'<button data-fn="o_'+nxE(k)+'" class="'+(k===ong?'on':'')+'">'+t+'</button>').join('')+'</div><div id="sg-onglet"><div class="nx-empty">…</div></div>';
     const pg=nxPage(m,html);
     SG_ONGLETS.forEach(([k])=>pg._fn['o_'+k]=()=>{ nxLS.set('sg3_fiche_onglet',k); pg.querySelectorAll('.sg-onglets button').forEach(b=>b.classList.toggle('on',b.dataset.fn==='o_'+k)); sgOnglet(p,k,pg); });
     Object.assign(pg._fn,{edit:()=>editProject(p),temps:()=>sgSaisieRapide({projet:p.ID}),pin:b=>{ const on=nxTogglePin('p',p.ID); b.classList.toggle('on',on); },
@@ -696,7 +719,7 @@ function sgOnglet(p,k,pg,cible){ const box=cible||pg.querySelector('#sg-onglet')
     const kpiPct=(hp,v)=>hp?'<span class="sg-kq'+(v>hp?' dep':'')+'">'+Math.round(v/hp*100)+' %</span>':'';
     set('<div class="nx-kpis sg-pkpis" id="sg-p-kpis">'+((hp,pc)=>kpiT('contrat','Heures prévues',hp?sgHr(hp)+'<small>h</small>':'—',hp?'Heures au contrat des phases : '+nxH(hp)+' h':'aucune heure prévue au contrat'))(hPrev)+kpiT('clock','Heures saisies',sgHr(tot)+'<small>h</small>',nxH(tot)+' h saisies, dont '+nxH(h30)+' h ces 30 derniers jours'+(hPrev?' — '+(tot>hPrev?'+'+nxH(tot-hPrev)+' h au-delà des heures prévues':nxH(hPrev-tot)+' h restantes')+' ('+Math.round(tot/hPrev*100)+' % des heures prévues)':'')).replace('</div><div class="v">',kpiPct(hPrev,tot)+'</div><div class="v">').replace(/<\/div>$/,kpiJauge(hPrev,tot)+'</div>')/* « Part facturable » déplacée dans l'onglet Contrats & factures (20.10.2026) */+((pa0=>sgTermine(p)?kpiT('gauge','Phase actuelle','Terminé',sgEtatLib(p)):kpiT('gauge','Phase actuelle',pa0?nxE(nm(pa0.ph)):'—',pa0?'D’après les heures saisies : '+sgPhaseLib(pa0)+(pa0.recent?'':' (dernière saisie le '+dfr(diso(pa0.date))+')'):'Aucune heure saisie par phase'))(sgPhaseActuelle(p)).replace('<div class="v">','<div class="v txt">'))+'</div>'   /* coût de revient, facturé et marge bénéficiaire retirés de la vue d'ensemble (19.10.2026) */
       +'<div class="nx-grid"><div class="c8 sg-pcol">'   /* 19.10.2026 : à gauche les phases puis le temps par mois, à droite l'équipe */+nxCard('c12','Phases : heures prévues et effectuées','<div class="b">'+sgPhasesGraph(p)+'</div>')+nxCard('c12','Heures par mois','<div class="b">'+sgMoisGraph(months)+'</div>')+'</div><div class="c4 sg-pcol">'
-      +nxCard('c12','Équipe','<div class="b flush">'+(team.length?team.slice(0,9).map(x=>'<div class="nx-person sg-eq" data-ref="s:'+x.s.ID+'" title="'+nxE(staffName(x.s)+' : '+nxH(x.v)+' h, '+Math.round(x.v/tot*100)+' % des heures du projet')+'"><div class="nx-av">'+nxE(nxIni(staffName(x.s)))+'</div><div class="t"><b>'+nxE(staffName(x.s))+'</b><span class="sg-eq-b"><i style="width:'+Math.max(1,x.v/tot*100).toFixed(1)+'%"></i></span></div><span class="m"><b>'+sgHr(x.v)+' h</b><small>'+(x.v/tot<.005?'&lt; 1':Math.round(x.v/tot*100))+' %</small></span></div>').join(''):'<div class="nx-empty">Aucune heure saisie.</div>')+'</div>')+'</div></div>');
+      +nxCard('c12','Équipe','<div class="b flush">'+(team.length?team.slice(0,9).map(x=>'<div class="nx-person sg-eq" data-ref="s:'+nxE(x.s.ID)+'" title="'+nxE(staffName(x.s)+' : '+nxH(x.v)+' h, '+Math.round(x.v/tot*100)+' % des heures du projet')+'"><div class="nx-av">'+nxE(nxIni(staffName(x.s)))+'</div><div class="t"><b>'+nxE(staffName(x.s))+'</b><span class="sg-eq-b"><i style="width:'+Math.max(1,x.v/tot*100).toFixed(1)+'%"></i></span></div><span class="m"><b>'+sgHr(x.v)+' h</b><small>'+(x.v/tot<.005?'&lt; 1':Math.round(x.v/tot*100))+' %</small></span></div>').join(''):'<div class="nx-empty">Aucune heure saisie.</div>')+'</div>')+'</div></div>');
     return; }
   /* Heures (20.10.2026) : graphisme de la vue d'ensemble — période sur une règle graduée et affichage en tuiles à icône (variante C6
      choisie par Paulo parmi 12 ; essais avant : texte souligné, puis menus déroulants), tuiles
@@ -763,8 +786,8 @@ function sgOnglet(p,k,pg,cible){ const box=cible||pg.querySelector('#sg-onglet')
      le coût de revient n'en contient pas) : contrat HT (sgContratParPhase), coût de revient, marge bénéficiaire (contrat HT − coût), taux obtenu
      (contrat HT ÷ heures saisies), coût horaire (coût ÷ heures saisies) et comparaison des deux (points reliés en vert = gain, en rouge = perte ;
      repère = coût horaire moyen des collaborateurs sur tout le projet), par phase, sous-phase et pour le projet. */
-  if(k==='phases'){ const ph=DS.by('projectphase','PROJECT_ID',p.ID).sort((a,b)=>cmp(a.NUMBER,b.NUMBER)), bySP={}, bySPC={}, byPhC={}, byPh={};
-    logs.forEach(r=>{ const v=+r.TIMEPERIOD||0, c=v*taux(r.STAFF_ID,tlDate(r)); if(r.SUBPHASE_ID!=null){ bySP[r.SUBPHASE_ID]=(bySP[r.SUBPHASE_ID]||0)+v; bySPC[r.SUBPHASE_ID]=(bySPC[r.SUBPHASE_ID]||0)+c; }
+  if(k==='phases'){ const part=sgHeuresPartielles(), ph=DS.by('projectphase','PROJECT_ID',p.ID).sort((a,b)=>cmp(a.NUMBER,b.NUMBER)), bySP={}, bySPC={}, byPhC={}, byPh={};
+    (part?sgLogsProjet(p):logs).forEach(r=>{ const v=+r.TIMEPERIOD||0, c=v*taux(r.STAFF_ID,tlDate(r)); if(r.SUBPHASE_ID!=null){ bySP[r.SUBPHASE_ID]=(bySP[r.SUBPHASE_ID]||0)+v; bySPC[r.SUBPHASE_ID]=(bySPC[r.SUBPHASE_ID]||0)+c; }
       if(r.PHASE_ID!=null){ byPh[r.PHASE_ID]=(byPh[r.PHASE_ID]||0)+v; byPhC[r.PHASE_ID]=(byPhC[r.PHASE_ID]||0)+c; } });
     const tauxOk=DS.all('staffrate').length>0;
     const sansL=logs.filter(r=>r.PHASE_ID==null), sans=sansL.reduce((s0,r)=>s0+(+r.TIMEPERIOD||0),0), sansC=sansL.reduce((s0,r)=>s0+(+r.TIMEPERIOD||0)*taux(r.STAFF_ID,tlDate(r)),0);
@@ -793,15 +816,15 @@ function sgOnglet(p,k,pg,cible){ const box=cible||pg.querySelector('#sg-onglet')
           +(moy?'<i class="moy" style="left:'+X(moy)+'"></i>':'')+'<i class="ln '+(gain?'g':'r')+'" style="left:'+X(a)+';width:calc('+X(b)+' - '+X(a)+')"></i><i class="pc" style="left:'+X(t.c)+'"></i><i class="po'+(t.o>maxR?' hors':'')+'" style="left:'+X(t.o)+'"></i></div>'; };
       const ligne=o=>{ const t=tx(o), m=marge(o);
         return '<tr class="'+(o.sub?'sub':'')+(o.cur?' cur':'')+(o.tot?' tot':'')+'"><td title="'+nxE(o.lib)+'">'+(o.sub||o.gris?'<span>':'<b>')+nxE(o.lib)+(o.sub||o.gris?'</span>':'</b>')+(o.cur?'<i class="sg-pg-cur">en cours</i>':'')+'</td>'
-          +'<td class="r">'+hT(o.hp)+'</td><td class="r">'+(o.hs||!o.sub?nxH(o.hs)+' h':'')+'</td><td class="r">'+ec(o.hp,o.hs)+'</td>'
+          +'<td class="r">'+hT(o.hp)+'</td><td class="r">'+(o.hs||!o.sub?nxH(o.hs)+' h':'')+'</td>'+(part?'':'<td class="r">'+ec(o.hp,o.hs)+'</td>')
           +(fin?'<td class="r" title="'+(o.ctrT?nxE('TTC : '+nxCHF(o.ctrT)+' CHF'):'')+'">'+(o.ctr?nxCHF(o.ctr):(o.sub?'':'—'))+'</td>'
             +(sal?'<td class="r">'+(o.cout==null?'—':o.hs||o.cout?nxCHF(o.cout):(o.sub?'':'0'))+'</td><td class="r">'+(m==null||(o.sub&&!o.hs&&!o.ctr)?'':sig(m))+'</td>':'')
             +'<td class="r">'+(t.o==null?'':num(t.o,0))+'</td>'+(sal?'<td class="r">'+(t.c==null?'':num(t.c,0))+'</td><td>'+comp(o)+'</td>':'')
-            :'<td style="width:110px">'+(o.hp?sgBarre(o.hs/o.hp,o.hs>o.hp?'var(--s-rouge)':null):'')+'</td>')+'</tr>'; };
-      const tete='<tr><th>Phase</th><th class="r">Heures<br>contrat</th><th class="r">Heures<br>saisies</th><th class="r">Écart</th>'   /* en-têtes sur deux lignes (19.10.2026) */
+            :part?'':'<td style="width:110px">'+(o.hp?sgBarre(o.hs/o.hp,o.hs>o.hp?'var(--s-rouge)':null):'')+'</td>')+'</tr>'; };
+      const tete='<tr><th>Phase</th><th class="r">Heures<br>contrat</th>'+(part?'<th class="r">Mes heures</th>':'<th class="r">Heures<br>saisies</th><th class="r">Écart</th>')   /* en-têtes sur deux lignes (19.10.2026) */
         +(fin?'<th class="r" title="Montant HT du contrat d’honoraires (Facturation) réparti selon les % des phases SIA ; TTC en infobulle">Contrat<br>HT</th>'+(sal?'<th class="r" title="Heures saisies × taux interne de chaque collaborateur à la date">Coût de<br>revient</th>'
           +'<th class="r" title="Contrat HT − coût de revient : gain (vert) ou perte (rouge)">Marge<br>bénéficiaire</th>':'')+'<th class="r" title="Contrat HT ÷ heures saisies : ce que le client paie pour chaque heure passée">Honoraires<br>/ h</th>'
-          +(sal?'<th class="r" title="Coût de revient ÷ heures saisies : ce que chaque heure coûte au bureau (collaborateurs qui y ont travaillé)">Coût de revient<br>/ h</th><th style="min-width:260px">Comparaison</th>':''):'<th></th>')+'</tr>';
+          +(sal?'<th class="r" title="Coût de revient ÷ heures saisies : ce que chaque heure coûte au bureau (collaborateurs qui y ont travaillé)">Coût de revient<br>/ h</th><th style="min-width:260px">Comparaison</th>':''):part?'':'<th></th>')+'</tr>';
       const leg=sal?'<div class="sg-db-leg"><span><i class="po"></i>Honoraires / h (contrat HT ÷ heures saisies)</span><span><i class="pc"></i>Coût de revient / h (coût de revient ÷ heures saisies)</span>'
         +'<span><i class="ln g"></i>Gain par heure</span><span><i class="ln r"></i>Perte par heure</span>'+'</div>':'';   /* « Coût de revient moyen des collaborateurs du projet » retiré de la légende (19.10.2026) : infobulle de la comparaison */
       /* note sous le tableau retirée (19.10.2026) : seul l'avertissement « aucun contrat relié » reste ; légende tout en bas de la page */
@@ -812,7 +835,7 @@ function sgOnglet(p,k,pg,cible){ const box=cible||pg.querySelector('#sg-onglet')
       const ecH=tot.hs-tot.hp, mT=marge(tot), tT=tx(tot), aC=!!(C&&C.n), gph=aC&&tT.o!=null&&tT.c!=null?tT.o-tT.c:null;
       /* sous chaque chiffre : plus de texte gris (retiré à la demande le 19.10.2026), le détail est dans l'infobulle */
       const kpi=(l,v,s2,cl,ti)=>{ const t=[ti,s2].filter(Boolean).join(' — '); return '<div class="sg-phk"'+(t?' title="'+nxE(t)+'"':'')+'><div class="l">'+nxE(l)+'</div><div class="v'+(cl?' '+cl:'')+'">'+v+'</div></div>'; };
-      const kp='<div class="sg-phks">'
+      const kp=part?'':'<div class="sg-phks">'
         +kpi('Écart des heures',tot.hp?(ecH>0?'+':'')+nxH(ecH)+'<small>h</small>':'—',tot.hp?nxH(tot.hs)+' h saisies sur '+nxH(tot.hp)+' h au contrat ('+Math.round(tot.hs/tot.hp*100)+' %)':'aucune heure prévue au contrat',tot.hp&&ecH>0?'neg':'')
         +kpi('Phases hors budget',String(hors.length)/* « sur n » retiré (20.10.2026), gardé dans l'infobulle */,(hors.length?'+'+nxH(dep)+' h au-delà : '+hors.map(o=>o.lib.replace(/^[^·]*· /,'')).join(', '):'aucune phase au-delà des heures prévues')+' — sur '+phB.length+' phase'+(phB.length>1?'s':'')+' avec heures prévues',hors.length?'neg':(phB.length?'pos':''))
         +(sal?kpi('Marge bénéficiaire',aC&&mT!=null?(mT>0?'+':'')+nxCHF(mT)+'<small>CHF</small>':'—',aC?(tot.ctr?Math.round(mT/tot.ctr*100)+' % du contrat HT ('+nxCHF(tot.ctr)+' CHF)':'')+(pa?' · provisoire, phase en cours':''):'aucun contrat d’honoraires relié',aC&&mT!=null?(mT<0?'neg':'pos'):'','Contrat HT − coût de revient')
@@ -830,7 +853,7 @@ function sgOnglet(p,k,pg,cible){ const box=cible||pg.querySelector('#sg-onglet')
     mem.forEach(x=>(grp[teamRole(x.TEAMROLECODE)]=grp[teamRole(x.TEAMROLECODE)]||[]).push(x));
     set('<div class="sg-htls sg-iacts"><button data-fn="mem" title="Ajouter, retirer ou modifier les intervenants du projet">'+nxSvg('users')+'<span>Gérer les intervenants</span></button><button data-fn="dom" data-dom="Liste d’adresses" title="Liste d’adresses du projet">'+nxSvg('list')+'<span>Liste d’adresses</span></button></div><div class="nx-grid">'
       +(Object.keys(grp).length?Object.entries(grp).map(([role,xs])=>nxCard('c6',nxE(role),'<div class="b flush">'+xs.map(x=>{ const c=DS.get('contact',x.CONTACT_ID), o=c&&DS.get('contactowner',c.CONTACTOWNER_ID), tel=c&&[c.PHONEAREA1,c.PHONENUMBER1].filter(Boolean).join(' ');
-        return '<div class="nx-person"'+(o?' data-ref="c:'+o.ID+'"':'')+'><div class="nx-av ext">'+nxE(nxIni(contactName(c)))+'</div><div class="t"><b>'+nxE(contactName(c)||'—')+'</b><span>'+nxE([x.BKP?'CFC '+x.BKP:'',c&&c.EMAIL1,tel].filter(Boolean).join(' · '))+'</span></div></div>'; }).join('')+'</div>','<span class="n">'+xs.length+'</span>')).join(''):'<div class="nx-empty">Aucun intervenant.</div>')+'</div>');
+        return '<div class="nx-person"'+(o?' data-ref="c:'+nxE(o.ID)+'"':'')+'><div class="nx-av ext">'+nxE(nxIni(contactName(c)))+'</div><div class="t"><b>'+nxE(contactName(c)||'—')+'</b><span>'+nxE([x.BKP?'CFC '+x.BKP:'',c&&c.EMAIL1,tel].filter(Boolean).join(' · '))+'</span></div></div>'; }).join('')+'</div>','<span class="n">'+xs.length+'</span>')).join(''):'<div class="nx-empty">Aucun intervenant.</div>')+'</div>');
     pg._fn.mem=()=>cfgMembers(p); pg._fn.dom=b=>sgOuvrirDomaine(p,b.dataset.dom); return; }
   if(k==='factu'){ set('<div class="nx-empty">Recherche dans la facturation…</div>');
     fxEnsure().catch(()=>null).then(()=>{ const D=fxData(), x=sgRenta(p,D,taux), collab=SG_ACC.profil==='collab'; if(!box.isConnected) return;
@@ -900,14 +923,14 @@ function sgOnglet(p,k,pg,cible){ const box=cible||pg.querySelector('#sg-onglet')
         /* fichiers du chantier hors phase (21.10.2026) : dossier « Chantier » (sans phase, Présentation) et fichiers des documents du moteur
            (contrôles des coûts, devis, calculs des coûts, soumissions), regroupés par dossier */
         let cdos=''; try{ cdos=ch03aDossier('document',p.ID,'Chantier').normalize('NFC'); }catch(_){}
-        const Lc=DS.all('depotfichier').filter(f=>{ const d=String(f.DOSSIER||'').normalize('NFC'); return (String(f.PROJECT_ID)===String(p.ID)||d.startsWith('ProjectDocuments/Documents/'+p.ID+'/'))&&((cdos&&(d===cdos||d.startsWith(cdos+'/')))||d.startsWith('Construction/')); }), gC={};
+        const Lc=sgFichiersProjet(p).filter(f=>{ const d=String(f.DOSSIER||'').normalize('NFC'); return ((cdos&&(d===cdos||d.startsWith(cdos+'/')))||d.startsWith('Construction/')); }), gC={};
         Lc.forEach(f=>(gC[f.DOSSIER]=gC[f.DOSSIER]||[]).push(f));
         const actC=depot?'<div class="sg-htls sg-iacts"><button data-fn="pajout" data-dos="::general" title="Ajouter des fichiers au chantier (phase et type au choix)">'+nxSvg('plus')+'<span>Ajouter des fichiers</span></button></div>':'';
         html+=grp('chf','folder','Autres fichiers du chantier',[{n:Lc.length,h:actC+(Lc.length?Object.entries(gC).sort((a,b)=>cmp(sgDossierLib(a[0]),sgDossierLib(b[0]))).map(([d,fs])=>rub(sgDossierLib(d),'folder',fs.sort((a,b)=>cmp(a.NOM,b.NOM)).map(f=>lf(f)),null)).join(''):'<div class="nx-empty">Aucun autre fichier.</div>')}]); }
       /* module Documents (20.10.2026, remplace l'onglet Documents) : tous les fichiers du projet par dossier ; à la fin de Projet, ou de Faisabilité
          pour un projet uniquement de faisabilité (sans onglet Projet) */
       if(k==='projet'||(k==='faisa'&&sgCatProjet(p)==='faisabilite')){
-        const Ld=DS.all('depotfichier').filter(f=>String(f.PROJECT_ID)===String(p.ID)||String(f.DOSSIER).startsWith('ProjectDocuments/Documents/'+p.ID+'/')).sort((a,b)=>cmp(a.DOSSIER,b.DOSSIER)||cmp(a.NOM,b.NOM)), gD={};
+        const Ld=sgFichiersProjet(p).sort((a,b)=>cmp(a.DOSSIER,b.DOSSIER)||cmp(a.NOM,b.NOM)), gD={};
         Ld.forEach(f=>(gD[f.DOSSIER]=gD[f.DOSSIER]||[]).push(f));
         const actD='<div class="sg-htls sg-iacts">'+(depot?'<button data-fn="pajout" data-dos="::general" title="Ajouter des fichiers au projet (dossier Général)">'+nxSvg('plus')+'<span>Ajouter des fichiers</span></button>':'')+'<button data-fn="docdom" title="Ouvrir le domaine Documents du projet">'+nxSvg('folder')+'<span>Domaine Documents</span></button></div>';
         html+=grp('docs','folder','Documents',[{n:Ld.length,h:actD+(Ld.length?Object.entries(gD).map(([d,fs])=>rub(sgDossierLib(d),'folder',fs.map(lf),null)).join(''):'<div class="nx-empty">Aucun fichier joint à ce projet.</div>')}]); }
@@ -1144,11 +1167,11 @@ function sgSaisieRapide(pre){ pre=pre||{}; const me=nxMe(); if(!me){ toast('Aucu
   setTimeout(()=>{ (P.value?(Du.value?De:Du):P).focus(); },40); return D; }
 /* minuteur : démarré sur une affaire, affiché dans l'en-tête ; à l'arrêt, la saisie rapide s'ouvre pré-remplie */
 const sgChrono=()=>nxLS.get('sg3_minuteur',null);
-function sgMinuteurMenu(el){ const me=nxMe(); if(!me){ toast('Aucun membre lié à cet utilisateur.',true); return; }
+function sgMinuteurMenu(el){ if(sgEssaiRefus('lancer le minuteur')) return; const me=nxMe(); if(!me){ toast('Aucun membre lié à cet utilisateur.',true); return; }
   const rec={}; DS.by('timelog','STAFF_ID',me.ID).forEach(r=>{ const k=tlKey(r); if(!rec[r.PROJECT_ID]||k>rec[r.PROJECT_ID]) rec[r.PROJECT_ID]=k; });
   const L=staffProjects(me).filter(p=>+p.PROJECTSTATECODE===2).sort((a,b)=>(rec[b.ID]||0)-(rec[a.ID]||0)).slice(0,10);
   popMenu(el,(L.length?L:DS.all('project').filter(p=>+p.PROJECTSTATECODE===2).slice(0,10)).map(p=>({t:projLabel(p),fn:()=>sgMinuteurStart(p.ID)}))); }
-function sgMinuteurStart(pid){ nxLS.set('sg3_minuteur',{projet:pid,debut:Date.now()}); sgMinuteurAff(); toast('Minuteur démarré sur '+(DS.get('project',pid)||{}).NUMBER+'.'); }
+function sgMinuteurStart(pid){ if(sgEssaiRefus('lancer le minuteur')) return; nxLS.set('sg3_minuteur',{projet:pid,debut:Date.now()}); sgMinuteurAff(); toast('Minuteur démarré sur '+(DS.get('project',pid)||{}).NUMBER+'.'); }
 function sgMinuteurStop(){ const c=sgChrono(); if(!c) return; nxLS.set('sg3_minuteur',null); sgMinuteurAff(); sgSaisieRapide({projet:c.projet,debut:c.debut,fin:Date.now()}); }
 function sgMinuteurAff(){ let b=document.getElementById('sg-chrono'); const c=sgChrono();
   if(!c){ if(b) b.remove(); return; }
@@ -1261,7 +1284,7 @@ function sgVerrouAff(){ const mb=document.getElementById('nx-minibtn'); if(!mb) 
 { const r0=VIEWS['nx-home'].render; VIEWS['nx-home'].render=function(m){ r0.apply(this,arguments); if(sgFinVerrou()){ const c=m.querySelector('#sg-home-fx'); if(c) c.closest('.nx-card').remove(); } }; }
 /* écran Réglages ▸ Accès protégé (chapitre « Admin », ex-Réglages, renommé Réglages le 24.10.2026) */
 async function sgExigerOuvert(){ return sgOuvert()||sgDeverrouiller('Confirmez avec le code d’accès actuel.'); }
-function sgCodeDlg(changer){ const I1=h('input',{class:'inp',type:'password',autocomplete:'new-password'}), I2=h('input',{class:'inp',type:'password',autocomplete:'new-password'}), I0=h('input',{class:'inp',type:'password',autocomplete:'off'});
+function sgCodeDlg(changer){ if(sgEssaiRefus('définir ou changer le code d’accès')) return; const I1=h('input',{class:'inp',type:'password',autocomplete:'new-password'}), I2=h('input',{class:'inp',type:'password',autocomplete:'new-password'}), I0=h('input',{class:'inp',type:'password',autocomplete:'off'});
   const body=h('div',{class:'form',style:{gridTemplateColumns:'max-content 240px'}},...(changer?[h('label',{},'Code actuel'),I0]:[]),h('label',{},'Nouveau code'),I1,h('label',{},'Confirmer'),I2,
     h('div',{style:{gridColumn:'1 / -1',fontSize:'12px',color:'var(--s-gris)',maxWidth:'380px'}},'Au moins 4 caractères. Le code n’est pas enregistré : seule son empreinte l’est. Code oublié : voir la note en bas de cet écran.'));
   dialog({title:changer?'Changer le code d’accès':'Définir un code d’accès',body,buttons:[{t:'Annuler'},{t:'Enregistrer',pri:true,fn:async()=>{
@@ -1281,11 +1304,11 @@ VIEWS['nx-acces']={ render(m){ const a=sgAcces(), doms=SG_DOM.filter(d=>d.k!=='a
     +nxCard('c6','À savoir','<div class="b" style="font-weight:300;font-size:13px"><p style="margin:0 0 8px">Protection de l’<b>interface</b> sur ce poste : les écrans protégés ne s’ouvrent qu’avec le code, et les montants disparaissent de l’accueil et des fiches projet. Les données du navigateur et les fichiers de sauvegarde ne sont pas chiffrés.</p><p style="margin:0"><b>Code oublié</b> : la protection se retire en effaçant la clé « sg3_acces » du stockage local de Chrome (procédure décrite dans CLAUDE.md) ; aucune donnée n’est perdue.</p></div>')
     +'</div></div></div>');
   Object.assign(pg._fn,{def:()=>sgCodeDlg(false),chg:()=>sgCodeDlg(true),lock:()=>{ sgVerrouiller(); },
-    del:async()=>{ if(!(await sgDeverrouiller('Confirmez avec le code d’accès pour retirer la protection.'))) return; const I=h('input',{class:'inp',type:'password',autocomplete:'off'});
+    del:async()=>{ if(sgEssaiRefus('retirer le code d’accès')||!(await sgDeverrouiller('Confirmez avec le code d’accès pour retirer la protection.'))) return; const I=h('input',{class:'inp',type:'password',autocomplete:'off'});
       dialog({title:'Retirer la protection',body:h('div',{},h('p',{style:{margin:'0 0 10px',fontWeight:300}},'Code d’accès actuel :'),I),buttons:[{t:'Annuler'},{t:'Retirer',pri:true,fn:async()=>{ if(!(await sgCodeOk(I.value))){ toast('Code incorrect.',true); return false; }
         const x=sgAcces(); delete x.hash; delete x.sel; delete x.depuis; nxLS.set('sg3_acces',x); sgVerrouAff(); toast('Protection retirée.'); go('nx-acces'); }}]}); }});
-  m.querySelectorAll('[data-dom]').forEach(c=>c.onchange=async()=>{ if(!(await sgExigerOuvert())){ c.checked=!c.checked; return; } sgAccesSet({doms:[...m.querySelectorAll('[data-dom]:checked')].map(x=>x.dataset.dom),rhVu:1,ancVu:1,adminVu:1,administrationVu:1}); toast('Domaines protégés enregistrés.'); });
-  const S=m.querySelector('#sg-acc-delai'); S.onchange=async()=>{ if(!(await sgExigerOuvert())){ S.value=String(sgAcces().delai); return; } sgAccesSet({delai:+S.value}); toast('Délai enregistré.'); }; } };
+  m.querySelectorAll('[data-dom]').forEach(c=>c.onchange=async()=>{ if(sgEssaiRefus('changer les domaines protégés')||!(await sgExigerOuvert())){ c.checked=!c.checked; return; } sgAccesSet({doms:[...m.querySelectorAll('[data-dom]:checked')].map(x=>x.dataset.dom),rhVu:1,ancVu:1,adminVu:1,administrationVu:1}); toast('Domaines protégés enregistrés.'); });
+  const S=m.querySelector('#sg-acc-delai'); S.onchange=async()=>{ if(sgEssaiRefus('changer ce délai')||!(await sgExigerOuvert())){ S.value=String(sgAcces().delai); return; } sgAccesSet({delai:+S.value}); toast('Délai enregistré.'); }; } };
 { const i0=nxPalIndex; nxPalIndex=function(){ const it=i0(); if(sgAcces().hash) it.push({g:'Commandes',t:'Verrouiller maintenant',ico:'lock',run:()=>sgVerrouiller(),q:'verrouiller code accès',n:nxNorm('Verrouiller maintenant')}); return it; }; }
 
 /* ═══ 10. PV DE CHANTIER SUR TABLETTE ══════════════════════════════════════════════════════════════════════
@@ -1320,16 +1343,47 @@ document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElemen
 /* ═══ Base du bureau sur le NAS (07.10.2026) ═══
    Page servie par serveur_deltasub.py (dsEstBureau()) : le moteur lit et écrit la base partagée (DeltaSub.html, DSB). Ici :
    1. données Facturation (localStorage sa_* + sg3_liens / sg3_heures_reprises) synchronisées avec /api/kv : envoi après chaque
-      enregistrement (événement « storage » du cadre, setItem de la page), relevé toutes les 5 s ; deux postes qui modifient la même
-      clé → fusion par élément (id / num / code) quand ils n'ont pas touché au même contrat / à la même facture, sinon avertissement ;
+      enregistrement (écriture du cadre notée au moment même, setItem de la page), relevé toutes les 5 s ; deux postes qui modifient la même
+      clé → fusion par élément (id / num / code) quand ils n'ont pas touché au même contrat / à la même facture (PV : au même champ), sinon avertissement.
+      Règles d'un enregistrement (10.12.2026) : la valeur à envoyer est gardée (SGKV.mien) jusqu'à ce que le serveur l'ait confirmée ou refusée
+      (sgKvFini) ; un seul envoi à la fois par clé, la suite part après ; réseau coupé, serveur arrêté : message, puis nouvel essai ; tant qu'une clé est
+      en attente (sgKvAttend), ni le relevé ni un rechargement ne l'écrasent — sa marque « sg3_kv_att:<clé> » et la version d'où elle part
+      « sg3_kv_base:<clé> » sont sur le poste, reprises à l'ouverture suivante ; un autre onglet envoie lui-même ses écritures ;
    2. fichiers joints rangés sur le serveur (/fichiers/ranger, /fichiers/lire) ; 3. sauvegardes : celles du serveur (pas de copie locale). */
-const SGKV={on:false,ver:{},base:{},fb:{},t:{},seq:0,applying:false,ready:null,bandeau:null,reel:new Set(),cadre:{},   /* reel : clés modifiées HORS essai, encore à envoyer */
+const SGKV={on:false,ver:{},base:{},   /* version et valeur du serveur, par clé */
+  fb:{},            /* valeur d'où partent les modifications : ce que le cadre a en mémoire (base de la fusion) */
+  mien:{}, reel:new Set(), page:new Set(), force:new Set(), marque:new Set(),   /* à envoyer : valeur ; clés modifiées HORS essai, pas encore confirmées ; écrites par la page (pas le cadre) ; import : sans fusion ; marque posée sur le poste */
+  t:{}, vol:{}, suite:new Set(),   /* envoi planifié ; envoi en route ; nouvel envoi demandé pendant ce temps */
+  sansBase:{}, importe:null, alerte:0, seq:0, applying:false, ready:null, bandeau:null, cadre:{},
   local:new Set(['sa_fact_draft','sa_calc_draft','sa_fsa','sa_backup','sa_autobackup','sa_apercu_opt','sa_ag_mode','sa_fh_opts','sa_dv_share_dest'])};
+const SG_KV_ONG=Math.random().toString(36).slice(2)+Date.now().toString(36);   /* cet onglet */
 let SG_FIN=false;   /* fin de session en cours : le cadre Facturation n'est plus recréé (il réécrirait ses clés après l'effacement) */
 const sgKvCle=k=>typeof k==='string'&&((/^sa_/.test(k)&&!/^sa_ui_state/.test(k)&&!SGKV.local.has(k))||k==='sg3_liens'||k==='sg3_heures_reprises');
 /* clés du cadre Facturation qu'il peut écrire pendant l'essai : clés locales (non partagées) et quatre marques techniques (sg3_essai.js) */
 const sgKvLibreEssai=k=>typeof k==='string'&&(!sgKvCle(k)||/^sa_(phases_pct_migrated|seed_ver|import_ok|last_tva)$/.test(k));
 const sgKvCadre=()=>!!(FX&&FX.ready&&document.getElementById('fx-frame'));
+const sgKvQui=()=>String(SG_ACC.userid||(ME.u&&ME.u.USERID)||'');
+/* modification de CET onglet pas encore confirmée par le serveur (planifiée, en route, ou à renvoyer) */
+const sgKvAttend=k=>!!(SGKV.t[k]||SGKV.vol[k]||SGKV.reel.has(k));
+const sgKvMien=k=>k in SGKV.mien?SGKV.mien[k]:localStorage.getItem(k);
+/* modification à envoyer, notée sur le poste : qui, quand, et la version d'où elle part (fusion après un rechargement) */
+function sgKvMarquer(k){ if(SGKV.marque.has(k)||sgEssaiOn()) return; SGKV.marque.add(k); const b=k in SGKV.fb?SGKV.fb[k]:SGKV.base[k];
+  try{ localStorage.setItem('sg3_kv_att:'+k,JSON.stringify({o:SG_KV_ONG,u:sgKvQui(),t:Date.now(),ver:SGKV.ver[k]??null,vide:b==null})); }catch(_){ return; }
+  try{ if(b==null) localStorage.removeItem('sg3_kv_base:'+k); else localStorage.setItem('sg3_kv_base:'+k,b); }catch(_){ try{ localStorage.removeItem('sg3_kv_base:'+k); }catch(__){} } }
+/* place manquante sur le poste : les versions de départ sont retirées d'abord (la fusion se fera sans elles), jamais une saisie */
+window.sgKvLiberer=()=>{ let n=0; for(let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if(/^sg3_kv_base:/.test(k)){ localStorage.removeItem(k); n++; } } return n>0; };
+/* modification confirmée, refusée ou annulée : plus rien à envoyer pour cette clé */
+function sgKvFini(k){ delete SGKV.mien[k]; delete SGKV.sansBase[k]; [SGKV.reel,SGKV.page,SGKV.force].forEach(x=>x.delete(k));
+  if(SGKV.marque.delete(k)) try{ const m=JSON.parse(localStorage.getItem('sg3_kv_att:'+k)||'null'); if(!m||m.o===SG_KV_ONG){ localStorage.removeItem('sg3_kv_att:'+k); localStorage.removeItem('sg3_kv_base:'+k); } }catch(_){}
+  sgSauvAff(); }
+/* marques laissées sur le poste par ce compte : page rechargée ou fermée avant l'envoi, onglet disparu (« age » ms au moins) → reprises ici */
+function sgKvReprendre(age){ const out=[]; for(let i=localStorage.length-1;i>=0;i--){ const x=localStorage.key(i); if(!/^sg3_kv_att:/.test(x)) continue; const k=x.slice(11);
+    let m=null; try{ m=JSON.parse(localStorage.getItem(x)); }catch(_){} if(m&&(m.o===SG_KV_ONG||Date.now()-m.t<age)) continue;
+    const v=localStorage.getItem(k); if(!m||!sgKvCle(k)||v===null||m.u!==sgKvQui()){ localStorage.removeItem(x); localStorage.removeItem('sg3_kv_base:'+k); continue; }
+    if(sgKvAttend(k)) continue;
+    const b=localStorage.getItem('sg3_kv_base:'+k); SGKV.mien[k]=v; SGKV.reel.add(k); if(b!==null||m.vide) SGKV.fb[k]=b; else SGKV.sansBase[k]=m.ver;
+    SGKV.marque.add(k); try{ localStorage.setItem(x,JSON.stringify({...m,o:SG_KV_ONG,t:Date.now()})); }catch(_){} out.push(k); }
+  return out; }
 /* essai des profils en cours (sg3_essai.js) : rien n'est enregistré, ni dans la base ni dans les données Facturation (09.12.2026) */
 const sgEssaiOn=()=>{ try{ return !!(SG_ACC&&SG_ACC.essai); }catch(_){ return false; } };
 /* refus d'une action pendant l'essai : message commun (« Quittez l’essai pour <action>. ») → vrai si refusée */
@@ -1339,29 +1393,52 @@ function sgKvRecharger(){ try{ if(window.SGOF&&SGOF.etat()) SGOF.fermer(true); }
 /* modification du cadre annulée (lecture seule, refus du serveur, essai) : valeur du serveur rétablie ; clés techniques (SG_KV_MUETTES) sans message
    ni rechargement ; sinon message et cadre rechargé, au plus une fois toutes les 8 s (jamais de boucle si le cadre réécrit au démarrage) */
 let SG_KV_RECH=0;
-function sgKvAnnuler(k,sv,msg){ sgKvEcrire(k,sv===undefined?null:sv); SGKV.fb[k]=sv; if(SG_KV_MUETTES.test(k)) return; if(msg) toast(msg,true);
+function sgKvAnnuler(k,sv,msg){ const m=SGKV.mien[k], duCadre=m!==undefined&&!SGKV.page.has(k)&&sgKvCadre(); sgKvEcrire(k,sv===undefined?null:sv); sgKvFini(k);
+  SGKV.fb[k]=duCadre?m:sv;   /* le cadre garde la valeur refusée en mémoire tant qu'il n'est pas rechargé : elle ne doit pas repartir avec la modification suivante */
+  if(SG_KV_MUETTES.test(k)) return; if(msg) toast(msg,true);
   if(/^sa_/.test(k)&&sgKvCadre()&&Date.now()-SG_KV_RECH>8000){ SG_KV_RECH=Date.now(); sgKvRecharger(); } }
 /* identifiants en double dans une liste (id / num / code) : fusion par rang d'occurrence (sgKvFusion), refusée seulement si un doublon est ajouté ou retiré */
 function sgKvDoublons(txt){ let a; try{ a=JSON.parse(txt==null?'null':txt); }catch(_){ return []; } if(!Array.isArray(a)) return [];
   const vu=new Set(), d=new Set(); a.forEach(o=>{ const c=o&&typeof o==='object'?(o.id??o.num??o.code??o.ID):undefined; if(c==null) return; const s=String(c); if(vu.has(s)) d.add(s); vu.add(s); }); return [...d]; }
 function sgKvEcrire(k,v){ SGKV.applying=true; try{ if(v==null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){ console.error(e); } finally{ SGKV.applying=false; } }
+/* texte d'une valeur, sans la marque « à valider » (_validation : posée par le SERVEUR seulement, elle n'est la modification de personne) */
+const sgKvTxt=x=>JSON.stringify(x===undefined?null:x,(k,v)=>k==='_validation'?undefined:v);
+function sgKvDiffere(a,b){ if(a===b) return false; if(a==null||b==null) return (a==null)!==(b==null); try{ return sgKvTxt(JSON.parse(a))!==sgKvTxt(JSON.parse(b)); }catch(_){ return true; } }
+/* fusion à trois d'un PV (« sa_pv_data » : affaire ▸ PV ▸ sections ▸ lignes), jusqu'au champ ; lève une erreur si les deux ont changé la même chose */
+function sgKvFusionPv(b,m,t,cle){ const s=sgKvTxt, sb=s(b), sm=s(m), st=s(t); if(sm===st||st===sb) return m; if(sm===sb) return t;
+  const obj=x=>x&&typeof x==='object'&&!Array.isArray(x), non=()=>{ throw new Error('conflit'); };
+  if(cle==='_ent'||cle==='redac') return m;   /* auteur et date de la dernière saisie */
+  if(obj(m)&&obj(t)&&obj(b)){ if('statut' in b&&(m.statut!==b.statut||t.statut!==b.statut)) non();   /* PV envoyé entre-temps : rien ne s'y ajoute */
+    const out={}; for(const k of new Set([...Object.keys(t),...Object.keys(m)])){ const v=sgKvFusionPv(b[k],m[k],t[k],k); if(v!==undefined) out[k]=v; } return out; }
+  if(Array.isArray(m)&&Array.isArray(t)&&Array.isArray(b)){ const A=[b,m,t];
+    if(A.every(a=>a.every(o=>o&&o.id!=null)&&new Set(a.map(o=>String(o.id))).size===a.length)){ const M=A.map(a=>new Map(a.map(o=>[String(o.id),o]))), out=[];
+      for(const k of new Set([...M[2].keys(),...M[1].keys()])){ const v=sgKvFusionPv(M[0].get(k),M[1].get(k),M[2].get(k)); if(v!==undefined) out.push(v); } return out; }
+    if(b.length===m.length&&b.length===t.length) return b.map((x,i)=>sgKvFusionPv(x,m[i],t[i]));
+    /* sections, lignes sans identifiant : zone changée de chaque côté (entre le début et la fin communs) ; réunies si elles sont disjointes */
+    const z=a=>{ let d=0, f=0; while(d<b.length&&d<a.length&&s(a[d])===s(b[d])) d++; while(f<b.length-d&&f<a.length-d&&s(a[a.length-1-f])===s(b[b.length-1-f])) f++; return {d,f:b.length-f,v:a.slice(d,a.length-f)}; };
+    const x=z(m), y=z(t); if(y.f<=x.d) return [...b.slice(0,y.d),...y.v,...b.slice(y.f,x.d),...x.v,...b.slice(x.f)]; if(x.f<=y.d) return [...b.slice(0,x.d),...x.v,...b.slice(x.f,y.d),...y.v,...b.slice(y.f)]; }
+  return non(); }
 /* fusion à trois : base (ce que le cadre a lu), mine (ce qu'il enregistre), theirs (version du serveur) ; null = fusion impossible */
-function sgKvFusion(base,mine,theirs){ let B,M,T; try{ B=JSON.parse(base==null?'null':base); M=JSON.parse(mine==null?'null':mine); T=JSON.parse(theirs==null?'null':theirs); }catch(_){ return null; }
-  const s=x=>JSON.stringify(x===undefined?null:x), cle=o=>o&&typeof o==='object'?(o.id??o.num??o.code??o.ID):undefined;
-  if(Array.isArray(M)&&Array.isArray(T)&&(B==null||Array.isArray(B))){ const b=B||[]; if([b,M,T].some(a=>a.some(o=>cle(o)==null))) return null;
+function sgKvFusion(base,mine,theirs,cle){ let B,M,T; try{ B=JSON.parse(base==null?'null':base); M=JSON.parse(mine==null?'null':mine); T=JSON.parse(theirs==null?'null':theirs); }catch(_){ return null; }
+  const s=sgKvTxt, id=o=>o&&typeof o==='object'?(o.id??o.num??o.code??o.ID):undefined;
+  if(s(T)===s(B)||s(T)===s(M)) return s(T)===s(M)?theirs:mine; if(s(M)===s(B)) return theirs;
+  /* modification d'ici gardée avec la marque « à valider » du serveur */
+  const garder=(vm,vt)=>vm&&vt&&typeof vt==='object'&&'_validation' in vt?{...vm,_validation:vt._validation}:vm;
+  if(Array.isArray(M)&&Array.isArray(T)&&(B==null||Array.isArray(B))){ const b=B||[]; if([b,M,T].some(a=>a.some(o=>id(o)==null))) return null;
     /* identifiants en double (données anciennes : deux factures au même identifiant) : chaque élément est reconnu par son identifiant ET son rang parmi ses
        homonymes (« id », « id#2 »…) — rien n'est perdu ni bloqué pour une modification ordinaire ; si le NOMBRE d'homonymes diffère entre les trois versions
        (un doublon ajouté ou supprimé), les rangs ne se correspondent plus : fusion refusée (09.12.2026) */
-    const nb=a=>{ const n=new Map(); a.forEach(o=>{ const c=String(cle(o)); n.set(c,(n.get(c)||0)+1); }); return n; }, nB=nb(b), nM=nb(M), nT=nb(T);
+    const nb=a=>{ const n=new Map(); a.forEach(o=>{ const c=String(id(o)); n.set(c,(n.get(c)||0)+1); }); return n; }, nB=nb(b), nM=nb(M), nT=nb(T);
     const dbl=new Set([nB,nM,nT].flatMap(n=>[...n].filter(([,x])=>x>1).map(([c])=>c)));
     if([...dbl].some(c=>(nB.get(c)||0)!==(nM.get(c)||0)||(nM.get(c)||0)!==(nT.get(c)||0))) return null;
-    const cles=a=>{ const r=new Map(); return a.map(o=>{ const c=String(cle(o)); if(!dbl.has(c)) return c; const i=(r.get(c)||0)+1; r.set(c,i); return i===1?c:c+'#'+i; }); };
+    const cles=a=>{ const r=new Map(); return a.map(o=>{ const c=String(id(o)); if(!dbl.has(c)) return c; const i=(r.get(c)||0)+1; r.set(c,i); return i===1?c:c+'#'+i; }); };
     const kB=cles(b), kM=cles(M), kT=cles(T);
     const mb=new Map(b.map((o,i)=>[kB[i],o])), mm=new Map(M.map((o,i)=>[kM[i],o])), mt=new Map(T.map((o,i)=>[kT[i],o]));
     const ordre=[...new Set([...kT,...kM])], out=[];
     for(const k of ordre){ const vb=mb.get(k), vm=mm.get(k), vt=mt.get(k), chM=s(vm)!==s(vb), chT=s(vt)!==s(vb);
-      if(chM&&chT&&s(vm)!==s(vt)) return null; const v=chM?vm:vt; if(v!==undefined) out.push(v); }
+      if(chM&&chT&&s(vm)!==s(vt)) return null; const v=chM?garder(vm,vt):vt; if(v!==undefined) out.push(v); }
     return JSON.stringify(out); }
+  if(cle==='sa_pv_data'){ try{ return JSON.stringify(sgKvFusionPv(B||{},M||{},T||{})); }catch(_){ return null; } }
   if(M&&T&&typeof M==='object'&&typeof T==='object'&&!Array.isArray(M)&&!Array.isArray(T)){ const b=B&&typeof B==='object'?B:{}, out={};
     for(const k of new Set([...Object.keys(T),...Object.keys(M)])){ const chM=s(M[k])!==s(b[k]), chT=s(T[k])!==s(b[k]);
       if(chM&&chT&&s(M[k])!==s(T[k])) return null; const v=chM?M[k]:T[k]; if(v!==undefined) out[k]=v; }
@@ -1372,65 +1449,120 @@ function sgKvBandeau(msg,err){ let b=SGKV.bandeau; if(!b){ b=SGKV.bandeau=h('div
   b.style.background=err?'#BD1E42':'#003346'; b.innerHTML='';
   b.append(h('span',{},msg),h('button',{class:'btn',style:{background:'#FFF266',color:'#1d1d1b',border:0},onclick:()=>{ b.remove(); SGKV.bandeau=null; sgKvRecharger(); }},'Actualiser'),
     h('button',{class:'btn',style:{background:'transparent',color:'#fff',border:'1px solid #fff'},onclick:()=>{ b.remove(); SGKV.bandeau=null; }},'Plus tard')); }
-/* relevé : applique les valeurs du serveur ; first = relevé complet (au démarrage) */
-async function sgKvReleve(first){ const r=await fetch('/api/kv?since='+(first?0:SGKV.seq),{cache:'no-store'}); if(!r.ok) throw new Error('relevé '+r.status); const d=await r.json(), ch=[];
-  for(const k in d.items){ const it=d.items[k]; if(!sgKvCle(k)) continue; SGKV.ver[k]=it.ver; SGKV.base[k]=it.v;
-    if(SGKV.t[k]) continue;   // envoi en attente : il fusionnera
-    const cur=localStorage.getItem(k); if(cur!==it.v){ sgKvEcrire(k,it.v); ch.push(k); }
-    if(!sgKvCadre()||!/^sa_/.test(k)) SGKV.fb[k]=it.v; }
-  if(first) for(let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if(sgKvCle(k)&&!(k in d.items)){ if(sgAdmin()) sgKvPlan(k,0); else sgKvEcrire(k,null); } }   // clés de ce poste absentes du serveur : envoyées (administrateur) ou retirées (hors du profil)
+/* relevé : applique les valeurs du serveur ; first = relevé complet (au démarrage) ; rend les clés que le cadre ouvert a lues dans une version dépassée.
+   Une clé en attente d'envoi n'est jamais écrasée (l'envoi fusionnera) */
+async function sgKvReleve(first){ const r=await fetch('/api/kv?since='+(first?0:SGKV.seq),{cache:'no-store'}); if(r.status===401) ch08dExpired(r); if(!r.ok) throw new Error('relevé '+r.status); const d=await r.json(), ch=[];
+  const cadre=!!document.getElementById('fx-frame');
+  for(const k in d.items){ const it=d.items[k]; if(!sgKvCle(k)||it.ver<(SGKV.ver[k]??-1)) continue;   /* relevé parti avant notre dernier envoi : dépassé */
+    const connu=it.ver===SGKV.ver[k]; SGKV.ver[k]=it.ver; SGKV.base[k]=it.v;
+    if(sgKvAttend(k)) continue;
+    if(localStorage.getItem(k)!==it.v) sgKvEcrire(k,it.v);
+    if(!cadre||!/^sa_/.test(k)) SGKV.fb[k]=it.v; else if(!connu&&sgKvDiffere(SGKV.fb[k],it.v)) ch.push(k); }   /* aussi quand c'est un autre onglet de ce poste qui a enregistré : le stockage est déjà à jour, pas la mémoire du cadre */
+  if(first) for(let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if(sgKvCle(k)&&!(k in d.items)&&!sgKvAttend(k)){ if(sgAdmin()) sgKvPlan(k,0); else sgKvEcrire(k,null); } }   // clés de ce poste absentes du serveur : envoyées (administrateur) ou retirées (hors du profil)
   SGKV.seq=Math.max(SGKV.seq,d.seq); return ch; }
-function sgKvPlan(k,delai){ if(!sgEssaiOn()) SGKV.reel.add(k); clearTimeout(SGKV.t[k]); SGKV.t[k]=setTimeout(()=>sgKvEnvoi(k).catch(e=>console.error(e)),delai==null?700:delai); }
-async function sgKvEnvoi(k,essai){ SGKV.t[k]=null; let v=localStorage.getItem(k); const sv=SGKV.base[k];
+function sgKvPlan(k,delai){ if(!sgEssaiOn()) SGKV.reel.add(k); clearTimeout(SGKV.t[k]); SGKV.t[k]=setTimeout(()=>sgKvEnvoi(k),delai==null?700:delai); }
+/* un seul envoi à la fois par clé : ce qui change pendant qu'il est en route part juste après, à partir de la version qu'il vient d'enregistrer */
+function sgKvEnvoi(k){ clearTimeout(SGKV.t[k]); SGKV.t[k]=null; if(SGKV.vol[k]){ SGKV.suite.add(k); return SGKV.vol[k]; }
+  const p=SGKV.vol[k]=(async()=>{ try{ await sgKvEnvoyer(k); }catch(e){ console.error(e); if(SGKV.reel.has(k)) sgKvEchec(k,e.message||e); }
+    finally{ SGKV.vol[k]=null; if(SGKV.suite.delete(k)&&SGKV.on) sgKvPlan(k,0); } })(); return p; }
+/* envoi impossible : la modification reste en attente (poste et marque) et repart ; réseau : 5 s, refus du serveur : 30 s */
+function sgKvEchec(k,erreur){ if(!SGKV.on) return; NET.fail('données Facturation non enregistrées');
+  if(Date.now()-SGKV.alerte>20000){ SGKV.alerte=Date.now(); toast(erreur==null?'✗ Facturation : serveur du bureau injoignable. Votre modification est gardée sur ce poste et partira dès son retour.'
+    :'✗ Facturation : enregistrement sur le serveur du bureau impossible ('+erreur+'). Modification gardée sur ce poste ; nouvel essai dans 30 s.',true); }
+  sgKvPlan(k,erreur==null?5000:30000); sgSauvAff(); }
+async function sgKvEnvoyer(k){ for(let n=0;n<8;n++){ const sv=SGKV.base[k], mien=sgKvMien(k); let v=mien;
   if(sgEssaiOn()&&!SGKV.reel.has(k)){ if(v!==sv) sgKvAnnuler(k,sv,null); return; }   // essai des profils : rien n'est envoyé, valeur du serveur rétablie ; une modification faite AVANT l'essai part normalement (09.12.2026)
-  if(SGKV.ro&&SGKV.ro.has(k)){ if(v!==sv) sgKvAnnuler(k,sv,'✗ « '+k.replace(/^sa_/,'')+' » : lecture seule pour votre profil — modification annulée.'); return; }   // lecture seule pour ce profil : valeur du serveur rétablie, signalée
-  if(v===sv){ SGKV.fb[k]=v; SGKV.reel.delete(k); return; }
-  const fb=k in SGKV.fb?SGKV.fb[k]:sv; let fusion=false;
-  if(k in SGKV.ver&&fb!==sv){ const m=sgKvFusion(fb,v,sv);   // le cadre travaillait sur une version dépassée
+  if(SGKV.ro&&SGKV.ro.has(k)){ if(v!==sv) sgKvAnnuler(k,sv,'✗ « '+k.replace(/^sa_/,'')+' » : lecture seule pour votre profil — modification annulée.'); else sgKvFini(k); return; }   // lecture seule pour ce profil : valeur du serveur rétablie, signalée
+  if(v===sv){ SGKV.fb[k]=v; sgKvFini(k); return; }
+  if(k in SGKV.sansBase&&!(k in SGKV.fb)) SGKV.fb[k]=SGKV.sansBase[k]===(SGKV.ver[k]??null)?sv:null;   /* reprise d'une modification dont la version de départ n'a pas pu être gardée */
+  const fb=k in SGKV.fb?SGKV.fb[k]:sv;
+  if(!SGKV.force.has(k)&&k in SGKV.ver&&fb!==sv){ const m=sgKvFusion(fb,v,sv,k);   // le cadre travaillait sur une version dépassée
     if(m==null){ const dbl=[...new Set([...sgKvDoublons(fb),...sgKvDoublons(v),...sgKvDoublons(sv)])];
-      SGKV.fb[k]=v; sgKvEcrire(k,sv);
+      sgKvEcrire(k,sv); sgKvFini(k); SGKV.fb[k]=v;
       sgKvBandeau(dbl.length?'Conflit : « '+k.replace(/^sa_/,'')+' » a été modifié en même temps sur un autre poste, et contient des identifiants en double ('+dbl.slice(0,3).join(', ')+'). Votre dernière modification n’a pas été enregistrée : actualisez puis refaites-la.'
         :'Conflit : « '+k.replace(/^sa_/,'')+' » a été modifié en même temps sur un autre poste. Votre dernière modification n’a pas été enregistrée : actualisez puis refaites-la.',true); return; }
-    fusion=m!==v; SGKV.fb[k]=v; v=m; }
-  const r=await fetch('/api/kv',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({k,v,base:k in SGKV.ver?SGKV.ver[k]:null,who:DS.who()})}), d=await r.json().catch(()=>({}));
+    if(!sgKvDiffere(m,sv)){ sgKvEcrire(k,sv); sgKvFini(k); SGKV.fb[k]=mien; return; }   /* le serveur a déjà tout */
+    v=m; }
+  let r, d; try{ r=await fetch('/api/kv',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({k,v,base:k in SGKV.ver?SGKV.ver[k]:null,who:DS.who()})}); d=await r.json().catch(()=>({})); }
+  catch(_){ sgKvEchec(k,null); return; }
   if(r.status===403&&(d.error==='droits'||d.lecture_seule)){
     /* tout refus de droits : annulé, jamais renvoyé. PERMANENT (« permanent » du serveur ; repli sur le message) : lecture seule pour la
        séance ; PONCTUEL (élément hors du périmètre, suppression réservée, identifiant en double…) : seule cette modification est annulée,
        les suivantes restent envoyées (contrat de /api/kv, 10.12.2026) */
     const perm=typeof d.permanent==='boolean'?d.permanent:/lecture seule|réservées à l[’']administrateur/i.test(d.msg||'');
     if(perm) SGKV.ro.add(k);
-    sgKvAnnuler(k,sv,'✗ '+(d.msg||'Modification non permise par votre profil.')+' — modification annulée.'); return; }
-  if(r.ok&&d.ok) SGKV.reel.delete(k);
-  if(r.ok&&d.ok&&d.v!=null&&d.v!==v){ SGKV.ver[k]=d.ver; SGKV.base[k]=d.v; SGKV.fb[k]=d.v; sgKvEcrire(k,d.v); NET.ok(); return; }   // le serveur a fusionné / marqué « à valider »
-  if(r.ok&&d.ok){ SGKV.ver[k]=d.ver; SGKV.base[k]=v; if(!fusion) SGKV.fb[k]=localStorage.getItem(k)===v?v:SGKV.fb[k];
-    if(fusion){ sgKvEcrire(k,v); if(sgKvCadre()) sgKvBandeau('Facturation : les modifications d’un autre poste ont été réunies aux vôtres. Actualisez pour les voir.'); }
-    NET.ok(); return; }
-  if(r.status===409&&d.conflit&&!essai){ SGKV.ver[k]=d.conflit.ver; SGKV.base[k]=d.conflit.v; SGKV.fb[k]=fb; return sgKvEnvoi(k,true); }   // toujours la base d'origine du cadre (après une fusion aussi : sinon la version du serveur remplaçait la saisie)
-  if(r.status===401){ SGKV.fb[k]=fb; NET.fail('données Facturation non enregistrées'); ch08dExpired(d);   // session échue : renvoi dès la reconnexion (la clé reste « en attente » : le relevé ne l'écrase pas)
+    sgKvAnnuler(k,SGKV.base[k],'✗ '+(d.msg||'Modification non permise par votre profil.')+' — modification annulée.'); return; }
+  if(r.ok&&d.ok){ const neuf=d.v!=null?d.v:v, avant=SGKV.base[k], suite=sgKvMien(k)!==mien;   // d.v : le serveur a fusionné / marqué « à valider »
+    if(d.ver>=(SGKV.ver[k]??-1)){ SGKV.ver[k]=d.ver; SGKV.base[k]=neuf; }
+    /* le cadre garde en mémoire ce qu'il a enregistré (pas la valeur réunie) : sa modification suivante part de là */
+    SGKV.fb[k]=suite||(sgKvCadre()&&/^sa_/.test(k)&&!SGKV.page.has(k))?mien:neuf; NET.ok();
+    if(suite){ SGKV.marque.delete(k); sgKvMarquer(k); if(!SGKV.t[k]) sgKvPlan(k,0); return; }
+    sgKvFini(k); if(localStorage.getItem(k)!==neuf) sgKvEcrire(k,neuf);
+    if(neuf!==mien&&SGKV.fb[k]===mien&&!sgKvDiffere(neuf,mien)) sgKvMarquesCadre(k,neuf);
+    if(sgKvCadre()&&/^sa_/.test(k)&&sgKvDiffere(neuf,mien)) sgKvBandeau('Facturation : les modifications d’un autre poste ont été réunies aux vôtres. Actualisez pour les voir.');
+    sgKvAValider(k,avant,neuf); return; }
+  if(r.status===409&&d.conflit){ SGKV.ver[k]=d.conflit.ver; SGKV.base[k]=d.conflit.v; continue; }   // toujours la base d'origine du cadre (après une fusion aussi : sinon la version du serveur remplaçait la saisie)
+  if(r.status===401){ NET.fail('données Facturation non enregistrées'); ch08dExpired(d);   // session échue : renvoi dès la reconnexion (la clé reste « en attente » : le relevé ne l'écrase pas)
     const att=()=>{ if(typeof CH08D==='object'&&CH08D.exp){ SGKV.t[k]=setTimeout(att,800); return; } sgKvPlan(k,0); }; SGKV.t[k]=setTimeout(att,800); return; }
-  NET.fail('données Facturation non enregistrées'); toast('✗ Facturation : enregistrement sur le serveur du bureau impossible ('+(d.error||r.status)+'). Nouvel essai dans 30 s.',true); sgKvPlan(k,30000); }
+  sgKvEchec(k,d.error||r.status); return; }
+  sgKvEchec(k,'modifié sans cesse sur d’autres postes'); }
+/* le serveur n'a ajouté que sa marque « à valider » : posée aussi sur les éléments que le cadre a en mémoire (sinon Facturation croit, à la modification suivante
+   du même contrat, qu'une autre fenêtre l'a changé) */
+function sgKvMarquesCadre(k,neuf){ const nom={sa_contrats:'contrats',sa_factures5:'factures'}[k]; if(!nom) return;
+  try{ const L=FX.w.eval(nom), vu=FX.w.eval('FA_VU'), N=JSON.parse(neuf); if(L.length!==N.length||L.some((o,i)=>String(o.id)!==String(N[i].id))) return;
+    L.forEach((o,i)=>{ if('_validation' in N[i]) o._validation=FX.w.JSON.parse(JSON.stringify(N[i]._validation)); else delete o._validation; }); vu[k]=neuf; SGKV.fb[k]=neuf; }catch(_){} }
+/* élément transmis à l'administrateur (niveau « validation ») : dit à la personne, repère « À valider » posé dans les listes du cadre */
+function sgKvAValider(k,avant,neuf){ if(!/^sa_(contrats|factures5)$/.test(k)||sgValideur(k)) return; const L=t=>{ try{ return JSON.parse(t||'[]')||[]; }catch(_){ return []; } };
+  const vu=new Map(L(avant).map(o=>[String(o.id),(o._validation||{}).le])), N=L(neuf).filter(o=>o&&o._validation&&o._validation.etat==='a_valider'&&vu.get(String(o.id))!==o._validation.le);
+  try{ if(FX.w&&FX.w.__sgValMarquer) FX.w.__sgValMarquer(); }catch(_){}
+  if(N.length) toast((k==='sa_contrats'?'Contrat ':'Facture ')+N.map(o=>k==='sa_contrats'?o.affaire||o.nom||'':o.num||'').filter(Boolean).slice(0,3).join(', ')+' : transmis à l’administrateur pour validation.'); }
+/* envoi de tout ce qui attend, tout de suite (déconnexion, changement de droits) : vrai si le serveur a tout reçu avant « ms » */
+async function sgKvVider(ms){ const t=Date.now(), L=()=>[...SGKV.reel].filter(sgKvAttend); L().forEach(k=>{ if(!SGKV.vol[k]) sgKvEnvoi(k); });
+  while(L().length&&Date.now()-t<ms) await new Promise(r=>setTimeout(r,100)); return !L().length; }
+/* import d'une sauvegarde Facturation : « REMPLACE toutes les données » → le contenu du fichier est écrit sur le serveur tel quel (sans fusion), puis relu ;
+   la réussite est annoncée d'après ce que le serveur a */
+async function sgKvImport(msg){ const K=SGKV.importe||[]; SGKV.importe=null; const V={}; K.forEach(k=>{ const v=localStorage.getItem(k); if(v===null) return; V[k]=v; SGKV.mien[k]=v; SGKV.reel.add(k); SGKV.force.add(k); sgKvMarquer(k); });
+  await sgKvReleve(false).catch(()=>{}); Object.keys(V).forEach(k=>sgKvEnvoi(k));
+  for(let i=0;i<1200&&Object.keys(V).some(sgKvAttend);i++) await new Promise(r=>setTimeout(r,100));
+  const relu=await sgKvReleve(false).then(()=>true,()=>false), manque=Object.keys(V).filter(k=>sgKvAttend(k)||sgKvDiffere(SGKV.base[k],V[k])), n=k=>{ try{ return JSON.parse(SGKV.base[k]||'[]').length; }catch(_){ return 0; } };
+  if(!relu||manque.length) toast('✗ Import pas (encore) enregistré sur le serveur du bureau : '+(manque.length?manque.map(k=>k.replace(/^sa_/,'')).join(', '):'serveur injoignable')+'.',true);
+  else toast(String(msg).replace(/ : \d+ contrat.*$/,'')+' : '+n('sa_contrats')+' contrat(s), '+n('sa_factures5')+' facture(s).'); }
+{ const f0=fxEnsure; fxEnsure=function(){ const p=f0.apply(this,arguments); Promise.resolve(p).then(w=>{ w=w||FX.w; const a=w&&w.applyBackupData; if(typeof a!=='function'||a._sg) return;
+    w.applyBackupData=function(data){ SGKV.importe=dsEstBureau()&&data&&typeof data==='object'?Object.keys(data).filter(k=>sgKvCle(k)&&data[k]!=null):null; return a.apply(this,arguments); }; w.applyBackupData._sg=1; },()=>{}); return p; }; }
 /* état de départ du cadre Facturation : ce qu'il lit en mémoire */
-const sgKvFbTout=()=>{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(sgKvCle(k)&&!SGKV.t[k]&&!SGKV.reel.has(k)) SGKV.fb[k]=localStorage.getItem(k); } };   /* clé encore à envoyer : sa base reste celle d'avant la modification (sinon, cadre recréé — entrée dans l'essai… — la fusion prenait la version du serveur, 10.12.2026) */
+const sgKvFbTout=()=>{ [...SGKV.reel].forEach(k=>{ if(k in SGKV.mien&&SGKV.mien[k]!==null&&localStorage.getItem(k)!==SGKV.mien[k]) sgKvEcrire(k,SGKV.mien[k]); });   /* le cadre reprend une modification pas encore envoyée */
+  for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(sgKvCle(k)&&!sgKvAttend(k)) SGKV.fb[k]=localStorage.getItem(k); } };   /* clé encore à envoyer : sa base reste celle d'avant la modification (sinon, cadre recréé — entrée dans l'essai… — la fusion prenait la version du serveur, 10.12.2026) */
 /* écriture du cadre Facturation de CET onglet, notée au moment même (enveloppe de son stockage posée à sa naissance, sg3_essai.js) : hors essai la clé est
    « réelle » (envoyée même si l'essai commence avant l'événement « storage ») ; l'événement qui suit est reconnu comme venant de ce cadre (10.12.2026) */
-function sgKvCadreEcrit(k,change){ if(!sgKvCle(k)||!change) return; if(!sgEssaiOn()) SGKV.reel.add(k); SGKV.cadre[k]=(SGKV.cadre[k]||0)+1; }
-window.addEventListener('storage',e=>{ if(e.storageArea!==localStorage||!sgKvCle(e.key)) return;
-  const propre=SGKV.cadre[e.key]>0; if(propre) SGKV.cadre[e.key]--;
-  if(!SGKV.on||e.newValue===null) return;   // un effacement venu d'un autre onglet — déconnexion, poste changé de main — n'est jamais envoyé
-  if(sgEssaiOn()&&!sgKvLibreEssai(e.key)&&!propre) return;   // essai : écriture d'un AUTRE onglet (le cadre de celui-ci ne peut pas écrire ces clés), qui l'envoie lui-même — jamais annulée ici
-  sgKvPlan(e.key); });
+function sgKvCadreEcrit(k,change,v){ if(!sgKvCle(k)||!change) return; SGKV.cadre[k]=(SGKV.cadre[k]||0)+1; if(!SGKV.on){ if(!sgEssaiOn()) SGKV.reel.add(k); return; }
+  if(!sgEssaiOn()){ SGKV.mien[k]=v; SGKV.page.delete(k); sgKvMarquer(k); } sgKvPlan(k); }
+/* écriture d'un AUTRE onglet de ce poste : il l'envoie lui-même. L'envoyer d'ici aussi faisait croire que ce cadre avait lu la nouvelle liste : sa modification
+   suivante remettait l'ancienne (10.12.2026). Le relevé suivant prévient (« Actualiser ») ; un onglet fermé avant l'envoi : sgKvReprendre */
+window.addEventListener('storage',e=>{ if(e.storageArea===localStorage&&sgKvCle(e.key)&&SGKV.cadre[e.key]>0) SGKV.cadre[e.key]--; });
+const sgKvPageEcrit=(k,v)=>{ if(!sgEssaiOn()){ if(!sgKvAttend(k)) SGKV.page.add(k); SGKV.mien[k]=v; sgKvMarquer(k); } sgKvPlan(k); };
 { const set0=Storage.prototype.setItem, rem0=Storage.prototype.removeItem;   // écritures de la page (sg3_liens…)
   const refus=k=>!SGKV.applying&&sgEssaiOn()&&sgKvCle(k);   // essai des profils : données partagées jamais modifiées
-  Storage.prototype.setItem=function(k,v){ if(this===localStorage&&refus(k)) return; set0.call(this,k,v); if(SGKV.on&&!SGKV.applying&&this===localStorage&&sgKvCle(k)) sgKvPlan(k); };
-  Storage.prototype.removeItem=function(k){ if(this===localStorage&&refus(k)) return; rem0.call(this,k); if(SGKV.on&&!SGKV.applying&&this===localStorage&&sgKvCle(k)) sgKvPlan(k); }; }
+  Storage.prototype.setItem=function(k,v){ if(this===localStorage&&refus(k)) return; set0.call(this,k,v); if(SGKV.on&&!SGKV.applying&&this===localStorage&&sgKvCle(k)) sgKvPageEcrit(k,String(v));
+    if(!SGKV.applying&&this===localStorage&&SG_LIENS_CLES.includes(k)) sgLiensVersBase().catch(e=>console.error(e)); };
+  Storage.prototype.removeItem=function(k){ if(this===localStorage&&refus(k)) return; rem0.call(this,k); if(SGKV.on&&!SGKV.applying&&this===localStorage&&sgKvCle(k)) sgKvPageEcrit(k,null); }; }
 { const f0=fxEnsure; fxEnsure=function(){ if(SG_FIN) return Promise.reject(new Error('session terminée'));
     if(FX.p||!dsEstBureau()) return f0.apply(this,arguments);
     const p=(async()=>{ try{ await SGKV.ready; }catch(_){} sgKvFbTout(); FX.p=null; return f0(); })(); FX.p=p; p.catch(()=>{ FX.p=null; }); return p; }; }
-async function sgKvTic(){ if(!SGKV.on) return; try{ const ch=await sgKvReleve(false);
-    if(ch.some(k=>/^sa_/.test(k))&&FX.p){ if((VIEW&&/^fx-/.test(VIEW.id))||(window.SGOF&&SGOF.etat())) sgKvBandeau('Facturation : des modifications ont été faites sur un autre poste.'); else { FX.p=null; FX.ready=false; const f=document.getElementById('fx-frame'); if(f) f.remove(); } } }
+/* saisie pas encore enregistrée dans le cadre (calcul d'honoraires, facture) : brouillon pris depuis la naissance du cadre, retiré par l'enregistrement */
+function sgKvSaisie(){ const ne=FX.w&&FX.w.__sgEssaiNe||0; return ['sa_calc_draft','sa_fact_draft'].some(k=>{ try{ return (JSON.parse(localStorage.getItem(k)||'null')||{}).ts>ne; }catch(_){ return false; } }); }
+const sgKvAValiderTxt=()=>['sa_contrats','sa_factures5'].map(k=>localStorage.getItem(k)).join('\n');
+async function sgKvTic(){ if(!SGKV.on) return; try{ const av=sgKvAValiderTxt(), ch=await sgKvReleve(false); if(sgKvAValiderTxt()!==av) sgValiderMaj();
+    if(!sgEssaiOn()) sgKvReprendre(60000).forEach(k=>sgKvPlan(k,0));
+    [...SGKV.reel].forEach(k=>{ if(!SGKV.t[k]&&!SGKV.vol[k]) sgKvPlan(k,0); });
+    if(ch.length&&FX.p){ const saisie=sgKvSaisie(); if((VIEW&&/^fx-/.test(VIEW.id))||(window.SGOF&&SGOF.etat())||saisie) sgKvBandeau('Facturation : des modifications ont été faites sur un autre poste.'+(saisie?' Votre saisie en cours, pas encore enregistrée, est gardée : enregistrez-la avant d’actualiser.':'')); else { FX.p=null; FX.ready=false; const f=document.getElementById('fx-frame'); if(f) f.remove(); } } }
   catch(e){ NET.fail('serveur du bureau injoignable'); } }
+/* premier relevé : refait tant qu'il échoue — d'ici là Facturation ne s'ouvre pas et rien n'est envoyé (des listes vides ou de la veille remplaçaient
+   celles du bureau, 10.12.2026) */
 SGKV.ready=(async()=>{ for(let i=0;i<900&&!(typeof DS!=='undefined'&&DS.info);i++) await new Promise(r=>setTimeout(r,100));
-  if(!dsEstBureau()) return; await sgAccPret(); sgKvPoste(); SGKV.on=true; await sgKvReleve(true); setInterval(sgKvTic,5000); })();
+  if(!dsEstBureau()) return; await sgAccPret(); sgKvPoste(); sgKvReprendre(0);
+  for(let n=0;!SG_FIN;n++){ try{ await sgKvReleve(true); break; }
+    catch(e){ console.error(e); if(n%10===0) toast('✗ Données Facturation du bureau illisibles ('+(e.message||e)+') : nouvel essai en cours.',true); await new Promise(r=>setTimeout(r,2000)); } }
+  if(SG_FIN) return; SGKV.on=true; [...SGKV.reel].forEach(k=>sgKvPlan(k,0)); setInterval(sgKvTic,5000); })();
 SGKV.ready.catch(e=>{ console.error(e); toast('✗ Données Facturation du bureau illisibles : '+(e.message||e),true); });
 /* fichiers joints : sur le serveur du bureau (copie gardée dans ce navigateur) */
 /* 09.12.2026 (audit) : en mode bureau, plus aucune copie persistante des fichiers sur le poste (IndexedDB) ; chaque lecture passe par le serveur,
@@ -1452,9 +1584,10 @@ function sgFichMem(sha,b){ if(SG_FICH_MEM.has(sha)) SG_FICH_MEM_T-=SG_FICH_MEM.g
     if(x&&x.ok){ const bl=await x.blob(); sgFichMem(sha,bl); return bl; }
     return null; }; }
 /* données gardées sur ce poste par l'utilisateur de la session (mode bureau) : retirées à la déconnexion et quand le poste change de main.
-   Gardés : réglages d'affichage (ds_*, sg3_visuel, nx_mini…), code d'accès du poste (sg3_acces), clé du serveur de sauvegarde du Mac (sg_cle_7788). */
-const SG_POSTE_CLES=k=>/^sa_/.test(k)||k==='sg3_liens'||k==='sg3_heures_reprises'||k==='sg3_kv_user'||k===(typeof CH08D_KEY==='string'?CH08D_KEY:'ds_ch08d_login')||k==='ds_user'
-  ||/^nx_(recent|pins|arg)/.test(k)||/^sg3_mesp/.test(k)||k==='sg3_vue_arg'||k==='sg3_view'||k==='sg3_carte_geo'||/^sg3_(fiche|fact|frais|rap|annu|adrl|agl|ag_|dif_sel|cat_sel|docsub_sel|cmp_|ah|coco_pres|tab|sauvegarde|minuteur|essai)/.test(k);
+   Gardés : réglages d'affichage (ds_*, sg3_visuel, nx_mini…), code d'accès du poste (sg3_acces), clé du serveur de sauvegarde du Mac (sg_cle_7788).
+   ⚠ JUMELLE de la page de connexion (LOGIN_PAGE, serveur_deltasub.py) : les modifier ensemble */
+const SG_POSTE_CLES=k=>/^(sa_|sg3_kv_(att|base):)/.test(k)||k==='sg3_liens'||k==='sg3_heures_reprises'||k==='sg3_kv_user'||k===(typeof CH08D_KEY==='string'?CH08D_KEY:'ds_ch08d_login')||k==='ds_user'
+  ||/^nx_(recent|pins|arg)/.test(k)||/^sg3_mesp/.test(k)||k==='sg3_vue_arg'||k==='sg3_view'||k==='sg3_carte_geo'||/^sg3_(desc_sec:|fiche|fact|frais|rap|annu|adrl|agl|ag_|dif_sel|cat_sel|docsub_sel|cmp_|ah|coco_pres|tab|sauvegarde|minuteur|essai)/.test(k);
 function sgPurgerCles(){ try{ const f=document.getElementById('fx-frame'); if(f) f.remove(); if(typeof FX!=='undefined'){ FX.ready=false; FX.p=null; FX.w=null; } }catch(_){}   // cadre retiré d'abord : il réécrirait ses brouillons en se fermant
   SGKV.applying=true;   // effacement local seulement : jamais envoyé au serveur
   try{ for(let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if(k&&SG_POSTE_CLES(k)) try{ localStorage.removeItem(k); }catch(_){} } }catch(_){} finally{ SGKV.applying=false; } }
@@ -1466,28 +1599,66 @@ async function sgPurgerPoste(){ SG_FIN=true; SGKV.on=false; Object.values(SGKV.t
   await new Promise(res=>{ try{ const q=indexedDB.deleteDatabase('SUBGestion'); q.onsuccess=q.onerror=q.onblocked=()=>res(); }catch(_){ res(); } setTimeout(res,1500); });
   try{ if(window.caches&&caches.keys) for(const k of await caches.keys()) await caches.delete(k); }catch(_){}
   sgPurgerCles(); }   // une seconde fois : ce qu'un cadre en cours de création aurait écrit pendant l'effacement de la base
-/* « Se déconnecter » (pied du menu, mode bureau) : ferme la session sur le serveur, efface du poste les données de l'utilisateur, recharge */
-async function sgDeconnecter(sansQuestion){ const fin=async()=>{ SGKV.on=false; Object.values(SGKV.t||{}).forEach(t=>clearTimeout(t));
-    try{ await fetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',cache:'no-store',credentials:'same-origin'}); }catch(_){}
-    await sgPurgerPoste(); location.reload(); };
-  const att=sgKvAttente();
+/* modifications pas encore confirmées par le serveur : Facturation (SGKV), frappes d'une soumission (sg3_descriptif.js), document du moteur (DS_ATTENTE) */
+const sgDocAttente=()=>{ try{ return DS_ATTENTE.size>0; }catch(_){ return false; } };
+const sgEnAttenteEnvoi=()=>sgKvAttente()||(typeof window.sgFrappes==='object'&&sgFrappes.attente())||sgDocAttente();
+async function sgEnvoyerTout(ms){ const t=Date.now(); try{ if(window.sgFrappes&&sgFrappes.attente()) await Promise.race([sgFrappes.envoyer(),new Promise(r=>setTimeout(r,ms))]); }catch(_){}
+  await sgKvVider(Math.max(500,ms-(Date.now()-t))); return !sgEnAttenteEnvoi(); }
+/* fond opaque sur toute l'app (session terminée, fermeture en cours) : rien n'est lisible, ni cliquable, ni atteignable au clavier ; les fenêtres déjà ouvertes
+   et leurs saisies restent, cachées, jusqu'à la reconnexion */
+let SG_VOILE=null;
+function sgVoile(on,texte){ if(!on){ if(!SG_VOILE) return; SG_VOILE.caches.forEach(e=>e.classList.remove('sg-voilee')); SG_VOILE.inertes.forEach(e=>{ e.inert=false; }); SG_VOILE.el.remove(); document.body.classList.remove('ch08d-top'); SG_VOILE=null; return; }
+  if(document.getElementById('boot')) return; ch08dCss();
+  if(!SG_VOILE){ const L=[...document.body.children].filter(e=>!/^(SCRIPT|STYLE|LINK)$/.test(e.tagName)&&e.id!=='toast'&&e.id!=='ch08d-cover');
+    const caches=L.filter(e=>e.matches('.ov,.menu,.sg-visu,#nx-pal,#sg-essai,#ds-attente')||e===SGKV.bandeau), inertes=L.filter(e=>!e.inert);
+    caches.forEach(e=>e.classList.add('sg-voilee')); inertes.forEach(e=>{ e.inert=true; });
+    const el=h('div',{id:'sg-voile',style:{position:'fixed',inset:'0',background:'#fff',zIndex:2990,display:'flex',flexDirection:'column',gap:'14px',alignItems:'center',justifyContent:'center',textAlign:'center'}}); document.body.append(el); document.body.classList.add('ch08d-top');
+    try{ if(document.activeElement) document.activeElement.blur(); }catch(_){} SG_VOILE={el,caches,inertes}; }
+  SG_VOILE.el.replaceChildren(...[].concat(texte||[])); }
+document.head.append(h('style',{id:'sg-voile-css'},'.sg-voilee{visibility:hidden!important}.sg-voilee *{visibility:hidden!important}'));
+window.addEventListener('keydown',e=>{ if(!SG_VOILE||(e.target&&e.target.closest&&e.target.closest('.ov:not(.sg-voilee),#sg-voile,#ch08d-cover,.menu:not(.sg-voilee)'))) return; e.stopImmediatePropagation(); if(e.key!=='Tab') e.preventDefault(); },true);
+/* « Se déconnecter » (pied du menu, mode bureau) : envoie ce qui attend, ferme la session sur le serveur, efface du poste les données de l'utilisateur, recharge.
+   Demande pas arrivée au serveur (réseau coupé) : la session y reste ouverte et la page ne peut pas effacer le cookie elle-même → le poste est effacé, l'échec
+   est dit, la demande est refaite ici et, à défaut, à la prochaine ouverture avant tout chargement (marque « sg3_deco », script d'en-tête de construire.py) */
+async function sgLogout(){ try{ const r=await fetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',cache:'no-store',credentials:'same-origin'}); return r.ok; }catch(_){ return false; } }
+async function sgDeconnecter(sansQuestion){ const fin=async()=>{
+    if(sgEnAttenteEnvoi()&&!await sgEnvoyerTout(6000)&&!await confirmDlg('Des modifications n’ont pas pu être enregistrées sur le serveur du bureau. Si vous fermez la session maintenant, elles seront perdues.','Se déconnecter et les perdre')) return;
+    sgVoile(true,h('span',{},'Fermeture de la session …')); SGKV.on=false; Object.values(SGKV.t).forEach(t=>clearTimeout(t)); try{ DS_ATTENTE.clear(); }catch(_){}
+    let ok=await sgLogout(); if(!ok) try{ localStorage.setItem('sg3_deco','1'); }catch(_){}
+    await sgPurgerPoste();
+    while(!ok){ await new Promise(r=>{ const t=setTimeout(r,8000);
+        sgVoile(true,[h('b',{style:{fontSize:'16px'}},'Session NON fermée sur le serveur'),h('span',{style:{maxWidth:'460px',lineHeight:'1.5'}},'Le serveur du bureau ne répond pas. Les données de ce poste sont effacées, mais votre session y reste ouverte : ne laissez pas ce poste avant la page de connexion.'),
+          h('button',{class:'btn pri',type:'button',onclick:()=>{ clearTimeout(t); r(); }},'Réessayer')]); }); ok=await sgLogout(); }
+    try{ localStorage.removeItem('sg3_deco'); }catch(_){} location.reload(); };
+  const att=sgEnAttenteEnvoi();
   if(sansQuestion) return fin();
-  sgConfirm((att?'Des données Facturation sont encore en cours d’envoi : attendez quelques secondes si vous venez d’enregistrer.\n\n':'')+'Fermer la session ?\n\nLes données gardées sur ce poste pour votre compte (Facturation, fichiers ouverts, écrans récents) en seront effacées.',fin,{title:'Se déconnecter',yesText:'Se déconnecter'}); }
+  sgConfirm((att?'Des modifications sont encore en cours d’envoi au serveur du bureau : elles partent d’abord.\n\n':'')+'Fermer la session ?\n\nLes données gardées sur ce poste pour votre compte (Facturation, fichiers ouverts, écrans récents) en seront effacées.',fin,{title:'Se déconnecter',yesText:'Se déconnecter'}); }
 /* session terminée (fermée par l'administrateur, échue) et reconnexion abandonnée (« Annuler » de « Ouverture de session ») : les données du
    compte ne restent pas sur le poste — effacées, puis page de connexion du serveur (09.12.2026) */
 /* 10.12.2026 : modification Facturation encore à envoyer (refusée par la session échue, renvoyée à la reconnexion) → rien n'est effacé d'office : le
    bouton « Ouvrir une session … » reste pour l'envoyer, et un second bouton efface le poste sans l'envoyer, après confirmation */
-const sgKvAttente=()=>Object.keys(SGKV.t||{}).some(k=>SGKV.t[k]);
+const sgKvAttente=()=>[...new Set([...Object.keys(SGKV.t),...Object.keys(SGKV.vol),...SGKV.reel])].some(sgKvAttend)||sgKvMarques();
+/* marque de ce compte posée par un autre onglet du poste */
+const sgKvMarques=()=>{ try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(/^sg3_kv_att:/.test(k)&&(JSON.parse(localStorage.getItem(k))||{}).u===sgKvQui()) return true; } }catch(_){} return false; };
 { const c0=ch08dCover; ch08dCover=function(mode){ if(mode==='none'&&typeof CH08D==='object'&&CH08D.exp&&typeof dsEstBureau==='function'&&dsEstBureau()){
-      if(!sgKvAttente()){ sgPurgerPoste().finally(()=>location.reload()); return; }
+      const fr=typeof window.sgFrappes==='object'&&sgFrappes.attente();
+      if(!sgKvAttente()&&!fr){ sgPurgerPoste().finally(()=>location.reload()); return; }
       const r=c0.apply(this,arguments), m=document.getElementById('ch08d-cover-msg')||document.getElementById('boot-msg'), o=document.getElementById('ch08d-open');
-      if(m) m.textContent='Session non ouverte. Des modifications Facturation ne sont pas encore enregistrées sur le serveur du bureau : ouvrez une session pour les envoyer.';
+      if(m) m.textContent='Session non ouverte. Des modifications '+(fr?'':'Facturation ')+'ne sont pas encore enregistrées sur le serveur du bureau : ouvrez une session pour les envoyer.';
       if(o&&!document.getElementById('sg-purger-poste')){ const x=h('button',{class:'btn',id:'sg-purger-poste',type:'button'},'Effacer ce poste sans les envoyer …');
-        x.onclick=()=>sgConfirm('Les modifications Facturation qui n’ont pas encore été envoyées seront perdues, et les données de votre compte effacées de ce poste.\n\nEffacer ce poste ?',
+        x.onclick=()=>sgConfirm('Les modifications qui n’ont pas encore été envoyées seront perdues, et les données de votre compte effacées de ce poste.\n\nEffacer ce poste ?',
           ()=>sgPurgerPoste().finally(()=>location.reload()),{title:'Session non ouverte',yesText:'Effacer'});
         o.after(x); o.addEventListener('click',()=>x.remove()); }
       return r; }
+    /* 10.12.2026 : session terminée → l'écran n'est plus lisible derrière la fenêtre de connexion, ni accessible par ⌘K */
+    if(mode==='dlg'&&typeof CH08D==='object'&&CH08D.exp&&typeof dsEstBureau==='function'&&dsEstBureau()) sgVoile(true); else if(mode==='off') sgVoile(false);
     return c0.apply(this,arguments); }; }
+/* reconnexion sous un AUTRE compte : la page va se recharger et les données du précédent quittent le poste — dit d'abord si des modifications attendent */
+{ const a0=ch08dAsk; ch08dAsk=async function(why,uid){ for(;;){ const u=await a0(why,uid), moi=SG_COMPTE?SG_COMPTE.id:ME.u?String(ME.u.ID):'';
+      if(!CH08D.exp||!dsEstBureau()||!moi||!u||String(u.ID)===moi||!sgKvAttente()) return u;
+      sgVoile(true); const ok=await new Promise(res=>{ const D=dialog({title:'Modifications pas encore enregistrées',width:'500px',body:h('div',{style:{lineHeight:'1.5'}},'Des modifications Facturation de « '+(SG_COMPTE?SG_COMPTE.userid:'')+' » ne sont pas encore enregistrées sur le serveur du bureau. Seul ce compte peut les envoyer, en se reconnectant ici. Continuer avec « '+(u.USERID||'')+' » les efface.'),
+        buttons:[{t:'Revenir',fn:()=>res(false)},{t:'Continuer et les effacer',pri:true,fn:()=>res(true)}]}); D.bd.closest('.ov').addEventListener('keydown',e=>{ if(e.key==='Escape') res(false); },true); });
+      if(ok) return u; await sgLogout(); why='Reconnectez-vous avec le compte qui a fait ces modifications.'; } }; }
 /* pied du menu (mode bureau) : « Se déconnecter » et « Modifier mon mot de passe » */
 function sgMenuSession(btn){ const u=ME.u; sgMenuSous(btn,[...(u?[{t:'Modifier mon mot de passe …',fn:()=>ch08dPasswordDlg('change',u)}]:[]),{t:'Se déconnecter',fn:()=>sgDeconnecter()}]); }
 { const f0=nxFoot; nxFoot=function(){ f0.apply(this,arguments); const w=document.getElementById('nx-who'); if(!w||!(typeof dsEstBureau==='function'&&dsEstBureau())) return;
@@ -1495,11 +1666,15 @@ function sgMenuSession(btn){ const u=ME.u; sgMenuSous(btn,[...(u?[{t:'Modifier m
     const b=h('button',{class:'nx-ico-btn sg-deco',type:'button',title:'Se déconnecter · modifier mon mot de passe','aria-label':'Session'});
     b.innerHTML=nxSvg('sortie');
     b.onclick=e=>{ e.stopPropagation(); sgMenuSession(b); }; w.append(b); }; }
-/* sauvegardes : faites par le serveur du bureau (toutes les heures) et par Hyper Backup sur le NAS */
-{ const s0=sgSauver; sgSauver=async function(manuel){ if(!dsEstBureau()) return s0(manuel);
-    SAUV.etat=Object.assign({},SAUV.etat,{ou:'serveur du bureau',lieu:'NAS (sauvegarde horaire)',quand:Date.now(),seq:DS.seq,erreur:null}); nxLS.set('sg3_sauvegarde',SAUV.etat); sgSauvAff();
-    if(manuel) toast('Base du bureau : sauvegardée automatiquement sur le NAS. Pour une copie sur ce poste : Exporter la base de gestion.');
-    return true; }; }
+/* sauvegardes du bureau : faites par le serveur (toutes les heures) et par Hyper Backup sur le NAS ; la page ne sait pas si elles ont réussi et ne l'affirme donc
+   pas de lui-même : Données & sauvegarde montre ce que le serveur en dit (/api/sauvegardes). « Sauvegarder maintenant » demande une copie immédiate au serveur et montre SA réponse (nom de la copie, ou l'échec ; 10.12.2026) */
+{ const s0=sgSauver; sgSauver=async function(manuel){ if(!dsEstBureau()) return s0(manuel); if(!manuel) return true;
+    if(SAUV.enCours) return false; SAUV.enCours=true; let d={}, err=null;
+    try{ const r=await fetch('/api/sauvegarder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({motif:'manuelle'})}); d=await r.json().catch(()=>({}));
+      if(r.status===401){ ch08dExpired(d); err='session terminée'; } else if(!r.ok||!d.ok) err=String(d.error||d.msg||'réponse '+r.status); }
+    catch(_){ err='serveur du bureau injoignable'; } finally{ SAUV.enCours=false; }
+    SAUV.etat=err?{...SAUV.etat,ou:'serveur du bureau',erreur:err,essai:Date.now()}:{ou:'serveur du bureau',nom:d.nom,quand:Date.now(),seq:DS.seq,erreur:null}; nxLS.set('sg3_sauvegarde',SAUV.etat); sgSauvAff();
+    toast(err?'✗ Sauvegarde impossible sur le serveur du bureau : '+err:d.recente?'Copie déjà faite il y a moins de 5 minutes : '+d.nom+'.':'Base du bureau sauvegardée sur le NAS : '+d.nom+'.',!!err); return !err; }; }
 
 /* ═══ 11. PROFILS D'ACCÈS ET DROITS (07.10.2026) ═════════════════════════════════════════════════════════════════
    Administrateur (tout), chef de projet, collaborateur ; droits des deux derniers réglés par l'administrateur dans Réglages ▸
@@ -1563,16 +1738,39 @@ function sgControleLigne(dom,r,perim){ if(!r||!sgControlePeut(dom)) return false
 const sgSelonCout=(avec,sans)=>sgSalairesVisibles()?avec:sans;
 /* coordonnées bancaires (IBAN des entreprises, des clients, des personnes) : jamais au collaborateur (Paulo, 10.12.2026). ⚠ JUMELLE de sg_bancaire (serveur_deltasub.py) */
 function sgBancaireVisible(){ return SG_ACC.profil!=='collab'&&(sgDroit('factures','lecture')||sgDroit('contacts','ecriture')); }
-function sgAccPret(){ return SG_ACC_PRET||Promise.resolve(); }
+function sgAccPret(){ return Promise.resolve().then(()=>SG_ACC_PRET); }   /* SG_ACC_PRET est affectée plus bas : lue une fois le fichier entier exécuté (sinon « prêt » avant la réponse de /api/session) */
+/* compte de CETTE page (rendu par /api/session à son ouverture) : la session est commune à tous les onglets du navigateur, elle peut changer de main */
+let SG_COMPTE=null;
 SG_ACC_PRET=(async()=>{ for(let i=0;i<900&&!(typeof DS!=='undefined'&&DS.info);i++) await new Promise(r=>setTimeout(r,100));
   if(!(typeof dsEstBureau==='function'&&dsEstBureau())) return;
   /* base du bureau (09.12.2026) : le profil vient du serveur SEULEMENT (jamais de l'adresse de la page) ; en attendant sa réponse, ou s'il ne répond
      pas, profil le plus restreint (aucun droit d'écriture, aucune donnée sensible) */
   SG_ACC={profil:'collab',droits:{...SG_MINIMUM},staffs:[],projets:null,auth:false,attente:true};
-  try{ const r=await fetch('/api/session',{cache:'no-store'}), d=await r.json().catch(()=>({}));
-    if(d&&d.auth&&d.acces) SG_ACC=Object.assign({auth:true,userid:d.user&&d.user.USERID},d.acces);
-    else if(r.status===401&&typeof ch08dExpired==='function') ch08dExpired(d); }catch(_){}
+  for(let n=0;n<5;n++){ try{ const r=await fetch('/api/session',{cache:'no-store'}), d=await r.json().catch(()=>({}));
+      if(d&&d.auth&&d.acces){ SG_ACC=Object.assign({auth:true,userid:d.user&&d.user.USERID},d.acces); SG_COMPTE={id:String(d.user.ID),userid:String(d.user.USERID||''),profil:d.acces.profil,droits:d.acces.droits||{}}; setInterval(sgCompteVerifier,5000); }
+      else if(r.status===401&&typeof ch08dExpired==='function') ch08dExpired(d);
+      break; }catch(_){ await new Promise(r=>setTimeout(r,1000)); } }   /* réseau coupé à l'ouverture : nouvel essai */
   const t=setInterval(()=>{ if(NX.booted){ clearInterval(t); sgAccesAppliquer(); } },150); })();
+/* la session est-elle toujours celle du compte affiché, avec les mêmes droits ? (toutes les 5 s, au retour de l'onglet devant, et dès qu'un autre onglet
+   se déconnecte ou change de compte). Autre compte : cet onglet se vide et se recharge, sans rien écrire. Droits réduits : ce qui attend part, le poste est
+   vidé, la page se recharge avec les nouveaux droits (10.12.2026) */
+let SG_VERIF=null;
+function sgCompteVerifier(){ return SG_VERIF||(SG_VERIF=(async()=>{ if(SG_FIN||!SG_COMPTE||CH08D.exp) return;
+    let r,d; try{ r=await fetch('/api/session',{cache:'no-store'}); d=await r.json(); }catch(_){ return; }
+    if(SG_FIN||CH08D.exp) return; if(r.status===401){ ch08dExpired(d); return; } if(!d||!d.auth||!d.user||!d.acces) return;
+    if(String(d.user.ID)!==SG_COMPTE.id) return sgQuitterOnglet();
+    const a=SG_COMPTE, n=d.acces, rang={collab:0,cdp:1,admin:2,concepteur:2}, dr=n.droits||{}; if(a.profil===n.profil&&JSON.stringify(a.droits)===JSON.stringify(dr)) return;
+    const moins=(rang[n.profil]??0)<(rang[a.profil]??0)||((rang[n.profil]??0)<2&&Object.keys(SG_DROITS).some(k=>SG_DROITS[k].indexOf(dr[k])<SG_DROITS[k].indexOf(a.droits[k])));
+    SG_COMPTE={...a,profil:n.profil,droits:dr};
+    if(!moins){ toast('Vos droits ont été élargis par l’administrateur : rechargez la page pour en profiter.'); return; }
+    sgVoile(true,h('span',{},'Vos droits ont changé : l’app se recharge …')); await sgKvVider(4000); await sgPurgerPoste(); try{ sessionStorage.setItem('sg3_message','Vos droits d’accès ont été modifiés par l’administrateur : l’app a été rechargée.'); }catch(_){} location.reload();
+  })().finally(()=>{ SG_VERIF=null; })); }
+/* onglet dont la session est passée à un autre compte : plus rien n'est écrit (cadre Facturation retiré avant le rechargement : il réécrirait ses brouillons) */
+function sgQuitterOnglet(){ if(SG_FIN) return; SG_FIN=true; SGKV.on=false; Object.values(SGKV.t).forEach(t=>clearTimeout(t)); try{ DS_ATTENTE.clear(); }catch(_){}
+  try{ sgVoile(true,h('span',{},'Cette session est terminée sur ce poste …')); const f=document.getElementById('fx-frame'); if(f) f.remove(); sessionStorage.clear(); }catch(_){} location.reload(); }
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) sgCompteVerifier(); });
+window.addEventListener('storage',e=>{ if(e.storageArea!==localStorage||e.key!=='sg3_kv_user'||!SG_COMPTE||e.newValue===SG_COMPTE.userid) return; sgQuitterOnglet(); });
+try{ const m=sessionStorage.getItem('sg3_message'); if(m){ sessionStorage.removeItem('sg3_message'); const t=setInterval(()=>{ if(NX.booted){ clearInterval(t); setTimeout(()=>toast(m),1200); } },300); } }catch(_){}
 { const f0=nxFoot; nxFoot=function(){ f0.apply(this,arguments); if(!sgConcepteur()) return; const f=document.getElementById('nx-who'); if(!f) return;
     const av=f.querySelector('.nx-av'), b=f.querySelector('.who b'); if(av){ av.textContent='CO'; av.title='Concepteur — compte de programmation de l’app'; } if(b) b.textContent='Concepteur'; }; }
 function sgAccesAppliquer(){ try{ document.body.dataset.profil=SG_ACC.profil; }catch(_){} sgSide(); sgNav(); try{ nxFoot(); }catch(_){}
@@ -1668,8 +1866,11 @@ const sgOngletOk=k=>(SG_ACC.profil!=='collab'||SG_ONGLETS_COLLAB.includes(k))&&(
 /* ── Données Facturation partagées : profil du poste (clés en lecture seule, poste changé de main) ── */
 SGKV.ro=new Set();
 const SG_KV_MUETTES=/^sa_(seed_ver|phases_pct_migrated|import_ok|last_tva|cfc_edits|cond_groupes|affaires|affaires_statut|rap_|dv_catoff|banques)/;
-function sgKvPoste(){ const u=String(SG_ACC.userid||(ME.u&&ME.u.USERID)||''); let avant=null; try{ avant=localStorage.getItem('sg3_kv_user'); }catch(_){}
-  if(avant!==u){ for(let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if(sgKvCle(k)) sgKvEcrire(k,null); }   // données de l'utilisateur précédent effacées de ce poste
+function sgKvPoste(){ if(SG_ACC.attente) return;   /* compte inconnu (le serveur n'a pas répondu) : rien n'est comparé ni effacé */
+  const u=sgKvQui(); let avant=null; try{ avant=localStorage.getItem('sg3_kv_user'); }catch(_){}
+  if(avant!==u){ const moi=['ds_user',typeof CH08D_KEY==='string'?CH08D_KEY:'ds_ch08d_login'];   /* déjà ceux du compte qui vient de se connecter */
+    for(let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if(k&&SG_POSTE_CLES(k)&&!moi.includes(k)) sgKvEcrire(k,null); }   // poste changé de main sans « Se déconnecter » : même effacement (brouillons, recherches, écrans récents compris)
+    if(avant!==null) try{ sessionStorage.clear(); }catch(_){}
     try{ localStorage.setItem('sg3_kv_user',u); }catch(_){} }
   /* fichiers joints gardés par une version précédente (copie persistante) : retirés — en mode bureau, seul le serveur les sert (09.12.2026) */
   SGDB.open().then(d=>{ if(!d.objectStoreNames.contains('fichiers')) return; const tx=d.transaction('fichiers','readwrite'); tx.objectStore('fichiers').clear(); }).catch(()=>{}); }
@@ -1686,10 +1887,13 @@ function sgValidationsATraiter(G){ const L=sgEnAttente(); if(!L.length) return; 
   if(rf.length) G.unshift({k:'vr',t:'Refusés par l’administrateur',ico:'urgent',go:'nx-valider',items:rf.map(x=>({t:x.t+' '+sgValLib(x),s:'motif : '+(x.v.motif||'—'),go:'nx-valider'}))});
   const at=L.filter(x=>x.v.etat==='a_valider'&&x.v.par===me&&!sgValideur(x.k));
   if(at.length) G.push({k:'vp',t:'En attente de validation',ico:'clock',go:'nx-valider',items:at.map(x=>({t:x.t+' '+sgValLib(x),s:'envoyé le '+dfrT(String(x.v.le||'').slice(0,10)),go:'nx-valider'}))}); }
-async function sgDecider(k,id,decision,motif){ if(sgEssaiRefus('valider')) return false;
-  const r=await fetch('/api/valider',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({k,id,decision,motif})}); let d={}; try{ d=await r.json(); }catch(_){}
-  if(!r.ok||!d.ok){ toast('✗ '+(d.msg||d.error||('erreur '+r.status)),true); return false; }
+/* x : élément de la liste affichée ; « le » = date de la demande que la personne a lue : modifié ou décidé depuis, le serveur refuse (409) et la liste est refaite */
+async function sgDecider(x,decision,motif){ if(sgEssaiRefus('valider')) return false;
+  const r=await fetch('/api/valider',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({k:x.k,id:x.o.id,decision,motif,le:x.v.le})}); let d={}; try{ d=await r.json(); }catch(_){}
+  if(!r.ok||!d.ok){ toast('✗ '+(d.msg||d.error||('erreur '+r.status)),true); if(r.status===409){ await sgKvTic(); sgValiderMaj(); return d.error==='change'; } return false; }
   await sgKvTic(); toast(decision==='valide'?'Validé.':'Refusé : la personne qui l’a préparé le verra à l’accueil.'); return true; }
+/* « À valider » ouvert : redessiné sur place quand les contrats ou les factures changent (décision d'ici, autre poste) */
+function sgValiderMaj(){ const m=document.getElementById('main'); if(VIEW&&VIEW.id==='nx-valider'&&m){ const p=m.querySelector('.nx-page'), y=p?p.scrollTop:0; m.innerHTML=''; VIEW.v.render(m); const q=m.querySelector('.nx-page'); if(q) q.scrollTop=y; } }
 VIEWS['nx-valider']={ render(m){ const L=sgEnAttente().sort((a,b)=>cmp(a.v.etat,b.v.etat)||cmp(b.v.le,a.v.le)), bureau=typeof dsEstBureau==='function'&&dsEstBureau();
     const pg=nxPage(m,'<div class="sg-split">'+sgTete('Facturation','À valider','Les contrats d’honoraires et les factures préparés ou modifiés par un chef de projet restent « à valider » : le PDF définitif n’est disponible qu’une fois validés. Un refus revient à son auteur avec le motif.'
         ,'<div class="sg-figs"><div class="sg-fig"><div class="n">'+L.filter(x=>x.v.etat==='a_valider').length+'</div><div class="t">à valider</div></div><div class="sg-fig"><div class="n">'+L.filter(x=>x.v.etat==='refuse').length+'</div><div class="t">refusé(s)</div></div></div>')
@@ -1700,27 +1904,35 @@ VIEWS['nx-valider']={ render(m){ const L=sgEnAttente().sort((a,b)=>cmp(a.v.etat,
             +'<td class="r" style="white-space:nowrap"><button class="nx-btn" data-fn="o'+i+'">Ouvrir</button>'+(sgValideur(x.k)&&x.v.etat==='a_valider'?' <button class="nx-btn pri" data-fn="v'+i+'">'+nxSvg('check')+'Valider</button> <button class="nx-btn danger" data-fn="r'+i+'">Refuser</button>':'')+'</td></tr>').join('')+'</table></div>'
           :'<div class="nx-empty">Rien à valider.</div>'))+'</div></div>');
     L.forEach((x,i)=>{ pg._fn['o'+i]=()=>go(x.k==='sa_contrats'?'fx-calchono':'fx-saisie',(x.k==='sa_contrats'?'c:':'f:')+x.o.id);
-      pg._fn['v'+i]=async()=>{ if(await sgDecider(x.k,x.o.id,'valide')) go('nx-valider'); };
+      pg._fn['v'+i]=async()=>{ if(await sgDecider(x,'valide')) sgValiderMaj(); };
       pg._fn['r'+i]=()=>{ const T=h('textarea',{class:'inp',rows:4,style:{width:'420px'},placeholder:'Ce qui doit être corrigé'});
-        dialog({title:'Refuser — '+x.t+' '+sgValLib(x),body:h('div',{},h('p',{style:{margin:'0 0 8px',fontWeight:300}},'Motif (transmis à '+(x.v.par||'son auteur')+') :'),T),buttons:[{t:'Annuler'},{t:'Refuser',pri:true,fn:async()=>{ if(!T.value.trim()){ toast('Indiquez le motif.',true); return false; } if(await sgDecider(x.k,x.o.id,'refuse',T.value.trim())) go('nx-valider'); }}]}); }; }); } };
+        dialog({title:'Refuser — '+x.t+' '+sgValLib(x),body:h('div',{},h('p',{style:{margin:'0 0 8px',fontWeight:300}},'Motif (transmis à '+(x.v.par||'son auteur')+') :'),T),buttons:[{t:'Annuler'},{t:'Refuser',pri:true,fn:async()=>{ if(!T.value.trim()){ toast('Indiquez le motif.',true); return false; } if(!await sgDecider(x,'refuse',T.value.trim())) return false; sgValiderMaj(); }}]}); }; }); } };
 /* dans le cadre Facturation : pas de PDF définitif tant que l'élément n'est pas validé (niveau « validation ») ; repères dans les listes */
 function sgEmissionOk(k,id){ const droit=k==='sa_contrats'?'contrats':'factures'; if(sgAdmin()||sgDroit(droit,'edition')) return true;
   const o=sgListeKV(k).find(x=>String(x.id)===String(id)), v=o&&o._validation, quoi=k==='sa_contrats'?'Ce contrat':'Cette facture';
   if(!o){ sgAlert(quoi+' n’est pas encore enregistré(e) : enregistrez-le, il sera transmis à l’administrateur pour validation ; le PDF définitif sera disponible une fois validé.'); return false; }
   if(v&&v.etat!=='valide'){ sgAlert(v.etat==='refuse'?quoi+' a été refusé(e) par l’administrateur.\n\nMotif : '+(v.motif||'—')+'\n\nCorrigez puis enregistrez : il repassera à la validation.':quoi+' attend la validation de l’administrateur : le PDF définitif sera disponible une fois validé.'); return false; }
   return true; }
+/* contrat ou facture que le serveur laisse supprimer à ce profil. ⚠ JUMELLE de sg_kv_ecrire (serveur_deltasub.py, « Suppression d'un élément validé ») : les modifier ensemble */
+function sgSupprimable(k,id){ if(sgAdmin()||sgDroit(k==='sa_contrats'?'contrats':'factures','edition')) return true;
+  const o=id?sgListeKV(k).find(x=>String(x.id)===String(id)):null, v=o&&o._validation; return !o||!!(v&&v.nouveau&&['a_valider','refuse'].includes(v.etat)); }
 function sgFxValidation(w){ if(!w||w.__sgVal) return; w.__sgVal=1; const ev=x=>{ try{ return w.eval(x); }catch(_){ return null; } };
   const g=w.generateInvoicePDF; if(typeof g==='function') w.generateInvoicePDF=function(rb){ if(!rb&&!sgEmissionOk('sa_factures5',ev('curFid'))) return Promise.resolve(null); return g.apply(this,arguments); };
   const pr=w.printInvoiceFaithful; if(typeof pr==='function') w.printInvoiceFaithful=function(){ if(!sgEmissionOk('sa_factures5',ev('curFid'))) return; return pr.apply(this,arguments); };
   const o=w.generateOffrePDF; if(typeof o==='function') w.generateOffrePDF=function(){ const t=w.document.getElementById('ch_target'); if(!sgEmissionOk('sa_contrats',(t&&t.value)||ev('curCid'))) return; return o.apply(this,arguments); };
   const fl=w.chSetContratFlag; if(typeof fl==='function') w.chSetContratFlag=function(id,f,v){ if((f==='envoye'||f==='signe')&&v&&!sgEmissionOk('sa_contrats',id)) return; return fl.apply(this,arguments); };   // envoi / signature : contrat validé
+  /* suppression : le serveur garde un élément qui n'est pas « nouveau, à valider » — corbeille absente de la liste, refus expliqué ailleurs (avant : « supprimé » annoncé, puis annulé) */
+  const refusSup=(nom,k,idDe)=>{ const f0=w[nom]; if(typeof f0==='function') w[nom]=function(x){ if(!sgSupprimable(k,idDe(x))){ sgAlert('Seul l’administrateur peut supprimer '+(k==='sa_contrats'?'ce contrat':'cette facture')+' : '+(k==='sa_contrats'?'il a':'elle a')+' déjà été validé(e) ou préparé(e) par lui.'); return; } return f0.apply(this,arguments); }; };
+  const cible=()=>{ const t=w.document.getElementById('ch_target'); return (t&&t.value)||''; };
+  refusSup('chDeleteContratRow','sa_contrats',x=>x); refusSup('chDeleteContrat','sa_contrats',cible); refusSup('deleteContrat','sa_contrats',()=>ev('curCid')); refusSup('deleteFacture','sa_factures5',()=>ev('curFid'));
   const SEL={openContratPdf:'c',editContratCalc:'c',chSetContratFlag:'c',archiveContrat:'c',openFacturePdf:'f',editFactureSaisie:'f'};
   let tm=null; const marquer=()=>{ tm=null; const etat={}; [['sa_contrats','c'],['sa_factures5','f']].forEach(([k,f])=>{ sgListeKV(k).forEach(x=>{ if(x&&x._validation&&x._validation.etat!=='valide') etat[f+':'+x.id]=x._validation.etat; }); });
+    w.document.querySelectorAll('[onclick^="chDeleteContratRow("]').forEach(b=>{ const m=/^\w+\('([^']+)'/.exec(b.getAttribute('onclick')||''); if(m) b.style.display=sgSupprimable('sa_contrats',m[1])?'':'none'; });
     const vus=new Set(); w.document.querySelectorAll(Object.keys(SEL).map(f=>'[onclick^="'+f+'("]').join(',')).forEach(b=>{ const m=/^(\w+)\('([^']+)'/.exec(b.getAttribute('onclick')||''); if(!m||!SEL[m[1]]) return;
       const tr=b.closest('tr'); if(!tr||vus.has(tr)) return; vus.add(tr); const td=tr.querySelector('td'); let tag=td&&td.querySelector('.sg-val-tag'); const e=etat[SEL[m[1]]+':'+m[2]];
       if(!e){ if(tag) tag.remove(); return; } if(!tag&&td){ tag=w.document.createElement('span'); tag.className='sg-val-tag'; td.append(tag); }
       if(tag){ tag.textContent=e==='refuse'?'Refusé':'À valider'; tag.classList.toggle('refuse',e==='refuse'); } }); };
-  new w.MutationObserver(()=>{ if(!tm) tm=setTimeout(marquer,250); }).observe(w.document.body,{childList:true,subtree:true}); marquer(); }
+  new w.MutationObserver(()=>{ if(!tm) tm=setTimeout(marquer,250); }).observe(w.document.body,{childList:true,subtree:true}); marquer(); w.__sgValMarquer=marquer; }
 { const f0=fxEnsure; fxEnsure=function(){ const p=f0.apply(this,arguments); Promise.resolve(p).then(w=>{ try{ sgFxValidation(w||FX.w); }catch(e){ console.error(e); } },()=>{}); return p; }; }
 
 /* ── Situation des heures (Temps) : par projet, collaborateur, phase, mois ou activité ; tableau croisé ; CSV, impression ── */
@@ -1884,9 +2096,9 @@ VIEWS['nx-situation']={ render(m){ const st=nxLS.get('sg3_sit',{p:'',per:'12',g:
             st.per==='perso'?{html:'<label>Du <input class="inp" type="date" id="sit-de" value="'+nxE(st.de)+'"></label><label>au <input class="inp" type="date" id="sit-a" value="'+nxE(st.a)+'"></label>'}:null],
           gauche:[{t:'Présentation',i:'list',fn:'pres',dd:1,ti:'Colonnes du tableau du regroupement affiché'},{t:'Imprimer',i:'print',fn:'prn',ti:'Situation des heures (PDF)'}],
           /* projet : paramètre de la barre, à droite (comme « Présentation » du devis) */
-          droite:[{html:'<label>Projet <select class="inp" id="sit-p" style="max-width:280px"><option value="">Tous '+(sgDroit('projets_voir','tous')?'les projets':'mes projets')+'</option>'+pids.map(p=>'<option value="'+p.ID+'"'+(String(p.ID)===String(st.p)?' selected':'')+'>'+nxE(projLabel(p))+'</option>').join('')+'</select></label>'},'-',{t:'Fonctions',i:'gear',fn:'fonctions',dd:1}]}))
+          droite:[{html:'<label>Projet <select class="inp" id="sit-p" style="max-width:280px"><option value="">Tous '+(sgDroit('projets_voir','tous')?'les projets':'mes projets')+'</option>'+pids.map(p=>'<option value="'+nxE(p.ID)+'"'+(String(p.ID)===String(st.p)?' selected':'')+'>'+nxE(projLabel(p))+'</option>').join('')+'</select></label>'},'-',{t:'Fonctions',i:'gear',fn:'fonctions',dd:1}]}))
       +'<div>'
-      +nxCard('c12',(pr?projLabel(pr):'Tous les projets visibles')+' — '+perLib,'<div class="b flush" style="overflow:auto" id="sit-t">'+(L.length?sgSitTableau(L,gEff):'<div class="nx-empty">Aucune heure sur cette période.</div>')+'</div>')+'</div></div>');
+      +nxCard('c12',nxE((pr?projLabel(pr):'Tous les projets visibles')+' — '+perLib),'<div class="b flush" style="overflow:auto" id="sit-t">'+(L.length?sgSitTableau(L,gEff):'<div class="nx-empty">Aucune heure sur cette période.</div>')+'</div>')+'</div></div>');
     const sv=o=>{ nxLS.set('sg3_sit',Object.assign(st,o)); go('nx-situation'); };
     m.querySelector('#sit-p').onchange=e=>sv({p:e.target.value,g:(!e.target.value&&st.g==='croise')?'collab':st.g});
     const de=m.querySelector('#sit-de'), a=m.querySelector('#sit-a'); if(de) de.onchange=()=>sv({de:de.value}); if(a) a.onchange=()=>sv({a:a.value});
@@ -1982,7 +2194,7 @@ function sgProfilDe(u){ const r=sgAccRec('user:'+u.ID); if(r&&SG_PROFILS[r.PROFI
   try{ return (ch08aCan('superadmin',u)||ch08aCan('userAdmin',u))?'admin':'collab'; }catch(_){ return 'collab'; } }   /* aucun compte n'est administrateur par son nom (10.12.2026) */
 VIEWS['nx-profils']={ render(m){ const bureau=typeof dsEstBureau==='function'&&dsEstBureau(), auth=!!(DS.info&&DS.info.auth);
     const users=DS.all('appuser').sort((a,b)=>cmp(a.USERID,b.USERID)), D={cdp:sgDroitsRole('cdp'),collab:sgDroitsRole('collab')};
-    const sel=(p,k)=>'<select class="inp" data-role="'+p+'" data-k="'+k+'">'+SG_DROITS[k].map(n=>'<option value="'+n+'"'+(D[p][k]===n?' selected':'')+'>'+nxE(SG_DROITS_LIB.find(x=>x[0]===k)[3][n])+'</option>').join('')+'</select>';
+    const sel=(p,k)=>'<select class="inp" data-role="'+p+'" data-k="'+nxE(k)+'">'+SG_DROITS[k].map(n=>'<option value="'+n+'"'+(D[p][k]===n?' selected':'')+'>'+nxE(SG_DROITS_LIB.find(x=>x[0]===k)[3][n])+'</option>').join('')+'</select>';
     const staffsDe=u=>DS.by('appuser_staff','APPUSER_ID',u.ID).map(l=>DS.get('staff',l.STAFFS_ID)).filter(Boolean);
     const pg=nxPage(m,'<div class="sg-split">'+sgTete('Réglages','Profils et accès','Trois profils : <b>Administrateur</b> (tout), <b>Chef de projet</b> et <b>Collaborateur</b>, dont vous réglez ici chaque droit — pour limiter ou élargir l’accès aux informations. Puis le profil de chaque compte.',
         '<div class="sg-figs"><div class="sg-fig"><div class="n">'+users.filter(u=>sgProfilDe(u)==='cdp').length+'</div><div class="t">chefs de projet</div></div><div class="sg-fig"><div class="n">'+users.filter(u=>sgProfilDe(u)==='collab').length+'</div><div class="t">collaborateurs</div></div></div>')
@@ -1994,10 +2206,10 @@ VIEWS['nx-profils']={ render(m){ const bureau=typeof dsEstBureau==='function'&&d
       +nxCard('c12','Profil de chaque compte','<div class="b flush"><table class="nx-tbl"><tr><th>Compte</th><th>Collaborateur lié</th><th>Profil</th></tr>'
         +users.map(u=>{ const p=sgProfilDe(u), ss=staffsDe(u); return '<tr><td><b>'+nxE(u.USERID||'')+'</b>'+(u.NAME&&u.NAME!==u.USERID?' <span style="color:var(--s-gris)">'+nxE(u.NAME)+'</span>':'')+(+u.ISENABLED?'':' <span class="nx-tag">désactivé</span>')+'</td>'
           +'<td>'+(ss.length?nxE(ss.length>2?ss.length+' collaborateurs':ss.map(staffName).join(', ')):'<span style="color:var(--s-rouge)">aucun — à lier (Administration ▸ Utilisateurs)</span>')+'</td>'
-          +'<td><select class="inp" data-user="'+u.ID+'">'+Object.entries(SG_PROFILS).map(([k,t])=>'<option value="'+k+'"'+(p===k?' selected':'')+'>'+t+'</option>').join('')+'</select></td></tr>'; }).join('')+'</table></div>')
+          +'<td><select class="inp" data-user="'+nxE(u.ID)+'">'+Object.entries(SG_PROFILS).map(([k,t])=>'<option value="'+k+'"'+(p===k?' selected':'')+'>'+t+'</option>').join('')+'</select></td></tr>'; }).join('')+'</table></div>')
       +'</div></div>');
     m.querySelectorAll('select[data-role]').forEach(s=>s.onchange=async()=>{ const p=s.dataset.role, d=sgDroitsRole(p); d[s.dataset.k]=s.value;
-      await DS.save('sgacces',{ID:'role:'+p,DROITS:d}); toast('Droits « '+SG_PROFILS[p]+' » enregistrés : appliqués à la prochaine ouverture de l’app sur chaque poste.'); });
+      await DS.save('sgacces',{ID:'role:'+p,DROITS:d}); toast('Droits « '+SG_PROFILS[p]+' » enregistrés. Un droit retiré s’applique aussitôt aux pages ouvertes ; un droit ajouté, quand la page est rechargée.'); });
     m.querySelectorAll('select[data-user]').forEach(s=>s.onchange=async()=>{ const u=DS.get('appuser',s.dataset.user); if(!u) return;
       if(String(u.ID)===String((ME.u||{}).ID)&&s.value!=='admin'&&!(await confirmDlg('Vous retirer le profil Administrateur ? Vous n’aurez plus accès à ces réglages.','Retirer'))){ s.value='admin'; return; }
       await DS.save('sgacces',{ID:'user:'+u.ID,APPUSER_ID:u.ID,PROFIL:s.value}); toast(u.USERID+' : '+SG_PROFILS[s.value]+'.'); });
@@ -2042,7 +2254,7 @@ async function sgCrAppliquer(xs){ const td=today(), ops=[];
 VIEWS['nx-coutrevient']={ render(m){ const T=sgCrTout(), P=T.P, f2=v=>num(v,2), f0=v=>nxCHF(v), oc=nxLS.get('sg3_cr_ong','collab')==='param'?'param':'collab';
     const nb=(k,v,st,w)=>'<input class="inp" type="number" step="'+(st||'0.1')+'" data-'+k+' value="'+(v??'')+'" style="width:'+(w||'84px')+';text-align:right">';
     /* colonnes de la présentation (bloc 57, catalogue « coutrevient », 15.11.2026) : champs de saisie et colonnes calculées ; « Appliquer » reste en dernière colonne */
-    { const inp=(k,st,w)=>x=>nb('s="'+x.s.ID+'" data-k="'+k+'"',x.S[k],st,w), cat='Saisie', calc='Calcul', pc=v=>v==null||v===''?'':num(+v||0,(+v||0)%1?1:0);
+    { const inp=(k,st,w)=>x=>nb('s="'+nxE(x.s.ID)+'" data-k="'+nxE(k)+'"',x.S[k],st,w), cat='Saisie', calc='Calcul', pc=v=>v==null||v===''?'':num(+v||0,(+v||0)%1?1:0);
       sgtabDef('coutrevient',{titre:'Coût de revient',std:['coll','sal','mois','occ','vac','abs','prod','directs','annuel','presence','factu','taux','revient','vente','actuel'],cat:{
         coll:{t:'Collaborateur',cat:'Collaborateur',f:x=>'<b class="sg-cr-nom" data-fn="d'+T.L.indexOf(x)+'" style="cursor:pointer">'+nxE(staffName(x.s))+'</b>',v:x=>staffName(x.s)},
         sal:{t:'Salaire mensuel brut',cat,f:inp('SALAIRE','50','96px'),v:x=>x.S.SALAIRE==null?'':f0(x.S.SALAIRE)},mois:{t:'Mois',l:'Nombre de salaires par an',cat,f:inp('MOIS','1','64px'),v:x=>pc(x.S.MOIS)},
@@ -2132,7 +2344,7 @@ function sgFeriesVdOps(){ const L=DS.all('publicholiday'), vd=new Map(SG_FERIES_
   manq.forEach(([n,t,v],i)=>ops.push({t:'publicholiday',id:ids[i],val:{ID:ids[i],NAMEFR:n,TYPECODE:t,DATEDAY:v.DATEDAY??-1,DATEMONTH:v.DATEMONTH??-1,NOFDAYSEASTERSUNDAY:v.NOFDAYSEASTERSUNDAY??-1,DATEYEAR:-1,ISON:1,OFFTYPECODE:0,SORTORDER:100+i}}));
   return ops; }
 async function sgFeriesVd(silencieux){ const ops=sgFeriesVdOps(); if(!ops.length){ if(!silencieux) toast('Les jours fériés vaudois sont déjà en place.'); return 0; }
-  await DS.commit(ops); if(!silencieux) toast('Jours fériés du canton de Vaud appliqués (CCT, art. 17).'); return ops.length; }
+  const neufs=ops.filter(o=>!DS.get('publicholiday',o.id)); await DS.commit(ops); neufs.forEach(o=>SG_CCT_CREES.add('publicholiday|'+o.id)); if(!silencieux) toast('Jours fériés du canton de Vaud appliqués (CCT, art. 17).'); return ops.length; }
 /* collaborateur : naissance (fiche personne), taux d'occupation (coût de revient) */
 function sgNaissance(s){ const c=DS.get('contact',s.PERSON_ID), o=c?DS.get('contactowner',c.CONTACTOWNER_ID):DS.get('contactowner',s.PERSON_ID); return o&&o.BIRTHDAY?String(o.BIRTHDAY).slice(0,10):null; }
 const sgOcc=s=>(+sgCrStaff(s).OCC||0)/100;
@@ -2144,12 +2356,20 @@ function sgCctAnnee(s,y){ const occ=sgOcc(s), PH=pubHolidays(y), nais=sgNaissanc
     if(d.getDay()%6&&!PH.has(k)) mois[d.getMonth()]+=SG_CCT.hj*occ; }
   const vacJours=Math.round(vacJ*occ*2)/2;
   return {occ,nais,age:sgAge(nais,new Date(y,11,31)),deb,fin,joursEng,mois:mois.map(v=>Math.round(v*100)/100),an:Math.round(mois.reduce((a,b)=>a+b,0)*100)/100,vacJours,vacHeures:Math.round(vacJours*SG_CCT.hj*100)/100}; }
-async function sgCctAppliquer(xs,y,silencieux){ const ops=[];
+/* enregistrements que CETTE page vient de créer d'office. Deux postes administrateur ouverts au même moment les créaient chacun de leur côté : dès que
+   l'enregistrement de l'autre arrive, la page qui a le numéro le plus élevé retire le sien (l'autre garde le sien : une seule des deux agit ; 10.12.2026) */
+const SG_CCT_CREES=new Set();
+DS.on(ts=>{ if(!SG_CCT_CREES.size||!ts.some(t=>t==='stafftargettime'||t==='publicholiday')) return;
+  const cle={stafftargettime:r=>r.STAFF_ID+':'+r.TARGETTIMEYEAR,publicholiday:r=>r.NAMEFR}, ops=[];
+  [...SG_CCT_CREES].forEach(x=>{ const i=x.indexOf('|'), t=x.slice(0,i), r=DS.get(t,x.slice(i+1)); if(!r){ SG_CCT_CREES.delete(x); return; }
+    if(DS.all(t).some(q=>q!==r&&cle[t](q)===cle[t](r)&&+q.ID<+r.ID)){ SG_CCT_CREES.delete(x); ops.push({t,id:r.ID,val:null}); } });
+  if(ops.length) DS.commit(ops).catch(()=>{}); });
+async function sgCctAppliquer(xs,y,silencieux){ const ops=[], neufs=[];
   for(const {s,c} of xs){ const ex=DS.by('stafftargettime','STAFF_ID',s.ID).find(t=>+t.TARGETTIMEYEAR===y), id=ex?ex.ID:DS.newIds('stafftargettime')[0];
     const v={...(ex||{ID:id,STAFF_ID:s.ID,TARGETTIMEYEAR:y,TARGETTIMEREDUCTION:0,REMARK:null,...Object.fromEntries([...Array(12)].map((_,i)=>['OVERTIME'+i,0]))}),ID:id};
-    c.mois.forEach((h,i)=>v['TARGETHOURS'+i]=h); ops.push({t:'stafftargettime',id,val:v});
+    if(!ex) neufs.push('stafftargettime|'+id); c.mois.forEach((h,i)=>v['TARGETHOURS'+i]=h); ops.push({t:'stafftargettime',id,val:v});
     if(y===new Date().getFullYear()&&+s.HOLIDAYS!==c.vacHeures) ops.push({t:'staff',id:s.ID,val:{...s,HOLIDAYS:c.vacHeures}}); }
-  if(ops.length) await DS.commit(ops); if(!silencieux) toast(xs.length+' collaborateur(s) : heures dues '+y+(y===new Date().getFullYear()?' et droit aux vacances':'')+' enregistrés.'); }
+  if(ops.length){ await DS.commit(ops); neufs.forEach(x=>SG_CCT_CREES.add(x)); } if(!silencieux) toast(xs.length+' collaborateur(s) : heures dues '+y+(y===new Date().getFullYear()?' et droit aux vacances':'')+' enregistrés.'); }
 /* automatique (administrateur) : fériés vaudois, heures dues de l'année en cours et de la suivante pour qui n'en a pas encore */
 async function sgCctAuto(){ if(!sgAdmin()) return; try{ await DS.need(['publicholiday','stafftargettime']); await sgFeriesVd(true);
     const y=new Date().getFullYear(); for(const yy of [y,y+1]){ const xs=staffList().filter(s=>!DS.by('stafftargettime','STAFF_ID',s.ID).some(t=>+t.TARGETTIMEYEAR===yy)).map(s=>({s,c:sgCctAnnee(s,yy)}));
@@ -2188,11 +2408,13 @@ VIEWS['nx-cct']={ render(m){ const y=nxLS.get('sg3_cct_an',new Date().getFullYea
     m.querySelectorAll('[data-nais]').forEach(e=>e.onchange=async()=>{ const s=DS.get('staff',e.dataset.nais), c=s&&DS.get('contact',s.PERSON_ID), o=c?DS.get('contactowner',c.CONTACTOWNER_ID):s&&DS.get('contactowner',s.PERSON_ID);
       if(!o){ toast('Fiche personne introuvable pour ce collaborateur.',true); return; } await DS.save('contactowner',{...o,BIRTHDAY:e.value||null}); re(); }); } };
 /* bouclement annuel : heures supplémentaires et vacances, validation puis report sur l'année suivante */
-function sgBoucler(s,y){ const a=new Date(y,0,1), b=new Date(y,11,31), M=hrMaps(s.ID,a,b).sum(a,b), tg=targetFor(s.ID,y), rep=tg&&tg.STAFF_ID?(+tg.TARGETTIMEREDUCTION||0):0;
+/* heures dues : celles enregistrées pour la personne, sinon le calcul de la CCT (période d'engagement, taux) — jamais les heures générales du bureau, qui
+   comptaient une année entière à qui n'était pas encore engagé (10.12.2026) */
+function sgBoucler(s,y){ const a=new Date(y,0,1), b=new Date(y,11,31), M=hrMaps(s.ID,a,b).sum(a,b), tg=targetFor(s.ID,y), rep=tg&&tg.STAFF_ID?(+tg.TARGETTIMEREDUCTION||0):0; if(!tg||!tg.STAFF_ID) M.P=sgCctAnnee(s,y).an;
   const H=hrHoliday(s,a,b), solde=Math.round((M.E-M.P)*100)/100;
   return {du:Math.round(M.P*100)/100,fait:Math.round(M.E*100)/100,solde,rep,hs:Math.round((solde+rep)*100)/100,vacDroit:H?Math.round(H.start*100)/100:null,vacPris:H?Math.round(H.spentY*100)/100:null,vacSolde:H?Math.round(H.saldo*100)/100:null}; }
 VIEWS['nx-bouclement']={ async render(m){ await DS.need(['sgbouclement']); const y=nxLS.get('sg3_bcl_an',new Date().getFullYear()), enCours=y>=new Date().getFullYear(), modeB=nxLS.get('sg3_bcl_mode','vacances')==='report'?'report':'vacances';
-    const L=staffList().map(s=>{ const b=sgBoucler(s,y), v=DS.get('sgbouclement',y+':'+s.ID); return {s,b,v,chg:v&&(Math.abs((+v.HS||0)-b.hs)>0.05||Math.abs((+v.VAC||0)-(b.vacSolde||0))>0.05)}; });
+    const L=staffList().filter(s=>sgCctAnnee(s,y).joursEng>0||DS.get('sgbouclement',y+':'+s.ID)||DS.by('timelog','STAFF_ID',s.ID).some(r=>+r.TIMEYEAR===y)).map(s=>{ const b=sgBoucler(s,y), v=DS.get('sgbouclement',y+':'+s.ID); return {s,b,v,chg:v&&(Math.abs((+v.HS||0)-b.hs)>0.05||Math.abs((+v.VAC||0)-(b.vacSolde||0))>0.05)}; });
     const nV=L.filter(x=>x.v&&x.v.VALIDE).length, nT=L.filter(x=>x.v&&x.v.TRANSFERE).length;
     const pg=nxPage(m,'<div class="sg-split">'+sgTete('Ressources humaines','Bouclement annuel','Chaque année : heures supplémentaires (solde de l’année + report) et solde des vacances par collaborateur. Vous validez les heures, puis elles sont transférées sur '+(y+1)+' (report des heures supplémentaires et droit aux vacances).',
         '<div class="sg-figs"><div class="sg-fig"><div class="n">'+nV+'/'+L.length+'</div><div class="t">validés</div></div><div class="sg-fig"><div class="n">'+nT+'</div><div class="t">transférés sur '+(y+1)+'</div></div></div>'
@@ -2208,7 +2430,7 @@ VIEWS['nx-bouclement']={ async render(m){ await DS.need(['sgbouclement']); const
               :'<button class="nx-btn pri" style="height:28px" data-fn="v'+i+'">Valider</button>')+'</td><td>'+(v.TRANSFERE?'<span class="nx-tag s3">transféré</span> <span style="font-size:11px;color:var(--s-gris)">'+dfr(String(v.TRANSFERE_LE||'').slice(0,10))+'</span>':'—')+'</td>'; }}})+'</div>'
         +'<div class="b" style="font-size:12px;color:var(--s-gris);font-weight:300">Heures sup. positives au 31.12 : '+(modeB==='vacances'?'compensées en vacances (contrat du bureau)':'reportées en heures')+' — choix en haut à droite. Transfert : le report d’heures supplémentaires de '+(y+1)+' reçoit les « heures sup. à reporter » (un solde positif va en vacances si ce choix est « en vacances ») ; le droit aux vacances de '+(y+1)+' = solde des vacances + droit annuel (CCT). Seules les lignes validées sont transférées ; un nouveau transfert remplace le précédent (pas de cumul).</div>')
       +'</div></div>');
-    const re=()=>go('nx-bouclement'); pg._fn.pres=b=>sgtabMenu('bcl',b,re); const qui=String((ME.u&&ME.u.USERID)||''), maint=()=>new Date().toISOString().slice(0,16);
+    const re=()=>go('nx-bouclement'); pg._fn.pres=b=>sgtabMenu('bcl',b,re); const qui=String((ME.u&&ME.u.USERID)||''), maint=nxMaintenant;
     const valider=x=>({t:'sgbouclement',id:y+':'+x.s.ID,val:{ID:y+':'+x.s.ID,ANNEE:y,STAFF_ID:x.s.ID,VALIDE:1,PAR:qui,LE:maint(),HS:x.b.hs,VAC:x.b.vacSolde,TRANSFERE:x.v&&x.v.TRANSFERE||0,TRANSFERE_LE:x.v&&x.v.TRANSFERE_LE||null}});
     pg._fn.an=b=>{ const a=+b.dataset.arg; if(a&&a!==y){ nxLS.set('sg3_bcl_an',a); re(); } };
     pg._fn.mode=b=>{ const v=b.dataset.arg==='report'?'report':'vacances'; if(v===modeB) return; nxLS.set('sg3_bcl_mode',v); toast(v==='vacances'?'Les heures sup. positives seront converties en vacances au transfert.':'Les heures sup. seront reportées en heures.'); re(); };
@@ -2752,7 +2974,7 @@ VIEWS['nx-apports']={ render(m){ const pg0=nxPage(m,'<div class="nx-empty">Calcu
     /* colonnes de la présentation (bloc 57, 15.11.2026) : « appS » par collaborateur, « appA » projets apportés, « appV » versements, « appY » évolution par année ;
        la colonne Collaborateur des projets et des versements n'est proposée que pour tous les collaborateurs (comme avant) ; boutons et ligne Total gardés */
     const pj=p=>p?[p.NUMBER,p.TITLE].filter(Boolean).join(' '):'projet supprimé', tous=()=>!cur, chf=v=>nxCHF(v), sV=(L,f)=>nxCHF(som(L,f)), dt=v=>v?dfrT(v):'';
-    const pjL=x=>x.p?'<span data-ref="p:'+x.p.ID+'" style="cursor:pointer">'+projet(x.p)+'</span>':projet(null), mo=p=>{ try{ return p?projMO(p)||'':''; }catch(_){ return ''; } };
+    const pjL=x=>x.p?'<span data-ref="p:'+nxE(x.p.ID)+'" style="cursor:pointer">'+projet(x.p)+'</span>':projet(null), mo=p=>{ try{ return p?projMO(p)||'':''; }catch(_){ return ''; } };
     sgtabDef('appS',{titre:'Apports de projets · par collaborateur',std:['coll','projets','fht','acq','ver','solde','exi','prev'],cat:{
       coll:{t:'Collaborateur',cat:'Collaborateur',f:x=>'<b>'+nxE(staffName(x.s)||'#'+x.id)+'</b>'+(x.s&&!+x.s.ISACTIVE?' <span class="nx-tag s4">ancien</span>':''),v:x=>(staffName(x.s)||'#'+x.id)+(x.s&&!+x.s.ISACTIVE?' (ancien)':'')},
       ini:{t:'Initiales',cat:'Collaborateur',nw:1,v:x=>(x.s&&x.s.INITIALS)||''},
@@ -2794,11 +3016,11 @@ VIEWS['nx-apports']={ render(m){ const pg0=nxPage(m,'<div class="nx-empty">Calcu
     sgtabDef('appY',{titre:'Apports de projets · évolution par année',std:['annee','da','dv','sol'],cat:{
       annee:{t:'Année',cat:'Année',nw:1,v:r=>String(r.y)},da:{t:'Commission acquise',cat:'Montants',r:1,nw:1,v:r=>chf(r.da)},dv:{t:'Versé',cat:'Montants',r:1,nw:1,v:r=>chf(r.dv)},
       sol:{t:'Solde à verser en fin d’année',cat:'Montants',r:1,nw:1,f:r=>'<b>'+chf(r.sol)+'</b>',v:r=>chf(r.sol)}}});
-    const tabS=S.length?sgtabTableauX('appS',S,null,{cls:'sg-apports',tot:{lib:'Total'},tr:x=>' class="'+(x.id===sel?'sel':'')+'" data-fn="s_'+x.id+'" title="'+(x.id===sel?'Afficher tous les collaborateurs':'Afficher le détail')+'" style="cursor:pointer"'})
+    const tabS=S.length?sgtabTableauX('appS',S,null,{cls:'sg-apports',tot:{lib:'Total'},tr:x=>' class="'+(x.id===sel?'sel':'')+'" data-fn="s_'+nxE(x.id)+'" title="'+(x.id===sel?'Afficher tous les collaborateurs':'Afficher le détail')+'" style="cursor:pointer"'})
       :'<div class="nx-empty">Aucun apport enregistré. « Nouvel apport » : choisissez le collaborateur et le projet qu’il a apporté.</div>';
-    const tabA=XS.length?sgtabTableauX('appA',XS,null,{apres:{th:'<th></th>',td:x=>'<td><div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end"><button class="nx-btn" data-fn="v_'+x.a.ID+'">Versement</button><button class="nx-btn" data-fn="e_'+x.a.ID+'">Modifier</button></div></td>'}})
+    const tabA=XS.length?sgtabTableauX('appA',XS,null,{apres:{th:'<th></th>',td:x=>'<td><div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end"><button class="nx-btn" data-fn="v_'+nxE(x.a.ID)+'">Versement</button><button class="nx-btn" data-fn="e_'+nxE(x.a.ID)+'">Modifier</button></div></td>'}})
       :'<div class="nx-empty">Aucun projet apporté'+(cur?' par '+nxE(staffName(cur.s)):'')+'.</div>';
-    const tabV=VS.length?sgtabTableauX('appV',VS.slice().reverse(),null,{tot:{lib:'Total'},apres:{th:'<th></th>',td:v=>'<td style="text-align:right"><button class="nx-btn" data-fn="w_'+v.ID+'">Modifier</button></td>'}})
+    const tabV=VS.length?sgtabTableauX('appV',VS.slice().reverse(),null,{tot:{lib:'Total'},apres:{th:'<th></th>',td:v=>'<td style="text-align:right"><button class="nx-btn" data-fn="w_'+nxE(v.ID)+'">Modifier</button></td>'}})
       :'<div class="nx-empty">Aucun versement enregistré.</div>';
     const Y=Object.values(ans).sort((a,b)=>cmp(b.y,a.y)), tabY=Y.length?sgtabTableauX('appY',Y,null,{}):'';
     const titreSel=cur?staffName(cur.s):'tous les collaborateurs', C0=cur?sgCommCond(cur.id):null, oa=['collab','projets','evol','vers'].includes(nxLS.get('sg3_apport_ong','collab'))?nxLS.get('sg3_apport_ong','collab'):'collab';
@@ -3016,6 +3238,7 @@ function sgCtxMenuDe(t){
   if(ref) L.push(...sgCtxRef(ref));
   else if(row.dataset&&row.dataset.dbl!=null) L.push({t:'Ouvrir',fn:()=>row.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}))});   /* ligne qui s'ouvre par double-clic */
   else if(row.matches('[data-go],[data-fn]')||typeof row.onclick==='function'||row.hasAttribute('onclick')) L.push({t:'Ouvrir',fn:()=>row.click()});
+  { const f=row.dataset&&row.dataset.sha!=null?DS.get('depotfichier',row.dataset.sha):null; if(sgFichierSupprimable(f)) L.push('-',{t:'Supprimer « '+f.NOM+' » …',danger:true,fn:()=>{ if(sgEssaiRefus('supprimer un fichier')) return; ch03cSupprimerDlg([f]).then(ok=>{ if(ok){ toast('« '+f.NOM+' » supprimé.'); if(VIEW) go(VIEW.id,VIEW.arg); } }); }}); }
   const A=sgCtxActionsLigne(row); if(A.length) L.push('-',...A);
   if(row.tagName==='TR'&&row.cells&&row.cells.length&&!row.closest('table[data-sans-copie]')) L.push('-',...sgCtxCopie(row));   /* table[data-sans-copie] : pas de copie au clic droit */
   return {items:L,ligne:row}; }
@@ -3062,8 +3285,8 @@ function sgProjetsPermisIds(){ const k=SG_ACC.profil+'|'+(ME.staff?ME.staff.ID:'
   if(SG_PP&&SG_PP.k===k&&SG_PP.acc===SG_ACC) return SG_PP.s; const s=SG_ACC.profil==='collab'?sgProjetsAssignes():sgMesProjets(); SG_PP={k,acc:SG_ACC,s}; return s; }
 DS.on(ts=>{ if(hit(ts,'projectmember','timelog','project','staff','appuser_staff')) SG_PP=null; });
 const sgProjetPermis=id=>sgAdmin()||sgDroit('projets_voir','tous')||sgProjetsPermisIds().has(String(id));
-/* projet modifiable par le profil (« projets modifiables »). ⚠ JUMELLE de sg_contexte (serveur_deltasub.py) : les modifier ensemble */
-const sgProjetModifiable=p=>!!p&&(sgAdmin()||sgDroit('projets_modifier','tous')||(sgDroit('projets_modifier','siens')&&sgProjetsPermisIds().has(String(p.ID))));
+/* projet modifiable par le profil (« projets modifiables ») ; « tous » avec « projets visibles : les siens » : seulement ceux qu'il voit. SEULE fonction qui en décide. ⚠ JUMELLE de sg_contexte (serveur_deltasub.py) : les modifier ensemble */
+const sgProjetModifiable=p=>!!p&&(sgAdmin()||(sgDroit('projets_modifier','tous')?sgProjetPermis(p.ID):sgDroit('projets_modifier','siens')&&sgProjetsPermisIds().has(String(p.ID))));
 /* projets proposés quand on modifie l'inscription d'heures (« h ») ou la note de frais (« f ») d'un membre (hsProjetsPermis du moteur) : les siennes, ou contrôle de « toutes » : tous ;
    celles d'un collègue : projets modifiables. ⚠ JUMELLE de sg_refus_ecriture (serveur_deltasub.py, heures et notes de frais) : les modifier ensemble */
 function sgSaisieProjets(dom,sid,L){ if(!sgControlePerim(dom)||sgMesFiches().some(s=>String(s.ID)===String(sid))) return L; return L.filter(sgProjetModifiable); }
@@ -3072,13 +3295,17 @@ function sgSaisieProjets(dom,sid,L){ if(!sgControlePerim(dom)||sgMesFiches().som
 const SG_DOM_SALAIRES=['Planification RH','Analyse de planification RH'];
 { const d0=ch08bDomains; ch08bDomains=function(list,u){ return d0.call(this,sgSalairesVisibles()||!list?list:list.filter(d=>!SG_DOM_SALAIRES.includes(d)),u); };
   const v0=domainView; domainView=function(C,p,d){ if(SG_DOM_SALAIRES.includes(d)&&!sgSalairesVisibles()){ C.append(h('div',{class:'ph'},'Réservé à l’administrateur : '+d+'.')); return; } return v0.apply(this,arguments); }; }
+/* documents de chantier (devis, contrôles des coûts, estimations, soumissions) : modifiables avec « chantier : écriture » ET un projet modifiable, comme le serveur — le moteur ne
+   regardait que l'auteur ; la personne remplissait une fenêtre entière avant le refus (10.12.2026) */
+{ const ok=d=>{ if(!d||sgAdmin()) return true; const p=DS.get('project',d.PROJECT_ID); return sgDroit('chantier','ecriture')&&(!p||sgProjetModifiable(p)); };
+  const s0=svCanEdit, c0=ch02aCanEdit; svCanEdit=function(d){ return s0.apply(this,arguments)&&ok(d); }; ch02aCanEdit=function(d){ return c0.apply(this,arguments)&&ok(d); }; }
 /* contrôle des coûts : lecture seule sans « chantier : écriture » ou sur un projet non modifiable (09.12.2026 ; le serveur refusait après la saisie) */
 if(typeof ch03dLecture==='function'){ const l0=ch03dLecture; ch03dLecture=function(E){ try{ if(E&&!sgAdmin()){ const d=DS.get('costcontroldocument',E.id), p=d&&DS.get('project',d.PROJECT_ID);
       if(!sgDroit('chantier','ecriture')||!sgProjetModifiable(p)) return true; } }catch(_){} return l0.apply(this,arguments); }; }
 /* bouton d'action d'écriture d'un domaine du moteur (Nouveau, Supprimer, Modifier…) : grisé en lecture seule */
-const SG_ACT_ECRIT=/^(nouve(au|lle|l)|supprimer|effacer|modifier|[ée]diter|intervenant|ajouter|importer|attribuer|dupliquer|renommer|cr[ée]er|copier dans)/i;
-function sgLectureSeule(el,msg,o){ if(!el||el._sgLect) return;   /* o.dbl===false : le double-clic n'est pas bloqué ici (l'appelant le bloque lui-même) */ el._sgLect=1; el.classList.add('sg-lecture');
-  const griser=()=>el.querySelectorAll('button.ib,.ph2 button,.tools button').forEach(b=>{ const d=b._sgB||{}, t=String(d.t||d.label||b.title||b.textContent||'').trim(); if(SG_ACT_ECRIT.test(t)&&!b.disabled){ b.disabled=true; b.title=msg; } });
+const SG_ACT_ECRIT=/^(nouve(au|lle|l)|supprimer|effacer|modifier|[ée]diter|intervenant|ajouter|import(er)?\b|attribuer|dupliquer|renommer|cr[ée]er|copier dans)/i;
+function sgLectureSeule(el,msg,o){ if(!el||el._sgLect) return;   /* o.dbl===false : le double-clic n'est pas bloqué ici (l'appelant le bloque lui-même) ; o.sauf : libellés laissés à leur propre droit */ el._sgLect=1; el.classList.add('sg-lecture');
+  const griser=()=>el.querySelectorAll('button.ib,.ph2 button,.tools button').forEach(b=>{ const d=b._sgB||{}, t=String(d.t||d.label||b.title||b.textContent||'').trim(); if(SG_ACT_ECRIT.test(t)&&!(o&&o.sauf&&o.sauf.test(t))&&!b.disabled){ b.disabled=true; b.title=msg; } });
   griser(); new MutationObserver(griser).observe(el,{childList:true,subtree:true});
   if(o&&o.dbl===false) return;
   el.addEventListener('dblclick',e=>{ if(e.target.closest&&e.target.closest('table,.grid,tr')){ e.stopPropagation(); e.preventDefault(); toast(msg,true); } },true); }
@@ -3109,7 +3336,7 @@ VIEWS['nx-mesprojets']={
     /* colonnes de la présentation (bloc 57, catalogue « mesprojets », 15.11.2026) ; plus de tri par les titres */
     const X=sgtabCtxProjets(); X.mes=h30; const cols=sgtabCols('mesprojets');
     const row=p=>{ const mo=projMO(p);
-      return '<tr class="nx-row" data-go="nx-pdom" data-arg="'+p.ID+'" data-q="'+nxE([p.NUMBER,p.TITLE,mo,p.LOCATION].filter(Boolean).join(' ').toLowerCase())+'" style="display:table-row">'+sgtabCellules(cols,p,X)+'</tr>'; };
+      return '<tr class="nx-row" data-go="nx-pdom" data-arg="'+nxE(p.ID)+'" data-q="'+nxE([p.NUMBER,p.TITLE,mo,p.LOCATION].filter(Boolean).join(' ').toLowerCase())+'" style="display:table-row">'+sgtabCellules(cols,p,X)+'</tr>'; };
     /* bandeau, chiffres, onglets En cours · Tous et recherche à droite, comme les autres listes (15.11.2026, navigation et paramètres du devis ouvert) */
     const nE=L.filter(p=>+p.PROJECTSTATECODE===2).length, nA=L.filter(p=>+p.PROJECTSTATECODE===3).length, hT=L.reduce((t,p)=>t+(h30[p.ID]||0),0), nH=L.filter(p=>h30[p.ID]).length;
     const html='<div class="sg-split">'+sgTete('Projets','Mes projets',(adm?'Tous les projets du bureau':'Les projets dont vous faites partie de l’équipe')+' — un clic ouvre la page du projet.',
@@ -3159,7 +3386,7 @@ function sgPdomCompte(p,d){ const by=t=>DS.by(t,'PROJECT_ID',p.ID), viv=L=>L.fil
   switch(d){
     case 'Intervenants': case 'Liste d’adresses': return pl(by('projectmember').length,'intervenant');
     case 'Soumissionnaires': return pl(by('projecttenderer').length,'entreprise');
-    case 'Documents': return pl(DS.all('depotfichier').filter(f=>String(f.PROJECT_ID)===String(p.ID)||String(f.DOSSIER||'').startsWith('ProjectDocuments/Documents/'+p.ID+'/')).length,'fichier');
+    case 'Documents': return pl(sgFichiersProjet(p).length,'fichier');
     case 'Séances': return pl(by('meetingsequence').filter(x=>typeof sgEstSerieMO!=='function'||!sgEstSerieMO(x)).reduce((s,x)=>s+DS.by('meeting','MEETINGSEQUENCE_ID',x.ID).length,0),'séance');
     case 'Notes': return pl(by('projectnote').length,'note');
     case 'Tâches': { const L=by('projecttask'), o=L.filter(t=>+t.PROJECTTASKSTATECODE===1).length; return o+' ouverte'+(o>1?'s':'')+' sur '+L.length; }   /* ouverte = « en traitement » (état 1), règle des listes Tâches (sgTacheOuverte, sg3.js) ; la date de réglage n'entre pas en compte (10.12.2026) */
@@ -3185,7 +3412,10 @@ function sgPdomListe(){ const ok=new Set(ch08bDomains(DOMAINS)), adm=sgAdmin();
   /* tuiles réservées à l'administrateur (SG_PDOM_ADMIN, plus bas) : tuile et page du domaine (arg « ID|Séances » refusé : la page ne s'ouvre que pour les
      domaines de cette liste) */
   const prof=d=>adm||(SG_PDOM_ADMIN.has(d)?false:hon.includes(d)?sgDroit('contrats','lecture'):d==='Factures'?sgDroit('factures','lecture'):cha.includes(d)?sgDroit('chantier','lecture'):d==='Documents'||SG_DOCS_PAGES[d]?sgDroit('documents','lecture'):d==='PV de chantier'?sgDroit('pv','lecture'):true);
-  return SG_PDOM_G.map(([g,L])=>[g,L.filter(d=>(d==='Documents'||d==='PV de chantier'||d==='Contrats d’entreprise'||d==='Conditions générales'||SG_DOCS_PAGES[d]||SG_PLAN_PAGES[d]||(ok.has(d)&&domainUsed(d)))&&prof(d))]).filter(([,L])=>L.length); }
+  return SG_PDOM_G.map(([g,L])=>[g,L.filter(d=>(d==='Documents'||d==='PV de chantier'||d==='Contrats d’entreprise'||d==='Conditions générales'||SG_DOCS_PAGES[d]||SG_PLAN_PAGES[d]||((ok.has(d)||sgParProfil.has(d))&&domainUsed(d)))&&prof(d))]).filter(([,L])=>L.length); }
+/* honoraires, avancement et factures : réglés par « contrats » et « factures » de Profils et accès, comme le serveur — plus par les privilèges de l'ancien modèle, que la
+   fonction ordinaire du bureau n'a pas (le chef de projet n'avait ni ses offres ni l'avancement, 10.12.2026) */
+const sgParProfil=new Set(['Offres d’honoraires','Contrats honoraires','Avancement des prestations','Factures']);
 /* Frais d'un projet en pleine page (page du projet ▸ Suivi du projet ▸ Frais, 21.10.2026) : TOUS les frais du projet (le domaine du moteur n'en
    montrait qu'un mois), choix de l'année comme les Factures et les Heures (« Toutes · 2026 · 2025… », .sg-an, choix gardé sg3_frais_an, « Toutes »
    si le projet n'a pas de frais cette année-là, sans choix s'ils sont tous de la même année) ; mêmes colonnes et mêmes actions que le domaine du
@@ -3205,11 +3435,16 @@ const SG_DOCS_PAGES={
     phaseDlg:{titre:'Ajouter des fichiers au chantier',phases:[41,51,52,53],phase:41,rubriques:SG_TYPES_DLG,sansPhase:'Sans phase (dossier Chantier)',sansDos:()=>ch03aDossier('document',p.ID,'Chantier')}}; },
   'Présentation du chantier':p=>{ const c=sgDosNfc(p,'Chantier','Présentation'), pr=sgDosNfc(p,'Projet'); return {fil:d=>(!!c&&(d===c||d.startsWith(c+'/')))||(!!pr&&d.startsWith(pr+'/')&&/^\/[45]\d [^/]+\/Présentation client(\/|$)/.test(d.slice(pr.length))),dos:()=>ch03aDossier('document',p.ID,'Chantier','Présentation'),vide:'Aucune présentation du chantier.',ajout:'Ajouter des documents de présentation du chantier',
     phaseDlg:{titre:'Ajouter une présentation du chantier',phases:[41,51,52,53],phase:41,rubriques:[['Présentation client','Présentation']],rubrique:'Présentation client',sansPhase:'Sans phase (Chantier ▸ Présentation)',sansDos:()=>ch03aDossier('document',p.ID,'Chantier','Présentation')}}; }};   /* présentations par phase 41 à 53 (21.10.2026) */
-const sgDocsCompte=(p,d)=>{ const o=SG_DOCS_PAGES[d](p); return DS.all('depotfichier').filter(f=>(String(f.PROJECT_ID)===String(p.ID)||String(f.DOSSIER).startsWith('ProjectDocuments/Documents/'+p.ID+'/'))&&o.fil(String(f.DOSSIER||'').normalize('NFC'))).length; };
+/* fichiers d'un projet, sans les documents « .dpdoc » repris (illisibles ici : l'app les redessine elle-même ; comme l'onglet Documents du contrôle des coûts, 10.12.2026) */
+const sgFichierLisible=f=>!String(f.NOM||'').toLowerCase().endsWith('.dpdoc');
+const sgFichiersProjet=p=>DS.all('depotfichier').filter(f=>sgFichierLisible(f)&&(String(f.PROJECT_ID)===String(p.ID)||String(f.DOSSIER||'').startsWith('ProjectDocuments/Documents/'+p.ID+'/')));
+/* « Supprimer … » au clic droit : fichiers déposés dans le projet seulement (les PDF des devis, contrôles des coûts et soumissions sont une archive) */
+const sgFichierSupprimable=f=>!!f&&sgDroit('documents','depot')&&/^ProjectDocuments\//.test(String(f.DOSSIER||''));
+const sgDocsCompte=(p,d)=>{ const o=SG_DOCS_PAGES[d](p); return sgFichiersProjet(p).filter(f=>o.fil(String(f.DOSSIER||'').normalize('NFC'))).length; };
 /* Documents d'un projet en pleine page (page du projet ▸ Documents, 20.10.2026) : le moteur n'a pas de domaine Documents ; tous les fichiers du
    dépôt du projet par dossier (sgDossierLib), ajout de fichiers dans le dossier Général (droit « documents : dépôt ») */
 function sgDocsModule(C,p,o){ DS.need(['depotfichier']).catch(()=>{}).then(()=>{ if(!C.isConnected) return;   /* o (21.10.2026) : {fil(dossier), dos(), vide, ajout} — Documents de la faisabilité, du chantier, Présentation du chantier */
-  const L=DS.all('depotfichier').filter(f=>(String(f.PROJECT_ID)===String(p.ID)||String(f.DOSSIER).startsWith('ProjectDocuments/Documents/'+p.ID+'/'))&&(!o||o.fil(String(f.DOSSIER||'').normalize('NFC')))).sort((a,b)=>cmp(a.DOSSIER,b.DOSSIER)||cmp(a.NOM,b.NOM)), g={};
+  const L=sgFichiersProjet(p).filter(f=>!o||o.fil(String(f.DOSSIER||'').normalize('NFC'))).sort((a,b)=>cmp(a.DOSSIER,b.DOSSIER)||cmp(a.NOM,b.NOM)), g={};
   L.forEach(f=>(g[f.DOSSIER]=g[f.DOSSIER]||[]).push(f));
   const lf=f=>'<div class="nx-row" data-sha="'+nxE(f.ID)+'">'+nxSvg(f.EXT==='pdf'?'pdf':'doc')+'<div class="t"><b>'+nxE(f.NOM)+'</b><span>'+nxE([f.TAILLE?(f.TAILLE/1024).toFixed(0)+' Ko':'',f.PAGES?f.PAGES+' p.':'',f.MODIFIED?dfrT(String(f.MODIFIED).slice(0,10)):''].filter(Boolean).join(' · '))+'</span></div></div>';
   C.innerHTML='<div class="sg-docs-page"><div class="sg-htls sg-iacts">'+(sgDroit('documents','depot')?'<button data-act="ajout" title="'+nxE(o&&o.ajout||'Ajouter des fichiers au projet (dossier Général)')+'">'+nxSvg('plus')+'<span>Ajouter des fichiers</span></button>':'')+'</div>'
@@ -3239,7 +3474,7 @@ VIEWS['nx-pdom']={
       this.drawC=()=>{ C.innerHTML=''; const p2=DS.get('project',pid); if(p2){ if(mods.includes(dom)) sgPdomModulePage(C,p2,dom,foc); else if(dom==='Documents') sgDocsModule(C,p2); else if(dom==='Documents du chantier') sgPdomModulePage(C,p2,dom,foc); else if(SG_DOCS_PAGES[dom]) sgDocsModule(C,p2,SG_DOCS_PAGES[dom](p2));   /* Documents du chantier : phases 41 à 53 et types (21.10.2026) */ else if(dom==='Frais') sgFraisModule(C,p2); else if(SG_PLAN_PAGES[dom]){ if(typeof sgPlanningModule==='function') sgPlanningModule(C,p2,SG_PLAN_PAGES[dom]); } else if(dom==='Permis de construire'){ if(typeof sgPermisModule==='function') sgPermisModule(C,p2); } else if(dom==='Surfaces et volumes'){ if(typeof sgSurfacesModule==='function') sgSurfacesModule(C,p2); } else if(dom==='Contrats d’entreprise'){ if(typeof sgContratsEntModule==='function') sgContratsEntModule(C,p2); } else if(dom==='Conditions générales'){ if(typeof sgCgModule==='function') sgCgModule(C,p2); } else if(dom==='PV de chantier'){ if(typeof sgPvChantierModule==='function') sgPvChantierModule(C,p2); } else if(dom==='PV MO'){ if(typeof sgPvMoModule==='function') sgPvMoModule(C,p2); } else domainView(C,p2,dom); } }; this.drawC(); return; }
     VIEW.nxTitle=(p.NUMBER?p.NUMBER+' · ':'')+(p.TITLE||'');                                        /* page du projet : groupes repliables de domaines */
     const ouvert=/^#\d+$/.test(dom||'')?+dom.slice(1):-1;                                            // 18.10.2026 : tout replié à l'arrivée ; au retour d'un domaine, son groupe ouvert
-    const logs=DS.by('timelog','PROJECT_ID',p.ID), lim30=dayKey(new Date(Date.now()-30*864e5)), tot=logs.reduce((s,r)=>s+(+r.TIMEPERIOD||0),0),
+    const part=sgHeuresPartielles(), logs=sgLogsProjet(p), lim30=dayKey(new Date(Date.now()-30*864e5)), tot=logs.reduce((s,r)=>s+(+r.TIMEPERIOD||0),0),
       h30=logs.filter(r=>tlKey(r)>=lim30).reduce((s,r)=>s+(+r.TIMEPERIOD||0),0), mo=projMO(p), cat=sgCatProjet(p);
     const tuile=(d,g)=>{ const mod=mods.includes(g), x=(mod?SG_PMOD[d]:SG_PDOM[d])||['doc',''], fn=!mod||x[2]==='dom'?'dom':x[2]==='fz'?'fz':x[2]==='fiche'?'fzfiche':'mod';   /* tuiles des modules Projet / Faisabilité (bloc 21) */
       return '<div class="sg-tile'+(SG_TUILE_BR.has(d)?' br':'')+'" data-fn="'+fn+'" data-dom="'+nxE(d)+'"'+(fn==='mod'?' data-mod="'+nxE(x[2])+'"':'')+'><div class="ti">'+nxSvg(x[0])+'<h3>'+nxE(SG_TUILE_LIB[d]||d)+'</h3></div><div class="nb" data-nb="'+nxE(d)+'">…</div><p>'+nxE(x[1])+'</p><div class="ft">'+nxSvg('arrow','go')+'</div></div>'; };
@@ -3248,8 +3483,8 @@ VIEWS['nx-pdom']={
         '<div class="sg-pdom-tags">'+nxStateTag(p)+(cat!=='architecture'?' <span class="nx-tag">'+SG_CAT_L[cat]+'</span>':'')+'</div>'
         +'<div class="acts"><button class="nx-btn pri" data-fn="fiche">'+nxSvg('gauge')+'Tableau de bord du projet</button><button class="nx-btn" data-fn="temps">'+nxSvg('timer')+'Saisir des heures</button>'
         +'<button class="nx-btn" data-go="nx-mesprojets">'+nxSvg('back')+'Mes projets</button></div>'   /* « Modifier le projet » retiré de la page du projet (19.10.2026) */
-        +'<div class="sg-figs"><div class="sg-fig"><div class="n">'+nxH(tot)+'</div><div class="t">heures au total</div></div><div class="sg-fig"><div class="n">'+nxH(h30)+'</div><div class="t">heures, 30 derniers jours</div></div>'
-          +((pa0=>sgTermine(p)?'<div class="sg-fig" title="'+nxE(sgEtatLib(p))+'"><div class="n txt">Terminé</div><div class="t">phase actuelle</div></div>':'<div class="sg-fig" title="D’après les heures saisies dans la feuille d’heures"><div class="n txt">'+(pa0?nxE(nm(pa0.ph)):'—')+'</div><div class="t">'+(pa0?'phase actuelle'+(pa0.sp?' : '+nxE(nm(pa0.sp)):'')+(pa0.recent?'':' (dernière saisie le '+dfr(diso(pa0.date))+')'):'phase actuelle : aucune heure saisie par phase')+'</div></div>')(sgPhaseActuelle(p)))
+        +'<div class="sg-figs"><div class="sg-fig"><div class="n">'+nxH(tot)+'</div><div class="t">'+(part?'mes heures':'heures au total')+'</div></div><div class="sg-fig"><div class="n">'+nxH(h30)+'</div><div class="t">'+(part?'mes heures, 30 derniers jours':'heures, 30 derniers jours')+'</div></div>'
+          +(part&&!sgTermine(p)?'':(pa0=>sgTermine(p)?'<div class="sg-fig" title="'+nxE(sgEtatLib(p))+'"><div class="n txt">Terminé</div><div class="t">phase actuelle</div></div>':'<div class="sg-fig" title="D’après les heures saisies dans la feuille d’heures"><div class="n txt">'+(pa0?nxE(nm(pa0.ph)):'—')+'</div><div class="t">'+(pa0?'phase actuelle'+(pa0.sp?' : '+nxE(nm(pa0.sp)):'')+(pa0.recent?'':' (dernière saisie le '+dfr(diso(pa0.date))+')'):'phase actuelle : aucune heure saisie par phase')+'</div></div>')(sgPhaseActuelle(p)))
           +'</div>')   /* marge bénéficiaire retirée de la page du projet (19.10.2026, à la demande ; elle reste au tableau de bord) */
       +'<div class="sg-pgrps">'+(G.length?G.map(([g,L],i)=>'<section class="sg-pgrp'+(i===ouvert?' on':'')+'"><button class="sg-pgrp-h" data-fn="grp" aria-expanded="'+(i===ouvert)+'">'
           +nxSvg(SG_PDOM_GI[g]||'folder')+'<span class="t"><b>'+nxE(g)+'</b><small>'+L.map(d=>nxE(SG_TUILE_LIB[d]||d)).join(' · ')+'</small></span>'   /* nombre de domaines / modules retiré du titre du groupe (21.10.2026) */+nxSvg('next','chev')+'</button>'
@@ -3272,7 +3507,7 @@ VIEWS['nx-pdom']={
 /* frise des heures (20.10.2026, proposition F) : mois de la première et de la dernière heure introduites dans l'app, petite frise, durée
    comptée du premier au dernier mois (« 1 an 11 mois ») ; dates exactes en infobulle ; rien sans heure — tableau de bord du projet et fiche
    de l'affaire (Affaires ▸ Gestion, 23.10.2026) */
-function sgFriseHeures(T){ if(!T.length) return ''; let a=T[0], b=T[0]; T.forEach(r=>{ const k=tlKey(r); if(k<tlKey(a)) a=r; if(k>tlKey(b)) b=r; });
+function sgFriseHeures(T){ if(!T.length||sgHeuresPartielles()) return ''; let a=T[0], b=T[0]; T.forEach(r=>{ const k=tlKey(r); if(k<tlKey(a)) a=r; if(k>tlKey(b)) b=r; });
           const mm=r=>String(+r.TIMEMONTH+1).padStart(2,'0')+'.'+r.TIMEYEAR, d1=mm(a), d2=mm(b), n=(+b.TIMEYEAR*12+ +b.TIMEMONTH)-(+a.TIMEYEAR*12+ +a.TIMEMONTH)+1;
           const an=Math.floor(n/12), mo=n%12, duree=(an?an+' an'+(an>1?'s':''):'')+(an&&mo?' ':'')+(mo||!an?mo+' mois':'');
           return '<div class="sg-mandat" title="'+nxE('Première heure saisie le '+dfrT(diso(tlDate(a)))+', dernière le '+dfrT(diso(tlDate(b)))+' — '+n+' mois')+'"><b>'+d1+'</b>'   /* 20.10.2026 : sans le libellé « Mandat », durée centrée sous la frise */
@@ -3327,7 +3562,7 @@ function sgFicheAffaire(p){ const E=nxE, d=v=>v?dfr(v):'', t=v=>v==null?'':Strin
 /* équipe d'une affaire (23.10.2026, demande de Paulo) : TOUS les collaborateurs attribués à l'affaire (intervenants dont la personne de contact
    est un collaborateur du bureau, comme « Mes projets »), même sans heure saisie, + ceux qui ont saisi des heures sans être attribués (« hors
    équipe ») ; fonction de l'intervenant (PROJECTROLE) ; collaborateur parti signalé ; du plus d'heures au moins d'heures, puis par nom */
-function sgEquipeAffaire(p,st){ st=st||{}; const parP={}, M=new Map(), auj=new Date().toISOString().slice(0,10);
+function sgEquipeAffaire(p,st){ st=st||{}; const parP={}, M=new Map(), auj=today();
   DS.all('staff').forEach(s=>{ if(s.PERSON_ID!=null) parP[String(s.PERSON_ID)]=s; });
   DS.by('projectmember','PROJECT_ID',p.ID).forEach(x=>{ const s=parP[String(x.RESPCONTACT_ID)]||parP[String(x.CONTACT_ID)]; if(!s) return; const e=M.get(String(s.ID))||{s,att:true,fn:''}; if(!e.fn&&x.PROJECTROLE) e.fn=String(x.PROJECTROLE).trim(); M.set(String(s.ID),e); });
   Object.keys(st).forEach(id=>{ if(!M.has(String(id))){ const s=DS.get('staff',id); if(s) M.set(String(id),{s,att:false,fn:''}); } });
@@ -3368,7 +3603,7 @@ function sgRapportHeuresCollab(p,sid){ const s=DS.get('staff',sid); if(!p||!s) r
         +kt('contrat','Dont facturables',sgHr(hf)+'<small>h</small>',tot?Math.round(hf/tot*100)+' % des heures saisies':'')
         +kt('cal','Ces 30 jours',sgHr(h30)+'<small>h</small>','Heures saisies ces 30 derniers jours')
         +kt('clock','Première saisie',d1||'—','','dt')+kt('clock','Dernière saisie',d2||'—','','dt')+'</div>'
-      +'<div class="sg-htls sg-rap-v">'+VUES.map(([k,t,ic,ti])=>'<button data-vue="'+k+'" class="'+(k===vue?'on':'')+'" title="'+E(ti)+'">'+nxSvg(ic)+'<span>'+t+'</span></button>').join('')+'</div>'
+      +'<div class="sg-htls sg-rap-v">'+VUES.map(([k,t,ic,ti])=>'<button data-vue="'+nxE(k)+'" class="'+(k===vue?'on':'')+'" title="'+E(ti)+'">'+nxSvg(ic)+'<span>'+t+'</span></button>').join('')+'</div>'
       +nxCard('c12 sg-hcard',E(titre),'<div class="b flush sg-hscroll">'+tab+'</div>',acts);
     body.querySelectorAll('[data-an]').forEach(b=>b.onclick=()=>{ an=b.dataset.an; dessiner(); });
     body.querySelectorAll('[data-vue]').forEach(b=>b.onclick=()=>{ vue=b.dataset.vue; nxLS.set('sg3_rap_vue',vue); dessiner(); });
@@ -3575,7 +3810,7 @@ function sgChoisirAdresse(titre,cb,o){ o=o||{}; const E=nxE; let q='', ty='', se
   if(o.p) DS.by('projectmember','PROJECT_ID',o.p.ID).filter(m=>m.CONTACT_ID!=null).sort((a,b)=>cmp(ROLE_ORD[a.TEAMROLECODE]??99,ROLE_ORD[b.TEAMROLECODE]??99)).forEach(m=>{ const c=DS.get('contact',m.CONTACT_ID); if(c&&!c.ISHIDDEN&&!vus.has(c.ID)){ vus.add(c.ID); sugg.push({c,tag:ROLE_L[m.TEAMROLECODE]||'Intervenant'}); } });
   const corps=h('div',{class:'sg-ca'});
   corps.innerHTML='<div class="sg-ca-haut"><input class="inp sg-ca-q" type="search" placeholder="Rechercher : nom, société, rue, localité…" autocomplete="off"><span class="sg-an sg-ca-ty" role="group" aria-label="Type">'
-    +[['','Tous'],['s','Sociétés'],['p','Personnes']].map(([k,t])=>'<button type="button" data-ty="'+k+'" class="'+(k===ty?'on':'')+'">'+t+'</button>').join('')+'</span></div>'
+    +[['','Tous'],['s','Sociétés'],['p','Personnes']].map(([k,t])=>'<button type="button" data-ty="'+nxE(k)+'" class="'+(k===ty?'on':'')+'">'+t+'</button>').join('')+'</span></div>'
     +'<div class="sg-ca-corps"><div class="sg-ca-liste" role="listbox" tabindex="-1"></div><aside class="sg-ca-ap"><span class="l">Adresse choisie</span><div class="a"></div></aside></div>';
   const liste=corps.querySelector('.sg-ca-liste'), ap=corps.querySelector('.sg-ca-ap .a'), qi=corps.querySelector('.sg-ca-q');
   const rang=x=>'<div class="sg-ca-r'+(String(x.c.ID)===sel?' on':'')+'" data-id="'+E(x.c.ID)+'" role="option" aria-selected="'+(String(x.c.ID)===sel)+'">'+tyIcon((ownerOf(x.c)||{}).TYPECODE||0)
@@ -3630,14 +3865,14 @@ function sgEditAffaire(p){ const E=nxE, isNew=!p;
   const adr={}; ['CONTACT1_ID','CONTACT2_ID','CONTACT3_ID','CONTACT4_ID'].forEach(k=>adr[k]=v[k]);
   const val=k=>v[k]==null?'':String(v[k]);
   const champ=(l,html,o)=>{ const g=o&&o.div?'div':'label'; return '<'+g+' class="sg-ep-c'+(o&&o.large?' large':'')+'"><span>'+E(l)+(o&&o.req?' <i class="req" title="Obligatoire">*</i>':'')+'</span>'+html+(o&&o.aide?'<small>'+o.aide+'</small>':'')+'</'+g+'>'; };
-  const txt=(k,o)=>'<input class="inp" data-k="'+k+'" value="'+E(val(k))+'"'+(o&&o.ph?' placeholder="'+E(o.ph)+'"':'')+(o&&o.w?' style="max-width:'+o.w+'"':'')+'>';
-  const ck=(k,ti)=>'<input type="checkbox" data-k="'+k+'"'+(+v[k]?' checked':'')+' title="'+E(ti)+'">';
+  const txt=(k,o)=>'<input class="inp" data-k="'+nxE(k)+'" value="'+E(val(k))+'"'+(o&&o.ph?' placeholder="'+E(o.ph)+'"':'')+(o&&o.w?' style="max-width:'+o.w+'"':'')+'>';
+  const ck=(k,ti)=>'<input type="checkbox" data-k="'+nxE(k)+'"'+(+v[k]?' checked':'')+' title="'+E(ti)+'">';
   const SECS=[['ident','Identification'],['statut','Statut'],['collab','Collaborateurs'],['adr','Adresses'],['genres','Genres d’affaire'],['saisie','Saisie des heures et des frais']];
-  const sec=(k,t,html,o)=>'<section class="sg-ep-s'+(o&&o.repli?' repli':'')+'" data-sec="'+k+'"><h4'+(o&&o.repli?' data-repli="1" role="button" tabindex="0" title="Afficher / masquer"':'')+'>'+(o&&o.repli?nxSvg('next','chev'):'')+E(t)+'</h4><div class="sg-ep-g">'+html+'</div></section>';
+  const sec=(k,t,html,o)=>'<section class="sg-ep-s'+(o&&o.repli?' repli':'')+'" data-sec="'+nxE(k)+'"><h4'+(o&&o.repli?' data-repli="1" role="button" tabindex="0" title="Afficher / masquer"':'')+'>'+(o&&o.repli?nxSvg('next','chev'):'')+E(t)+'</h4><div class="sg-ep-g">'+html+'</div></section>';
   const CARTES=[['affaire','Adresse d’affaire'],['mo','Maître de l’ouvrage'],['fact','Adresse de facturation'],['depot','Adresse retour des offres']];   /* adresse de livraison retirée (23.10.2026) */
   let moChoisi=null;   /* maître de l'ouvrage choisi (sans contrat) : enregistré comme intervenant « Maître d'ouvrage » (rôle 8) */
   const corps=h('div',{class:'sg-ep'}); let liens=[], fige=0;   /* fige : rubrique choisie dans le sommaire, gardée surlignée pendant le saut */
-  corps.innerHTML='<nav class="sg-ep-nav">'+SECS.map(([k,t],i)=>'<a data-go-sec="'+k+'" class="'+(i?'':'on')+'">'+E(t)+'</a>').join('')+'</nav><div class="sg-ep-f">'
+  corps.innerHTML='<nav class="sg-ep-nav">'+SECS.map(([k,t],i)=>'<a data-go-sec="'+nxE(k)+'" class="'+(i?'':'on')+'">'+E(t)+'</a>').join('')+'</nav><div class="sg-ep-f">'
     +'<div class="sg-ep-tete"><b data-tete="n">'+E(val('NUMBER')||'Nouvelle affaire')+'</b><span data-tete="t">'+E(val('TITLE'))+'</span></div>'
     +sec('ident','Identification',champ('Numéro d’affaire',txt('NUMBER',{w:'200px',ph:'ex. 26ABC'}),{req:1})+champ('Désignation de l’affaire',txt('TITLE',{ph:'ex. Transformation d’une maison familiale'}),{large:1})
       +champ('Complément',' <textarea class="inp" rows="3" data-k="DESCRIPTION" placeholder="Adresse du chantier, précisions…">'+E(val('DESCRIPTION'))+'</textarea>',{large:1}))
@@ -3645,7 +3880,7 @@ function sgEditAffaire(p){ const E=nxE, isNew=!p;
       /* « Type d'affaire » (Externe / Interne) retiré à la demande (23.10.2026) : ISINTERNAL gardé tel quel (nouvelle affaire : externe) */
       /* « Phase en cours » retirée à la demande (23.10.2026) : la phase actuelle est dans la fiche projet ; CURRENTPROJECTPHASE_ID gardé tel quel */)
     +sec('collab','Collaborateurs','<div class="sg-ep-col"><p class="aide">Les collaborateurs attribués voient l’affaire dans « Mes projets ». Les autres intervenants (ingénieurs, entreprises…) s’ajouteront plus tard, dans le projet.</p><div class="sg-ep-coln"></div><div class="sg-ep-cols"></div></div>')
-    +sec('adr','Adresses','<div class="sg-ep-adrs">'+CARTES.map(([k,l])=>'<div class="sg-ep-adr" data-adrk="'+k+'"><span class="l">'+E(l)+'</span><div class="a"></div><div class="b"></div><small class="n"></small></div>').join('')+'</div>')
+    +sec('adr','Adresses','<div class="sg-ep-adrs">'+CARTES.map(([k,l])=>'<div class="sg-ep-adr" data-adrk="'+nxE(k)+'"><span class="l">'+E(l)+'</span><div class="a"></div><div class="b"></div><small class="n"></small></div>').join('')+'</div>')
     +sec('genres','Genres d’affaire','<div class="sg-ep-genres"><div class="sg-ep-chips"></div><div class="sg-ep-gg"><div class="sg-ep-c"><span>1. Groupe d’affaire</span><div class="sg-ep-grp" role="listbox" aria-label="Groupe d’affaire"></div></div><div class="sg-ep-c"><span class="sg-ep-gt">2. Genre</span><div class="sg-ep-gen"></div></div></div></div>')
     /* rubriques « Délais », « Caractéristiques », « Références » et « Autres réglages » retirées à la demande (23.10.2026) : SG_EP_RETIRES ;
        « Phases », « Activités », « Tarifs » retirées le même jour (traitées dans d'autres chapitres) : module sgEpOrga gardé (bloc 24) */
@@ -3661,7 +3896,7 @@ function sgEditAffaire(p){ const E=nxE, isNew=!p;
       box.querySelector('.a').innerHTML=x.lignes.length?x.lignes.map(E).join('<br>'):'<span class="vide">'+(k==='fact'?'Indiquez d’abord le maître de l’ouvrage.':'Aucune adresse')+'</span>';
       /* étiquettes de provenance (« contrat … », « automatique ») retirées des cartes à la demande (23.10.2026) : la note sous l'adresse l'indique */
       box.classList.toggle('auto',auto); box.classList.toggle('vide',!x.lignes.length);
-      box.querySelector('.b').innerHTML=auto||k==='fact'||k==='depot'?'':'<button type="button" class="btn" data-adr-choisir="'+k+'">Choisir…</button>'+(k!=='mo'&&x.lignes.length?'<button type="button" class="btn" data-adr-retirer="'+k+'">Retirer</button>':'');
+      box.querySelector('.b').innerHTML=auto||k==='fact'||k==='depot'?'':'<button type="button" class="btn" data-adr-choisir="'+nxE(k)+'">Choisir…</button>'+(k!=='mo'&&x.lignes.length?'<button type="button" class="btn" data-adr-retirer="'+nxE(k)+'">Retirer</button>':'');
       box.querySelector('.n').innerHTML=x.src==='contrat'?'Reprise du contrat d’honoraires '+E(x.ctr)+' : à modifier dans le contrat.':x.src==='auto'?(k==='depot'?'Substances Architectes : identique à l’adresse de facturation.':'Nom du maître de l’ouvrage, p.a. Substances Architectes et adresse du bureau.')
         :k==='mo'?(x.src==='choisie'?'Sera enregistré comme intervenant « Maître d’ouvrage ».':'Pas de contrat : choisissez dans l’annuaire (intervenant « Maître d’ouvrage »).'):k==='affaire'?'Pas d’adresse dans un contrat : choisissez dans l’annuaire.':''; }); };
   majAdrs(); if(typeof fxEnsure==='function') fxEnsure().then(majAdrs).catch(()=>null);
@@ -3676,7 +3911,7 @@ function sgEditAffaire(p){ const E=nxE, isNew=!p;
      affaire existante = tous, actuels et anciens, en une seule liste par nom (ancien : « A quitté le bureau » en infobulle) ; nouvelle affaire =
      collaborateurs actuels seulement (demande de Paulo, même jour) ; lié par un autre rôle (Directeur d'affaire…) : coché, à modifier dans les
      intervenants du projet. Les autres intervenants s'ajoutent plus tard, dans le projet (demande de Paulo, même jour) */
-  const auj=new Date().toISOString().slice(0,10), MBR=v.ID?DS.by('projectmember','PROJECT_ID',v.ID):[], HRS={};
+  const auj=today(), MBR=v.ID?DS.by('projectmember','PROJECT_ID',v.ID):[], HRS={};
   const estDe=(x,s)=>String(x.RESPCONTACT_ID)===String(s.PERSON_ID)||String(x.CONTACT_ID)===String(s.PERSON_ID);
   if(v.ID) DS.by('timelog','PROJECT_ID',v.ID).forEach(r=>{ HRS[r.STAFF_ID]=(HRS[r.STAFF_ID]||0)+(+r.TIMEPERIOD||0); });
   const COL=DS.all('staff').filter(s=>s.PERSON_ID!=null).map(s=>{ const L=MBR.filter(x=>estDe(x,s)), aut=[...new Set(L.filter(x=>+x.TEAMROLECODE!==12).map(x=>ROLE[x.TEAMROLECODE]||'rôle '+x.TEAMROLECODE))];
@@ -3702,11 +3937,11 @@ function sgEditAffaire(p){ const E=nxE, isNew=!p;
   const chips=corps.querySelector('.sg-ep-chips'), lGrp=corps.querySelector('.sg-ep-grp'), lGen=corps.querySelector('.sg-ep-gen');
   let gSel=(GR.find(k=>kinds.has(k.ID))||GR[0]||{}).PROJECTGROUP_ID;
   const majGenres=()=>{ const sel=GR.filter(k=>kinds.has(k.ID));
-    chips.innerHTML=sel.length?sel.map(k=>'<span class="nx-tag sg-ep-chip" data-chip-grp="'+E(k.PROJECTGROUP_ID)+'" title="Ouvrir le groupe">'+E(grpNom(k.PROJECTGROUP_ID)+' · '+nm(k))+'<button type="button" data-kind-x="'+k.ID+'" title="Retirer">×</button></span>').join(''):'<span class="vide">Aucun genre d’affaire choisi</span>';
+    chips.innerHTML=sel.length?sel.map(k=>'<span class="nx-tag sg-ep-chip" data-chip-grp="'+E(k.PROJECTGROUP_ID)+'" title="Ouvrir le groupe">'+E(grpNom(k.PROJECTGROUP_ID)+' · '+nm(k))+'<button type="button" data-kind-x="'+nxE(k.ID)+'" title="Retirer">×</button></span>').join(''):'<span class="vide">Aucun genre d’affaire choisi</span>';
     lGrp.innerHTML=GRP.map(g=>{ const n=GR.filter(k=>k.PROJECTGROUP_ID===g&&kinds.has(k.ID)).length;
       return '<button type="button" role="option" data-grp="'+E(g)+'" class="'+(g===gSel?'on':'')+'" aria-selected="'+(g===gSel)+'">'+E(grpNom(g))+(n?'<span class="n">'+n+'</span>':'')+'</button>'; }).join('');
     corps.querySelector('.sg-ep-gt').textContent='2. Genre — '+grpNom(gSel);
-    lGen.innerHTML=GR.filter(k=>k.PROJECTGROUP_ID===gSel).map(k=>'<label><input type="checkbox" data-kind="'+k.ID+'"'+(kinds.has(k.ID)?' checked':'')+'> '+E(nm(k))+'</label>').join('')||'<span class="vide">Aucun genre dans ce groupe.</span>'; };
+    lGen.innerHTML=GR.filter(k=>k.PROJECTGROUP_ID===gSel).map(k=>'<label><input type="checkbox" data-kind="'+nxE(k.ID)+'"'+(kinds.has(k.ID)?' checked':'')+'> '+E(nm(k))+'</label>').join('')||'<span class="vide">Aucun genre dans ce groupe.</span>'; };
   majGenres();
   lGrp.addEventListener('click',e=>{ const b=e.target.closest('[data-grp]'); if(!b) return; gSel=GRP.find(g=>String(g)===b.dataset.grp); majGenres(); });
   chips.addEventListener('click',e=>{ if(e.target.closest('[data-kind-x]')) return; const c=e.target.closest('[data-chip-grp]'); if(c){ gSel=GRP.find(g=>String(g)===c.dataset.chipGrp); majGenres(); } });
@@ -3775,7 +4010,7 @@ VIEWS['dom-projets']={
   render(m){ const collab=SG_ACC.profil==='collab'&&!sgDroit('projets_voir','tous');   /* collaborateur : ses projets attribués et ses tâches (18.10.2026) */
     const d=SG_D.projets, ps=sgProjetsVisibles(), tot=ps.length, enc=L=>L.filter(p=>+p.PROJECTSTATECODE===2).length, pl=(n,s)=>n+' '+s+(n>1?'s':'');
     const kpi=([k,t,ico])=>{ const L=ps.filter(p=>sgCatOuInterne(p)===k), n=L.length, e=enc(L), pc=n?Math.round(e/n*100):0;
-      return '<div class="sg-pv-k" data-go="nx-listeprojets" data-arg="cat:'+k+'" title="'+nxE(t)+' : '+pl(n,'projet')+', '+e+' en cours"><div class="l">'+nxSvg(ico)+nxE(t)+'</div>'
+      return '<div class="sg-pv-k" data-go="nx-listeprojets" data-arg="cat:'+nxE(k)+'" title="'+nxE(t)+' : '+pl(n,'projet')+', '+e+' en cours"><div class="l">'+nxSvg(ico)+nxE(t)+'</div>'
         +'<div class="v">'+n+'</div><div class="nx-bar"><i style="width:'+pc+'%"></i></div><div class="s"><b>'+e+'</b> en cours'+(n?' · '+pc+' %':'')+'</div></div>'; };
     /* tâches : règle des listes Tâches (sg3.js : sgTacheOuverte, sgTacheReglee) — En cours (« en traitement », état 1), Urgent (en cours et
        marquée urgente), Réglé (état 3), d'un projet en cours ; tâches des projets visibles ; collaborateur : les siennes (ptModuleRows, même
@@ -3845,7 +4080,7 @@ VIEWS['nx-listeprojets']={
     const V=sgProjetsVisibles(), L=V.filter(p=>C?sgCatOuInterne(p)===cat:E?+p.PROJECTSTATECODE===etat:true).sort((x,y)=>(+sgInterne(x)-+sgInterne(y))||(rang(x)-rang(y))||cmp(String(y.NUMBER||''),String(x.NUMBER||'')));
     const X=sgtabCtxProjets(), cols=sgtabCols('projets'), nCat=kk=>V.filter(p=>sgCatOuInterne(p)===kk).length, nEt=c=>V.filter(p=>+p.PROJECTSTATECODE===c).length;
     const etats=SG_ETATS.filter(([c])=>!sgCollabSeul()||SG_ETATS_COLLAB.includes(c));
-    const row=p=>{ const mo=projMO(p); return '<tr class="nx-row" data-go="nx-pdom" data-arg="'+p.ID+'" data-q="'+nxE([p.NUMBER,p.TITLE,mo,p.LOCATION].filter(Boolean).join(' ').toLowerCase())+'" style="display:table-row">'+sgtabCellules(cols,p,X)+'</tr>'; };
+    const row=p=>{ const mo=projMO(p); return '<tr class="nx-row" data-go="nx-pdom" data-arg="'+nxE(p.ID)+'" data-q="'+nxE([p.NUMBER,p.TITLE,mo,p.LOCATION].filter(Boolean).join(' ').toLowerCase())+'" style="display:table-row">'+sgtabCellules(cols,p,X)+'</tr>'; };
     const html='<div class="sg-split">'+sgTete('Projets',nxE(VIEW.nxTitle),'Les projets visibles pour vous, par catégorie ou par état. Un clic ouvre la page du projet ; colonnes au choix : Présentation.',
         sgKpis([sgKpi('Projets',String(V.length),'visibles'),...SG_CATS.slice(0,3).map(([kk,t])=>sgKpi(t,String(nCat(kk)))),sgKpi('En cours',String(nEt(2)),nEt(3)?nEt(3)+' en attente':'')])
         +sgPageNav({onglets:[{t:'Tous',arg:'tous',go:'nx-listeprojets',on:a==='tous',n:V.length},...SG_CATS.map(([kk,t])=>({t,arg:'cat:'+kk,go:'nx-listeprojets',on:a==='cat:'+kk,n:nCat(kk)}))],
@@ -4006,8 +4241,8 @@ async function sgFzFetch(url,o){ o=o||{}; const direct=sgFzDirect(url); let r, h
   if(!r.ok){ let m=''; try{ m=(await r.clone().json()).error||''; }catch(_){} const x=new Error(m||('Réponse '+r.status+' de '+(direct?hote:'l’hôte distant'))); x.status=r.status; throw x; }
   return r; }
 const sgFzJson=async(url,o)=>(await sgFzFetch(url,o)).json(), sgFzTexte=async(url,o)=>(await sgFzFetch(url,o)).text();
-/* enregistrement du projet (copie de travail) et sauvegarde */
-function sgFzRec(p){ const r=DS.get(SG_FZ_T,String(p.ID)), x=r?JSON.parse(JSON.stringify(r)):{ID:String(p.ID),PROJECT_ID:p.ID};
+/* enregistrement du projet (copie de travail, avec la version lue : modifiée entre-temps sur un autre poste, elle n'est pas écrasée) et sauvegarde */
+function sgFzRec(p){ const r=DS.get(SG_FZ_T,String(p.ID)), x=r?dsLu(JSON.parse(JSON.stringify(r)),r):{ID:String(p.ID),PROJECT_ID:p.ID};
   x.PARCELLE=x.PARCELLE||{}; x.SOURCES=x.SOURCES||[]; x.CONTRAINTES=x.CONTRAINTES||[]; x.CONCLUSION=x.CONCLUSION||''; return x; }
 async function sgFzSave(rec){ rec.MODIFIE=new Date().toISOString().slice(0,19); const me=nxMe(); rec.PAR=(me&&staffName(me))||(ME.u&&ME.u.NAME)||null; SG_FZ.sauve=Date.now(); await DS.save(SG_FZ_T,rec); }
 const sgFzId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -4218,7 +4453,7 @@ function sgOuvrirWeb(url){ url=String(url||'').trim(); if(!SG_URL_WEB.test(url))
   try{ const w=window.open(url,'_blank','noopener,noreferrer'); if(w) try{ w.opener=null; }catch(_){} }catch(_){} return true; }
 /* écran */
 function sgFzDessiner(C,p,st){ const rec=st.rec=sgFzRec(p), P=rec.PARCELLE, ecrit=sgDroit('documents','depot'), E=nxE, v=k=>E(P[k]==null?'':P[k]);
-  const champ=(k,lib,ph,w)=>'<label'+(w?' class="w2"':'')+'>'+lib+'<input class="inp" data-p="'+k+'" value="'+v(k)+'" placeholder="'+E(ph||'')+'"'+(ecrit?'':' readonly')+'></label>';
+  const champ=(k,lib,ph,w)=>'<label'+(w?' class="w2"':'')+'>'+lib+'<input class="inp" data-p="'+nxE(k)+'" value="'+v(k)+'" placeholder="'+E(ph||'')+'"'+(ecrit?'':' readonly')+'></label>';
   const cartes=P.E&&P.N?'<div class="sg-fz-maps"><div class="sg-fz-map"><img src="'+sgFzWms(+P.E,+P.N,110,SG_FZ_PLAN,640,480)+'" alt="Plan cadastral"><small>Plan cadastral · swisstopo, cantons</small></div>'
     +'<div class="sg-fz-map"><img src="'+sgFzWms(+P.E,+P.N,110,SG_FZ_ORTHO,640,480,'jpeg')+'" alt="Orthophoto"><small>Orthophoto · swisstopo</small></div></div>':'';
   const tag=t=>'<span class="sg-fz-tag '+E(t)+'">'+({geoadmin:'geo.admin.ch',rdppf:'RDPPF',reglement:'Règlement',manuel:'Manuel',lien:'Lien'}[t]||E(t))+'</span>';
@@ -4242,7 +4477,7 @@ function sgFzDessiner(C,p,st){ const rec=st.rec=sgFzRec(p), P=rec.PARCELLE, ecri
     +nxCard('c12','Règlements','<div class="b">'+(regl.length?'<p class="sg-fz-hint">'+regl.map(s=>E(s.TITRE)+(s.PAGES?' ('+s.PAGES+' p.'+(s.ARTICLES?', '+s.ARTICLES+' articles':'')+')':'')).join(' · ')+'</p><div class="sg-fz-rech"><input class="inp" id="sg-fz-mot" placeholder="Mot à chercher dans les règlements : hauteur, niveaux, distance, stationnement…" value="'+E(st.mot||'')+'"><button class="nx-btn" data-fn="rech">'+nxSvg('search')+'Rechercher</button><span class="n" id="sg-fz-nb"></span></div><div id="sg-fz-hits"></div>'
       :'<div class="nx-empty">Aucun règlement lu. Faites « Extrait RDPPF » puis « Télécharger les règlements », ou ajoutez un règlement (fichier PDF).</div>')+'</div>')
     +nxCard('c12','Contraintes et réponses','<div class="b"><div class="sg-fz-kpis"><span><b>'+rec.CONTRAINTES.length+'</b> contrainte'+(rec.CONTRAINTES.length>1?'s':'')+'</span>'+SG_FZ_STATUTS.map(([k,l])=>'<span><i class="sg-fz-st '+k+'"></i><b>'+nSt(k)+'</b> '+l.toLowerCase()+'</span>').join('')
-      +'<span class="seg sg-fz-filtre"><button data-fn="filtre" data-st="" class="'+(st.filtre?'':'on')+'">Toutes</button>'+SG_FZ_STATUTS.map(([k,l])=>'<button data-fn="filtre" data-st="'+k+'" class="'+(st.filtre===k?'on':'')+'">'+l+'</button>').join('')+'</span></div>'
+      +'<span class="seg sg-fz-filtre"><button data-fn="filtre" data-st="" class="'+(st.filtre?'':'on')+'">Toutes</button>'+SG_FZ_STATUTS.map(([k,l])=>'<button data-fn="filtre" data-st="'+nxE(k)+'" class="'+(st.filtre===k?'on':'')+'">'+l+'</button>').join('')+'</span></div>'
       +(parTheme.length?'<table class="nx-tbl sg-fz-ct"><tr><th>Contrainte et règle</th><th>Source · article</th><th>Valeur</th><th>Réponse du projet</th><th>Statut</th><th></th></tr>'+parTheme.map(([k,l,cs])=>'<tr class="grp"><td colspan="6">'+E(l)+' <small>('+cs.length+')</small></td></tr>'+cs.map(ctRow).join('')).join('')+'</table>'
         :'<div class="nx-empty">'+(rec.CONTRAINTES.length?'Aucune contrainte avec ce statut.':'Aucune contrainte. Lancez les recherches puis « Pré-remplir depuis les sources », ou ajoutez une contrainte à la main.')+'</div>')+'</div>',
       ecrit?'<span class="a" data-fn="prefill">Pré-remplir depuis les sources</span><span class="a" data-fn="ajoutCt">Ajouter une contrainte</span>':'')
@@ -4252,7 +4487,7 @@ function sgFzDessiner(C,p,st){ const rec=st.rec=sgFzRec(p), P=rec.PARCELLE, ecri
     +'</div>';
   const pg=nxPage(C,html), prog=t=>{ const e=pg.querySelector('#sg-fz-prog'); if(e) e.textContent=t||''; };
   const redraw=()=>{ if(!C.isConnected) return; const mi=pg.querySelector('#sg-fz-mot'); if(mi) st.mot=mi.value; C.innerHTML=''; sgFzDessiner(C,p,st); };
-  const save=async()=>{ try{ await sgFzSave(rec); return true; }catch(e){ toast('✗ Enregistrement : '+(e.message||e),true); return false; } };
+  const save=async()=>{ try{ await sgFzSave(rec); return true; }catch(e){ if(e&&e.conflict){ SG_FZ.sauve=0; if(e.message==='conflit') redraw(); return false; }   /* déjà dit ; la version à jour est affichée */ toast('✗ Enregistrement : '+(e.message||e),true); return false; } };
   pg.querySelectorAll('input[data-p]').forEach(i=>i.onchange=async()=>{ let val=i.value.trim(); if(/^(E|N|SURFACE)$/.test(i.dataset.p)){ val=val.replace(/[’'\s]/g,'').replace(',','.'); if(val!==''&&!isFinite(+val)){ toast('Nombre attendu.',true); return; } if(val!=='') val=+val; }
     P[i.dataset.p]=val; await save(); if(/^(E|N)$/.test(i.dataset.p)) redraw(); });
   pg.querySelectorAll('textarea[data-cid],select[data-cid]').forEach(x=>x.onchange=async()=>{ const c=rec.CONTRAINTES.find(c=>c.ID===x.dataset.cid); if(!c) return; c[x.dataset.k]=x.value; await save(); if(x.dataset.k==='STATUT') redraw(); });
@@ -4473,7 +4708,7 @@ function sgFzCoupeSvg(V,ax,prof,axe){ if(!(ax.t1>ax.t0)) return '<div class="nx-
 /* carte de la page « Parcelle & règlements » */
 function sgFzVolCarte(rec,st,ecrit){ const {R,det}=sgFzRegles(rec), V=sgFzVolumetrie(rec), E=nxE, man=rec.REGLES||{};
   const ligne=([k,lib,u])=>{ const r=R[k], d=det[k];
-    return '<tr><td>'+E(lib)+'</td><td class="sg-fzv-in">'+(ecrit?'<input class="inp" data-regle="'+k+'" value="'+E(man[k]!=null?man[k]:'')+'" placeholder="'+E(d?num(d.v,d.v%1?2:0):'—')+'">':'<b>'+E(r?num(r.v,r.v%1?2:0):'—')+'</b>')+'<span>'+E(u)+'</span></td>'
+    return '<tr><td>'+E(lib)+'</td><td class="sg-fzv-in">'+(ecrit?'<input class="inp" data-regle="'+nxE(k)+'" value="'+E(man[k]!=null?man[k]:'')+'" placeholder="'+E(d?num(d.v,d.v%1?2:0):'—')+'">':'<b>'+E(r?num(r.v,r.v%1?2:0):'—')+'</b>')+'<span>'+E(u)+'</span></td>'
       +'<td class="sg-fzv-src">'+(r?(r.man?'saisie'+(d?' (détecté : '+num(d.v,d.v%1?2:0)+', '+E(d.src)+')':''):'détecté · '+E(r.src)):'<span class="sg-fz-hint" style="margin:0">non trouvé — saisissez la valeur</span>')+'</td></tr>'; };
   const kp=(l,v,cl)=>'<div class="sg-phk"><div class="l">'+E(l)+'</div><div class="v'+(cl?' '+cl:'')+'">'+v+'</div></div>';
   let h='<div class="sg-fzv"><table class="nx-tbl sg-fzv-par"><tr><th>Règle</th><th>Valeur retenue</th><th>Origine</th></tr>'+SG_FZ_PARAMS.map(ligne).join('')+'</table>';
@@ -4481,9 +4716,9 @@ function sgFzVolCarte(rec,st,ecrit){ const {R,det}=sgFzRegles(rec), V=sgFzVolume
   if(V) h+='<div class="sg-phks">'+kp('Surface de la parcelle',num(Math.round(V.S),0)+'<small>m²</small>')+kp('Aire d’implantation',num(Math.round(V.I.aire),0)+'<small>m²</small>')
       +kp('Emprise max',num(Math.round(V.emp),0)+'<small>m²</small>')+kp('SPd max',V.spd?num(Math.round(V.spd),0)+'<small>m²</small>':'—')
       +kp('Volume enveloppe',V.vol?num(Math.round(V.vol),0)+'<small>m³</small>':'—')+kp('Espaces verts min',V.verts?num(Math.round(V.verts),0)+'<small>m²</small>':'—')+'</div>'
-      +'<div class="sg-fzv-bar"><span class="seg">'+[['plan','Plan'],['3d','Modèle 3D'],['coupe','Coupe']].map(([k,l])=>'<button data-fn="fzvVue" data-v="'+k+'" class="'+((st.fzv||'plan')===k?'on':'')+'">'+l+'</button>').join('')+'</span>'
+      +'<div class="sg-fzv-bar"><span class="seg">'+[['plan','Plan'],['3d','Modèle 3D'],['coupe','Coupe']].map(([k,l])=>'<button data-fn="fzvVue" data-v="'+nxE(k)+'" class="'+((st.fzv||'plan')===k?'on':'')+'">'+l+'</button>').join('')+'</span>'
       +((st.fzv||'plan')==='3d'?'<label class="sg-fzv-sl">Orientation<input type="range" min="0" max="355" step="5" id="sg-fzv-az" value="'+(st.fzAz==null?30:st.fzAz)+'"></label><label class="sg-fzv-sl">Élévation<input type="range" min="10" max="80" step="5" id="sg-fzv-el" value="'+(st.fzEl==null?35:st.fzEl)+'"></label>':'')
-      +((st.fzv||'plan')==='coupe'?'<span class="seg">'+[['long','Longitudinale'],['trans','Transversale']].map(([k,l])=>'<button data-fn="fzvAxe" data-v="'+k+'" class="'+((st.fzAxe||'long')===k?'on':'')+'">'+l+'</button>').join('')+'</span>':'')
+      +((st.fzv||'plan')==='coupe'?'<span class="seg">'+[['long','Longitudinale'],['trans','Transversale']].map(([k,l])=>'<button data-fn="fzvAxe" data-v="'+nxE(k)+'" class="'+((st.fzAxe||'long')===k?'on':'')+'">'+l+'</button>').join('')+'</span>':'')
       +'</div><div class="sg-fzv-dessin" id="sg-fzv-dessin"></div>';
   else h+='<div class="nx-empty">'+(rec.PARCELLE.E&&rec.PARCELLE.N?'Forme de la parcelle pas encore lue : cliquez « Appliquer à la parcelle ».':'Indiquez d’abord la parcelle (Rechercher la parcelle).')+'</div>';
   h+='<p class="sg-fz-hint">Valeurs lues dans les contraintes (articles des règlements, extrait RDPPF) ; une valeur saisie remplace la valeur détectée. Résultat indicatif, à vérifier sur le règlement : mesure des hauteurs, dérogations, alignements, distances entre bâtiments, servitudes.</p></div>';

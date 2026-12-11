@@ -193,3 +193,19 @@ depuis le 10.12.2026).
   `projectphase`, `projectsubphase`, `projectactivitygroup`, `projectactivity`, `projectactivity_staff`, `subproject`) et ses propres
   heures / frais sont servis ; il peut y saisir et corriger ses propres inscriptions (non approuvées), comme avant ; rien d'autre de ce projet.
 
+
+## Compléments du 11.12.2026
+
+- `POST /api/commit`, tous les profils : 403 « dernier administrateur » si l'écriture ne laissait plus aucun administrateur capable de se connecter
+  (compte désactivé, renommé, supprimé, profil ou fonctions retirés) — rien n'est écrit. Porte de secours : la commande locale
+  `--mot-de-passe <USERID> --administrateur` réactive aussi un compte désactivé. 400 « identifiant refusé » : chevron, guillemet double, accent
+  grave ou caractère de commande dans un identifiant (noms de fichiers et de modèles : caractères de commande seulement ; suppression
+  permise) ; même contrôle à l'import. 403 « Suppression impossible » : affaire qui garde des données, même cachées au profil.
+- `POST /api/kv` : poste en retard (sa `base` n'est plus la version du serveur) → 409 `conflit`, même quand sa liste, telle quelle, aurait reçu un
+  refus ponctuel (l'ajout d'un collègue n'est pas une suppression). PV de chantier (`sa_pv_data`), profil sans « validation » : ni PV retiré (sauf celui
+  qu'il a commencé, pas encore envoyé), ni section retirée (sauf son propre ajout), ni PV envoyé modifié.
+- `POST /api/valider` : `le` = `_validation.le` affiché ; 409 `change` si l'élément a été modifié ou décidé depuis. La page l'envoie toujours.
+- `GET /api/sauvegardes` (administrateur) : `{"ok", "derniere": {"nom", "le"} | null, "erreur": {"le", "quoi"} | null}` (copies horaires).
+- `POST /api/import` : la question de la page dit ce que deviennent les données de Facturation, et propose `&facturation=1`. La provenance (dernière
+  reprise des données ou saisie du bureau) survit à l'import : marque `sg_meta/import` et versions tenues ensemble.
+- Page de connexion : efface du poste les données du compte précédent, sauf une modification pas encore envoyée.

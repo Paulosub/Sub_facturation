@@ -7,6 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import outillage
 
 INTERNE, ABSENCE = 9702, 9805
+VACANCES_COLLEGUE, VACANCES, FRAIS_COLLEGUE = 9806, 9807, 9826          # inscriptions sans projet (vacances), note de frais sans projet
 
 
 def base():
@@ -17,6 +18,9 @@ def base():
                                      "ISINTERNAL": 1})
     outillage.ajouter(b, "projectmember", {"ID": 9912, "PROJECT_ID": INTERNE, "TEAMROLECODE": 12, "RESPCONTACT_ID": outillage.PERS_FH,
                                            "CONTACT_ID": outillage.PERS_FH})
+    outillage.inscription(b, VACANCES_COLLEGUE, STAFF_ID=outillage.COLLEGUE_FH, PROJECT_ID=None, ISHOLIDAY=1, DESCRIPTION="vacances fictives")
+    outillage.inscription(b, VACANCES, PROJECT_ID=None, ISHOLIDAY=1)
+    outillage.ajouter(b, "projectcost", {"ID": FRAIS_COLLEGUE, "STAFF_ID": outillage.COLLEGUE_FH, "DESCRIPTION": "frais fictif"})
     return outillage.inscription(b, ABSENCE, STAFF_ID=outillage.COLLEGUE_FH, PROJECT_ID=INTERNE, DESCRIPTION="absence fictive")
 
 
@@ -48,6 +52,15 @@ class ControleDUnChefDeProjet(unittest.TestCase):
         r = self.approuver(ABSENCE)
         self.assertEqual(r.statut, 403, r.texte)
         self.assertEqual(self.inscriptions(self.adm)[str(ABSENCE)]["v"]["TIMELOGSTATECODE"], 0)
+
+
+    def test_vacances_et_frais_sans_projet_d_une_collegue_non_servis(self):
+        # R4 : les absences d'une collègue ne sont pas servies à qui n'a que « heures : de ses projets » ; les siennes le sont
+        for chemin in ("/api/snapshot?t=timelog,projectcost", "/api/changes?since=0"):
+            t = self.cdp.get(chemin).json["tables"]
+            self.assertNotIn(str(VACANCES_COLLEGUE), t["timelog"], chemin)
+            self.assertNotIn(str(FRAIS_COLLEGUE), t.get("projectcost") or {}, chemin)
+            self.assertIn(str(VACANCES), t["timelog"], chemin)
 
 
 if __name__ == "__main__":

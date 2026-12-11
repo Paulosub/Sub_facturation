@@ -180,12 +180,13 @@ _wlock = threading.Lock()
 # (--mot-de-passe USERID --administrateur). DeltaSub.html servie par le Mac (base d'essai) : ouverture de session facultative ;
 # sans elle, seuls les appels venus de ce Mac (127.0.0.1, sans relais) sont servis.
 import base64, getpass, hashlib, hmac, secrets
-from http.cookies import SimpleCookie
 
 # Mode donné explicitement par le conteneur (DELTASUB_MODE=bureau, nas/docker-compose.yml) : base du bureau même si la variable de la
 # page manque ou change. Sans ce réglage, la page servie décide (DeltaSub.html = base d'essai du Mac).
 MODE_BUREAU = (os.environ.get("DELTASUB_MODE") or "").strip().lower() == "bureau" or PAGE != "DeltaSub.html"
 CH08_ITER = 600000
+CH08_RELEVES = {("GET", "/api/changes"), ("GET", "/api/kv"), ("GET", "/api/ping"), ("GET", "/api/session")}   # relevés automatiques de la page : pas une activité
+#   de la personne (la page ouverte relève /api/session toutes les 5 s) ; tout nouveau relevé automatique d'une page s'ajoute ici
 CH08_TTL, CH08_TTL_LONG = 12 * 3600, 30 * 86400          # sans activité ; avec « Mémoriser les informations »
 CH08_MAX, CH08_MAX_LONG = 24 * 3600, 30 * 86400          # durée maximale depuis l'ouverture, même si le poste reste actif
 CH08_FAIL_WIN = 24 * 3600                                # échecs comptés sur 24 h
@@ -195,7 +196,7 @@ CH08_CONNU = 90 * 86400                                  # adresse « connue » 
 CH08_MINLEN, CH08_MAXLEN = 8, 200   # ⚠ JUMELLE de CH08D_MDP_MIN / CH08D_MDP_MAX (DeltaSub.html) : les modifier ensemble (message et page de connexion d'ici : d'après CH08_MINLEN)
 CH08_CODE_TTL = 7 * 86400                                # code d'activation : 7 jours, usage unique
 CH08_CODE_ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"     # sans 0/O ni 1/I : se dicte et se recopie sans erreur (60 bits)
-CH08_COOKIE = "ds_session"
+CH08_COOKIE = "ds_session"                               # en https : « __Host-ds_session » (ch08_cookie_nom)
 # comptes qui ne se connectent jamais, quel que soit leur état (ni mot de passe, ni code d'activation, ni nouveau compte de ce nom) :
 # réglage du conteneur, noms séparés par des virgules, vide par défaut. D'ordinaire, désactiver plutôt le compte (Gestion des utilisateurs).
 CH08_BLOQUES = frozenset(x.strip() for x in os.environ.get("DELTASUB_COMPTES_BLOQUES", "").split(",") if x.strip())
@@ -229,7 +230,6 @@ CH08_MSG = {"old": "Mot de passe erroné.", "new": "Le nouveau mot de passe n'es
             "local": "Base d'essai sans mot de passe : accessible depuis ce Mac seulement.",
             "compte": "Compte introuvable.", "inactif": "Ce compte est désactivé (ou bloqué par le réglage du serveur) : aucun code d'activation.",
             "requete": "Requête invalide.", "serveur": "Erreur du serveur."}
-CH08_EFFACE = "%s=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0" % CH08_COOKIE
 _ch08_rc = {"seq": None, "d": None}
 _ch08_calcul = threading.BoundedSemaphore(3)             # calculs d'empreinte simultanés (≈ 0,2 s chacun) : le reste attend
 _ch08_tours = [threading.Lock() for _ in range(512)]     # un essai à la fois par compte et par adresse (verrous par seaux)
@@ -311,15 +311,23 @@ def ch08_pw(c, appuser_id, userid):
     return r[0] if r and userid and r[1] == userid else None
 
 
-def ch08_set_pw(c, appuser_id, pw, userid):
-    """Pose le mot de passe (lié au nom d'utilisateur) ; un code d'activation en attente ne sert plus."""
+def ch08_set_pw(c, appuser_id, pw, userid, ancien=None, code=None):
+    """Pose le mot de passe (lié au nom d'utilisateur) ; un code d'activation en attente ne sert plus. → son empreinte, ou None (rien n'est
+    changé) si la preuve vérifiée ne vaut plus au moment d'écrire : ancien = empreinte du mot de passe remplacé, code = empreinte du code
+    d'activation employé (servi, annulé ou remplacé pendant le calcul)."""
     hv = ch08_hash(pw)
     with _wlock:
+        if ancien is not None and ch08_pw(c, appuser_id, userid) != ancien:
+            return None
+        if code is not None and not c.execute("DELETE FROM auth_code WHERE appuser_id=? AND hash=?", (str(appuser_id), code)).rowcount:
+            c.rollback()
+            return None
         c.execute("INSERT INTO auth_pw(appuser_id, hash, changed, userid) VALUES(?,?,?,?) ON CONFLICT(appuser_id) DO UPDATE SET "
                   "hash=excluded.hash, changed=excluded.changed, userid=excluded.userid",
                   (str(appuser_id), hv, datetime.datetime.now().isoformat(timespec="seconds"), userid))
         c.execute("DELETE FROM auth_code WHERE appuser_id=?", (str(appuser_id),))
         c.commit()
+    return hv
 
 
 def ch08_parse(s):
@@ -463,20 +471,30 @@ def ch08_trop(h, attente):
                               "msg": "Trop d'essais : réessayez dans %s." % ("%d s" % attente if attente < 120 else "%d min" % ((attente + 59) // 60))})
 
 
-def ch08_cookie(tok, remember, h=None):
-    sur = TLS_ACTIF.is_set() or bool(h is not None and relais_https(h))   # HTTPS du serveur, ou relais local en HTTPS (Tailscale serve)
-    return "%s=%s; Path=/; HttpOnly; SameSite=Strict%s%s" % (CH08_COOKIE, tok, "; Max-Age=%d" % CH08_TTL_LONG if remember else "",
-                                                          "; Secure" if sur else "")
+def ch08_cookie_nom(h):
+    """(nom du cookie de session, suffixe) : en https (HTTPS du serveur, ou relais local en HTTPS : Tailscale serve), préfixe « __Host- » —
+    le navigateur n'accepte un tel cookie que posé par ce nom exact (Secure, Path=/, sans Domain) : la page d'un nom voisin du même domaine
+    ne peut ni le poser ni le remplacer par celui d'un autre compte."""
+    return ("__Host-" + CH08_COOKIE, "; Secure") if TLS_ACTIF.is_set() or relais_https(h) else (CH08_COOKIE, "")
+
+
+def ch08_cookie(tok, remember, h):
+    nom, sur = ch08_cookie_nom(h)
+    return "%s=%s; Path=/; HttpOnly; SameSite=Strict%s%s" % (nom, tok, "; Max-Age=%d" % CH08_TTL_LONG if remember else "", sur)
+
+
+def ch08_efface(h):
+    """en-tête Set-Cookie qui efface le cookie de session de ce navigateur"""
+    nom, sur = ch08_cookie_nom(h)
+    return "%s=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0%s" % (nom, sur)
 
 
 def ch08_token(h):
-    ck = SimpleCookie()
-    try:
-        ck.load(h.headers.get("Cookie") or "")
-    except Exception:
-        return None
-    m = ck.get(CH08_COOKIE)
-    return m.value if m is not None and m.value else None
+    """Jeton du cookie de session, ou None : aucun, ou plusieurs (un autre site du domaine en a posé un : lequel est le bon ne se sait pas)."""
+    nom = ch08_cookie_nom(h)[0]
+    paires = [x.strip().partition("=") for x in "; ".join(h.headers.get_all("Cookie") or []).split(";")]
+    vus = [v.strip() for k, _, v in paires if k.strip() == nom]
+    return vus[0] if len(vus) == 1 and vus[0] else None
 
 
 def ch08_th(tok):
@@ -636,12 +654,13 @@ def journal(h, evt, compte="", detail=""):
     """Journal de sécurité : ligne horodatée dans le journal du conteneur + table « journal » (400 jours ; administrateur)."""
     ip = ip_client(h) if h is not None else "ligne de commande"
     now = time.time()
-    print("SÉCURITÉ %s %s %s %s %s" % (ch08_iso(now), ip, evt, str(compte)[:80], str(detail)[:200]), file=sys.stderr)
+    compte, detail = (re.sub(r"[\x00-\x1f\x7f-\x9f  ]+", " ", str(x)) for x in (compte, detail))   # un événement = une ligne
+    print("SÉCURITÉ %s %s %s %s %s" % (ch08_iso(now), ip, evt, compte[:80], detail[:200]), file=sys.stderr)
     try:
         c = db()
         try:
             with _wlock:
-                c.execute("INSERT INTO journal(ts, ip, evt, compte, detail) VALUES(?,?,?,?,?)", (now, ip, evt, str(compte)[:80], str(detail)[:200]))
+                c.execute("INSERT INTO journal(ts, ip, evt, compte, detail) VALUES(?,?,?,?,?)", (now, ip, evt, compte[:80], detail[:200]))
                 c.commit()
         finally:
             c.close()
@@ -649,12 +668,26 @@ def journal(h, evt, compte="", detail=""):
         print("Journal de sécurité impossible :", e, file=sys.stderr)
 
 
-def ch08_open(h, c, u, remember):
+def ch08_connu(c, uid):
+    """nom écrit au journal pour un nom tapé sur la page de connexion : celui d'un compte, sinon « compte inconnu » (souvent une faute de
+    frappe, parfois un mot de passe tapé dans le mauvais champ)"""
+    return uid if ch08_user(c, uid) else "compte inconnu"
+
+
+def ch08_open(h, c, u, remember, preuve, effacees=(), reprises=()):
     """Nouvelle session du compte u → valeur de l'en-tête Set-Cookie. L'ancienne session de ce navigateur (autre compte) est effacée ;
-    l'adresse devient « connue » du compte."""
+    l'adresse devient « connue » du compte. preuve = empreinte du mot de passe vérifié : s'il a été changé entre-temps, aucune session n'est
+    ouverte ni fermée (None). Sessions du compte (jetons hachés) que celle-ci remplace : effacees (même poste), reprises (autre poste, motif
+    gardé)."""
     tok, now = secrets.token_urlsafe(32), time.time()
     old, ip = ch08_token(h), ip_client(h)
     with _wlock:
+        if ch08_pw(c, u["ID"], u.get("USERID")) != preuve:
+            return None
+        for th in effacees:
+            c.execute("DELETE FROM auth_session WHERE token_hash=?", (th,))
+        for th in reprises:
+            c.execute("UPDATE auth_session SET revoked='reprise', last=? WHERE token_hash=?", (now, th))
         if old:
             c.execute("DELETE FROM auth_session WHERE token_hash=?", (ch08_th(old),))
         c.execute("INSERT INTO auth_session VALUES(?,?,?,?,?,?,?,?,NULL)",
@@ -709,14 +742,14 @@ def ch08_login(h, c, b):
         connu = bool(u) and ch08_ip_connue(c, u["ID"], ip)
         att = ch08_attente(c, uid, ip, connu)
         if att:
-            journal(h, "connexion_bloquee", uid, "%d s" % att)
+            journal(h, "connexion_bloquee", ch08_connu(c, uid), "%d s" % att)
             return ch08_trop(h, att)
         hp = ch08_pw(c, u["ID"], uid) if ch08_actif(u) else None
         if hp is None:
             ch08_hash(pw)   # même durée qu'un mot de passe faux
         if hp is None or not ch08_verify(pw, hp):
             ch08_fail(c, uid, ip, connu)
-            journal(h, "connexion_refusee", uid)
+            journal(h, "connexion_refusee", ch08_connu(c, uid))
             return ch08_err(h, 401, "login")
     now, ua = time.time(), (h.headers.get("User-Agent") or "")[:300]
     others = ch08_sessions_of(c, u["ID"], now)
@@ -725,13 +758,11 @@ def ch08_login(h, c, b):
     if other and not b.get("override"):
         r = max(other, key=lambda x: x[5] or 0)
         return ch08_send(h, 409, {"ok": False, "locked": {"user": ch08_ua_desc(r[4]), "host": r[3], "since": ch08_iso(r[5])}})
-    with _wlock:
-        for r in same:
-            c.execute("DELETE FROM auth_session WHERE token_hash=?", (r[0],))
-        for r in other:
-            c.execute("UPDATE auth_session SET revoked='reprise', last=? WHERE token_hash=?", (now, r[0]))
-        c.commit()
-    ck = ch08_open(h, c, u, bool(b.get("remember")))
+    ck = ch08_open(h, c, u, bool(b.get("remember")), hp, [r[0] for r in same], [r[0] for r in other])
+    if ck is None:   # mot de passe changé pendant la vérification
+        ch08_fail(c, uid, ip, connu)
+        journal(h, "connexion_refusee", uid)
+        return ch08_err(h, 401, "login")
     journal(h, "connexion", uid)
     return ch08_send(h, 200, {"ok": True, "user": {"ID": u["ID"], "USERID": uid}}, ck)
 
@@ -776,9 +807,11 @@ def ch08_password(h, c, b):
             return ch08_err(h, 403, e)
         if new == old:
             return ch08_err(h, 403, "identique")
-        ch08_set_pw(c, u["ID"], new, uid)
-        n = ch08_revoke(c, u["ID"], "mdp")
-        ck = ch08_open(h, c, u, bool(s["remember"]))
+        hv = ch08_set_pw(c, u["ID"], new, uid, ancien=hp)
+        n = ch08_revoke(c, u["ID"], "mdp") if hv else 0
+        ck = ch08_open(h, c, u, bool(s["remember"]), hv) if hv else None
+        if ck is None:   # mot de passe changé ailleurs au même moment : l'ancien ne vaut plus
+            return ch08_err(h, 403, "old")
         journal(h, "mot_de_passe_change", uid, "%d autre(s) session(s) fermée(s)" % n)
         return ch08_send(h, 200, {"ok": True, "closed": n}, ck)
     # base d'essai du Mac sans ouverture de session (appels de ce Mac seulement)
@@ -923,7 +956,7 @@ def ch08_activation(h, c, b):
             return ch08_trop(h, 20)
         att = ch08_attente(c, uid, ip, False)
         if att:
-            journal(h, "activation_bloquee", uid, "%d s" % att)
+            journal(h, "activation_bloquee", ch08_connu(c, uid), "%d s" % att)
             return ch08_trop(h, att)
         u = ch08_user(c, uid)
         r = c.execute("SELECT hash, expire, userid FROM auth_code WHERE appuser_id=?", (str(u["ID"]),)).fetchone() if u else None
@@ -931,14 +964,18 @@ def ch08_activation(h, c, b):
             ch08_hash(code or "-")   # même durée qu'un code faux
         if not (r and ch08_actif(u) and r[2] == uid and (r[1] or 0) > time.time() and ch08_verify(code, r[0])):
             ch08_fail(c, uid, ip, False)
-            journal(h, "activation_refusee", uid)
+            journal(h, "activation_refusee", ch08_connu(c, uid))
             return ch08_err(h, 401, "code")
     e = ch08_mdp_refus(new, conf, u)
     if e:
         return ch08_err(h, 400, e)   # code gardé : le collaborateur choisit un autre mot de passe
-    ch08_set_pw(c, u["ID"], new, uid)   # efface aussi le code
-    n = ch08_revoke(c, u["ID"], "mdp")
-    ck = ch08_open(h, c, u, bool(b.get("remember")))
+    hv = ch08_set_pw(c, u["ID"], new, uid, code=r[0])   # efface aussi le code, une seule fois
+    n = ch08_revoke(c, u["ID"], "mdp") if hv else 0
+    ck = ch08_open(h, c, u, bool(b.get("remember")), hv) if hv else None
+    if ck is None:   # code servi, annulé ou remplacé entre-temps : même réponse qu'un code faux
+        ch08_fail(c, uid, ip, False)
+        journal(h, "activation_refusee", uid)
+        return ch08_err(h, 401, "code")
     journal(h, "activation", uid, "%d autre(s) session(s) fermée(s)" % n)
     return ch08_send(h, 200, {"ok": True, "user": {"ID": u["ID"], "USERID": uid}}, ck)
 
@@ -1010,7 +1047,7 @@ def ch08_auth_post(h, c, b):
             with _wlock:
                 c.execute("DELETE FROM auth_session")
                 c.commit()
-            return ch08_send(h, 200, {"ok": True, "auth": False}, CH08_EFFACE)
+            return ch08_send(h, 200, {"ok": True, "auth": False}, ch08_efface(h))
         return ch08_send(h, 200, {"ok": True, "auth": True})
     if not en:
         return ch08_send(h, 200, {"ok": True, "auth": False})
@@ -1030,7 +1067,9 @@ def ch08_auth_post(h, c, b):
             ch08_fail(c, uid, ip, True)
             return ch08_err(h, 403, "old")
     ch08_set_meta(c, "auth_enabled", "1")
-    ck = ch08_open(h, c, u, bool(b.get("remember")))
+    ck = ch08_open(h, c, u, bool(b.get("remember")), hp)
+    if ck is None:
+        return ch08_err(h, 403, "old")
     return ch08_send(h, 200, {"ok": True, "auth": True, "user": {"ID": u["ID"], "USERID": uid}}, ck)
 
 
@@ -1058,7 +1097,7 @@ def ch08_route(h, c, method, path):
         if path == "/api/session":
             if not ch08_auth_on(c):
                 return ch08_send(h, 200, {"ok": True, "auth": False})
-            s = ch08_session(h, c)
+            s = ch08_session(h, c, touch=(method, path) not in CH08_RELEVES)
             if not s:
                 return ch08_send(h, 401, {"ok": False, "error": "session", "reason": h.ch08_reason})
             ck = ch08_cookie(ch08_token(h), True, h) if s["remember"] else None   # 30 jours glissants (durée maximale : ch08_valid)
@@ -1090,8 +1129,8 @@ def ch08_route(h, c, method, path):
                 journal(h, "deconnexion", s["user"].get("USERID"))
         # cache HTTP du navigateur vidé (fichiers et relevés gardés en cache) ; PAS « storage » : la page garde sur le poste le code
         # d'accès et les réglages d'affichage, et purge elle-même les données du bureau (sgPurgerPoste) ; PAS « cookies » : la directive
-        # vaut pour tout le domaine enregistrable (autres sites du bureau), le cookie de session est déjà effacé par CH08_EFFACE (09.12.2026)
-        return ch08_send(h, 200, {"ok": True}, CH08_EFFACE, {"Clear-Site-Data": '"cache"'})
+        # vaut pour tout le domaine enregistrable (autres sites du bureau), le cookie de session est déjà effacé par ch08_efface (09.12.2026)
+        return ch08_send(h, 200, {"ok": True}, ch08_efface(h), {"Clear-Site-Data": '"cache"'})
     if path == "/api/password":
         return ch08_password(h, c, b)
     if path == "/api/password/first":
@@ -1146,7 +1185,7 @@ def ch08_gate(h, method):
             if ch08_local(h):
                 return True
             return ch08_err(h, 403, "local")
-        s = ch08_session(h, c)
+        s = ch08_session(h, c, touch=(method, path) not in CH08_RELEVES)
         if s:
             h.ch08_user = s
             return True
@@ -1214,17 +1253,23 @@ def ch08_after_commit(c, ops):
 
 def ch08_cli(c, a):
     """Commandes locales (terminal du conteneur sur le NAS, ou Mac) : --importer-base FICHIER [--remplacer] ;
-    --mot-de-passe USERID [--administrateur] (mot de passe demandé deux fois, ou deux lignes sur l'entrée standard)."""
+    --mot-de-passe USERID [--administrateur] (mot de passe demandé deux fois, ou deux lignes sur l'entrée standard ; --administrateur
+    réactive aussi un compte désactivé)."""
     try:
         if a.importer_base:
             with open(a.importer_base, "rb") as f:
                 raw = f.read()
             if raw[:2] == b"\x1f\x8b":
                 raw = gzip.decompress(raw)
-            n, copie = base_import(c, json.loads(raw.decode("utf-8")), a.remplacer)
+            n, copie, fact = base_import(c, json.loads(raw.decode("utf-8")), a.remplacer, facturation=a.facturation)
             journal(None, "import_base", "", "%d enregistrements (ligne de commande)" % n)
             print("Base importée : %d enregistrements%s. Sessions fermées ; mots de passe gardés pour les comptes identiques (même numéro, "
                   "même nom d'utilisateur)." % (n, " ; copie de la base d'avant : %s" % copie if copie else ""))
+            if fact["reprises"]:
+                print("Données de Facturation reprises du fichier : %s." % ", ".join(fact["reprises"]))
+            if fact["gardees"]:
+                print("Données de Facturation du fichier NON reprises (celles du bureau sont gardées ; pour les remplacer : "
+                      "--facturation) : %s." % ", ".join(fact["gardees"]))
         if a.mot_de_passe:
             u = ch08_user(c, a.mot_de_passe)
             if not u:
@@ -1232,8 +1277,9 @@ def ch08_cli(c, a):
                          "(--importer-base FICHIER).")
             if ch08_bloque(u.get("USERID")):
                 sys.exit("Compte bloqué par le réglage du conteneur : aucune ouverture de session possible.")
-            if not ch08_actif(u):
-                sys.exit("Ce compte est désactivé : activez-le d'abord (Gestion des utilisateurs).")
+            if not ch08_actif(u) and not a.administrateur:
+                sys.exit("Ce compte est désactivé : activez-le d'abord (Gestion des utilisateurs), ou ajoutez --administrateur pour le réactiver "
+                         "comme administrateur.")
             lire = getpass.getpass if sys.stdin.isatty() else (lambda p: (sys.stdin.readline() or "").rstrip("\r\n"))
             p1, p2 = lire("Nouveau mot de passe : "), lire("Confirmation : ")
             e = ch08_mdp_refus(p1, p2, u)
@@ -1241,6 +1287,8 @@ def ch08_cli(c, a):
                 sys.exit(CH08_MSG[e])
             ch08_set_pw(c, u["ID"], p1, u["USERID"])
             n = ch08_revoke(c, u["ID"], "mdp")
+            if a.administrateur and not ch08_actif(u):   # plus aucun administrateur ne pouvait entrer : seule porte de secours
+                commit(c, [{"t": "appuser", "id": u["ID"], "val": dict(u, ISENABLED=1)}], "ligne de commande", check=False)
             if a.administrateur and ch08_profil(c, u) not in ("admin", "concepteur"):
                 k = "user:%s" % u["ID"]
                 commit(c, [{"t": "sgacces", "id": k, "val": {"ID": k, "APPUSER_ID": u["ID"], "PROFIL": "admin"}}], "ligne de commande", check=False)
@@ -1321,6 +1369,17 @@ class Conflict(Exception):
         self.items = items
 
 
+# seconde barrière (R5) : un identifiant ne porte jamais de code de page ; dans ces collections il contient un nom de fichier ou de modèle (guillemets
+# permis par macOS) : seuls les caractères de commande y sont refusés
+ID_NOMS = {"depotfichier", "image", "arriereplan", "modele", "modeledocument", "modelegroupe"}
+ID_CODE, ID_COMMANDE = re.compile(r'[<>"`\x00-\x1f\x7f]'), re.compile(r"[\x00-\x1f\x7f]")
+
+
+def id_refuse(t, i):
+    """identifiant i de la collection t refusé (caractères interdits)"""
+    return bool((ID_COMMANDE if t in ID_NOMS else ID_CODE).search(str(i)))
+
+
 IDS_INVALIDES = {"undefined", "null", "nan", "none", "[object object]", "infinity", "-infinity", "inf", "-inf"}
 
 
@@ -1328,7 +1387,9 @@ def commit(c, ops, who, check=True, completer=None):
     """ops = [{t, id, val (objet ou null=supprimé), bseq (séquence lue par le poste, 0 = création)}]. ValueError (400) si une
     opération est mal formée (collection [a-z0-9_]{1,64}, identifiant texte ou entier de 1 à 1024 caractères, jamais « undefined »,
     « null », « NaN » : identifiant manquant côté page, qui ferait écrire plusieurs fiches dans une seule) : rien n'est écrit.
-    completer(ops) : appelé sous le verrou d'écriture, juste avant l'écriture (champs personnels cachés au profil : sg_completer)."""
+    completer(ops) : appelé sous le verrou d'écriture, juste avant l'écriture (champs personnels cachés au profil : sg_completer).
+    SgRefus (403) si l'écriture retirait le dernier administrateur capable de se connecter (compte désactivé, renommé, supprimé, profil ou
+    fonctions retirés) : rien n'est écrit."""
     for op in ops:
         if not isinstance(op, dict) or not re.fullmatch(r"[a-z0-9_]{1,64}", str(op.get("t") or "")):
             raise ValueError("opération invalide")
@@ -1336,6 +1397,8 @@ def commit(c, ops, who, check=True, completer=None):
         if isinstance(i, bool) or not isinstance(i, (str, int, float)) or not 0 < len(str(i)) <= 1024 \
                 or str(i).strip().lower() in IDS_INVALIDES:
             raise ValueError("opération invalide : identifiant manquant")
+        if op.get("val") is not None and id_refuse(op["t"], i):   # la suppression reste possible
+            raise ValueError("opération invalide : identifiant refusé (caractères interdits)")
     now = datetime.datetime.now().isoformat(timespec="seconds")
     with _wlock:
         if check:
@@ -1354,6 +1417,7 @@ def commit(c, ops, who, check=True, completer=None):
                 raise Conflict(conflicts)
         if completer:
             completer(ops)
+        comptes = any(op["t"] in CH08_ADMIN_T or op["t"] == "sgacces" for op in ops) and ch08_auth_on(c) and bool(ch08_administrateurs(c))
         seq = cur_seq(c) + 1
         ecrits = []
         for op in ops:
@@ -1364,6 +1428,11 @@ def commit(c, ops, who, check=True, completer=None):
                       (t, i, val, seq, who, now))
             ecrits.append((t, i, val))
         c.execute("UPDATE meta SET value=? WHERE name='seq'", (str(seq),))
+        if comptes and not ch08_administrateurs(c):
+            c.rollback()
+            _ch08_rc["seq"] = None   # droits lus dans l'écriture annulée : oubliés
+            raise SgRefus("C'est le dernier administrateur qui peut se connecter : modification annulée. Donnez d'abord ce profil à un autre compte "
+                          "actif, qui a déjà choisi son mot de passe.")
         c.commit()
         SG_IDX.maj(c, ecrits, seq)   # profils d'accès : rattachement des enregistrements écrits
         return seq
@@ -1555,23 +1624,57 @@ def import_deltaproject(c, folder, force=False):
 
 
 # ─────────── Sauvegardes ───────────
+def fermer_fichiers():
+    """Base, copies et fichiers joints lisibles par le seul compte du serveur : masque des fichiers à venir, puis droits de ceux qu'une
+    version d'avant avait créés lisibles par tous (les fichiers joints : par leur dossier)."""
+    os.umask(0o077)
+    vus = [(DB_PATH + x, 0o600) for x in ("", "-wal", "-shm")] + [(CH03_FICHIERS, 0o700), (CH03_SAUV, 0o700)]
+    try:
+        vus += [(os.path.join(BACKUP_DIR, x), 0o600) for x in os.listdir(BACKUP_DIR) if x.endswith(".sqlite")]
+    except OSError:   # pas encore de dossier de sauvegardes
+        pass
+    for f, droits in vus:
+        try:
+            if f and os.path.exists(f):
+                os.chmod(f, droits)
+        except OSError as e:   # fichier d'un autre compte (chown du mode d'emploi pas fait) : signalé, le serveur démarre quand même
+            print("Droits inchangés : %s (%s)" % (os.path.basename(f), e.strerror), file=sys.stderr)
+SAUV_ERREUR = {"v": None}   # dernière copie horaire impossible : {"le", "quoi"} ; None dès qu'une copie réussit (ou que rien n'a changé)
+
+
+def sauvegardes_etat():
+    """GET /api/sauvegardes (administrateur) : {derniere: {nom, le} | None (dernière copie horaire présente), erreur: {le, quoi} | None}."""
+    try:
+        noms = [x for x in os.listdir(BACKUP_DIR) if x.startswith(("subgestion_", "deltasub_")) and x.endswith(".sqlite")]
+    except OSError:
+        noms = []
+    nom = max(noms, key=lambda x: x.split("_", 1)[1]) if noms else None
+    le = datetime.datetime.fromtimestamp(os.path.getmtime(os.path.join(BACKUP_DIR, nom))).isoformat(timespec="seconds") if nom else None
+    return {"ok": True, "derniere": {"nom": nom, "le": le} if nom else None, "erreur": SAUV_ERREUR["v"]}
+
+
 def backup_loop():
-    last = -1
+    last = None
     while True:
         try:
-            c = db(); seq = cur_seq(c)
+            c = db()
+            seq = (cur_seq(c), ch08_meta(c, "kvseq", "0"))   # base de gestion ; données de Facturation (contrats, factures, PV)
             if seq != last:
                 os.makedirs(BACKUP_DIR, exist_ok=True)
-                dst = sqlite3.connect(os.path.join(BACKUP_DIR, "deltasub_%s.sqlite" % datetime.datetime.now().strftime("%Y%m%d_%H%M")))
+                nom = "subgestion_%s.sqlite" if MODE_BUREAU else "deltasub_%s.sqlite"   # Mac : nom lu par les outils de reprise
+                dst = sqlite3.connect(os.path.join(BACKUP_DIR, nom % datetime.datetime.now().strftime("%Y%m%d_%H%M")))
                 c.backup(dst); dst.close()
-                olds = sorted(x for x in os.listdir(BACKUP_DIR) if x.startswith("deltasub_") and x.endswith(".sqlite"))
+                olds = sorted((x for x in os.listdir(BACKUP_DIR) if x.startswith(("subgestion_", "deltasub_")) and x.endswith(".sqlite")),
+                              key=lambda x: x.split("_", 1)[1])   # par date : copies d'avant et d'après le changement de nom
                 for x in olds[:-48]:
                     os.remove(os.path.join(BACKUP_DIR, x))
                 ch03_sauvegarde()   # CH-03 : copie incrémentale des fichiers du dépôt (n'échoue jamais)
                 last = seq
+            SAUV_ERREUR["v"] = None
             ch08_purge(c)   # sessions, échecs, codes d'activation et adresses connues échus
             c.close()
         except Exception as e:
+            SAUV_ERREUR["v"] = {"le": datetime.datetime.now().isoformat(timespec="seconds"), "quoi": str(e)[:200]}
             print("Sauvegarde impossible :", e, file=sys.stderr)
         time.sleep(3600)
 
@@ -2276,6 +2379,36 @@ def kv_since(c, since):
     return {"seq": int(row[0]) if row else 0, "items": items}
 
 
+def _kv_poser(c, k, v, who):
+    """entrée écrite avec la version suivante (sous _wlock, sans commit) → version"""
+    r0 = c.execute("SELECT value FROM meta WHERE name='kvseq'").fetchone()
+    ver = (int(r0[0]) if r0 else 0) + 1
+    c.execute("INSERT INTO meta VALUES('kvseq',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", (str(ver),))
+    c.execute("INSERT INTO kv VALUES(?,?,?,?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, ver=excluded.ver, who=excluded.who, ts=excluded.ts",
+              (k, v, ver, who[:80], datetime.datetime.now().isoformat(timespec="seconds")))
+    return ver
+
+
+def _kv_importer(c, kv, remplacer):
+    """Données de Facturation d'un fichier d'export (« kv » : contrats, factures, PV, liens contrat-projet…), sous _wlock, sans commit : rendues
+    à une base qui ne les a pas (clé absente ou vide) ; celles du bureau ne sont remplacées que si « remplacer » (demandé expressément).
+    → {"reprises": [clés], "gardees": [clés du fichier non reprises]}"""
+    out = {"reprises": [], "gardees": []}
+    for k, v in sorted((kv if isinstance(kv, dict) else {}).items()):
+        if not KV_KEY.match(k) or not isinstance(v, str):
+            continue
+        r = c.execute("SELECT v FROM kv WHERE k=?", (k,)).fetchone()
+        ici = (r[0] if r else None) or ""
+        if ici == v:
+            continue
+        if remplacer or ici.strip() in ("", "[]", "{}", "null"):
+            _kv_poser(c, k, v, "import")
+            out["reprises"].append(k)
+        else:
+            out["gardees"].append(k)
+    return out
+
+
 def kv_put(c, k, v, base, who):
     """Écrit une entrée si personne ne l'a modifiée depuis la version « base » lue par le poste ; sinon Conflict."""
     if not KV_KEY.match(k or ""):
@@ -2284,11 +2417,7 @@ def kv_put(c, k, v, base, who):
         row = c.execute("SELECT v, ver FROM kv WHERE k=?", (k,)).fetchone()
         if row and base is not None and int(base) != row[1]:
             raise Conflict([{"k": k, "v": row[0], "ver": row[1]}])
-        r0 = c.execute("SELECT value FROM meta WHERE name='kvseq'").fetchone()
-        ver = (int(r0[0]) if r0 else 0) + 1
-        c.execute("INSERT INTO meta VALUES('kvseq',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", (str(ver),))
-        c.execute("INSERT INTO kv VALUES(?,?,?,?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, ver=excluded.ver, who=excluded.who, ts=excluded.ts",
-                  (k, v, ver, who[:80], datetime.datetime.now().isoformat(timespec="seconds")))
+        ver = _kv_poser(c, k, v, who)
         c.commit()
         return ver
 
@@ -2326,14 +2455,44 @@ def sauvegarde_avant(c, motif):
     return nom
 
 
-def base_import(c, d, remplacer):
+def ch08_administrateurs(c):
+    """comptes administrateurs (ou concepteurs) qui peuvent se connecter : actifs, avec un mot de passe"""
+    comptes = [dict(u, ID=u.get("ID", i)) for i, u in _sg_lignes(c, "appuser")]
+    return [u for u in comptes if ch08_actif(u) and ch08_pw(c, u["ID"], u.get("USERID")) and sg_profil_de(c, u) in ("admin", "concepteur")]
+
+
+def _plage_reprise(d):
+    """(début, fin) des versions que la dernière reprise des données a écrites dans ce fichier (marque sg_meta/import), ou None : sans marque, ou
+    marque qui ne vaut plus (elle porte toujours la dernière version de sa plage ; un import d'avant le 11.12.2026 changeait les versions)."""
+    m = (d["tables"].get("sg_meta") or {}).get("import") or {}
+    try:
+        a, b = int(m["v"]["SEQ_DEBUT"]), int(m["v"]["SEQ_FIN"])
+        return (a, b) if int(m.get("s") or 0) == b else None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def base_import(c, d, remplacer, par=None, facturation=False):
     """Base exportée par DeltaSub / SUBGestion (« deltasub-base ») → base du bureau. Refusé si la base contient déjà des données,
     sauf « remplacer » ; dans ce cas une copie « avant_import_<date>.sqlite » est faite d'abord (import refusé si elle échoue).
-    Tous les enregistrements reçoivent une nouvelle séquence : les postes ouverts rechargent. Comptes : toutes les sessions sont
-    fermées ; une empreinte de mot de passe n'est gardée que si le même numéro de compte porte le même nom d'utilisateur.
-    → (nombre d'enregistrements, nom de la copie ou None)."""
+    Tous les enregistrements reçoivent une nouvelle séquence : les postes ouverts rechargent. Deux numéros : ce qu'a apporté la dernière reprise des
+    données, puis le reste (saisi ou modifié par le bureau) ; la marque sg_meta/import les suit, pour la reprise suivante (reprise_subgestion.py). Comptes : toutes les sessions sont
+    fermées ; une empreinte de mot de passe n'est gardée que si le même numéro de compte porte le même nom d'utilisateur. Refusé (base
+    inchangée) : fichier sans enregistrement ou sans compte actif. par = compte de l'administrateur connecté qui importe : si plus aucun
+    administrateur ne pouvait se connecter ensuite, il garde son profil ; s'il n'est pas dans le fichier, l'import est refusé.
+    Données de Facturation du fichier : _kv_importer (facturation = remplacer aussi celles du bureau).
+    → (nombre d'enregistrements, nom de la copie ou None, données de Facturation reprises et gardées)."""
     if not isinstance(d, dict) or not isinstance(d.get("tables"), dict):
         raise ValueError("ce fichier n'est pas une base SUBGestion")
+    lus = {t: {str(i): x["v"] for i, x in e.items() if isinstance(x, dict) and x.get("v") is not None}
+           for t, e in d["tables"].items() if re.fullmatch(r"[a-z0-9_]+", t or "") and isinstance(e, dict)}
+    if not any(lus.values()):
+        raise ValueError("ce fichier ne contient aucun enregistrement : base inchangée")
+    mauvais = next((t for t, e in lus.items() if any(id_refuse(t, i) for i in e)), None)
+    if mauvais:
+        raise ValueError("ce fichier contient un identifiant refusé (caractères interdits, collection « %s ») : base inchangée" % mauvais)
+    if ch08_auth_on(c) and not any(isinstance(u, dict) and u.get("USERID") and ch08_actif(u) for u in lus.get("appuser", {}).values()):
+        raise ValueError("ce fichier ne contient aucun compte d'utilisateur actif (plus personne ne pourrait se connecter) : base inchangée")
     copie = None
     with _wlock:
         n0 = c.execute("SELECT COUNT(*) FROM rec WHERE val IS NOT NULL").fetchone()[0]
@@ -2341,15 +2500,21 @@ def base_import(c, d, remplacer):
             raise ValueError("la base du bureau contient déjà %d enregistrements" % n0)
         if n0:
             copie = sauvegarde_avant(c, "import")
+        profil = ch08_profil(c, par) or "admin"
         seq = cur_seq(c) + 1
+        plage, repris = _plage_reprise(d), seq
+        if plage:
+            seq += 1
+        marque = lus.get("sg_meta", {}).get("import")
+        if isinstance(marque, dict):
+            lus["sg_meta"]["import"] = dict(marque, SEQ_DEBUT=repris if plage else 0, SEQ_FIN=repris if plage else -1)
+        apport = lambda t, i: plage and plage[0] <= int((d["tables"][t].get(i) or {}).get("s") or 0) <= plage[1]
         now = datetime.datetime.now().isoformat(timespec="seconds")
         c.execute("DELETE FROM rec")
         c.execute("DELETE FROM meta WHERE name LIKE 'next_id:%'")
         n = 0
-        for t, e in d["tables"].items():
-            if not re.fullmatch(r"[a-z0-9_]+", t or "") or not isinstance(e, dict):
-                continue
-            rows = [(t, str(i), js(x["v"]), seq, "import", now) for i, x in e.items() if isinstance(x, dict) and x.get("v") is not None]
+        for t, e in lus.items():
+            rows = [(t, i, js(v), repris if apport(t, i) else seq, "import", now) for i, v in e.items()]
             c.executemany("INSERT INTO rec VALUES(?,?,?,?,?,?)", rows)
             n += len(rows)
         for t, nx in (d.get("ids") or {}).items():
@@ -2367,11 +2532,20 @@ def base_import(c, d, remplacer):
         for a, uid in c.execute("SELECT appuser_id, userid FROM auth_pw").fetchall():
             if not uid or comptes.get(str(a)) != uid:
                 c.execute("DELETE FROM auth_pw WHERE appuser_id=?", (a,))
+        if par and not ch08_administrateurs(c):
+            moi = ch08_rec(c, "appuser", par["ID"])
+            if not ch08_actif(moi) or not ch08_pw(c, par["ID"], moi.get("USERID")):
+                c.rollback()
+                _ch08_rc["seq"] = None   # droits des comptes du fichier refusé : oubliés
+                raise ValueError("après cet import, plus aucun administrateur ne pourrait se connecter (votre compte n'est pas dans ce fichier) : base inchangée")
+            k = "user:%s" % par["ID"]
+            c.execute("INSERT OR REPLACE INTO rec VALUES('sgacces',?,?,?,'import',?)", (k, js({"ID": k, "APPUSER_ID": par["ID"], "PROFIL": profil}), seq, now))
         for tb in ("auth_session", "auth_fail", "auth_code", "auth_connu"):
             c.execute("DELETE FROM %s" % tb)
+        fact = _kv_importer(c, d.get("kv"), facturation)
         c.commit()
     SG_IDX.reset(); _sg_ctx_cache.clear()
-    return n, copie
+    return n, copie, fact
 
 
 def base_export(c):
@@ -2393,6 +2567,10 @@ def nas_admin(h, c):
     return bool(s) and ch08_can(c, s["user"], "userAdmin") and sg_contexte(h, c) is None
 
 
+# Page servie = aucune session ouverte : la fin de son script efface du poste les données que le compte précédent y a laissées (page rechargée
+# après la fin de la session, base importée…), sauf s'il y reste une modification pas encore envoyée (marque sg3_kv_att, copie sg3_desc_sec ; les
+# repères techniques ne comptent pas) — elle part à la reconnexion du même compte, un autre compte l'efface. Clés : ⚠ JUMELLE de
+# SG_POSTE_CLES (subgestion3/sg3_plus.js) : les modifier ensemble.
 LOGIN_PAGE = """<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SUBGestion — Connexion</title><style>
 /* page de connexion (07.10.2026) : comme l'écran de démarrage de l'app (logo blanc sur noir), deux champs à la manière d'Apple */
@@ -2452,6 +2630,10 @@ $("f").onsubmit=async e=>{ e.preventDefault(); const userid=$("u").value.trim();
     msg(s!==401&&d.msg?d.msg:"Nom d'utilisateur ou mot de passe incorrect."); $("p").select();
   }catch(err){ msg("Serveur injoignable."); } finally{ pret(); } };
 $("u").focus();
+(()=>{ try{ const L=Object.keys(localStorage); if(L.some(k=>/^sg3_(kv_att|desc_sec):/.test(k)&&!/:sa_(seed_ver|phases_pct_migrated|import_ok|last_tva)$/.test(k))) return;
+  L.filter(k=>/^(sa_|sg3_kv_(att|base):)/.test(k)||["sg3_liens","sg3_heures_reprises","sg3_kv_user","ds_ch08d_login","ds_user","sg3_vue_arg","sg3_view","sg3_carte_geo","sg3_deco"].includes(k)
+    ||/^nx_(recent|pins|arg)/.test(k)||/^sg3_(mesp|fiche|fact|frais|rap|annu|adrl|agl|ag_|dif_sel|cat_sel|docsub_sel|cmp_|ah|coco_pres|tab|sauvegarde|minuteur|essai)/.test(k)).forEach(k=>localStorage.removeItem(k));
+  sessionStorage.clear(); indexedDB.deleteDatabase("SUBGestion"); if(window.caches) caches.keys().then(K=>K.forEach(k=>caches.delete(k))).catch(()=>{}); }catch(e){} })();
 </script></body></html>""".replace("@MDP_MIN@", str(CH08_MINLEN))
 _lp_script = LOGIN_PAGE[LOGIN_PAGE.index("<script>") + 8:LOGIN_PAGE.index("</script>")]
 LOGIN_CSP = ("default-src 'none'; script-src 'sha256-%s'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
@@ -2512,6 +2694,7 @@ SG_T_CONTACTS = {"contactowner", "contact", "contact_property", "contactnote", "
 SG_T_BIBLIO = {"modele", "modeledocument", "modelegroupe", "doctemplate", "doctemplategroup", "formtemplate", "formtemplategroup",
                "arriereplan", "image", "catalog", "catalogpos", "boilerplategroup", "boilerplateitem", "template", "templatefield",
                "templategroup", "textstyleset", "rowstyleset"}
+SG_T_VERROU = {"costestimatedocument", "costcontroldocument", "costplanningdocument"}   # documents à verrou d'ouverture. ⚠ JUMELLE de CH10C_DOCS (DeltaSub.html) : les modifier ensemble
 SG_T_SALAIRES = {"staffrate", "sgcoutrevient", "sgbouclement", "sgcontrattravail", "sgapport"}   # taux internes, coût de revient, bouclement, contrats de travail, commissions : administrateur seulement (sg_salaires)
 SG_T_COUTS = {"planningrole": {"INTERNALRATE"}, "planningroletemplate": {"INTERNALRATE"}, "planningtime": {"INTERNALRATE"},
               "planningstaff": {"STAFFRATE"}, "planningcostfactor": {"INTERNALCOSTFACTOR"}, "planningmonth": {"INTERNALCOSTFACTOR"}}   # planification du temps : coûts horaires et frais internes, champs retirés à tout profil filtré (sg_salaires)
@@ -2527,6 +2710,17 @@ SG_T_PERSO_STAFF = {"HOLIDAYS", "HOLIDAYBALANCE", "HOLIDAYBALANCEYEAR", "HOLIDAY
 SG_T_PERSO_CIBLE = {"TARGETTIMEREDUCTION", "REMARK"}   # heures dues d'un collègue (chef de projet, contrôle des heures) : report d'heures sup. et remarque retirés
 SG_T_PERSO_OWNER = {"BIRTHDAY", "SOCIALSECURITYNUMBER"}   # date de naissance, n° AVS : seulement avec « équipe : taux » et « réglages » (ou la personne elle-même)
 SG_APPUSER_VU = {"ID", "USERID", "NAME", "INITIALS", "ISENABLED", "LANGUAGECODE"}   # comptes des autres : nom affiché seulement
+SG_CONTACT_VU = {"ID", "CONTACTOWNER_ID", "CONTACTRELATION_ID", "CONTACTSTATE_ID", "NAME1", "NAME2", "NAME3", "SHORTLABEL", "CODELABEL", "SALUTATION1",
+                 "PROFESSION", "COMPANYROLE", "BKP", "LANGUAGECODE", "ADDRESSTYPECODE", "EXTERNALREFERENCE", "ISHIDDEN", "CREATED", "UPDATED"}
+#   contact d'un collègue qui est aussi son adresse privée : le nom, la société et la fonction ; ni rue, ni localité, ni téléphones, ni courriel
+# données générales du bureau : jamais rattachées à un projet, même si l'enregistrement écrit par un poste porte un numéro de projet ou de subdivision
+# (sinon l'IBAN d'un collègue, sa fiche, un modèle… deviendraient modifiables avec le projet, et cachés aux autres)
+SG_T_BUREAU = (SG_T_CONTACTS - {"documentrecipient"}) | SG_T_BIBLIO | SG_T_LIBRES | {
+    "setting", "systemproperty", "sg_meta", "sganalyse", "svbiblio", "sgcgmodele", "staff", "staffrate", "stafftargettime", "staffprojecttime",
+    "targettime", "publicholiday", "contactstate", "property", "propertygroup", "projectkind", "projectgroup", "phase", "subphase", "activity",
+    "activitygroup", "rate", "costcategory", "costcategorygroup", "task", "taskgroup", "meetingtype", "plangroup", "plantype", "invoicecondition",
+    "invoiceconditiongroup", "invoicepos", "invoiceposgroup", "bidcriterion", "bidcriteriongroup", "constructioncomponent", "constructionpart",
+    "ebkpelement", "statisticalvalue", "defaultpath", "filenamerule", "planningcostfactor", "planningroletemplate"}
 # parents explicites (enfant → (champ, parent)) ; sinon CHAMP_ID → collection « champ » si elle est rattachée à un projet
 SG_PARENTS = {"projectsubphase": ("PROJECTPHASE_ID", "projectphase"), "projectactivity": ("PROJECTACTIVITYGROUP_ID", "projectactivitygroup"),
               "projectactivity_staff": ("PROJECTACTIVITY_ID", "projectactivity"), "projectcatalogpos": ("PROJECTCATALOG_ID", "projectcatalog"),
@@ -2581,6 +2775,8 @@ class _SgIndex:
     def _extraire(self, t, i, v):
         if t == "project":
             return str(i), None, ()
+        if t in SG_T_BUREAU:
+            return None, None, ()
         p = _sg_s(v.get("PROJECT_ID")) or _sg_s(v.get("projetId"))
         parents = ()
         if not p:
@@ -2714,20 +2910,29 @@ class _SgIndex:
             if self.seq is not None and seq > self.seq + 1:   # écriture d'un autre processus entre-temps : reconstruction
                 self.pret = False
                 return
+            lus = []
             for t, i, val in ecrits:
                 try:
                     v = json.loads(val) if val else None
                 except ValueError:
                     v = None
                 self._poser(t, str(i), v, val)
+                lus.append((t, str(i), v, val))
+            for _ in range(4):   # enfant écrit avant son parent dans le même envoi : rattaché une fois le parent posé (cascade)
+                reste = [x for x in lus if isinstance(x[2], dict) and (x[0], x[1]) not in self.proj
+                         and any((pt, pid) in self.proj for pt, pid in self._extraire(*x[:3])[2])]
+                if not reste:
+                    break
+                for x in reste:
+                    self._poser(*x)
             self.seq = max(seq, self.seq or 0)
 
     def projet(self, c, t, i):
         self.construire(c)
         return self.proj.get((t, str(i)))
 
-    def projet_de(self, c, t, i, v):
-        """projet d'un enregistrement (valeur à écrire) sans l'enregistrer"""
+    def projet_de(self, c, t, i, v, envoi=None):
+        """projet d'un enregistrement (valeur à écrire) sans l'enregistrer ; envoi (projets_envoi) : parents écrits dans le même envoi"""
         self.construire(c)
         if not isinstance(v, dict):
             return None
@@ -2735,9 +2940,25 @@ class _SgIndex:
         if p:
             return p
         for pt, pid in parents:
-            if pid and (pt, pid) in self.proj:
-                return self.proj[(pt, pid)]
+            q = (envoi or {}).get((pt, pid)) or self.proj.get((pt, pid)) if pid else None
+            if q:
+                return q
         return None
+
+    def projets_envoi(self, c, ops):
+        """{(collection, identifiant): projet} des enregistrements que cet envoi écrit, parents en cascade compris (séance créée avec sa
+        série, ses participants et ses points) : un enfant suit son parent tel qu'il sera après l'envoi. Chaque opération reste jugée
+        pour elle-même : le parent aussi doit être permis."""
+        ecrits, out = [(op.get("t"), str(op.get("id")), op.get("val")) for op in ops if isinstance(op.get("val"), dict)], {}
+        for _ in range(5):
+            avant = dict(out)
+            for t, i, v in ecrits:
+                p = self.projet_de(c, t, i, v, out)
+                if p:
+                    out[(t, i)] = p
+            if out == avant:
+                break
+        return out
 
 
 SG_IDX = _SgIndex()
@@ -2766,7 +2987,7 @@ def sg_droits_roles(c):
 
 
 SG_AUCUN = {"profil": "aucun", "droits": {k: v[0] for k, v in SG_DROITS.items()}, "user": {}, "userid": "", "staffs": set(),
-            "personnes": set(), "voir": set(), "modif": set(), "heures_p": frozenset(), "saisie_p": frozenset()}   # ouverture de session active sans session : rien n'est servi ni écrit
+            "personnes": set(), "entites": set(), "voir": set(), "modif": set(), "heures_p": frozenset(), "saisie_p": frozenset()}   # ouverture de session active sans session : rien n'est servi ni écrit
 
 
 def sg_profil_de(c, u):
@@ -2778,9 +2999,15 @@ def sg_profil_de(c, u):
     return "admin" if (ch08_can(c, u, "superadmin", auth=True) or ch08_can(c, u, "userAdmin", auth=True)) else "collab"
 
 
+def _sg_entites(c, contacts):
+    """entités (contactowner : naissance, n° AVS, comptes bancaires) de ces contacts ; une fiche « staff » désigne un CONTACT (PERSON_ID)"""
+    return {_sg_s((ch08_rec(c, "contact", x) or {}).get("CONTACTOWNER_ID")) for x in contacts if x} - {None}
+
+
 def sg_contexte(h, c):
     """Profil de la session : None = administrateur (ou base d'essai du Mac sans mot de passe) : aucun filtrage ; sinon dict
-    {profil, droits, user, staffs, personnes, voir (projets visibles), modif (projets modifiables ; None = tous)}."""
+    {profil, droits, user, staffs, personnes (ses contacts), entites (celles de ces contacts), voir (projets visibles), modif (projets
+    modifiables ; None = tous)}."""
     if not ch08_auth_on(c):
         return None
     s = getattr(h, "ch08_user", None)
@@ -2801,7 +3028,7 @@ def sg_contexte(h, c):
     personnes = set()
     for sid in staffs:
         st = ch08_rec(c, "staff", sid) or {}
-        personnes |= {x for x in (_sg_s(st.get("PERSON_ID")),) if x}
+        personnes |= {x for x in (_sg_s(st.get("PERSON_ID")),) if x}   # numéros de contacts (comme RESPCONTACT_ID d'un intervenant)
     SG_IDX.construire(c)
     with SG_IDX.lock:
         equipe = {p for p, resp, ct in SG_IDX.membres.values() if p and ((resp and resp in personnes) or (ct and ct in personnes))}
@@ -2813,12 +3040,14 @@ def sg_contexte(h, c):
     # inscriptions. Écrire des HEURES y demande d'en avoir déjà (heures_p) : des heures rouvriraient le projet au chef de projet.
     siens = equipe if profil == "collab" else equipe | heures
     voir = None if droits["projets_voir"] == "tous" else siens
+    # « modifiables : tous » avec « visibles : les siens » : ceux qu'il voit, et ceux qu'il crée (sg_refus_ecriture) ; sinon il entrerait de
+    # lui-même dans l'équipe d'une affaire cachée, et en lirait tout
     modif = None if droits["projets_modifier"] == "tous" else (siens if droits["projets_modifier"] == "siens" else set())
-    if modif is not None and voir is not None:
-        modif = modif & voir
+    if voir is not None:
+        modif = voir if modif is None else modif & voir
     heures_p, saisie_p = (frozenset(x - voir) if voir is not None else frozenset() for x in (heures, heures | frais))
     ctx = {"profil": profil, "droits": droits, "user": u, "userid": str(u.get("USERID") or ""), "staffs": staffs,
-           "personnes": personnes, "voir": voir, "modif": modif, "heures_p": heures_p, "saisie_p": saisie_p}
+           "personnes": personnes, "entites": _sg_entites(c, personnes), "voir": voir, "modif": modif, "heures_p": heures_p, "saisie_p": saisie_p}
     _sg_ctx_cache[uid] = (seq, ctx)
     return ctx
 
@@ -2892,6 +3121,17 @@ def _sg_fichier_bancaire(r):
     return _sg_ud.normalize("NFC", t).replace("’", "'").lower() in SG_FICHIERS_BANQUE
 
 
+def _sg_adresse_privee(ctx, i):
+    """Ce contact est-il l'adresse privée d'un collègue ? None : non (ou « équipe : taux ») ; sinon « cachee », ou « reduite » quand il est
+    aussi le contact de la personne (PERSON_ID) : il porte son nom, que la page affiche partout (équipe, intervenants, procès-verbaux)."""
+    if sg_niv(ctx, "equipe", "taux"):
+        return None
+    with SG_IDX.lock:
+        if not any(maison == str(i) and sid not in ctx["staffs"] for sid, (_, maison) in SG_IDX.personnel.items()):
+            return None
+        return "reduite" if any(pers == str(i) for pers, _ in SG_IDX.personnel.values()) else "cachee"
+
+
 def sg_garder(ctx, c, t, i):
     """l'enregistrement (t, i) est-il servi à ce profil ?"""
     if ctx["profil"] == "aucun":
@@ -2924,14 +3164,12 @@ def sg_garder(ctx, c, t, i):
             if sid in ctx["staffs"] or taux:
                 return True
             return t == "stafftargettime" and sg_niv(ctx, "heures", "projets")   # contrôle des heures du chef de projet : heures prévues
-        if t == "contact" and not taux:   # adresse privée d'un collègue
-            for sid, (pers, maison) in SG_IDX.personnel.items():
-                if maison == str(i) and sid not in ctx["staffs"]:
-                    return False
+        if t == "contact" and _sg_adresse_privee(ctx, i) == "cachee":
+            return False
         if t == "bankaccount" and not taux:   # compte bancaire d'un collègue
             r = ch08_rec(c, t, i)
             own = _sg_s((r or {}).get("CONTACTOWNER_ID"))
-            if own and own not in ctx["personnes"] and any(pers == own for pers, _ in SG_IDX.personnel.values()):
+            if own and own not in ctx["entites"] and own in _sg_entites(c, {pers for pers, _ in SG_IDX.personnel.values()}):
                 return False
         p = SG_IDX.proj.get((t, str(i)))
         if t in ("timelog", "projectcost"):
@@ -2943,7 +3181,7 @@ def sg_garder(ctx, c, t, i):
                 return True
             if d in ("siennes", "siens"):
                 return False
-            if p in SG_IDX.internes:   # affaire interne (absences, maladie, formation…) : jamais les inscriptions des collègues
+            if p is None or p in SG_IDX.internes:   # sans projet (vacances) ou affaire interne (absences, maladie, formation…) : jamais celles des collègues
                 return False
     if p is None:
         return True           # donnée générale (adresses, modèles, réglages…)
@@ -2952,7 +3190,7 @@ def sg_garder(ctx, c, t, i):
     return p in ctx["saisie_p"] and t in SG_T_SAISIE   # projet où il a des heures ou des frais sans en être : de quoi lire et corriger les siens
 
 
-SG_T_REDUITES = {"appuser", "staff", "stafftargettime", "contactowner"} | set(SG_T_COUTS) | SG_T_BANQUE_DOC   # tables dont sg_reduire retire des champs (sg_completer les rétablit)
+SG_T_REDUITES = {"appuser", "staff", "stafftargettime", "contactowner", "contact"} | set(SG_T_COUTS) | SG_T_BANQUE_DOC   # tables dont sg_reduire retire des champs (sg_completer les rétablit)
 
 
 def sg_reduire(ctx, c, t, i, val):
@@ -2962,6 +3200,8 @@ def sg_reduire(ctx, c, t, i, val):
     if t in SG_T_BANQUE_DOC and ctx["profil"] != "collab":
         return True
     if t == "contactowner" and '"SOCIALSECURITYNUMBER"' not in val and '"BIRTHDAY"' not in val:
+        return True
+    if t == "contact" and _sg_adresse_privee(ctx, i) != "reduite":
         return True
     try:
         v = json.loads(val)
@@ -2976,6 +3216,8 @@ def sg_reduire(ctx, c, t, i, val):
     elif t in SG_T_BANQUE_DOC:
         x = _sg_sans_banque(v)
         return js(x) if x != v else True
+    elif t == "contact":
+        x = {k: y for k, y in v.items() if k in SG_CONTACT_VU}
     elif t in SG_T_COUTS:
         x = {k: y for k, y in v.items() if k not in SG_T_COUTS[t] or sg_salaires(ctx)}
     elif t == "staff":
@@ -2987,7 +3229,7 @@ def sg_reduire(ctx, c, t, i, val):
             return True
         x = {k: y for k, y in v.items() if k not in SG_T_PERSO_CIBLE}
     else:
-        if str(i) in ctx["personnes"] or (sg_niv(ctx, "equipe", "taux") and sg_niv(ctx, "reglages", "oui")):
+        if str(i) in ctx["entites"] or (sg_niv(ctx, "equipe", "taux") and sg_niv(ctx, "reglages", "oui")):
             return True
         x = {k: y for k, y in v.items() if k not in SG_T_PERSO_OWNER}
     return js(x) if len(x) != len(v) else True
@@ -3194,14 +3436,23 @@ def sg_refus_bloquee(ctx, c, t, i, v, ps):
     return "Heures en période bloquée : elles ne sont plus ni saisies, ni modifiées, ni supprimées."
 
 
+def sg_projets_crees(c, ops):
+    """identifiants des projets que cet envoi crée"""
+    return {str(op.get("id")) for op in ops if op.get("t") == "project" and isinstance(op.get("val"), dict)
+            and SG_IDX.projet(c, "project", str(op.get("id"))) is None}
+
+
 def sg_refus_ecriture(ctx, c, ops):
     """Règles d'écriture du profil (après celles de CH-08) : None = permis, sinon message du premier refus."""
     if ctx is None:
         return None
     if ctx["profil"] == "aucun":
         return "Session requise."
-    SG_IDX.construire(c)
+    envoi = SG_IDX.projets_envoi(c, ops)
     voir, modif = ctx["voir"], ctx["modif"]
+    if ctx["droits"]["projets_modifier"] == "tous" and modif is not None:   # projets créés par cet envoi : les siens le temps de l'envoi
+        crees = sg_projets_crees(c, ops)
+        voir, modif = voir | crees, modif | crees
     dans = lambda ens, ps: ens is None or all(p in ens for p in ps)
     for op in ops:
         t, i, v = op.get("t"), str(op.get("id")), op.get("val")
@@ -3215,11 +3466,12 @@ def sg_refus_ecriture(ctx, c, ops):
             return "Réglages du bureau : réservés à l'administrateur."
         if t == "documentlock":   # verrou d'ouverture : posé à son nom sur un document visible ; levé par son auteur ou par qui peut modifier le document
             old = ch08_rec(c, "documentlock", i)
-            cible = v if isinstance(v, dict) else (old or {})
-            pdoc = SG_IDX.projet(c, str(cible.get("T") or ""), str(cible.get("DOCUMENT_ID") or "")) if cible.get("T") else None
+            cible = tuple(i.partition(":")[::2])   # « <collection>:<document> » (ch10cKey de la page) : seul repère du document, les champs le répètent
+            pdoc = (envoi.get(cible) or SG_IDX.projet(c, *cible)) if cible[0] in SG_T_VERROU else None
             if isinstance(v, dict):
-                if str(v.get("USERID") or "") == ctx["userid"] and (pdoc is None or voir is None or pdoc in voir) \
-                        and (old is None or str(old.get("USERID") or "") == ctx["userid"] or pdoc is None or dans(modif, {pdoc})):
+                if str(v.get("USERID") or "") == ctx["userid"] and (str(v.get("T")), str(v.get("DOCUMENT_ID"))) == cible \
+                        and pdoc is not None and (voir is None or pdoc in voir) \
+                        and (old is None or str(old.get("USERID") or "") == ctx["userid"] or dans(modif, {pdoc})):
                     continue
                 return "Verrou d'ouverture : seulement à votre nom, sur un document de vos projets."
             if old is None or str(old.get("USERID") or "") == ctx["userid"] or (pdoc is not None and dans(modif, {pdoc})):
@@ -3238,7 +3490,7 @@ def sg_refus_ecriture(ctx, c, ops):
                 continue
             return "Modèle des conditions de l'appel d'offres : lecture seule pour votre profil."
         p0 = SG_IDX.projet(c, t, i)
-        p1 = SG_IDX.projet_de(c, t, i, v) if v is not None else None
+        p1 = SG_IDX.projet_de(c, t, i, v, envoi) if v is not None else None
         ps = {p for p in (p0, p1) if p}
         if t in ("timelog", "projectcost"):
             m = sg_refus_etat(ctx, c, t, i, v, ps) or sg_refus_bloquee(ctx, c, t, i, v, ps) or sg_refus_marques(ctx, c, t, i, v, ps)
@@ -3266,6 +3518,8 @@ def sg_refus_ecriture(ctx, c, ops):
             if {k for k in set(old) | set(v) if old.get(k) != v.get(k)} <= {"TIMELOGCOMPLETEDDATE"}:
                 continue
         if t == "depotfichier":
+            if ctx["profil"] == "collab" and isinstance(v, dict) and any(RE_DOSSIER_BANQUE.search(x) for x in (i, str(v.get("DOSSIER") or ""))):
+                return "Bons, ordres de paiement et factures d'entreprise du contrôle des coûts : dépôt non permis avec votre profil."
             if sg_niv(ctx, "documents", "depot") and ps and dans(voir, ps):
                 if ch08_rec(c, t, i) is None or sg_garder(ctx, c, t, i):
                     continue
@@ -3359,6 +3613,36 @@ def sg_refus_fige(c, ops):
     return None
 
 
+# contenu qui interdit de supprimer une affaire (collections rattachées par PROJECT_ID) ; contrats, factures et PV de Facturation : contrôlés à part.
+# ⚠ JUMELLE de PROJ_CONTENU (DeltaSub.html) : les modifier ensemble. Enregistrement resté sans contenu (planning effacé…) : la page le retire dans le
+# même envoi (projSansContenu) ; s'il en reste un, la suppression est refusée.
+SG_PROJET_CONTENU = ("timelog", "projectcost", "costestimatedocument", "costcontroldocument", "costplanningdocument", "devisdocument", "projecttask",
+                     "projectnote", "meetingsequence", "depotfichier", "sgcontratent", "sgpermis", "sgplanning", "sgplanningarch",
+                     "sgavancement", "sgfaisa", "sgcgprojet", "sgsurfaces", "sgapport")
+
+
+def sg_refus_suppression(c, ops):
+    """Affaire supprimée alors qu'il lui reste des données que l'envoi ne supprime pas aussi (10.12.2026) : la page refuse déjà, mais elle ne
+    connaît que ce qui est servi au profil (contrats, factures, PV cachés). Vaut pour tous les profils ; None = permis."""
+    partis = {str(op.get("id")) for op in ops if op.get("t") == "project" and op.get("val") is None}
+    partis = {i for i in partis if ch08_rec(c, "project", i) is not None}
+    if not partis:
+        return None
+    retires = {(op.get("t"), str(op.get("id"))) for op in ops if op.get("val") is None}
+    msg = "Suppression impossible : cette affaire contient encore des données (contrats, factures, PV, heures, documents…). Certaines peuvent ne pas " \
+          "vous être montrées : voyez l'administrateur."
+    for p in partis:
+        for t, i, v in c.execute("SELECT t, id, val FROM rec WHERE val IS NOT NULL AND t IN (%s) AND (instr(val, ?) OR instr(val, ?))"
+                                 % ",".join("?" * len(SG_PROJET_CONTENU)), SG_PROJET_CONTENU + ('"PROJECT_ID":%s' % p, '"PROJECT_ID":"%s"' % p)):
+            if (t, i) not in retires and _sg_s(json.loads(v).get("PROJECT_ID")) == p:
+                return msg
+    P = _sg_portee({"voir": partis}, c)
+    if any(P[k](o) for k in ("sa_contrats", "sa_factures5") for o in _sg_kv_json(c, k, []) or []) \
+            or any(P["sa_pv_data"](a) and isinstance(x, dict) and x.get("pvs") for a, x in (_sg_kv_json(c, "sa_pv_data", {}) or {}).items()):
+        return msg
+    return None
+
+
 # ── Données Facturation partagées (kv) selon le profil ──
 SG_KV_FILTRES = {"sa_contrats": "contrats", "sa_factures5": "factures", "sa_pv_data": "pv"}
 SG_KV_LECTURE = {"sa_adr", "sa_affaires", "sa_affaires_statut", "sa_cfc_edits", "sa_cond_groupes", "sa_seed_ver", "sa_phases_pct_migrated",
@@ -3421,9 +3705,16 @@ def _sg_portee(ctx, c, projets=None, contrats=None):
     vis = lambda p: p is not None and (voir is None or p in voir)
     contrats = _sg_kv_json(c, "sa_contrats", []) if contrats is None else contrats
     ctr_proj = {str(x.get("id")): A.contrat(x) for x in (contrats if isinstance(contrats, list) else []) if isinstance(x, dict)}
+    # ⚠ JUMELLE de facturesDe (subgestion3/sg3_offres.js) : les modifier ensemble. Facture d'un contrat : à l'affaire du contrat (contrat
+    # disparu : à personne) ; sans contrat : à l'affaire de son code, sinon du code écrit dans son numéro
+    def facture(o):
+        if o.get("contrat_id") and not o.get("sansContrat"):
+            return ctr_proj.get(str(o["contrat_id"]))
+        m = re.search(r"_(\d{2}[A-Za-z][A-Za-z0-9]*)", str(o.get("num") or ""))
+        return A.contrat({"id": "facture:%s" % o.get("id"), "affaire": o.get("cl_affaire") or (m.group(1) if m else "")})
     return {
         "sa_contrats": lambda o: isinstance(o, dict) and vis(A.contrat(o)),
-        "sa_factures5": lambda o: isinstance(o, dict) and vis(ctr_proj.get(str(o.get("contrat_id")))),
+        "sa_factures5": lambda o: isinstance(o, dict) and vis(facture(o)),
         "sa_pv_data": lambda code: vis(A.code(code)),
         "_A": A, "_ctr_proj": ctr_proj,
     }
@@ -3443,14 +3734,19 @@ def _sg_decouvre(ctx, c, avant, apres):
 
 
 def sg_refus_numero(ctx, c, ops):
-    """Numéro d'un projet changé (projet créé, supprimé) : refusé s'il rattache aux projets visibles des données Facturation cachées au profil"""
+    """Numéro d'un projet changé (projet créé, supprimé) : refusé s'il rattache aux projets visibles (ou créés par l'envoi) des données
+    Facturation cachées au profil, ou si un projet caché le porte déjà (deux projets au même numéro : ses contrats iraient au dernier)"""
     neufs = {}
     for op in ops:
         if op.get("t") == "project":
             i, v = str(op.get("id")), op.get("val")
             if (v if isinstance(v, dict) else {}).get("NUMBER") != (ch08_rec(c, "project", i) or {}).get("NUMBER"):
                 neufs[i] = v
-    if neufs and _sg_decouvre(ctx, c, _sg_portee(ctx, c), _sg_portee(ctx, c, projets=neufs)):
+    if not neufs or ctx["voir"] is None:
+        return None
+    pris = {k for j, k, _ in _SgAffaires(c).projets if k and j not in ctx["voir"] and j not in neufs}
+    if any(isinstance(v, dict) and sg_cle(v.get("NUMBER")) in pris for v in neufs.values()) \
+            or _sg_decouvre(ctx, c, _sg_portee(ctx, c), _sg_portee(dict(ctx, voir=ctx["voir"] | sg_projets_crees(c, ops)), c, projets=neufs)):
         return "Numéro d'affaire déjà employé par des contrats, factures ou PV hors de votre périmètre : modification réservée à l'administrateur."
     return None
 
@@ -3531,6 +3827,14 @@ def _sg_sans_calc(o):
     return json.dumps(_sg_norm({a: b for a, b in o.items() if a != "_validation"}), sort_keys=True, ensure_ascii=False)
 
 
+def _sg_impayee_auto(old, o):
+    """Facture échue que la page passe d'elle-même à « Impayée » : ⚠ JUMELLE du marquage de renderFacturesList (Facturation.html) : les
+    modifier ensemble. Rien d'autre ne change : ce n'est pas une modification de la personne, donc rien à valider."""
+    return (o.get("statut") == "Impayée" and old.get("statut") not in ("Payée", "Impayée") and not re.search("annul", str(old.get("statut") or ""), re.I)
+            and not old.get("date_paiement") and "0" < str(old.get("ech") or "")[:10] < datetime.date.today().isoformat()
+            and _sg_sans_calc(dict(old, statut="Impayée")) == _sg_sans_calc(o))
+
+
 def _sg_cle_obj(o):
     """identifiant d'un contrat / d'une facture : id, sinon num, code, ID (même ordre que sgKvFusion de la page) ; « None » sans aucun"""
     if not isinstance(o, dict):
@@ -3571,9 +3875,73 @@ def _sg_refus_doublons(ids, quoi):
                    "le numéro ; un doublon déjà enregistré se corrige par l'administrateur." % (quoi, l))
 
 
+def _sg_refus_pv(avant, apres, moi):
+    """PV d'une affaire enregistrés par une personne sans le droit « validation » (moi = son USERID) : SgRefus si un PV devient définitif, si un PV
+    envoyé change, si un PV, une section ou une ligne disparaît sans être à elle. ⚠ JUMELLE de pvSupprimable, pvAjoutDe, pvSecDel et pvLineDel
+    (Facturation.html ; suppression d'une section ou d'une ligne = marque _sup) : les modifier ensemble. « À elle » = son AJOUT, marque « _a » à son nom
+    sans « mod » (« mod » : élément d'un autre qu'elle a modifié) ; le serveur ne croit pas le poste : l'auteur d'un PV (_par) reste celui d'avant, et
+    « mod » est remis à ce qui existait déjà (valeurs corrigées dans « apres »). Une section n'a pas d'identifiant : reconnue à son titre ou à son CFC ;
+    un titre qui manque peut être une section renommée, qui porte alors la marque de la personne. Lignes : comptées (elles n'ont pas d'identifiant non
+    plus) ; remplacer le TEXTE d'une ligne reste permis, marqué à son nom."""
+    dicts = lambda l: [p for p in l if isinstance(p, dict)] if isinstance(l, list) else []
+    pvs = lambda d: dicts(d.get("pvs") if isinstance(d, dict) else None)
+    sienne = lambda o: isinstance(o.get("_a"), dict) and str(o["_a"].get("u") or "") == moi
+    ajout = lambda o: sienne(o) and not o["_a"].get("mod")
+    titre = lambda s: (str(s.get("cfc") or ""), str(s.get("t") or ""))
+    contenu = lambda l: {k: x for k, x in l.items() if k not in ("_a", "_sup")}
+
+    def lignes(avant_l, apres_l):
+        manque = sum(not ajout(l) for l in avant_l) - sum(not ajout(l) for l in apres_l)
+        if manque <= 0:
+            return
+        siens, autres, changees = [contenu(l) for l in avant_l if ajout(l)], [contenu(l) for l in avant_l if not ajout(l)], []
+        for l in apres_l:
+            if ajout(l):
+                if contenu(l) in siens:
+                    siens.remove(contenu(l))
+                else:
+                    changees.append(l)
+        if manque > len(changees):
+            raise SgRefus("Suppression d'une ligne du PV : elle reste barrée jusqu'à la décision du chef de projet ou de l'administrateur.")
+        for l in sorted(changees, key=lambda l: contenu(l) not in autres)[:manque]:
+            l["_a"]["mod"] = 1
+    ici = {str(p.get("id")): p for p in pvs(apres)}
+    anciens = {str(p.get("id")): p for p in pvs(avant)}
+    for i, p in ici.items():   # un PV ne devient définitif (envoyé) que par un validateur
+        if p.get("statut") == "definitif" and (anciens.get(i) or {}).get("statut") != "definitif":
+            raise SgRefus("L'envoi du PV (définitif) est réservé au chef de projet ou à l'administrateur.")
+    for i, p in anciens.items():
+        n, envoye = ici.get(i), p.get("statut") == "definitif"
+        if n is None:
+            if envoye or not isinstance(p.get("_par"), dict) or str(p["_par"].get("u") or "") != moi:
+                raise SgRefus("Suppression de ce PV : réservée au chef de projet ou à l'administrateur.")
+            continue
+        if envoye and _sg_norm(n) != _sg_norm(p):
+            raise SgRefus("Ce PV est envoyé (définitif) : il ne se modifie plus.")
+        n.pop("_par", None)
+        if "_par" in p:
+            n["_par"] = p["_par"]
+        anciennes, restent, paires = dicts(p.get("secs")), dicts(n.get("secs")), []
+        for meme in (lambda a, b: a == b, lambda a, b: titre(a) == titre(b)):   # sections inchangées d'abord (deux sections peuvent avoir le même titre)
+            for s in list(anciennes):
+                j = next((j for j, x in enumerate(restent) if meme(s, x)), None)
+                if j is not None:
+                    paires.append((s, restent.pop(j)))
+                    del anciennes[next(q for q, x in enumerate(anciennes) if x is s)]
+        perdues = [s for s in anciennes if not (ajout(s) and all(not l.get("_a") or sienne(l) for l in dicts(s.get("lines"))))]
+        renommees = sorted((s for s in restent if sienne(s)), key=ajout)
+        if len(perdues) > len(renommees):
+            raise SgRefus("Suppression d'une section du PV : elle reste barrée jusqu'à la décision du chef de projet ou de l'administrateur.")
+        for s, x in paires + list(zip(perdues, renommees)):
+            if ajout(x) and not ajout(s):
+                x["_a"]["mod"] = 1
+            lignes(dicts(s.get("lines")), dicts(x.get("lines")))
+
+
 def sg_kv_ecrire(ctx, c, k, v, who):
     """valeur (texte) envoyée par un poste → valeur complète à enregistrer (fusion avec la partie hors périmètre, marque « à valider »).
-    ctx None : inchangée, sauf _validation qui reste celle du serveur. SgRefus = 403."""
+    ctx None : inchangée, sauf _validation qui reste celle du serveur (élément que le serveur n'a pas : celle du fichier restauré).
+    SgRefus = 403."""
     now = datetime.datetime.now().isoformat(timespec="seconds")
     if k not in SG_KV_FILTRES:
         if ctx is None:
@@ -3607,11 +3975,8 @@ def sg_kv_ecrire(ctx, c, k, v, who):
         for a, x in actuel.items():
             if P[k](a) and a not in neuf and not sg_niv(ctx, "pv", "validation"):
                 raise SgRefus("Suppression de PV : réservée au validateur.")
-            if a in neuf and not sg_niv(ctx, "pv", "validation"):   # un PV ne devient définitif (envoyé) que par un validateur
-                avant = {str(p.get("id")): p.get("statut") for p in (x.get("pvs") or []) if isinstance(p, dict)}
-                for p in (neuf[a].get("pvs") or []) if isinstance(neuf[a], dict) else []:
-                    if isinstance(p, dict) and p.get("statut") == "definitif" and avant.get(str(p.get("id"))) != "definitif":
-                        raise SgRefus("L'envoi du PV (définitif) est réservé au chef de projet ou à l'administrateur.")
+            if a in neuf and not sg_niv(ctx, "pv", "validation"):
+                _sg_refus_pv(x, neuf[a], ctx["userid"])
         res = {a: x for a, x in actuel.items() if not P[k](a)}
         res.update(neuf)
         return json.dumps(res, ensure_ascii=False, separators=(",", ":"))
@@ -3642,8 +4007,8 @@ def sg_kv_ecrire(ctx, c, k, v, who):
                     old = par_cle.get(kk)
                 if old is not None and "_validation" in old:
                     o["_validation"] = old["_validation"]
-                else:
-                    o.pop("_validation", None)
+                elif old is not None or not isinstance(o.get("_validation"), dict) or o["_validation"].get("etat") not in ("a_valider", "refuse", "valide"):
+                    o.pop("_validation", None)   # élément absent du bureau (restauration d'une sauvegarde) : la marque du fichier est gardée
             out.append(o)
         return json.dumps(out, ensure_ascii=False, separators=(",", ":"))
     niv = ctx["droits"][droit]
@@ -3671,7 +4036,7 @@ def sg_kv_ecrire(ctx, c, k, v, who):
         if not dans(o):
             raise SgRefus("Projet hors de votre périmètre (vérifiez le code d'affaire).")
         o = dict(o)
-        change = old is None or _sg_sans_calc(o) != _sg_sans_calc(old)
+        change = old is None or (_sg_sans_calc(o) != _sg_sans_calc(old) and not (k == "sa_factures5" and _sg_impayee_auto(old, o)))
         if change and niv == "validation":
             o["_validation"] = {"etat": "a_valider", "par": who, "le": now, "nouveau": old is None or bool((old.get("_validation") or {}).get("nouveau"))}
         elif old is not None and "_validation" in old:
@@ -3680,7 +4045,7 @@ def sg_kv_ecrire(ctx, c, k, v, who):
             o.pop("_validation", None)
         vus.add(kk)
         sortie_vis[kk] = o
-    for kk, old in vis_old.items():
+    for kk, old in vis_old.items():   # ⚠ JUMELLE de sgSupprimable (subgestion3/sg3_plus.js) : les modifier ensemble
         if kk not in vus and niv != "edition":
             val = old.get("_validation") or {}
             if not (val.get("nouveau") and val.get("etat") in ("a_valider", "refuse")):
@@ -3699,8 +4064,13 @@ def sg_kv_ecrire(ctx, c, k, v, who):
     return json.dumps(out, ensure_ascii=False, separators=(",", ":"))
 
 
-def sg_valider(ctx, c, k, ident, decision, motif, who):
-    """Décision sur un contrat / une facture « à valider » : administrateur, ou profil au niveau « édition » sur ce projet."""
+class SgChange(Exception):
+    """décision demandée sur un élément qui n'est plus celui que la personne a lu (409)"""
+
+
+def sg_valider(ctx, c, k, ident, decision, motif, who, le=None):
+    """Décision sur un contrat / une facture « à valider » : administrateur, ou profil au niveau « édition » sur ce projet. le = date de la
+    demande de validation que la personne a sous les yeux (_validation.le) : modifié ou décidé depuis, l'élément doit être relu (SgChange)."""
     if k not in ("sa_contrats", "sa_factures5") or decision not in ("valide", "refuse"):
         raise ValueError("demande invalide")
     if ctx is not None:
@@ -3724,6 +4094,8 @@ def sg_valider(ctx, c, k, ident, decision, motif, who):
         if ctx is not None and not _sg_portee(ctx, c)[k](trouve):
             raise SgRefus("Projet hors de votre périmètre.")
         val = dict(trouve.get("_validation") or {})
+        if le is not None and (str(val.get("le") or "") != str(le) or val.get("etat") != "a_valider"):
+            raise SgChange("Cet élément a été modifié ou décidé depuis son affichage : relisez-le avant de décider.")
         val.update({"etat": decision, "decision_par": who, "decision_le": datetime.datetime.now().isoformat(timespec="seconds"),
                     "motif": (motif or "")[:500] if decision == "refuse" else ""})
         if decision == "valide":
@@ -4289,6 +4661,10 @@ class H(BaseHTTPRequestHandler):
                 d = kv_since(c, since)
                 d["items"] = sg_kv_lire(ctx, c, d["items"])
                 return self._send(200, js(d))
+            if u.path == "/api/sauvegardes":   # copies horaires : la dernière, et l'échec s'il y en a un
+                if ctx is not None:
+                    return self._send(403, js({"ok": False, "error": "Réservé aux administrateurs."}))
+                return self._send(200, js(sauvegardes_etat()))
             if u.path == "/api/export":   # sauvegarde complète téléchargée (.json.gz)
                 if not nas_admin(self, c):
                     return self._send(403, js({"ok": False, "error": "Réservé aux administrateurs."}))
@@ -4358,12 +4734,14 @@ class H(BaseHTTPRequestHandler):
             if who is None:
                 return
             ctx = sg_contexte(self, c)
-            m = sg_refus_ecriture(ctx, c, ops) or sg_refus_fige(c, ops) or sg_refus_valeurs(ops)   # profils d'accès ; indices émis ; adresses
+            m = sg_refus_ecriture(ctx, c, ops) or sg_refus_fige(c, ops) or sg_refus_valeurs(ops) or sg_refus_suppression(c, ops)   # profils d'accès ; indices émis ; adresses ; affaire avec contenu
             if m:
                 return self._send(403, js({"ok": False, "error": "droits", "msg": m}))
             seq = commit(c, ops, who, completer=lambda o: sg_completer(ctx, c, o))   # champs personnels cachés : gardés
             ch08_after_commit(c, ops)
             self._send(200, js({"ok": True, "seq": seq}))
+        except SgRefus as e:
+            self._send(403, js({"ok": False, "error": "droits", "msg": str(e)}))
         except Conflict as e:   # version du serveur telle que ce profil peut la voir
             ctx = sg_contexte(self, c)
             items = [dict(it, val=sg_valeur_vue(ctx, c, it["t"], it["id"], it.get("val"))) for it in e.items]
@@ -4381,10 +4759,11 @@ class H(BaseHTTPRequestHandler):
 
 
 def _nas_post(self, u):
-    """POST /api/kv {k, v, base} → {ok, ver} | 409 {conflit} ; POST /api/import[?remplacer=1] (corps .json.gz ou .json, administrateur)
-    → {ok, n, copie} ; POST /api/valider {k, id, decision, motif} ; POST /api/sauvegarder {motif} → {ok, nom} (administrateur : copie
-    « avant_<motif>_<date>.sqlite » dans les sauvegardes ; une seule par motif toutes les 5 minutes). Droits contrôlés AVANT la
-    lecture du corps ; corps plafonnés (CORPS_MAX)."""
+    """POST /api/kv {k, v, base} → {ok, ver} | 409 {conflit} ; POST /api/import[?remplacer=1][&facturation=1] (corps .json.gz ou .json,
+    administrateur) → {ok, n, copie, facturation: {reprises, gardees}} ; POST /api/valider {k, id, decision, motif, le} → {ok, ver} | 409
+    « change » si l'élément n'est plus celui que la personne a lu (le : son _validation.le) ; POST /api/sauvegarder {motif} → {ok, nom}
+    (administrateur : copie « avant_<motif>_<date>.sqlite » dans les sauvegardes ; une seule par motif toutes les 5 minutes). Droits
+    contrôlés AVANT la lecture du corps ; corps plafonnés (CORPS_MAX)."""
     c = db()
     try:
         s = getattr(self, "ch08_user", None)
@@ -4413,24 +4792,35 @@ def _nas_post(self, u):
             return self._send(200, js({"ok": True, "nom": nom}))
         if u.path == "/api/valider":   # contrats / factures « à valider » : décision de l'administrateur
             body = json.loads(raw.decode("utf-8"))
-            ver = sg_valider(ctx, c, str(body.get("k") or ""), str(body.get("id") or ""), str(body.get("decision") or ""), body.get("motif"), who)
+            ver = sg_valider(ctx, c, str(body.get("k") or ""), str(body.get("id") or ""), str(body.get("decision") or ""), body.get("motif"), who,
+                             body.get("le"))
             return self._send(200, js({"ok": True, "ver": ver}))
         if u.path == "/api/kv":
             body = json.loads(raw.decode("utf-8"))
             k, v = str(body.get("k") or ""), body.get("v")
             v = None if v is None else str(v)
             auteur = who if ch08_auth_on(c) else str(body.get("who") or who)   # avec mot de passe : l'auteur est celui de la session
-            v2 = sg_kv_ecrire(ctx, c, k, v, auteur)   # profils d'accès : fusion, « à valider »
+            try:
+                v2 = sg_kv_ecrire(ctx, c, k, v, auteur)   # profils d'accès : fusion, « à valider »
+            except SgRefus as e:
+                row = c.execute("SELECT v, ver FROM kv WHERE k=?", (k,)).fetchone()
+                if not e.permanent and row and body.get("base") is not None and int(body["base"]) != row[1]:
+                    raise Conflict([{"k": k, "v": row[0], "ver": row[1]}])   # poste en retard : l'ajout d'un collègue n'est pas une suppression
+                raise
             ver = kv_put(c, k, v2, body.get("base"), auteur)
             vue = sg_kv_lire(ctx, c, {k: {"v": v2, "ver": ver}}).get(k, {}).get("v")
             return self._send(200, js({"ok": True, "ver": ver, "v": vue} if vue != v else {"ok": True, "ver": ver}))
         if raw[:2] == b"\x1f\x8b":
             raw = gzip.decompress(raw)
-        n, copie = base_import(c, json.loads(raw.decode("utf-8")), (parse_qs(u.query).get("remplacer") or ["0"])[0] == "1")
-        journal(self, "import_base", who, "%d enregistrements%s" % (n, " ; copie " + copie if copie else ""))
-        return self._send(200, js({"ok": True, "n": n, "copie": copie}))
+        oui = lambda nom: (parse_qs(u.query).get(nom) or ["0"])[0] == "1"
+        n, copie, fact = base_import(c, json.loads(raw.decode("utf-8")), oui("remplacer"), s["user"] if s else None, oui("facturation"))
+        journal(self, "import_base", who, "%d enregistrements%s%s" % (n, " ; copie " + copie if copie else "",
+                                                                     " ; Facturation : " + ", ".join(fact["reprises"]) if fact["reprises"] else ""))
+        return self._send(200, js({"ok": True, "n": n, "copie": copie, "facturation": fact}))
     except SgRefus as e:
         return self._send(403, sg_refus_json(e))
+    except SgChange as e:
+        return self._send(409, js({"ok": False, "error": "change", "msg": str(e)}))
     except Conflict as e:
         it = e.items[0]
         if "k" in it:   # version du serveur réduite au périmètre du poste
@@ -4605,20 +4995,23 @@ def main():
                     help="définir le mot de passe d'un compte (demandé deux fois) ; ses sessions sont fermées (secours, accès au NAS requis)")
     ap.add_argument("--administrateur", action="store_true",
                     help="avec --mot-de-passe : donner à ce compte le profil administrateur (premier administrateur d'une base)")
+    ap.add_argument("--facturation", action="store_true",
+                    help="avec --importer-base : remplacer aussi les données de Facturation du bureau par celles du fichier")
     a = ap.parse_args()
     if a.administrateur and not a.mot_de_passe:
         ap.error("--administrateur s'emploie avec --mot-de-passe USERID")
     if a.remplacer and not a.importer_base:
         ap.error("--remplacer s'emploie avec --importer-base FICHIER")
+    if a.facturation and not a.importer_base:
+        ap.error("--facturation s'emploie avec --importer-base FICHIER")
+    fermer_fichiers()
     c = init_db()
     if a.importer_base or a.mot_de_passe:
         return ch08_cli(c, a)   # commandes locales (terminal du conteneur sur le NAS, ou Mac)
     if a.importer_deltaproject:
         return import_deltaproject(c, a.importer_deltaproject, a.force)
     if MODE_BUREAU:
-        adm = [u for i, u in _sg_lignes(c, "appuser") if ch08_actif(u) and ch08_pw(c, i, u.get("USERID"))
-               and sg_profil_de(c, dict(u, ID=u.get("ID", i))) in ("admin", "concepteur")]
-        if not adm:
+        if not ch08_administrateurs(c):
             print("⚠ Aucun administrateur ne peut se connecter. Dans le terminal du conteneur : python3 /app/serveur_deltasub.py "
                   "--mot-de-passe <NOM_D_UTILISATEUR> --administrateur  (base vide : d'abord --importer-base <fichier>).", file=sys.stderr)
         print("Hôtes admis : %s, adresses IP du réseau local et du VPN." % ", ".join(sorted(HOTES_NOMS)), file=sys.stderr)

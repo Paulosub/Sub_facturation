@@ -37,6 +37,7 @@ function sgieHabiller(dlg){ const bd=dlg.querySelector('.bd'), body=bd&&bd.first
     sec('3','Phase','sgie-ph',h('div',{class:'sgie-g3'},lst('Phase',Lph,'ph',cPh),lst('Phase partielle',Lsp,'sp',cSp),lst('Ouvrage',Lsub,'sub',cSub))),
     sec('4','Détails','sgie-dt',row(lab('Commentaire'),desc),row(lab('Statut'),statut)));
   body.replaceChildren(nb); body.style.minWidth='0';
+  { const f=[...nb.querySelectorAll('input,select,textarea,button')].find(x=>!x.disabled&&x.getClientRects().length)||dlg; if(f===dlg) dlg.tabIndex=-1; f.focus({preventScroll:true}); }   /* le curseur était dans un champ déplacé : sans lui, Échap n'atteint plus la fenêtre */
   const sup=[...dlg.querySelectorAll('.ft .btn')].find(b=>b.textContent.trim()==='Supprimer'); if(sup) sup.classList.add('sgie-sup');
   dlg.querySelectorAll('.ft .btn').forEach(b=>{ if(/^OK & /.test(b.textContent.trim())) b.remove(); });   /* « OK & continuer », « OK & jour suivant » retirés */
   /* choix en cours d'une liste (ligne sélectionnée) */

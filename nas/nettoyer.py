@@ -318,6 +318,7 @@ TRACES2 = [
     ("renvoi au code d'origine", r"\b[A-Z]\w+\.\w+@\d+|@\d+-\d+\b|\b[A-Z]\w*(?:Dialog|Frame)\.\w+\b"),
     ("Copyright", r"Copyright"),
     ("profil d'aperçu", r"SG_APERCU_CLAUDE=(?!false;)"),
+    ("note de travail", r"\bsg3_\w+\.js\b|\(bloc \d+|(?i:aperçus? (?:de )?Claude)"),   # textes affichés : fichiers sources, numéros de bloc
 ]
 # mots « delta » et genres admis : nom grec dans la table des signes, valeur enregistrée dans les heures importées
 TRACES2_ADMISES = re.compile(r"'Δ':'delta'|source(?:===|:)'delta'")
@@ -803,7 +804,7 @@ def nettoyer_serveur(src_f, dest_f):
 RELAIS = '''#!/usr/bin/env python3
 """Lanceur de transition (nas/preparer.sh) : tant que le conteneur garde son ancienne configuration (projet pas encore
 reconstruit par Container Manager ▸ Projet ▸ subgestion ▸ Action ▸ Construire), il démarre le serveur SUBGestion avec les
-réglages de cette configuration. À retirer après « Construire » : nas/preparer.sh --retirer-ancien."""
+réglages de cette configuration. À retirer après « Construire » : bash nas/preparer.sh --retirer-ancien."""
 import os, runpy, sys
 ICI = os.path.dirname(os.path.abspath(__file__))
 SERVEUR = os.path.join(ICI, "%(serveur)s")

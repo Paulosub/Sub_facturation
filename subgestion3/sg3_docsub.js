@@ -2631,7 +2631,7 @@ if(typeof SG_DOM!=='undefined'&&typeof VIEWS==='object'&&VIEWS){
      (colonnes, Présentation, tri) ne change pas. */
   if(VIEWS['tpl-documents']&&typeof TP!=='undefined'){ const R0=VIEWS['tpl-documents'].render; let tokDt=0;
     const montrerDt=(pv,x)=>{ const t=++tokDt, r=x.report||{}, pt=(r.pageTemplates||[])[0]||{}, P=pt.page||{}, E=nxE;
-      pv.innerHTML='<div class="sgdt"><div class="kv sgdt-kv"><b>Titre</b><span>'+E(r.reportTitle||'')+'</span><b>Type</b><span>'+E(r.reportType||x.type||'')+'</span><b>Format</b><span>'+E((pt.nameFr||pt.id||'')+(P.w?' — '+P.w+' × '+P.h+' mm':''))+'</span>'
+      pv.innerHTML='<div class="sgdt"><div class="kv sgdt-kv"><b>Titre</b><span>'+E(r.reportTitle||'')+'</span><b>Format</b><span>'+E((pt.nameFr||pt.id||'')+(P.w?' — '+P.w+' × '+P.h+' mm':''))+'</span>'
         +'<b>Sections</b><span>'+E((r.sections||[]).length+' section(s)')+'</span><b>État</b><span>'+E((x.verrouille?'verrouillé':'modifiable')+(x.masque?' — masqué':''))+'</span></div>'
         +'<div class="sgdt-acts"><button type="button" class="nx-btn sm pri" data-dt="ouvrir">'+(typeof nxSvg==='function'?nxSvg('pdf'):'')+'<span>Ouvrir</span></button>'
         +'<button type="button" class="nx-btn sm" data-dt="telecharger">'+(typeof nxSvg==='function'?nxSvg('import'):'')+'<span>Télécharger</span></button>'

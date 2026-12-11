@@ -16,7 +16,7 @@ const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','
 const moi=()=>{ try{ return typeof ME==='object'&&ME&&ME.id?String(ME.id):''; }catch(_){ return ''; } };
 const dire=(m,err)=>{ if(typeof toast==='function') toast(m,err); };
 const ver=id=>{ try{ return ((DS.S&&DS.S[T])||{})[String(id)]||0; }catch(_){ return 0; } };
-const peut=p=>{ try{ return !!(sgAdmin()||sgDroit('projets_modifier','tous')||(sgDroit('projets_modifier','siens')&&sgMesProjets().has(String(p.ID)))); }catch(_){ return false; } };
+const peut=p=>{ try{ return !!sgProjetModifiable(p); }catch(_){ return false; } };
 const mille=n=>{ const v=Math.round(+n*10)/10, e=Math.trunc(Math.abs(v)), d=Math.round((Math.abs(v)-e)*10); return (v<0?'−':'')+String(e).replace(/\B(?=(\d{3})+(?!\d))/g,'\'')+(d?'.'+d:''); };
 const lireNb=s=>{ const t=String(s==null?'':s).replace(/[’'\s ]/g,'').replace(',','.').replace(/m³|m3/gi,''); if(!t) return null; const v=+t; return isFinite(v)&&v>0?v:NaN; };
 const dfr=iso=>{ const d=new Date(iso); return isNaN(d)?'':String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear(); };

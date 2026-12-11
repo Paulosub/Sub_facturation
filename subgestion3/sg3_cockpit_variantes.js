@@ -18,7 +18,7 @@
   function donnees(){ const me=nxMe(), now=new Date(), y=now.getFullYear(), mo=now.getMonth(), mon=mondayOf(now), td=dayKey(now);
     const adm=typeof sgAdmin!=='function'||sgAdmin(), prof=(SG_ACC&&SG_ACC.profil)||'admin', D_=(k,n)=>typeof sgDroit!=='function'||sgDroit(k,n), equipe=D_('heures','projets');
     const mine=me?DS.by('timelog','STAFF_ID',me.ID):[], hJour={}; mine.forEach(r=>{ const k=tlKey(r); hJour[k]=(hJour[k]||0)+(+r.TIMEPERIOD||0); });
-    const tMonth=me?nxTarget(me.ID,y,mo):0, wd=nxWorkdays(y,mo)||21, pj=tMonth?tMonth/wd:8.5, tWeek=pj*5;
+    const tMonth=me?nxTarget(me.ID,y,mo):0, wd=nxWorkdays(y,mo)||21, pj=tMonth?tMonth/wd:8.5, tWeek=nxObjectifSemaine(me,mon,y,mo,tMonth);
     const fer=new Set(); try{ DS.all('publicholiday').forEach(x=>{ try{ const d=holidayDate(x,y); if(d) fer.add(dayKey(d)); }catch(_){} }); }catch(_){}
     const jourObj=d=>{ const k=dayKey(d), w=d.getDay(), ouvre=w>0&&w<6&&!fer.has(k); return {iso:iso(d),lib:JL[w],num:d.getDate(),h:hJour[k]||0,prevu:ouvre?pj:0,ouvre,ferie:fer.has(k),passe:k<td,auj:k===td,futur:k>td}; };
     const semaine=[]; for(let i=0;i<7;i++){ const d=new Date(mon); d.setDate(d.getDate()+i); semaine.push(jourObj(d)); }

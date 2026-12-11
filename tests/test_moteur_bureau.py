@@ -261,5 +261,51 @@ class MotDePasseIdentiqueALAncien(unittest.TestCase):
         self.assertIn("différent de l'ancien", vu.replace("\u2019", "'"))
 
 
+class SonPropreCompteNeSeDesactivePas(unittest.TestCase):
+    """Gestion des utilisateurs ▸ son propre compte ▸ « Actif » décoché : refusé avec une explication (comme la suppression de soi-même),
+    sinon l'administrateur se ferme l'app, et le bureau n'a plus d'administrateur s'il est seul."""
+
+    @classmethod
+    def setUpClass(cls):
+        b = outillage.jeu_de_privileges(outillage.base_fictive(), "7,0;", "admin")       # une fonction : la fenêtre en exige une
+        cls.p = outillage.PosteBureau(outillage.fiche_liee(b, "admin", 9874, 9875)).demarrer("admin")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.p.arreter()
+
+    def test_la_fenetre_refuse_et_le_compte_reste_actif(self):
+        u = C["admin"]
+        self.p.ouvrir_par_le_menu("nx-utilisateurs")
+        self.p.cliquer("button", "Gérer les comptes")
+        self.p.geste("await G.double('.dlg td',%s); const d=await G.trouve('.dlg','Modifier l’utilisateur');"
+                     " (await G.trouve('label','Actif',d)).querySelector('input').click(); await G.cliquer('button','OK',d);"
+                     % json.dumps(u["USERID"]))
+        vu = outillage.attendre_que(lambda: self.p.evaluer("[...document.querySelectorAll('.dlg')].map(d=>d.innerText).join(' | ')"),
+                                    lambda t: "propre compte" in t or "Ouverture de session" in t, 10)
+        self.assertIn("propre compte", vu)
+        comptes = self.p.adm.get("/api/comptes").json["comptes"]
+        self.assertTrue([c["actif"] for c in comptes if c["USERID"] == u["USERID"]][0])
+
+
+
+class CommandesSansEffetPasProposees(unittest.TestCase):
+    """Recherche ⌘K sur la base du bureau : une commande que le serveur du bureau ne connaît pas (import d'une archive de modèles, manuel)
+    n'est pas proposée ; « A propos de … », du même menu, reste."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.p = outillage.PosteBureau(outillage.fiche_liee(outillage.base_fictive(), "admin", 9874, 9875)).demarrer("admin")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.p.arreter()
+
+    def test_import_des_modeles_et_aide_absents(self):
+        vus = {t: t in self.p.resultats_de_recherche(t) for t in ("Importer les modèles", "Aide", "A propos de")}
+        self.assertEqual(vus, {"Importer les modèles": False, "Aide": False, "A propos de": True})
+
+
+
 if __name__ == "__main__":
     unittest.main()

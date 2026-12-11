@@ -193,7 +193,12 @@ function toast(msg,err){ const t=$('#toast'); t.textContent=msg; t.className='on
    DS.all(t) / DS.get(t,id) / DS.by(t,champ,valeur) / DS.save(t,rec) / DS.del(t,id)
    Chaque enregistrement garde la séquence lue (S) : à l'écriture, le serveur refuse si un autre poste
    l'a modifié entre-temps (conflit) et renvoie la version à jour.
+   Version lue : chaque enregistrement porte la sienne (DS_LU, clé Symbol : jamais enregistrée ni envoyée) et la donne à ses copies {...r} et
+   Object.assign. Une fenêtre qui garde la copie prise à son ouverture écrit donc avec la version qu'elle a lue, même si le relevé des autres
+   postes est passé entre-temps : conflit signalé, jamais écrasé (10.12.2026). Une copie par JSON perd la marque : la reposer (dsLu) ou donner bseq.
 ═══════════════════════════════════════════════════════════════════════════ */
+const DS_LU=Symbol('version lue');
+const dsLu=(copie,de)=>{ if(copie&&de&&de[DS_LU]) copie[DS_LU]=de[DS_LU]; return copie; };
 const HEAVY=['projectcatalogpos','catalogpos','doctemplate','formtemplate','costestimate','costcontrol','costplanning','modele','modelegroupe','arriereplan','image','modeledocument','soumission','soumissionhist'];   // chargées à la demande (DS.need)
 /* ── Base LOCALE (06.10.2026) : DeltaSub fonctionne SANS serveur, pour un seul utilisateur. Les données vivent dans le
    navigateur (IndexedDB « DeltaSub » : magasin rec [t,id] → {t,id,s,v}, index t ; magasin meta : info, ids, tables).
@@ -213,10 +218,31 @@ const LDB={ db:null,
     return new Promise((res,rej)=>{ const tx=d.transaction(['rec','meta'],'readwrite'), st=tx.objectStore('rec'), m=tx.objectStore('meta');
       if(clear){ st.clear(); m.clear(); }
       (recs||[]).forEach(x=>{ if(x.v==null) st.delete([x.t,x.id]); else st.put(x); }); for(const k in meta||{}) m.put(meta[k],k);
-      tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); tx.onabort=()=>rej(tx.error||new Error('écriture interrompue')); }); }
+      tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); tx.onabort=()=>rej(tx.error||new Error('écriture interrompue')); }); },
+  /* enregistrement d'un onglet : dans la MÊME transaction, la version gardée est comparée à celle que l'onglet connaît (attendus[i] = {s, la} ; null :
+     collection pas chargée, rien à comparer) ; écrite par un autre onglet entre-temps → rien n'est écrit, erreur {conflits}. Compteurs et liste des
+     collections réunis avec ceux de l'autre onglet */
+  async enregistrer(recs,attendus,seq0,ids,tables){ const d=await this.open();
+    return new Promise((res,rej)=>{ const tx=d.transaction(['rec','meta'],'readwrite'), st=tx.objectStore('rec'), m=tx.objectStore('meta'), M={}, conflits=[]; let out=null;
+      ['info','ids','tables'].forEach(k=>{ m.get(k).onsuccess=e=>{ M[k]=e.target.result; }; });
+      recs.forEach((x,i)=>{ const a=attendus[i]; if(a) st.get([x.t,x.id]).onsuccess=e=>{ const c=e.target.result;
+        if(c?(c.s||0)!==a.s:a.la&&x.v!=null) conflits.push({t:x.t,id:x.id,seq:c?c.s||0:0,val:c?c.v:null}); }; });
+      m.get('info').onsuccess=()=>{ if(conflits.length){ rej(Object.assign(new Error('conflit'),{conflits})); tx.abort(); return; }   /* dernière lecture : toutes les réponses sont là */
+        const seq=Math.max(+(M.info||{}).seq||0,seq0)+1, I={...(M.ids||{})}; Object.keys(ids).forEach(t=>{ I[t]=Math.max(+I[t]||0,+ids[t]||0); });
+        const T=[...new Set([...(M.tables||[]),...tables])]; recs.forEach(x=>{ if(x.v==null) st.delete([x.t,x.id]); else st.put({...x,s:seq}); });
+        out={seq,info:{...(M.info||{}),seq},ids:I,tables:T}; m.put(out.info,'info'); m.put(I,'ids'); m.put(T,'tables'); };
+      tx.oncomplete=()=>res(out); tx.onerror=()=>rej(tx.error); tx.onabort=()=>rej(tx.error||new Error('écriture interrompue')); }); }
 };
+/* compteurs d'identifiants de la base locale, communs aux onglets (stockage local : lu et écrit sans attendre) */
+const LDB_IDS='ds_ids';
+const dsConflitMsg=ou=>'⚠ Modifié entre-temps '+ou+' : votre modification n’est pas enregistrée. Reprenez-la sur la version à jour'+($('.ov')?' (fermez puis rouvrez la fenêtre).':', affichée maintenant.');
+/* modèles de documents repris (« Commande » d'une soumission) : la ligne « Téléphone » portait le champ du NOM du collaborateur. Corrigé à la lecture : les
+   modèles sont remplacés à chaque reprise des données, une correction enregistrée serait perdue */
+function dsModeleTelephone(v){ const champ=c=>((c||{}).ts||[]).find(x=>x&&x.class==='TextField'), lib=c=>((c||{}).ts||[]).map(x=>(x&&x.text)||'').join('').trim();
+  (((v||{}).report||{}).sections||[]).forEach(s=>((s||{}).bands||[]).forEach(b=>((b||{}).rows||[]).forEach(l=>((l||{}).data||[]).forEach((c,i,L)=>{
+    const f=/^Téléphone$/.test(lib(c))&&champ(L[i+1]); if(f&&f.s==='userName') f.s='userPhoneNumber'; })))); }
 const DS={
-  seq:0, T:{}, S:{}, _idx:{}, _ls:[], loaded:new Set(), ids:{}, tables:new Set(), linfo:null,
+  seq:0, T:{}, S:{}, _miens:{}, _idx:{}, _ls:[], loaded:new Set(), ids:{}, tables:new Set(), linfo:null,
   who(){ try{ const u=DS.get('appuser',localStorage.getItem('ds_user')); return u?u.USERID:''; }catch(_){ return ''; } },
   all(t){ return Object.values(this.T[t]||{}); },
   get(t,id){ return id==null?null:(this.T[t]||{})[String(id)]||null; },
@@ -224,9 +250,16 @@ const DS={
   by(t,f,v){ const k=t+'|'+f; let ix=this._idx[k];
     if(!ix){ ix=this._idx[k]=new Map(); for(const r of this.all(t)){ const x=r[f]; if(!ix.has(x)) ix.set(x,[]); ix.get(x).push(r); } }
     return ix.get(v)||[]; },
-  _put(t,id,s,v){ const T=this.T[t]||(this.T[t]={}), S=this.S[t]||(this.S[t]={});
-    if(v==null){ delete T[id]; } else T[id]=v; S[id]=s;
+  _put(t,id,s,v){ if(t==='modeledocument') dsModeleTelephone(v); const T=this.T[t]||(this.T[t]={}), S=this.S[t]||(this.S[t]={});
+    if(v==null){ delete T[id]; } else { T[id]=v; if(Object.isExtensible(v)) v[DS_LU]={t,id:String(id),s}; } S[id]=s;
     for(const k in this._idx) if(k.startsWith(t+'|')) delete this._idx[k]; },
+  /* version à envoyer pour une opération : o.bseq ; sinon la version lue que porte la valeur ; sinon la version courante. Si la page elle-même a
+     fait toutes les écritures depuis la version lue (_miens : de → a), ce n'est pas un conflit */
+  _bseq(o){ const id=String(o.id), cur=(this.S[o.t]||{})[id]||0, m=o.val&&o.val[DS_LU];
+    if(o.bseq!=null) return o.bseq; if(!m||m.t!==o.t||m.id!==id) return cur;
+    const e=this._miens[o.t+'|'+id]; return e&&e.a===cur&&m.s>=e.de?cur:m.s; },
+  _ecrits(ops,bseqs,seq){ ops.forEach((o,i)=>{ const k=o.t+'|'+o.id, e=this._miens[k]; this._miens[k]={de:e&&e.a===bseqs[i]?e.de:bseqs[i],a:seq};
+    this._put(o.t,String(o.id),seq,o.val==null?null:o.val); }); },
   _rows(t,rows){ rows.forEach(r=>this._put(t,String(r.id),r.s||0,r.v)); this.loaded.add(t); },
   /* base vide → erreur {vide:true} : l'écran d'accueil propose l'import */
   async boot(){
@@ -239,17 +272,19 @@ const DS={
   },
   async need(tables){ const miss=tables.filter(t=>!this.loaded.has(t)); for(const t of miss) this._rows(t,this.tables.has(t)?await LDB.table(t):[]); },
   /* identifiants entiers (comme l'ancien logiciel) : prochain id par collection, gardé en meta « ids » */
-  newIds(t,n=1){ let nx=+this.ids[t]||0;
+  newIds(t,n=1){ let nx=+this.ids[t]||0, com={}; try{ com=JSON.parse(localStorage.getItem(LDB_IDS)||'{}')||{}; }catch(_){}
     if(!nx){ let mx=0; for(const id in (this.T[t]||{})) if(/^\d+$/.test(id)) mx=Math.max(mx,+id); nx=mx+1; }
-    this.ids[t]=nx+n; LDB.write([],{ids:this.ids}).catch(e=>console.error(e));
+    nx=Math.max(nx,+com[t]||0); this.ids[t]=nx+n; com[t]=nx+n; try{ localStorage.setItem(LDB_IDS,JSON.stringify(com)); }catch(_){}   // un autre onglet ne redonne jamais le même
+    LDB.enregistrer([],[],this.seq,this.ids,this.tables).catch(e=>console.error(e));
     return Array.from({length:n},(_,i)=>nx+i); },
   async commit(ops){
-    const seq=this.seq+1, recs=ops.map(o=>({t:o.t,id:String(o.id),s:seq,v:o.val==null?null:o.val})), meta={info:{...this.linfo,seq},ids:this.ids};
-    if(recs.some(r=>r.v!=null&&!this.tables.has(r.t))){ recs.forEach(r=>{ if(r.v!=null) this.tables.add(r.t); }); meta.tables=[...this.tables]; }
-    try{ await LDB.write(recs,meta); }
-    catch(e){ toast('✗ Enregistrement impossible dans la base locale : '+(e&&e.message||e),true); throw e; }
-    this.seq=seq; this.linfo=meta.info; ops.forEach(o=>this._put(o.t,String(o.id),seq,o.val==null?null:o.val));
-    NET.ok(); this._emit([...new Set(ops.map(o=>o.t))]); return seq;
+    const bs=ops.map(o=>this._bseq(o)), recs=ops.map(o=>({t:o.t,id:String(o.id),v:o.val==null?null:o.val})), tables=new Set(this.tables); recs.forEach(x=>{ if(x.v!=null) tables.add(x.t); });
+    const attendus=recs.map((x,i)=>this.loaded.has(x.t)?{s:ops[i].bseq!=null?(this.S[x.t]||{})[x.id]||0:bs[i],la:(this.T[x.t]||{})[x.id]!=null}:null);
+    let R; try{ R=await LDB.enregistrer(recs,attendus,this.seq,this.ids,tables); }
+    catch(e){ if(e&&e.conflits){ e.conflits.forEach(c=>this._put(c.t,c.id,c.seq,c.val)); this._emit([...new Set(e.conflits.map(c=>c.t))]); toast(dsConflitMsg('dans un autre onglet'),true); e.conflict=true; }
+      else toast('✗ Enregistrement impossible dans la base locale : '+(e&&e.message||e),true); throw e; }
+    this.seq=R.seq; this.linfo=R.info; this.ids=R.ids; this.tables=new Set(R.tables); this._ecrits(ops,bs,R.seq);
+    NET.ok(); this._emit([...new Set(ops.map(o=>o.t))]); return R.seq;
   },
   save(t,rec){ if(rec.ID==null) rec.ID=this.newIds(t)[0]; return this.commit([{t,id:rec.ID,val:rec}]); },
   del(t,id){ return this.commit([{t,id,val:null}]); },
@@ -289,17 +324,17 @@ const DSB={
     if(!Array.isArray(d)||d.length!==n||!d.every(v=>Number.isSafeInteger(v)&&v>0)){ toast('✗ Réponse inattendue du serveur du bureau (identifiants).',true); throw new Error('ids'); }
     return d; },
   async commit(ops){
-    const body={who:this.who(), ops:ops.map(o=>({t:o.t,id:String(o.id),val:o.val,bseq:o.bseq!=null?o.bseq:((this.S[o.t]||{})[String(o.id)]||0)}))};   // o.bseq : version lue à l'ouverture d'un dialogue
+    const bs=ops.map(o=>this._bseq(o)), body={who:this.who(), ops:ops.map((o,i)=>({t:o.t,id:String(o.id),val:o.val,bseq:bs[i]}))};
     let r;
     try{ r=await fetch('/api/commit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); }
-    catch(e){ NET.fail('serveur injoignable'); toast('✗ Enregistrement impossible : serveur du bureau injoignable.',true); throw e; }
+    catch(e){ NET.fail('serveur injoignable'); toast('✗ Enregistrement impossible : serveur du bureau injoignable.',true); e.reseau=true; throw e; }
     const d=await r.json();
-    if(r.status===401||r.status===403){ ch08dRefused(r.status,d); const e=new Error('session'); e.conflict=true; throw e; }
+    if(r.status===401||r.status===403){ ch08dRefused(r.status,d); const e=new Error('session'); e.conflict=true; e.statut=r.status; throw e; }
     if(r.status===409){ d.conflicts.forEach(c=>this._put(c.t,c.id,c.seq,c.val)); this._emit(d.conflicts.map(c=>c.t));
-      toast('⚠ Modifié entre-temps sur un autre poste : la version à jour est affichée, reprenez votre saisie.',true);
+      toast(dsConflitMsg('sur un autre poste'),true);
       const e=new Error('conflit'); e.conflict=true; throw e; }
     if(!d.ok){ toast('✗ '+(d.error||'erreur serveur'),true); throw new Error(d.error); }
-    ops.forEach(o=>{ this._put(o.t,String(o.id),d.seq,o.val==null?null:o.val); if(o.val!=null) this.tables.add(o.t); });
+    this._ecrits(ops,bs,d.seq); ops.forEach(o=>{ if(o.val!=null) this.tables.add(o.t); });
     NET.ok(); this._emit([...new Set(ops.map(o=>o.t))]); return d.seq;
   },
   async poll(){
@@ -310,39 +345,79 @@ const DSB={
       for(const t of Object.keys(d.tables)) if(!this.loaded.has(t)) delete d.tables[t];
       const before=this.seq; this._ingest(d); NET.ok();
       if(ts.length && d.seq>before) this._emit(ts);
+      if(DS_ATTENTE.size) dsRenvoyer();
     }catch(e){ NET.fail('serveur du bureau injoignable'); }
     finally{ this._polling=false; }
   }
 };
+/* ── Document (devis, contrôle des coûts) dont l'enregistrement est resté sans réponse : session fermée (401) ou serveur injoignable. La saisie n'est
+   pas perdue : elle reste à l'écran et dans la copie de la page (document fermé puis rouvert compris), une mention le dit, et elle repart d'elle-même
+   au premier relevé qui réussit (DSB.poll) — avec la version lue au départ : modifiée entre-temps ailleurs, c'est un conflit annoncé. Fermer
+   l'onglet pose la question du navigateur (10.12.2026). ── */
+const DS_ATTENTE=new Map();   // « t|id » → {t, id, lib, envoyer(), val, avant}
+const dsSansReponse=e=>!!e&&(!!e.reseau||e.statut===401||e instanceof SyntaxError);
+function dsAttendre(t,id,lib,val,envoyer){ const k=t+'|'+id, a=DS_ATTENTE.get(k); id=String(id);
+  DS_ATTENTE.set(k,{t,id,lib,envoyer,val,avant:a?a.avant:DS.get(t,id)}); (DS.T[t]||(DS.T[t]={}))[id]=val; dsAttenteMontrer(); }
+/* réponse reçue : enregistré, ou conflit (la base a donné la version à jour) ; refuse : droits refusés, la copie de la page reprend la valeur du serveur */
+function dsAttenduFini(t,id,refuse){ const k=t+'|'+id, a=DS_ATTENTE.get(k); if(!a) return; DS_ATTENTE.delete(k);
+  if(refuse&&DS.get(a.t,a.id)===a.val) DS._put(a.t,a.id,(DS.S[a.t]||{})[a.id]||0,a.avant); dsAttenteMontrer(); }
+let DS_RENVOI=false;
+async function dsRenvoyer(){ if(DS_RENVOI) return; DS_RENVOI=true;
+  try{ for(const a of [...DS_ATTENTE.values()]) await a.envoyer(); if(!DS_ATTENTE.size) toast('Modifications enregistrées sur le serveur du bureau.'); }
+  catch(e){ console.error(e); } finally{ DS_RENVOI=false; } }
+const dsAttenteLib=()=>[...new Set([...DS_ATTENTE.values()].map(a=>a.lib))].join(', ');
+function dsAttenteMontrer(){ let b=document.getElementById('ds-attente'); if(!DS_ATTENTE.size){ if(b) b.remove(); return; }
+  if(!b){ b=h('div',{id:'ds-attente',role:'status',style:{position:'fixed',left:'50%',bottom:'14px',transform:'translateX(-50%)',zIndex:2900,maxWidth:'80vw',padding:'8px 14px',background:'#FEF6B0',color:'#1d1d1b',border:'2px solid #1d1d1b',fontSize:'13px'}}); document.body.append(b); }
+  b.textContent='Pas encore enregistré : '+dsAttenteLib()+'. Envoi dès que le serveur du bureau répond ; ne fermez pas cet onglet.'; }
+addEventListener('beforeunload',e=>{ let u=null; try{ u=localStorage.getItem('ds_user'); }catch(_){}   // ds_user effacé : déconnexion voulue, rien à retenir
+  if(DS_ATTENTE.size&&u){ e.preventDefault(); e.returnValue=''; } });
 /* page servie par le serveur du bureau ? → méthodes serveur ; sinon (double-clic, aperçu sans serveur) : base locale */
 async function dsBureau(){ if(!/^https?:$/.test(location.protocol)) return false;
   try{ const r=await fetch('/api/ping',{cache:'no-store'}); if(!r.ok) return false; const p=await r.json(); if(!p||!p.bureau) return false;
     DS.info=p; Object.assign(DS,DSB); return true; }catch(_){ return false; } }
 const dsEstBureau=()=>!!(DS.info&&DS.info.bureau);
 /* Import d'une base (.json.gz de exporter_base_deltasub.py, ou sauvegarde « Exporter la base locale ») : REMPLACE la base locale */
-async function lbRead(file){ const gz=/\.gz$/i.test(file.name);
-  const txt=gz?await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).text():await file.text();
-  const d=JSON.parse(txt); if(!d||typeof d.tables!=='object') throw new Error('ce fichier n’est pas une sauvegarde de la base'); return d; }
-async function lbImport(file,onStep){ const d=await lbRead(file), ts=Object.keys(d.tables), ids={...(d.ids||{})}, step=onStep||(()=>{});
+async function lbRead(file){ const gz=/\.gz$/i.test(file.name); let d;
+  try{ d=JSON.parse(gz?await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).text():await file.text()); }
+  catch(e){ console.error(e); throw new Error('ce fichier est incomplet ou abîmé ; la base actuelle n’a pas été touchée.'); }
+  if(!d||!d.tables||typeof d.tables!=='object') throw new Error('ce fichier n’est pas une sauvegarde de la base ; la base actuelle n’a pas été touchée.');
+  if(!lbCompte(d)) throw new Error('ce fichier ne contient aucun enregistrement ; la base actuelle n’a pas été touchée.');
+  d.source=d.source||file.name; return d; }
+const lbCompte=(d,t)=>(t?[t]:Object.keys(d.tables)).reduce((n,k)=>n+Object.values(d.tables[k]||{}).filter(e=>e&&e.v!=null).length,0);
+/* « 2 affaires, 5 enregistrements » : contenu du fichier, dans la question de confirmation */
+const lbContenu=d=>{ const p=lbCompte(d,'project'), n=lbCompte(d); return p+' affaire'+(p>1?'s':'')+', '+n+' enregistrement'+(n>1?'s':''); };
+/* données de Facturation d'un export du bureau (« kv ») → noms lisibles */
+const lbFact=cles=>{ const n={sa_contrats:'contrats',sa_factures5:'factures',sa_pv_data:'PV de chantier'}, L=Object.keys(n).filter(k=>cles.includes(k)).map(k=>n[k]); if(cles.some(k=>!n[k])) L.push(L.length?'autres réglages':'réglages de Facturation'); return L.join(', '); };
+const lbFactFichier=d=>Object.keys(d.kv&&typeof d.kv==='object'?d.kv:{}).filter(k=>/^(sa_|sg3_)/.test(k)&&typeof d.kv[k]==='string'&&!/^\s*(|\[\]|\{\}|null)\s*$/.test(d.kv[k]));
+/* question avant de remplacer la base du bureau → null (annulé) ou {facturation: remplacer aussi celle du bureau} */
+function lbAskBureau(nom,d){ const K=lbFactFichier(d), c=h('input',{type:'checkbox'});
+  return new Promise(res=>dialog({title:'Confirmation',body:h('div',{style:{whiteSpace:'pre-line',maxWidth:'460px'}},'Importer « '+nom+' » ('+lbContenu(d)+') dans la BASE DU BUREAU ?\n\nToutes les données de gestion partagées seront REMPLACÉES, pour tous les postes. Exportez-la d’abord (Fichier ▸ Exporter la base).',
+      K.length?h('div',{style:{marginTop:'12px'}},'Facturation : le fichier contient aussi '+lbFact(K)+'. Ce que le bureau a déjà est gardé ; seul ce qui lui manque est repris.',h('label',{style:{display:'flex',gap:'8px',alignItems:'flex-start',marginTop:'8px'}},c,h('span',{},'Remplacer aussi les données de Facturation du bureau par celles du fichier'))):null),
+    buttons:[{t:'Annuler',fn:()=>res(null)},{t:'Remplacer',pri:true,fn:()=>res({facturation:c.checked})}]})); }
+/* src : fichier, ou contenu déjà lu par lbRead */
+async function lbImport(src,onStep){ const d=src&&src.tables?src:await lbRead(src), ts=Object.keys(d.tables), ids={...(d.ids||{})}, step=onStep||(()=>{});
   let n=0, buf=[]; const flush=async(first)=>{ await LDB.write(buf,null,first); buf=[]; };
-  await LDB.write([],null,true);
+  await LDB.write([],null,true); try{ localStorage.removeItem(LDB_IDS); }catch(_){}
   for(const t of ts){ const e=d.tables[t]; let mx=0;
-    for(const id in e){ if(e[id].v==null) continue; buf.push({t,id:String(id),s:+e[id].s||0,v:e[id].v}); n++; if(/^\d+$/.test(id)) mx=Math.max(mx,+id);
+    for(const id in e){ if(!e[id]||e[id].v==null) continue; buf.push({t,id:String(id),s:+e[id].s||0,v:e[id].v}); n++; if(/^\d+$/.test(id)) mx=Math.max(mx,+id);
       if(buf.length>=4000){ await flush(); step(n); } }
     ids[t]=Math.max(+ids[t]||0,mx+1); }
   await flush();
-  await LDB.write([],{ids,tables:ts,info:{seq:+d.seq||0,source:d.source||file.name,imported:new Date().toISOString().slice(0,19)}});
+  await LDB.write([],{ids,tables:ts,info:{seq:+d.seq||0,source:d.source,imported:new Date().toISOString().slice(0,19)}});
   return n; }
 function lbImportDlg(first){ const inp=h('input',{type:'file',accept:'.gz,.json,application/gzip,application/json'});
   inp.onchange=async()=>{ const f=inp.files&&inp.files[0]; if(!f) return;
-    if(dsEstBureau()){ if(!first&&!await confirmDlg('Importer « '+f.name+' » dans la BASE DU BUREAU ?\n\nToutes les données de gestion partagées seront REMPLACÉES, pour tous les postes. Exportez-la d’abord (Fichier ▸ Exporter la base).','Remplacer')) return;
+    const dire=(t,err)=>{ const m=$('#boot-msg'); if(m) m.textContent=t; else toast(t,err); };
+    dire('Lecture du fichier…'); let d0; try{ d0=await lbRead(f); }catch(e){ dire('✗ Import impossible : '+e.message,true); return; }   // lu et compté AVANT la question et tout effacement
+    if(dsEstBureau()){ const rep=first?{}:await lbAskBureau(f.name,d0); if(!rep) return;
       const msg=$('#boot-msg')||null; if(msg) msg.textContent='Envoi de la base au serveur du bureau…'; else toast('Envoi de la base au serveur du bureau…');
-      try{ const r=await fetch('/api/import'+(first?'':'?remplacer=1'),{method:'POST',body:f}), d=await r.json(); if(!d.ok) throw new Error(d.error||('erreur '+r.status));
-        toast(d.n+' enregistrements importés dans la base du bureau.'); setTimeout(()=>location.reload(),600); }
+      try{ const r=await fetch('/api/import'+(first?'':'?remplacer=1'+(rep.facturation?'&facturation=1':'')),{method:'POST',body:f}), d=await r.json(); if(!d.ok) throw new Error(d.error||('erreur '+r.status));
+        const F=d.facturation||{}, re=lbFact(F.reprises||[]), ga=lbFact(F.gardees||[]);
+        toast(d.n+' enregistrements importés dans la base du bureau.'+(re?' Facturation : '+re+' du fichier repris.':'')+(ga?' Facturation : '+ga+' du bureau gardés.':'')); setTimeout(()=>location.reload(),re||ga?3500:600); }
       catch(e){ console.error(e); if(msg) msg.textContent='✗ Import impossible : '+e.message; else toast('✗ Import impossible : '+e.message,true); }
       return; }
-    if(!first&&!await confirmDlg('Importer « '+f.name+' » ?\n\nLa base locale actuelle sera REMPLACÉE. Exportez-la d’abord si vous voulez la garder.','Remplacer')) return;
-    const msg=$('#boot-msg')||null; try{ const n=await lbImport(f,k=>{ if(msg) msg.textContent='Import… '+k+' enregistrements'; else toast('Import… '+k+' enregistrements'); });
+    if(!first&&!await confirmDlg('Importer « '+f.name+' » ('+lbContenu(d0)+') ?\n\nLa base locale actuelle sera REMPLACÉE. Exportez-la d’abord si vous voulez la garder.','Remplacer')) return;
+    const msg=$('#boot-msg')||null; try{ const n=await lbImport(d0,k=>{ if(msg) msg.textContent='Import… '+k+' enregistrements'; else toast('Import… '+k+' enregistrements'); });
       toast(n+' enregistrements importés.'); setTimeout(()=>location.reload(),600); }
     catch(e){ console.error(e); if(msg) msg.textContent='✗ Import impossible : '+e.message; else toast('✗ Import impossible : '+e.message,true); } };
   inp.click(); }
@@ -419,7 +494,8 @@ const FR_CAT_DE={'Abfindung, Servitut, Beitrag':'Indemnité, servitude, contribu
   'Inbetriebnahme der Technik':'Mise en service des installations techniques','Inbetriebnahme der nutzungsspezifischen Anlage':'Mise en service des installations spécifiques à l’utilisation',
   'Inbetriebnahme der Anlage':'Mise en service de l’installation','Betriebsaufwand, Betriebsertrag':'Charges d’exploitation, produits d’exploitation'};
 const FR_SEUL_T=['modele','modelegroupe','modeledocument','doctemplate','arriereplan','catalog','catalogpos','formtemplate','formtemplategroup','boilerplategroup','boilerplateitem','defaultpath','projectcatalog'];
-/* libellés de l'ancien logiciel et des catalogues sous licence enregistrés dans la base (10.10.2026) → libellés neutres */
+/* libellés de l'ancien logiciel et des catalogues sous licence enregistrés dans la base (10.10.2026) → libellés neutres.
+   ⚠ JUMELLE de sans_noms_internes.py (outils de reprise) : les modifier ensemble */
 const FR_TRACES={'DELTA Originaux':'Substances Originaux','DELTA Files':'Fichiers'}, FR_TRACE_CAT=v=>typeof v==='string'?v.replace(/^e[C]CC-/,'Éléments '):v;
 /* Français seulement — modèles d'impression, documents types et arrière-plans venus de l'ancien logiciel en allemand ou en italien
    (19.10.2026). FR_MODELE_TXT : (élément texte, texte d'un champ, préfixe du format d'un champ, nom de bande) → français
@@ -602,18 +678,23 @@ function popMenu(anchor,items){
 }
 function _mclose(e){ if(!e.target.closest('.menu')) closeMenus(); }
 function closeMenus(){ $$('.menu').forEach(m=>m.remove()); document.removeEventListener('mousedown',_mclose); }
-/* Fenêtre : dialog({title, body(node), buttons:[{t, pri, fn → false pour garder ouvert}]}) */
+/* Fenêtre : dialog({title, body(node), buttons:[{t, pri, fn → false pour garder ouvert}]})
+   Une action à la fois : pendant qu'un bouton enregistre, un second clic (double-clic, réseau lent) est ignoré, sinon la donnée est créée deux
+   fois ; « Annuler » et « Fermer » restent permis. Échap ou Annuler dans une fenêtre du dessus libère celles du dessous (leur question peut rester sans réponse). */
+const DLG_OCCUPE=new Set();
 function dialog(o){
   const ov=h('div',{class:'ov'}), d=h('div',{class:'dlg',style:o.width?{width:o.width}:null});
   const bd=h('div',{class:'bd'}); bd.append(o.body);
   const ft=h('div',{class:'ft'});
   const close=()=>{ ov.remove(); if(VIEW&&VIEW.pend&&!$('.ov')){ const p=VIEW.pend; VIEW.pend=null; VIEW.v.refresh&&VIEW.v.refresh(p); } };
   (o.buttons||[{t:'Fermer'}]).forEach(b=>{ const x=h('button',{class:'btn'+(b.pri?' pri':'')},b.t);
-    x.onclick=async()=>{ if(b.fn){ try{ if(await b.fn(bd)===false) return; }catch(e){ if(!e.conflict) console.error(e); return; } } close(); }; ft.append(x); });
+    const libre=/^(Annuler|Fermer)$/.test(b.t);
+    x.onclick=async()=>{ if(b.fn){ if(!libre){ if(DLG_OCCUPE.has(ov)) return; DLG_OCCUPE.add(ov); }
+      try{ if(await b.fn(bd)===false) return; }catch(e){ if(!e.conflict) console.error(e); return; } finally{ if(!libre) DLG_OCCUPE.delete(ov); } } if(libre) DLG_OCCUPE.clear(); close(); }; ft.append(x); });
   d.append(h('div',{class:'tt'},o.title||''),bd,ft); ov.append(d); document.body.append(ov);
   $$('table.g tr.on',bd).forEach(tr=>tr.scrollIntoView({block:'nearest'}));   // listes dessinées avant l'ouverture
   const f=bd.querySelector('input,select,textarea'); if(f) f.focus();
-  ov.addEventListener('keydown',e=>{ if(e.key==='Escape') close(); });
+  ov.addEventListener('keydown',e=>{ if(e.key==='Escape'){ DLG_OCCUPE.clear(); close(); } });
   return {close,bd};
 }
 function confirmDlg(msg,yes='Confirmer'){ return new Promise(res=>dialog({title:'Confirmation',body:h('div',{style:{whiteSpace:'pre-line',maxWidth:'460px'}},msg),
@@ -1520,13 +1601,39 @@ function editProject(p){
     await DS.commit(ops); AF.g.sel=String(v.ID); toast('Affaire enregistrée.');
   }}]});
 }
+/* contenu qui interdit de supprimer une affaire : collections rattachées par PROJECT_ID [collection, libellé] ; une collection nouvelle qui porte un travail
+   ou une pièce de l'affaire s'ajoute ici (10.12.2026 : sans cela, contrat signé, permis ou planning restaient sans affaire).
+   ⚠ JUMELLE de SG_PROJET_CONTENU (serveur_deltasub.py) : les modifier ensemble */
+const PROJ_CONTENU=[['timelog','heures'],['projectcost','notes de frais'],['costestimatedocument','devis'],['costcontroldocument','contrôles des coûts'],['costplanningdocument','estimations'],
+  ['devisdocument','soumissions'],['projecttask','tâches'],['projectnote','notes'],['meetingsequence','séances et PV'],['depotfichier','fichiers déposés'],['sgcontratent','contrats d’entreprise'],
+  ['sgpermis','permis de construire'],['sgplanning','plannings'],['sgplanningarch','plannings'],['sgavancement','avancement des prestations'],['sgfaisa','parcelle et règlements'],
+  ['sgcgprojet','conditions générales'],['sgsurfaces','surfaces et volumes'],['sgapport','apports et commissions']];
+/* enregistrement resté d'un essai, sans rien dedans (aucune commande ne le retire) : ne retient pas l'affaire, part avec elle — planning effacé et ses copies
+   automatiques (un indice émis retient toujours), conditions générales identiques au modèle du bureau (sgCgAdaptees, SUBGestion 3), parcelle jamais renseignée */
+function projSansContenu(t,r){ const vide=x=>x==null||x===''||(typeof x==='object'&&Object.values(x).every(vide));
+  if(t==='sgplanning') return vide(r.LIGNES); if(t==='sgplanningarch') return r.SORTE==='auto';
+  if(t==='sgcgprojet') return typeof sgCgAdaptees==='function'&&!sgCgAdaptees(r);
+  if(t==='sgfaisa') return Object.keys(r).every(k=>['ID','PROJECT_ID','MODIFIE','PAR'].includes(k)||vide(r[k]));
+  return false; }
+async function projContenu(p){ const id=String(p.ID); if(typeof sgCgAdaptees==='function') await DS.need(['sgcgmodele']).catch(()=>{});
+  const L=PROJ_CONTENU.filter(([t])=>DS.all(t).some(r=>String(r.PROJECT_ID)===id&&!projSansContenu(t,r))).map(x=>x[1]);
+  if(plProjectUsed(p)) L.push('planification');
+  /* contrats et factures de Facturation (SUBGestion 3 : données du cadre Facturation, reliées par le code d'affaire) */
+  if(typeof fxEnsure==='function'&&typeof fxData==='function'&&typeof sgContratsDuProjet==='function'){ try{ await fxEnsure(); }catch(e){ console.error(e); }
+    const D=fxData(); if(D){ const cs=sgContratsDuProjet(p,D), ids=new Set(cs.map(c=>String(c.id))); if(cs.length) L.push('contrats d’honoraires');
+      if((D.f||[]).some(f=>f.contrat_id&&!f.sansContrat?ids.has(String(f.contrat_id)):(q=>q&&String(q.ID)===id)(sgProjetDuContrat({id:'facture:'+f.id,affaire:f.cl_affaire})))) L.push('factures'); } }
+  return [...new Set(L)]; }
 async function delProject(p){
-  if(DS.by('timelog','PROJECT_ID',p.ID).length||DS.by('projectcost','PROJECT_ID',p.ID).length||DS.by('costestimatedocument','PROJECT_ID',p.ID).length||DS.by('costcontroldocument','PROJECT_ID',p.ID).length||DS.by('projecttask','PROJECT_ID',p.ID).length||plProjectUsed(p)||DS.by('devisdocument','PROJECT_ID',p.ID).length){
-    toast('Des documents, des heures ou des frais ont déjà été saisis dans cette affaire. Suppression impossible.',true); return; }
-  if(!await confirmDlg('Voulez-vous vraiment supprimer cette affaire ?','Supprimer')) return;
+  const contenu=await projContenu(p); if(contenu.length){ toast('Suppression impossible, cette affaire contient déjà : '+contenu.join(', ')+'.',true); return; }
+  const n=(t,u,x)=>(k=>k?k+' '+(k>1?x:u):'')(DS.by(t,'PROJECT_ID',p.ID).length);   /* honoraires et factures du moteur : supprimés avec l'affaire, annoncés */
+  const aussi=[n('projectfee','calcul d’honoraires','calculs d’honoraires'),n('projectcontract','contrat','contrats'),n('projectinvoice','facture','factures')].filter(Boolean).join(', ');
+  if(!await confirmDlg('Voulez-vous vraiment supprimer cette affaire ?\n\n'+projLabel(p)+(aussi?'\n\nSeront aussi supprimés : '+aussi+'.':''),'Supprimer')) return;
+  const plans=DS.by('projectcatalog','PROJECT_ID',p.ID); if(plans.length) await DS.need(['projectcatalogpos']);
   const ops=[{t:'project',id:p.ID,val:null}];
   [['projectmember','PROJECT_ID'],['projectphase','PROJECT_ID'],['projectactivitygroup','PROJECT_ID'],['projectrategroup','PROJECT_ID'],['subproject','PROJECT_ID'],['projectimplementation','PROJECT_ID']].forEach(([t,f])=>DS.by(t,f,p.ID).forEach(r=>ops.push({t,id:r.ID,val:null})));
   ch17aDelOps(p,ops);   /* groupes et genres de frais de l'affaire */
+  PROJ_CONTENU.forEach(([t])=>DS.all(t).filter(r=>String(r.PROJECT_ID)===String(p.ID)&&projSansContenu(t,r)).forEach(r=>ops.push({t,id:r.ID,val:null})));   /* restes sans contenu */
+  plans.forEach(c=>{ ops.push({t:'projectcatalog',id:c.ID,val:null}); DS.by('projectcatalogpos','PROJECTCATALOG_ID',c.ID).forEach(x=>ops.push({t:'projectcatalogpos',id:x.ID,val:null})); });   /* plan CFC copié à la création */
   /* honoraires et facturation : suppression en cascade (l'ancien logiciel ne bloque pas l'affaire) */
   const del=(t,id)=>id!=null&&DS.get(t,id)&&ops.push({t,id,val:null}), delCalc=f=>{ del('projectfeecalculation',f.ID); del('projectfeecalculationamount',f.TIMECALCULATIONAMOUNT_ID); del('projectfeecalculationamount',f.COSTCALCULATIONAMOUNT_ID);
     ['projectfeetimeitem','projectfeecostitem','projectfeeadditionalitem'].forEach(t=>DS.all(t).filter(x=>[x.PROJECTFEETIMECALC_ID,x.PROJECTFEECOSTCALC_ID,x.PROJECTFEEADDITIONALCALC_ID].includes(f.ID)).forEach(x=>del(t,x.ID))); };
@@ -1759,9 +1866,9 @@ function editCost(r,pre){
     listGrid('proj',[{k:'NUMBER',t:'Numéro',w:80},{k:'TITLE',t:'Affaire'}],plist,v.PROJECT_ID,x=>{ if(x.ID!==v.PROJECT_ID){ Object.assign(v,{PROJECT_ID:x.ID,COSTCATEGORYGROUP_ID:null,COSTCATEGORY_ID:null,SUBPROJECT_ID:null,PHASE_ID:null,SUBPHASE_ID:null}); fill(); } });
     const gs=DS.by('projectcostcategorygroup','PROJECT_ID',v.PROJECT_ID).sort((a,b)=>cmp(a.SORTORDER,b.SORTORDER));
     if(!gs.some(g=>g.ID===v.COSTCATEGORYGROUP_ID)) v.COSTCATEGORYGROUP_ID=gs.length===1?gs[0].ID:null;
-    (lists.grp||(lists.grp={})).empty=ch17bWarn(v.PROJECT_ID); listGrid('grp',[{k:'n',t:'Groupe de frais',f:nm}],gs,v.COSTCATEGORYGROUP_ID,x=>{ if(x.ID!==v.COSTCATEGORYGROUP_ID){ v.COSTCATEGORYGROUP_ID=x.ID; v.COSTCATEGORY_ID=null; fill(); } });
+    (lists.grp||(lists.grp={})).empty=ch17bWarn(v.PROJECT_ID); listGrid('grp',[{k:'n',t:'Groupe de frais',f:x=>esc(nm(x))}],gs,v.COSTCATEGORYGROUP_ID,x=>{ if(x.ID!==v.COSTCATEGORYGROUP_ID){ v.COSTCATEGORYGROUP_ID=x.ID; v.COSTCATEGORY_ID=null; fill(); } });
     const cs=DS.by('projectcostcategory','PROJECTCOSTCATEGORYGROUP_ID',v.COSTCATEGORYGROUP_ID).sort((a,b)=>cmp(a.SORTORDER,b.SORTORDER));
-    listGrid('cat',[{k:'n',t:'Genre de frais',f:nm}],cs,v.COSTCATEGORY_ID,x=>{ v.COSTCATEGORY_ID=x.ID; v.UNIT=x.UNIT; if(x.UNITPRICE!=null) pr.value=x.UNITPRICE; if(!+q.value) q.value=1; calc(); });
+    listGrid('cat',[{k:'n',t:'Genre de frais',f:x=>esc(nm(x))}],cs,v.COSTCATEGORY_ID,x=>{ v.COSTCATEGORY_ID=x.ID; v.UNIT=x.UNIT; if(x.UNITPRICE!=null) pr.value=x.UNITPRICE; if(!+q.value) q.value=1; calc(); });
     listGrid('sub',[{k:'o',t:'Ouvrage',f:x=>esc([x.CODE,x.DESCRIPTION].filter(Boolean).join(' '))}],DS.by('subproject','PROJECT_ID',v.PROJECT_ID).sort((a,b)=>cmp(a.SORTORDER,b.SORTORDER)),v.SUBPROJECT_ID,x=>v.SUBPROJECT_ID=x.ID);
     listGrid('ph',[{k:'n',t:'Phase',f:x=>esc(nm(x))}],DS.by('projectphase','PROJECT_ID',v.PROJECT_ID).sort((a,b)=>cmp(a.NUMBER,b.NUMBER)),v.PHASE_ID,x=>{ if(x.ID!==v.PHASE_ID){ v.PHASE_ID=x.ID; v.SUBPHASE_ID=null; fill(); } });
     listGrid('sp',[{k:'n',t:'Phase partielle',f:x=>esc(nm(x))+(x.ISTERMINATED?' 🔒':'')}],DS.by('projectsubphase','PROJECTPHASE_ID',v.PHASE_ID).sort((a,b)=>cmp(a.NUMBER,b.NUMBER)),v.SUBPHASE_ID,x=>{ if(x.ISTERMINATED){ toast('Saisies des heures et des frais sont vérrouillées.',true); return; } v.SUBPHASE_ID=x.ID; });
@@ -3977,6 +4084,9 @@ function ccDomain(C,top,pane,p){
     head.setCount(rows.length+' Contrôles des coûts'); };
   top.append(head,pane); C.append(top); draw(); }   // rafraîchi par affNav.refresh (drawC)
 function ccOpen(id){ if(typeof ch10cGate==='function'&&ch10cGate('costcontroldocument',id,()=>ccOpen(id))) return; CCV.open=+id; CCV.sel=null; CCV.detSel=null; CCV.pres=null; go('coco'); }
+/* en-tête d'un contrôle des coûts modifié aujourd'hui : CHANGEDBY = compte qui modifie ; USERID = auteur du document, jamais changé ici (« Mes
+   contrôles », protection « auteur uniquement ») */
+const ccModifie=d=>({...d,CHANGEDDATE:today(),CHANGEDBY:ME.id,USERID:(d&&d.USERID)||ME.id});
 function ccEmpty(id,pid){ return {id,projetId:pid,entete:{},parametres:{centres:{},joursPaiementApresFacture:30,statutPaiementDefaut:'transmis',statutMutationDefaut:'acceptee',contratPrioritaireDefaut:true,texteCompte:'Voir bulletin de versement'},
   genresMutation:[['T1','Transfert','transfert'],['M2','Plus-value','variation'],['M3','Moins-value','variation'],['M4','Décision MO','variation'],['M5','Décision DT','variation'],['M6','Exigence autorités','variation'],['T7','Bénéfice d’adjudication','transfert'],['T8','Perte sur adjudication','transfert'],['C9','Renchérissement','rencherissement']].map(([code,texte,genre])=>({code,texte,genre,actif:true})),
   genresPaiement:[{code:'AC',texte:'Situation',texteFacture:'Situation',genre:'surContrat'},{code:'AZ',texte:'Paiement final',texteFacture:'Facture finale',genre:'surContratFinal'},{code:'GC',texte:'Paiement',texteFacture:'Facture',genre:'horsContrat'},{code:'TC',texte:'Paiement de renchérissement',texteFacture:'Facture de renchérissement',genre:'rencherissement'}],
@@ -3985,11 +4095,11 @@ function ccEditDoc(p,d){
   const isNew=!d; const v=d?{...d}:{ID:null,PROJECT_ID:p.ID,VERSION:'',VERSIONNUMBER:DS.by('costcontroldocument','PROJECT_ID',p.ID).length+1,STATECODE:0,CHANGEDDATE:today(),USERID:ME.id,ISMARKEDASDELETED:0,NOTE:''};
   dialog({title:isNew?'Nouveau contrôle des coûts':'Contrôle des coûts',body:formRows([['Version',tI(v,'VERSION')],['N° de version',nI(v,'VERSIONNUMBER','90px')],['Statut',h('select',{class:'inp','data-k':'STATECODE'},...Object.entries(CC_STATE).map(([k,t])=>h('option',{value:k,selected:+k===v.STATECODE||null},t)))],
     ['Date',h('input',{class:'inp',type:'date','data-k':'CHANGEDDATE',value:v.CHANGEDDATE||''})],['Notes',h('textarea',{class:'inp',rows:3,'data-k':'NOTE'},v.NOTE||'')]],480),
-    buttons:[{t:'Annuler'},{t:'OK',pri:true,fn:async bd=>{ readK(bd,v,['STATECODE','VERSIONNUMBER']); if(v.ID==null) v.ID=DS.newIds('costcontroldocument')[0];
+    buttons:[{t:'Annuler'},{t:'OK',pri:true,fn:async bd=>{ readK(bd,v,['STATECODE','VERSIONNUMBER']); v.CHANGEDBY=ME.id; if(v.ID==null) v.ID=DS.newIds('costcontroldocument')[0];
       await DS.commit([{t:'costcontroldocument',id:v.ID,val:v},...(isNew?[{t:'costcontrol',id:v.ID,val:ccEmpty(v.ID,p.ID)}]:[])]); if(isNew) ccOpen(v.ID); }}]});
 }
 async function ccDuplicate(d){ if(!d) return; const C=DS.get('costcontrol',d.ID), id=DS.newIds('costcontroldocument')[0];
-  await DS.commit([{t:'costcontroldocument',id,val:{...d,ID:id,VERSION:(d.VERSION||'')+' (état intermédiaire)',VERSIONNUMBER:(d.VERSIONNUMBER||0)+1,STATECODE:2,CHANGEDDATE:today(),USERID:ME.id}},
+  await DS.commit([{t:'costcontroldocument',id,val:{...d,ID:id,VERSION:(d.VERSION||'')+' (état intermédiaire)',VERSIONNUMBER:(d.VERSIONNUMBER||0)+1,STATECODE:2,CHANGEDDATE:today(),CHANGEDBY:ME.id,USERID:ME.id}},
     ...(C?[{t:'costcontrol',id,val:{...JSON.parse(JSON.stringify(C)),id}}]:[])]); CCV.d.sel=String(id); toast('Contrôle des coûts dupliqué.'); }
 const ccEntName=(C,id)=>{ if(id==null) return 'Aucune entreprise'; const c=DS.get('contact',id); if(c) return contactName(c)+(c.LOCATION?', '+c.LOCATION:''); const e=(C.entreprises||[]).find(x=>x.contactId===id); return e?e.nomCourt:'#'+id; };
 const ccNextNum=(list,f)=>String(Math.max(0,...list.map(x=>parseInt(x[f],10)||0))+1);
@@ -4053,9 +4163,14 @@ const CC_SEC_LIB={'CONTRÔLE DU COÛT':'Contrôle du coût','DEVIS GENERAL':'Dev
 function ccEditor(m,id){
   const doc=DS.get('costcontroldocument',id), p=DS.get('project',doc&&doc.PROJECT_ID);
   let C=null; const load=()=>{ C=JSON.parse(JSON.stringify(DS.get('costcontrol',id)||ccEmpty(id,doc.PROJECT_ID)));
-    ['positions','mutations','ecritures','contrats','paiements','ordresPaiement','arretes','entreprises'].forEach(k=>C[k]=C[k]||[]); C.parametres=C.parametres||{}; C.presentations=C.presentations||{}; }; load();
-  const save=()=>(typeof ch10cGuard==='function'&&!ch10cGuard('costcontroldocument',id))?Promise.reject(Object.assign(new Error('droits'),{conflict:true})):DS.commit([{t:'costcontrol',id,val:C},{t:'costcontroldocument',id,val:(d=>({...d,CHANGEDDATE:today(),USERID:(d&&d.USERID)||ME.id}))(DS.get('costcontroldocument',id))}]);
-  const touch=async()=>{ try{ await save(); }catch(e){ if(e.conflict) load(); } draw(); };
+    ['positions','mutations','ecritures','contrats','paiements','ordresPaiement','arretes','entreprises'].forEach(k=>C[k]=C[k]||[]); C.parametres=C.parametres||{}; C.presentations=C.presentations||{}; dsLu(C,DS.get('costcontrol',id)); }; load();
+  const save=()=>(typeof ch10cGuard==='function'&&!ch10cGuard('costcontroldocument',id))?Promise.reject(Object.assign(new Error('droits'),{conflict:true})):DS.commit([{t:'costcontrol',id,val:C},{t:'costcontroldocument',id,val:ccModifie(DS.get('costcontroldocument',id))}]);
+  /* un envoi à la fois ; sans réponse (session fermée, réseau) : la saisie reste et repart (dsAttendre) ; conflit ou refus : version du serveur */
+  let file=Promise.resolve();
+  const envoyer=()=>file=file.then(async()=>{ try{ await save(); dsAttenduFini('costcontrol',id); }
+    catch(e){ if(dsSansReponse(e)){ dsAttendre('costcontrol',id,'contrôle des coûts '+projLabel(p),C,()=>envoyer().then(()=>{ if(pane.isConnected) draw(); })); return; }
+      dsAttenduFini('costcontrol',id,e.statut===403); if(e.conflict) load(); } });
+  const touch=async()=>{ await envoyer(); draw(); };
   /* présentation affichée : « Standard » de l'ancien logiciel par défaut (titres standards), sinon celle du document choisie dans « Présentation » (CCV.pres = rang ; 10.11.2026) */
   const pres=()=>{ const L=(C.presentations.controle||[]); if(CCV.pres!=null&&L[CCV.pres]) return L[CCV.pres]; return {nom:'Standard',base:true,colonnes:CC_PRES_DEF.Standard.map(id=>({id,details:!!CC_COL[id].det}))}; };
   const bar=h('div',{class:'ph2',style:{gap:'6px'}}), side=h('div',{class:'col',style:{flex:'0 0 210px',background:'var(--side)'}}), main=h('div',{class:'col fill'}), pane=h('div',{class:'pane'});
@@ -5077,6 +5192,11 @@ function ecEditor(m,id){
   if(saved&&EC_SECS.some(x=>x[0]===saved.sec&&x[1].includes(saved.sub))){ S.sec=saved.sec; S.sub=saved.sub; } else { S.sec='ELEMENTS'; S.sub='Editer'; }
   const doc=()=>DS.get('costplanningdocument',id), prj=()=>DS.get('project',(doc()||{}).PROJECT_ID);
   let P=null, res=null, bseq=0, hseq=0;
+  let entete=null;
+  /* session fermée, serveur injoignable : la saisie reste à l'écran et repart d'elle-même (dsAttendre) ; conflit ou refus : version du serveur */
+  const envoi=async ops=>{ try{ await DS.commit(ops); bseq=cseq()||bseq; if(entete){ hseq=hdseq()||hseq; entete=null; } dsAttenduFini('costplanning',id); return true; }
+    catch(e){ if(dsSansReponse(e)){ dsAttendre('costplanning',id,'estimation '+projLabel(prj()),ops[ops.length-1].val,()=>envoi(ops)); return true; }
+      dsAttenduFini('costplanning',id,e&&e.statut===403); if(e&&e.conflict){ entete=null; load(); } return false; } };
   const cseq=()=>(DS.S.costplanning||{})[String(id)]||0, hdseq=()=>(DS.S.costplanningdocument||{})[String(id)]||0;
   const load=()=>{ const d=doc(); const raw=DS.get('costplanning',id);
     P=ecNormalize(raw?ecClone(raw):(ecCatalog(d.PROJECT_ID)?ecInitContent(prj(),d,ecCatalog(d.PROJECT_ID)):Object.assign({schema:2,id,projetId:d.PROJECT_ID},ecDefaults(),{elements:[],quantitesReferentielles:[]})),d);
@@ -5099,10 +5219,9 @@ function ecEditor(m,id){
       if(typeof ec0SaveOk==='function'&&!await ec0SaveOk(P,id)){ load(); draw(); return false; }
       res=ecEngine(P); P=res.P; const d0=doc(), d=header?{...d0,...header}:d0; P.schema=2; P.id=id; P.projetId=d.PROJECT_ID; P.entete=ecEntete(d);
       P.totaux={coutInvestissement:ecR(res.T.inv,false),coutRealisation:ecR(res.T.real,false),coutOuvrage:ecR(res.T.ouv,false)};
-      const ops=[{t:'costplanning',id,val:ecClone(P),bseq}]; if(header) ops.unshift({t:'costplanningdocument',id,val:d,bseq:hseq});
-      try{ await DS.commit(ops); bseq=cseq()||bseq; if(header) hseq=hdseq()||hseq; }
-      catch(e){ if(e&&e.conflict){ load(); } draw(); return false; }
-      draw(); return true; },
+      if(header) entete={...entete,...header};   // en-tête pas encore enregistré (serveur sans réponse) : repart avec la saisie suivante
+      const ops=[{t:'costplanning',id,val:ecClone(P),bseq}]; if(entete) ops.unshift({t:'costplanningdocument',id,val:{...d0,...entete},bseq:hseq});
+      const ok=await envoi(ops); draw(); return ok; },
     /* modification de l'en-tête seule (conservée pour les lots suivants ; « Subdivision… » passe par touch(header)) */
     saveHeader:async patch=>{ const d=doc(); await DS.commit([{t:'costplanningdocument',id,val:{...d,...patch},bseq:hseq}]); hseq=hdseq()||hseq; }};
   EC_V.ed=ctx;
@@ -7932,12 +8051,13 @@ VIEWS['tpl-backgrounds']={
 VIEWS['tpl-documents']={
   render(m){ if(TPL_TABLES.some(t=>!DS.loaded.has(t))){ m.append(h('div',{class:'ph'},'Chargement des modèles…')); tplNeed().then(()=>{ if(VIEW&&VIEW.v===this) go(VIEW.id); }); return; }
     const cols=h('div',{class:'cols'}); m.append(cols); const A=col(420), B=h('div',{class:'col fill'}), pv=h('div',{class:'pane',style:{padding:'14px'}}); B.append(pv); cols.append(A.el,B);
+    const titre=x=>trFr((x.report||{}).reportTitle||'');   /* jamais x.type : nom de fichier ou identifiant interne */
     TP.dd=TP.dd||{}; const rows=Object.entries(DS.T.modeledocument||{}).map(([id,v])=>({...v,id})).filter(v=>v.langue==='fr'||!v.langue);
-    grid(A.pane,Object.assign(TP.dd,{key:x=>x.id,cols:[{k:'description',t:'Modèle',f:x=>esc(x.description||x.type)},{k:'type',t:'Type',w:170},{k:'jeu',t:'Jeu',w:40,f:x=>esc({0:'Général',1:'Affaires'}[x.jeu]??x.jeu??'')}],rows,sort:['description',1],onSel:x=>show(x)}));
+    grid(A.pane,Object.assign(TP.dd,{key:x=>x.id,cols:[{k:'description',t:'Modèle',f:x=>esc(x.description||titre(x)||'(sans nom)')},{k:'titre',t:'Titre',w:170,f:x=>esc(titre(x)),v:titre},{k:'jeu',t:'Jeu',w:40,f:x=>esc({0:'Général',1:'Affaires'}[x.jeu]??x.jeu??'')}],rows,sort:['description',1],onSel:x=>show(x)}));
     const show=x=>{ pv.innerHTML=''; const r=x.report||{}; const pt=(r.pageTemplates||[])[0]||{}; const P=pt.page||{};
       const k=2.2, cells=(P.pageCells||[]).map(c=>{ const t=((c.text||{}).ts||[]).map(s=>s.text||('⟦'+String(s.f||'').split('|').pop()+'⟧')).join(' ');
         return `<div style="position:absolute;left:${c.x*k}px;top:${c.y*k}px;width:${c.w*k}px;height:${c.h*k}px;font:${8}px sans-serif;border-${c.rs&&c.rs.b==='t'?'top':'bottom'}:.5px solid #999;text-align:${{left:'left',center:'center',right:'right'}[c.ha]||'left'};color:#1f5fbf;overflow:hidden">${c.image?'🖼 '+esc(c.image):esc(t)}</div>`; }).join('');
-      pv.append(h('div',{class:'kv',style:{marginBottom:'10px'}},h('b',{},'Titre'),h('span',{},r.reportTitle||''),h('b',{},'Type'),h('span',{},r.reportType||x.type),h('b',{},'Format'),h('span',{},(pt.nameFr||pt.id||'')+` — ${P.w||''} × ${P.h||''} mm`),
+      pv.append(h('div',{class:'kv',style:{marginBottom:'10px'}},h('b',{},'Titre'),h('span',{},titre(x)),h('b',{},'Format'),h('span',{},(pt.nameFr||pt.id||'')+` — ${P.w||''} × ${P.h||''} mm`),
         h('b',{},'Styles'),h('span',{},[r.rowStyleSet,r.textStyleSet].filter(Boolean).join(' / ')),h('b',{},'Sections'),h('span',{},(r.sections||[]).length+' section(s)'),h('b',{},'Etat'),h('span',{},(x.verrouille?'verrouillé':'modifiable')+(x.masque?' — masqué':''))),
         h('div',{html:`<div style="position:relative;width:${(P.w||210)*k}px;height:${(P.h||297)*k}px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.25)"><div style="position:absolute;left:${(P.l||20)*k}px;top:${(P.t||20)*k}px;right:${(P.r||15)*k}px;bottom:${(P.b||20)*k}px;border:1px dashed #ccc"></div>${cells}</div>`})); };
     const cur=rows.find(r=>r.id===TP.dd.sel); if(cur) show(cur); } };
@@ -12641,11 +12761,12 @@ function svNodeFn(k){ const ext=[typeof svbNode==='function'?svbNode:null,typeof
   return SV_L1[k]||null; }
 async function svOpenDoc(id){ await DS.need(SV_NEED); const d=DS.get('devisdocument',id); if(!d) return;
   const back=VIEW&&VIEW.id!=='soum'?{view:VIEW.id,arg:{project:d.PROJECT_ID}}:{view:'soum'};
-  const r=await svLockAsk(d,true); if(r==='cancel') return;
+  const lecteur=!svCanEdit(d);   // pas le droit de modifier : lecture seule d'office, aucun verrou demandé ni posé
+  const r=lecteur?'ro':await svLockAsk(d,true); if(r==='cancel') return;
   let ro=r==='ro', sansVerrou=false;
   if(!ro){ try{ await svSetLock(d,true); }catch(_){ ro=true; sansVerrou=true; } }   // verrou refusé : lecture seule (rien n'est écrit, rien à lever à la fermeture)
   const x=DS.get('devisdocument',id)||d;
-  SV_UI.ro=ro; SV_UI.roMsg=sansVerrou?'verrou non posé : ouverture en lecture seule':ro?'document utilisé par '+(x.LOCKUSERID||'')+' depuis le '+svFmtTs(x.LOCKTIME):''; SV_UI.open=+id; SV_UI.back=back; SV_UI.node=null; go('soum'); }
+  SV_UI.ro=ro; SV_UI.roMsg=lecteur?'vous n’avez pas les droits pour modifier ce document':sansVerrou?'verrou non posé : ouverture en lecture seule':ro?'document utilisé par '+(x.LOCKUSERID||'')+' depuis le '+svFmtTs(x.LOCKTIME):''; SV_UI.open=+id; SV_UI.back=back; SV_UI.node=null; go('soum'); }
 function svEditor(m,id){
   const prev=SV_UI.ed&&SV_UI.ed.id===id&&!SV_UI.ro?SV_UI.ed.X:null;                                    // fenêtre redessinée (même document) : contenu de travail conservé
   if(SV_UI.ed&&SV_UI.ed.off) SV_UI.ed.off();
@@ -13624,7 +13745,7 @@ function svbDlgBook(X,cd){ const S=X.S, doc=X.doc, C0=DS.get('costcontrol',cd.ID
       const C=JSON.parse(JSON.stringify(DS.get('costcontrol',cd.ID)||C0)); C.contrats=C.contrats||[]; C.entreprises=C.entreprises||[];
       const K=svbCostContract(S,doc,{C,numero:n,commentaire:com.value.trim(),prio:prio.checked}); if(!K) return false; C.contrats.push(K);
       if(!C.entreprises.some(e=>e.contactId===K.contactId)){ const c=DS.get('contact',K.contactId); C.entreprises.push({contactId:K.contactId,nomCourt:c?contactName(c)+(c.LOCATION?', '+c.LOCATION:''):''}); }
-      try{ await DS.commit([{t:'costcontrol',id:cd.ID,val:C,bseq:bs},{t:'costcontroldocument',id:cd.ID,val:{...DS.get('costcontroldocument',cd.ID),CHANGEDDATE:today(),USERID:ME.id}}]); }
+      try{ await DS.commit([{t:'costcontrol',id:cd.ID,val:C,bseq:bs},{t:'costcontroldocument',id:cd.ID,val:ccModifie(DS.get('costcontroldocument',cd.ID))}]); }
       catch(e){ if(e.conflict) ctMsg('Information','Le contrôle des coûts a été modifié entre-temps sur un autre poste : le transfert est abandonné, recommencez.'); return; }
       toast('Contrat n° '+n+' comptabilisé dans le contrôle des coûts.'); }}]}); }
 
@@ -15741,7 +15862,7 @@ function svcDlgBook(X,et,cd){ const S=X.S, doc=X.doc, src=svcCostSource(S,et); i
       const K=svcCostContract(S,doc,et,src,Object.assign(opts(),{C,numero:n,commentaire:com.value.trim(),prio:prio.checked})); if(K.err){ ctMsg('Erreur',K.err); return false; }
       C.contrats.push(K);
       if(!C.entreprises.some(e=>e.contactId===K.contactId)){ const c=DS.get('contact',K.contactId); C.entreprises.push({contactId:K.contactId,nomCourt:c?contactName(c)+(c.LOCATION?', '+c.LOCATION:''):''}); }
-      try{ await DS.commit([{t:'costcontrol',id:cd.ID,val:C,bseq:bs},{t:'costcontroldocument',id:cd.ID,val:{...DS.get('costcontroldocument',cd.ID),CHANGEDDATE:today(),USERID:ME.id}}]); }
+      try{ await DS.commit([{t:'costcontrol',id:cd.ID,val:C,bseq:bs},{t:'costcontroldocument',id:cd.ID,val:ccModifie(DS.get('costcontroldocument',cd.ID))}]); }
       catch(e){ if(e.conflict) ctMsg('Information','Le contrôle des coûts a été modifié entre-temps sur un autre poste : le transfert est abandonné, recommencez.'); return; }
       toast('Contrat n° '+n+' comptabilisé dans le contrôle des coûts.'); }}]}); }
 
@@ -17580,9 +17701,10 @@ async function ch02aSaveNow(X,g){ if(g<X.gen||g<=X.skip) return {ok:true,skipped
   const id=X.id, hist=typeof globalThis.ch02dHistOps==='function'?(globalThis.ch02dHistOps(X)||[]):[];   // liste « Mes devis » : version d'historique (avant la copie)
   const snap=ch02aClone(X.E), ops=[{t:'costestimate',id,val:snap,bseq:X.seq||0},...hist];
   try{ const s=await DS.commit(ops); X.seq=s; X.prev=snap; if(g===X.gen) X.dirty=false; X.totals(); toast('Devis enregistré.');
-    if(typeof globalThis.ch02dHistDone==='function') globalThis.ch02dHistDone(X,s,hist); return {ok:true,seq:s}; }
-  catch(e){ if(!e.conflict) return {ok:false,error:e};                                                   // contenu modifié ailleurs : rechargement
-    X.skip=X.gen; const v=DS.get('costestimate',id); if(v){ X.E=ch02aClone(v); X.prev=v; } X.seq=(DS.S.costestimate||{})[String(id)]; X.dirty=false; X.draw(); return {ok:false,conflict:true}; } }
+    dsAttenduFini('costestimate',id); if(typeof globalThis.ch02dHistDone==='function') globalThis.ch02dHistDone(X,s,hist); return {ok:true,seq:s}; }
+  catch(e){ if(dsSansReponse(e)){ dsAttendre('costestimate',id,'devis '+projLabel(X.p),snap,()=>ch02aSave(X)); return {ok:false,error:e}; }   // session fermée, réseau : la saisie reste et repart
+    if(!e.conflict) return {ok:false,error:e};                                                           // contenu modifié ailleurs : rechargement
+    dsAttenduFini('costestimate',id,e.statut===403); X.skip=X.gen; const v=DS.get('costestimate',id); if(v){ X.E=ch02aClone(v); X.prev=v; } X.seq=(DS.S.costestimate||{})[String(id)]; X.dirty=false; X.draw(); return {ok:false,conflict:true}; } }
 function ch02aRefresh(X,ts){ if(X.dirty||$('.ov')) return; const v=DS.get('costestimate',X.id); if(v){ X.E=ch02aClone(v); X.seq=(DS.S.costestimate||{})[String(X.id)]; X.prev=v; } X.draw(); }
 /* totaux, filtre compris */
 function ch02aTotals(X){ const {T}=dvCompute(X.E,X.filter), c=(l,v)=>`<span>${esc(l)}</span><b style="text-align:right">${num(v)}</b>`;
@@ -19314,12 +19436,13 @@ const CH10A_EDITION=true;                     // D-10.1 : false → barre strict
 /* Table de la barre. « … » = espace + U+2026.
    c : condition {r: droit 'module,id' (ch10aCan), s: réglage [YES]} ; f : fonctions candidates (la première
    trouvée l'emporte) ; ch : chantier affiché si aucune ; a : action interne ; e : besoin de l'entrée d'Edition ; {sep,c} : séparateur conditionnel */
+/* si() : commande proposée seulement si elle peut aboutir ici (import d'une archive de modèles : moteur seul servi par la base d'essai du Mac ; manuel : annoncé par le serveur) */
 const CH10A_MENU=[
   {k:'menuFile',t:'Fichier',items:[
     {k:'importVCards',t:'Importer des vCards …',c:{r:'3,8'},f:['ch04ImportVCards']},                 // contactImport
     {k:'importContacts',t:'Importer des adresses …',c:{r:'3,8'},f:['ch04ImportContacts']},
     '-',
-    {k:'importTemplates',t:'Importer les modèles …',c:{s:'isModuleFormVisible',r:'9,0'},f:['ch10bImportTemplates']},   // design ; Quitter : omis
+    {k:'importTemplates',t:'Importer les modèles …',c:{s:'isModuleFormVisible',r:'9,0'},si:()=>dsEstBureau()&&typeof nxMenuCmds!=='function',f:['ch10bImportTemplates']},   // design ; Quitter : omis
     '-',{k:'lbExport',t:'Exporter la base locale …',a:'lbExport'},{k:'lbImport',t:'Importer une base …',a:'lbImportDlg'}]},   // base locale (sans serveur)
   {k:'Edit',t:'Edition',x:'edition',items:[                                                                      // form|form (extension)
     {k:'Undo',t:'Annuler',sc:'⌘Z',e:'field'},{k:'Redo',t:'Rétablir',sc:'⇧⌘Z',e:'field'},'-',
@@ -19343,7 +19466,7 @@ const CH10A_MENU=[
     '-',
     {k:'preferences',t:'Préférences …',f:['rgPreferences','ch08cPreferences']}]},
   {k:'menuHelp',t:'Aide',items:[                                                                                 // Support, licences, mises à jour : omis
-    {k:'help',t:'Aide',f:['rgHelp','ch08aHelp']},'-',
+    {k:'help',t:'Aide',si:()=>!!(DS.info&&DS.info.aide),f:['rgHelp','ch08aHelp']},'-',
     {k:'about',t:'A propos de …',f:['rgAbout','ch08aAbout']}]}];
 const CH10A_BEFORE=['ch10dBeforeGo','rgBeforeGo'], CH10A_AFTER=['ch10cAfterGo','ch10dAfterGo'];   // crochets de go, dans l'ordre
 const CH10A_WATCH=['setting','appuser','appuser_appcompanyrole','appcompanyrole_approle','approle'];  // collections qui changent la barre (réglages, droits)
@@ -19363,7 +19486,7 @@ function ch10aItem(it,X){
   const n=(it.f||[]).find(x=>X.has(x)); return {k:it.k,t:it.t,sc:'',dis:!n,ch:n?'':it.ch,act:n||''}; }
 function ch10aModel(X){ const out=[];
   CH10A_MENU.forEach(m=>{ if(m.x==='edition'&&!X.edition) return;
-    const items=ch10aClean(m.items.filter(it=>it==='-'||ch10aCond(it.c,X)).map(it=>it==='-'||it.sep?'-':ch10aItem(it,X)));
+    const items=ch10aClean(m.items.filter(it=>it==='-'||(ch10aCond(it.c,X)&&(!it.si||it.si()))).map(it=>it==='-'||it.sep?'-':ch10aItem(it,X)));
     if(m.k==='menuFile'&&!items.length) return;                                                  // Fichier omis s'il est vide
     out.push({k:m.k,titre:m.t,items}); });
   return out; }
@@ -19895,7 +20018,7 @@ const CH10C_HELD=new Map();                    // clé → {t, id, until} : verr
 const CH10C={session:null,pend:new Set(),wired:false,ent:null};   // ent : ligne sélectionnée de COMPTES D'ENTREPRISE {doc, k}
 /* documents à verrou d'ouverture, par collection d'en-tête : ouvert() = id du document ouvert dans son module (levée dans ch10cAfterGo),
    fermer() = le module le ferme (sortie de l'essai sans vrai verrou possible). Un nouveau document verrouillé s'ajoute ICI, avec ses deux
-   fonctions */
+   fonctions. ⚠ JUMELLE de SG_T_VERROU (serveur_deltasub.py) : les modifier ensemble */
 const CH10C_DOCS={costestimatedocument:{ouvert:()=>DV.open,fermer:()=>{ DV.open=null; }},
   costcontroldocument:{ouvert:()=>CCV.open,fermer:()=>{ CCV.open=null; }},
   costplanningdocument:{ouvert:()=>EC_V.open,fermer:()=>{ EC_V.open=null; }}};
@@ -20082,7 +20205,7 @@ function ch10cSyncDlg(pane,ctx,ancien){ const id=ctx.id; if(!ch10cGuard('costcon
   D=dialog({title:CH10C_TXT.sync,body,buttons:[{t:'Annuler'},{t:'OK',pri:true,fn:async()=>{ if(!nc) return;
     const R=ch10cRemap(ctx.C,ancien,nc.ID,ch10cShortDesc(nc)); if(!R.total) return;             // aucune entreprise : rien n'est fait
     const d=DS.get('costcontroldocument',id);
-    try{ await DS.commit([{t:'costcontrol',id,val:R.C,bseq:bs},...(d?[{t:'costcontroldocument',id,val:{...d,CHANGEDDATE:today(),USERID:d.USERID||ME.id},bseq:bsd}]:[])]); }
+    try{ await DS.commit([{t:'costcontrol',id,val:R.C,bseq:bs},...(d?[{t:'costcontroldocument',id,val:ccModifie(d),bseq:bsd}]:[])]); }
     catch(e){ if(e&&e.conflict) return; throw e; }                                       // conflit : message de DS.commit, fenêtre fermée, version à jour affichée
     setTimeout(()=>ch10cReselect(pane,ctx,nc.ID),0); }}]});
   ctOk(D).focus(); ch10cEsc(D); }
@@ -20879,6 +21002,8 @@ function ch08bUserDlg(u0,after){ ch08bCss(); const isNew=!u0, bs=u0?ch08bSeq('ap
     if(err==='userId'){ await plInfo('Le nom d’utilisateur '+v.USERID+' est déjà utilisé.','Erreur'); return false; }
     if(isNew&&ch08aNomReserve(v.USERID)){ await plInfo(ch08aMsgReserve(v.USERID),'Erreur'); return false; }
     if(err==='noRole'){ await plInfo('Vous devez définir une fonction.','Avertissement'); return false; }
+    if(u0&&u0.ISENABLED&&!v.ISENABLED&&ME.u&&String(ME.u.ID)===String(u0.ID)){   // comme la suppression de soi-même (ch08bDelCheck) : sinon l'app se ferme à l'administrateur
+      await plInfo('Vous ne pouvez pas désactiver votre propre compte : un autre administrateur doit le faire.','Information'); return false; }
     if(pw&&pw.length<CH08D_MDP_MIN){ await plInfo(CH08D_MDP_COURT,'Erreur'); return false; }
     const r=ch08bUserOps(u0,v,L,bs); if(r.err) return false;                                                    // identifiant pris après les contrôles
     await ch08bCommit(r.ops);
@@ -20950,7 +21075,6 @@ const CH08D_MSG={login:'Echec d’ouverture de session',old:'Mot de passe erron�
   refus:'✗ Enregistrement refusé : vous n’avez pas les droits nécessaires.',
   on:'L’ouverture de session par mot de passe est activée. Les autres postes la demanderont à leur prochain chargement.',
   off:'L’ouverture de session par mot de passe est désactivée.',
-  lock:'Voulez-vous vraiment déverrouiller ce document ? Attention, veuillez vous assurer que l’utilisateur mentionné\nne travaille pas dans le document afin d’éviter la perte de données.',
   none:'Session non ouverte.',net:'Serveur injoignable.',pwNo:'✗ Mot de passe non enregistré : '};
 /* motif d'une session refusée (401 {reason}) → ligne de la fenêtre d'ouverture de session ; « aucune » : rien */
 const CH08D_WHY={expire:'Votre session a expiré.',reprise:'Votre session a été reprise sur un autre poste.',rejet:'Votre session a été fermée par l’administrateur.',
@@ -20978,10 +21102,10 @@ async function ch08dApi(m,p,b){
     let d={}; try{ d=await r.json(); }catch(_){} return {status:r.status,d:d&&typeof d==='object'?d:{}}; }
   catch(_){ return {status:0,d:{}}; } }
 /* réponse de /api/password* → null (réussi) ou [message, titre] (ordre de appliqué par le
-   serveur) ; en modification, une session exigée (compte sans mot de passe) vaut « Mot de passe erroné. » */
-function ch08dPwErr(r,mode){ if(!r||!r.status) return [CH08D_MSG.net,'Erreur']; const d=r.d||{};
+   serveur) ; session terminée entre-temps : le motif de la session (l'appelant rouvre la fenêtre de connexion) */
+function ch08dPwErr(r){ if(!r||!r.status) return [CH08D_MSG.net,'Erreur']; const d=r.d||{};
   if(r.status===200&&d.ok) return null;
-  if(d.error==='old'||(d.error==='session'&&mode==='change')) return [CH08D_MSG.old,'Erreur'];
+  if(d.error==='old') return [CH08D_MSG.old,'Erreur'];
   if(d.error==='new') return [d.msg||CH08D_MSG.new,'Erreur'];   /* longueur ou confirmation : raison donnée par le serveur */
   if(d.error==='identique') return [d.msg||CH08D_MSG.identique,'Erreur'];   /* nouveau identique à l'ancien */
   if(d.error==='faible') return [d.msg||CH08D_MSG.faible,'Erreur'];   /* mot de passe trop simple */
@@ -20996,9 +21120,9 @@ function ch08dPwReq(mode,u,old,nw,cf,x){ const uid=String((u&&u.USERID)||'');
   return ['/api/password',{userid:uid,old:mode==='change'?old:'',new:nw,confirm:cf}]; }   // change ; define (compte sans mot de passe)
 
 /* ── Règles pures des dialogues ── */
-/* OK si le serveur répond et l'USERID n'est pas vide ; roue si l'USERID n'est pas vide (entrée « Modifier le mot de passe … » active
-   si le serveur répond) ; « Mémoriser » toujours proposé */
-function ch08dLoginGuards(srv,uid){ uid=String(uid??'').trim(); return {ok:!!srv&&!!uid,gear:!!uid,change:!!srv,remember:true}; }
+/* OK de la connexion : le serveur répond et l'USERID n'est pas vide. Pas de « Modifier le mot de passe » ici : le serveur exige une session
+   pour cela (mot de passe oublié : code d'activation) */
+const ch08dLoginOk=(srv,uid)=>!!srv&&!!String(uid??'').trim();
 /* « Paramètres d'ouverture de session » (base d'essai du Mac) : OK si le mode change et (désactivation, ou champ(s) de mot de passe remplis) */
 function ch08dAuthOk(s){ const ch=s.on!==s.on0; if(!ch) return false; if(!s.on||s.on0) return true;
   return s.hasPw?!!s.p:(!!s.n&&!!s.c); }
@@ -21052,7 +21176,9 @@ function ch08dCover(mode,reopen){ ch08dCss(); const b=document.body, boot=docume
   if(boot||document.getElementById('ch08d-cover')) b.classList.add('ch08d-top'); }
 /* ouverture de session jusqu'au succès (Annuler → fond « Session non ouverte. », le bouton rouvre la fenêtre) → promesse du compte */
 function ch08dAsk(why,uid){ return new Promise(res=>{
-  const open=w=>{ ch08dCover('dlg'); ch08dLoginDlg({why:w,userid:uid}).then(u=>{ if(u){ ch08dCover('off'); res(u); } else ch08dCover('none',()=>open('')); }); };
+  const open=w=>{ ch08dCover('dlg'); ch08dLoginDlg({why:w,userid:uid}).then(async u=>{ if(u){ ch08dCover('off'); res(u); return; }
+    if(DS_ATTENTE.size){ if(!await plAsk('Pas encore enregistré : '+dsAttenteLib()+'.\nAbandonner ces modifications ?','Session non ouverte')){ open(w); return; } DS_ATTENTE.clear(); dsAttenteMontrer(); }
+    ch08dCover('none',()=>open('')); }); };
   open(why); }); }
 
 /* Démarrage (ancre D1, avant DS.boot) : mode sans mot de passe → rien ; session valide → ds_user ; sinon « Ouverture de session » */
@@ -21073,11 +21199,9 @@ function ch08dLoginDlg(o){ o=o||{}; ch08dCss(); return new Promise(res=>{
   const dot=h('span',{class:'ch08d-dot'}), iS=h('input',{class:'inp',readonly:true,value:location.host,tabindex:'-1'});
   const iU=h('input',{class:'inp',maxlength:'32',value:uid0,autocomplete:'username'}), iP=ch08dPw('current-password');
   const cR=h('input',{type:'checkbox',checked:(!!st&&st.userid===uid0)||null});
-  const gear=ibtn({i:'gear',t:'Fonctions',ng:1,menu:()=>[{t:'Modifier le mot de passe …',dis:!ch08dLoginGuards(srv,iU.value).change,
-    fn:()=>ch08dPasswordDlg('change',{USERID:iU.value.trim()})}]});
-  const check=()=>{ const g=ch08dLoginGuards(srv,iU.value);
+  const check=()=>{
     dot.style.background=srv?'rgb(0,153,0)':'rgb(204,50,51)'; dot.title=srv?'Le serveur répond.':CH08D_MSG.net;
-    cR.disabled=!g.remember; gear.disabled=!g.gear; if(D) ivOkBtn(D).disabled=!g.ok; };
+    if(D) ivOkBtn(D).disabled=!ch08dLoginOk(srv,iU.value); };
   const ping=async()=>{ const p=await ch08dApi('GET','/api/ping'); srv=p.status===200; check(); };
   const fin=(u,uid,rem)=>{ ch08dStore({userid:uid,remember:rem}); ch08dSetUser(u); end(u); return true; };
   /* échec → Erreur, fenêtre ouverte ; première connexion ; session ouverte ailleurs → reprise */
@@ -21093,7 +21217,7 @@ function ch08dLoginDlg(o){ o=o||{}; ch08dCss(); return new Promise(res=>{
     if(u&&u.ID!=null){ fin(u,u.USERID||iU.value.trim(),rem); if(D) D.close(); } };
   const body=h('div',{style:{minWidth:'400px'}},h('div',{class:'ch08d-head'},h('b',{},'SUBGestion'),h('span',{},'Substances Architectes')),
     o.why?h('div',{class:'ch08d-why'},o.why):null,
-    formRows([['Serveur',h('div',{class:'ch08d-line'},iS,dot)],['Nom d’utilisateur',h('div',{class:'ch08d-line'},iU,gear)],['Mot de passe',iP],
+    formRows([['Serveur',h('div',{class:'ch08d-line'},iS,dot)],['Nom d’utilisateur',h('div',{class:'ch08d-line'},iU)],['Mot de passe',iP],
       ['',h('label',{class:'ch08d-chk'},cR,'Mémoriser les informations')],['',bAct]],380));
   D=dialog({title:'Ouverture de session',width:'470px',body,buttons:[{t:'Annuler',fn:()=>end(null)},{t:'OK',pri:true,fn:()=>submit(false)}]});
   ch08dKeys(D,()=>end(null),[iU,iP]);
@@ -21101,16 +21225,13 @@ function ch08dLoginDlg(o){ o=o||{}; ch08dCss(); return new Promise(res=>{
   const ov=D.bd.closest('.ov'), tm=setInterval(()=>{ if(!ov.isConnected){ clearInterval(tm); return; } ping(); },5000);
   ping(); }); }
 
-/* « Document verrouillé » → promesse : true = reprendre la session ; OK actif seulement si la case est cochée
-   confirmation Oui / Non (Non : la fenêtre reste ouverte) */
+/* session du même compte ouverte ailleurs → promesse : true = la reprendre ici. Même texte que la page de connexion (LOGIN_PAGE,
+   serveur_deltasub.py), un seul bouton */
 function ch08dOverrideDlg(L){ ch08dCss(); L=L||{}; return new Promise(res=>{ let done=false; const end=v=>{ if(!done){ done=true; res(v); } };
-  const cb=h('input',{type:'checkbox'}), ro=v=>h('input',{class:'inp',readonly:true,value:v??''});
-  const body=h('div',{style:{minWidth:'380px'}},h('div',{style:{marginBottom:'10px'}},'Ce document est actuellement utilisé.'),
-    formRows([['Utilisateur',ro(L.user)],['Host',ro(L.host)],['Utilisé le',ro(ch08dWhen(L.since))],['',h('label',{class:'ch08d-chk'},cb,'Déverrouiller ce document')]],360));
-  const D=dialog({title:'Document verrouillé',width:'460px',body,buttons:[{t:'Annuler',fn:()=>end(false)},{t:'OK',pri:true,fn:async()=>{ if(!cb.checked) return false;
-    if(!await plAsk(CH08D_MSG.lock,'Avertissement')) return false; end(true); }}]});
-  const b=ivOkBtn(D), ck=()=>{ b.disabled=!cb.checked; }; cb.addEventListener('change',ck); ck();
-  ch08dKeys(D,()=>end(false)); cb.focus(); }); }
+  const D=dialog({title:'Session ouverte ailleurs',width:'460px',body:h('div',{style:{lineHeight:'1.5'}},
+      'Ce compte est déjà ouvert sur un autre appareil ('+[L.user,L.host,ch08dWhen(L.since)].filter(Boolean).join(', ')+'). La session y sera fermée si vous la reprenez ici.'),
+    buttons:[{t:'Annuler',fn:()=>end(false)},{t:'Reprendre la session ici',pri:true,fn:()=>end(true)}]});
+  ch08dKeys(D,()=>end(false)); ivOkBtn(D).focus(); }); }
 
 /* « Modifier le mot de passe » / « Réinitialiser le mot de passe » (OK toujours actif).
    mode : 'change' (ancien, nouveau, confirmation) ; 'reset' (userAdmin, sans l'ancien ; base d'essai seulement) ; 'define' (compte sans mot de
@@ -21120,14 +21241,14 @@ function ch08dPasswordDlg(mode,u,x){ ch08dCss(); return new Promise(res=>{ let d
   const rows=[...(i0?[['Ancien mot de passe',i0]]:[]),['Nouveau mot de passe',i1],['Confirmation',i2]];
   const D=dialog({title:mode==='reset'?'Réinitialiser le mot de passe':'Modifier le mot de passe',width:'440px',body:formRows(rows,360),
     buttons:[{t:'Annuler',fn:()=>end(null)},{t:'OK',pri:true,fn:async()=>{
-      const [p,b]=ch08dPwReq(mode,u,i0?i0.value:'',i1.value,i2.value,x), r=await ch08dApi('POST',p,b), e=ch08dPwErr(r,mode);
-      if(r.status===401&&(mode==='reset'||mode==='define')){ ch08dExpired(r.d); return false; }   // session de l'administrateur échue : reconnexion, fenêtre gardée
+      const [p,b]=ch08dPwReq(mode,u,i0?i0.value:'',i1.value,i2.value,x), r=await ch08dApi('POST',p,b), e=ch08dPwErr(r);
+      if(r.status===401){ ch08dExpired(r.d); return false; }   // session échue ou fermée : reconnexion, fenêtre gardée
       if(e){ await plInfo(e[0],e[1]); return false; }
       end(true); setTimeout(()=>plInfo(CH08D_MSG.ok,'Information'),0); }}]});                     // écriture, fermeture, puis Information
   ch08dKeys(D,()=>end(null),[i0,i1,i2].filter(Boolean)); (i0||i1).focus(); }); }
 
 /* crochets de la gestion des utilisateurs et de l'assistant : premier mot de passe d'un compte créé ; présence d'un mot de passe */
-async function ch08dSetPassword(id,pw){ const [p,b]=ch08dPwReq('reset',{ID:id},'',String(pw),String(pw)), r=await ch08dApi('POST',p,b), e=ch08dPwErr(r,'reset');
+async function ch08dSetPassword(id,pw){ const [p,b]=ch08dPwReq('reset',{ID:id},'',String(pw),String(pw)), r=await ch08dApi('POST',p,b), e=ch08dPwErr(r);
   if(e){ if(r.status===401) ch08dExpired(r.d); toast(CH08D_MSG.pwNo+e[0],true); throw new Error(r.d.error||'mot de passe'); } return true; }
 async function ch08dHasPassword(id){ const r=await ch08dApi('GET','/api/auth'); return r.status===200&&(r.d.withPassword||[]).map(String).includes(String(id)); }
 
@@ -21194,10 +21315,11 @@ function ch08dExpired(src){ if(CH08D.exp) return; CH08D.exp=true; const was=!!CH
   rd().then(d=>{ d=d||{}; const why=ch08dWhy(d.reason)||(was?CH08D_WHY.expire:'L’ouverture de session par mot de passe a été activée.');
     const cur=ME.u; closeMenus();
     ch08dAsk(why,cur?cur.USERID:(CH08D.user||{}).USERID).then(u=>{ CH08D.exp=false;
-      if(!cur||String(u.ID)!==String(cur.ID)){ location.reload(); return; }
+      if(!cur||String(u.ID)!==String(cur.ID)){ DS_ATTENTE.clear(); location.reload(); return; }   // autre compte : les modifications du précédent ne partent pas sous son nom
       NET.ok(); DS.poll(); }); }); }
-/* DS.commit (ancre D3) : 401 → reconnexion ; 403 → toast de refus (l'erreur porte conflict:true : dialogue laissé ouvert, sans trace) */
-function ch08dRefused(status,d){ if(status===401) ch08dExpired(d||{}); else toast(CH08D_MSG.refus,true); }
+/* DS.commit (ancre D3) : 401 → reconnexion ; 403 → toast de refus avec la raison donnée par le serveur (période bloquée, nom déjà pris…), sinon
+   la phrase générale (l'erreur porte conflict:true : dialogue laissé ouvert, sans trace) */
+function ch08dRefused(status,d){ if(status===401) ch08dExpired(d||{}); else toast(d&&d.msg?'✗ Enregistrement refusé : '+d.msg:CH08D_MSG.refus,true); }
 /* double-clic sur #net en mode avec mot de passe (par ch08bChoose de la gestion des utilisateurs) */
 function ch08dSessionMenu(){ const u=ME.u, n=document.getElementById('net'); if(!n) return;
   popMenu(n,[...(u&&u.USERID?[{t:'Modifier le mot de passe …',fn:()=>ch08dPasswordDlg('change',u)}]:[]),{t:'Fermer la session',fn:()=>ch08dLogout()}]);
@@ -21245,7 +21367,7 @@ async function ch08dAuthDlg(redraw){ ch08dCss(); const me=ME.u; if(!me) return n
       if(r.status===401){ ch08dExpired(r.d); return false; } if(r.status!==200){ await plInfo(r.d&&r.d.error==='bureau'?String(r.d.msg||CH08D_MSG.droits):CH08D_MSG.droits,'Information'); return false; }
       CH08D.on=false; CH08D.nSess=null; after(CH08D_MSG.off); return; }
     let pw=s.p;
-    if(!s.hasPw){ const [p,b]=ch08dPwReq('define',me,'',s.n,s.c), r=await ch08dApi('POST',p,b), e=ch08dPwErr(r,'define');   // mêmes règles qu'au § 4.17
+    if(!s.hasPw){ const [p,b]=ch08dPwReq('define',me,'',s.n,s.c), r=await ch08dApi('POST',p,b), e=ch08dPwErr(r);   // mêmes règles qu'au § 4.17
       if(e){ await plInfo(e[0],e[1]); return false; } pw=s.n; }
     const r=await ch08dApi('POST','/api/auth',{enable:true,userid:me.USERID,password:pw});
     if(r.status!==200){ const e=r.d.error==='old'?[CH08D_MSG.old,'Erreur']:r.status?[CH08D_MSG.droits,'Information']:[CH08D_MSG.net,'Erreur'];

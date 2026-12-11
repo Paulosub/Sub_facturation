@@ -12,7 +12,7 @@ python3 -I tests/lancer.py nas        # seulement ceux dont le nom (fichier, cla
 ```
 
 Python 3.9, bibliothèque standard seulement. Résumé en français à la fin ; code de sortie 0 si tout passe.
-Durée : environ 430 s (273 tests au 10.12.2026).
+Durée : environ 17 min (476 tests au 11.12.2026) ; un seul groupe : ajouter un motif.
 Variables : `SG_BASE_TEST` (base de test, défaut `/tmp/subgestion_apercu/base_test.json.gz` ; un seul test s'en sert, `ComptesOrdinaires`, sauté sans elle), `SG_CHROME` (chemin de Chrome).
 
 ## Coutures retenues (décision de Paulo, 09.12.2026) — et seulement elles
@@ -28,7 +28,7 @@ Variables : `SG_BASE_TEST` (base de test, défaut `/tmp/subgestion_apercu/base_t
 
 Aucun test sur les PDF ni sur `nas/nettoyer.py`, aucun test de fonction interne : on passe toujours par HTTP ou par la page.
 
-## Fichiers (au 10.12.2026)
+## Fichiers (au 11.12.2026 ; le détail de chacun est dans son en-tête)
 
 | Couture | Fichiers | Ce qui est vérifié |
 |---|---|---|
@@ -36,6 +36,28 @@ Aucun test sur les PDF ni sur `nas/nettoyer.py`, aucun test de fonction interne 
 | (2) Mac | `test_mac_cle`, `test_mac_chemins`, `test_mac_annexes`, `test_mac_pdf` | clé et appairage ; chemins (forme unique d'un chemin écrit dans une autre casse, avec l'autre forme des accents — NFC / NFD — ou sous `/System/Volumes/Data` : ouvrir, copier, sauvegarder dans un dossier choisi ; fichier absent sous une autre écriture : 404 comme la forme normale, sans passer par l'attente des fenêtres) ; annexes (fenêtres, types, ordre des refus), PDF reçus et page imprimée |
 | (1)+(2) | `test_relais` | les deux relais internet suivent les mêmes règles (une classe commune, une sous-classe par serveur) |
 | (3) app | `test_app_ouverture`, `test_app_sans_vrai_mac`, `test_coquille_bureau`, `test_coquille_refus_kv`, `test_moteur_bureau`, `test_moteur_feuille`, `test_moteur_verrous`, `test_moteur_dates`, `test_moteur_injection`, `test_moteur_mdp`, `test_moteur_annexes_mac`, `test_facturation_serveur_mac`, `test_facturation_injection`, `test_coquille_taches`, `test_coquille_feuille_mois`, `test_coquille_dates`, `test_coquille_analyse_heures`, `test_coquille_saisie_rapide`, `test_coquille_salaires` | ouverture sans données, aucune page d'essai ne joint le vrai serveur du Mac, coquille et moteur en mode bureau selon le profil (déconnexion ; essai sans écriture, aussi pendant le chargement du cadre Facturation et pour toutes les clés partagées ; droits), accès aux écrans de Réglages par le menu, la recherche ⌘K et une demande directe, refus ponctuel de `/api/kv` (annulé, expliqué, pas renvoyé), modification d'un autre poste relevée même pendant l'ouverture d'un document, Approuver / Refuser de la feuille d'heures (pas en période bloquée), verrous d'ouverture pendant et après l'essai (pose, levée d'un vrai verrou, sortie ; verrou posé ailleurs pendant l'essai, puis sortie, avec et sans sondage), valeur enregistrée qui n'est pas une date affichée telle quelle (fiche contact, « Taguer les heures », factures dans la page du projet), texte piégé jamais exécuté (R5 : dates, monnaie, statuts, listes des contrats et des factures — page seule et cadre du poste du bureau —, carnet d'adresses), mot de passe long tapé, remise d'un mot de passe existant sur la base d'essai du Mac (raison du serveur affichée), Facturation face au serveur du Mac, message d'attente du Mac pour une annexe, tâche « en traitement » comptée partout (liste En cours, pastille, Cockpit, vue d'ensemble Projets, tuile de la page du projet, délai passé en rouge), clic droit sur une ligne du mois de la feuille d'heures selon le profil, analyse des heures d'affaires (statuts et modification des inscriptions des collègues : ce que le serveur accepte, et seulement cela ; projets proposés), Administration ▸ Contrôle des heures (période bloquée), saisie de temps rapide (soi seulement), compte lié à deux fiches (projets des deux), chef de projet en essai et connecté sans coût de revient, marge ni alerte de coût (tableau de bord, Cockpit et ses propositions, balayage de tous les écrans permis avec tous les droits au plus haut), collaborateur sans IBAN ni facture ou bon déposé, colonnes de la liste « Comptes d'entreprise », libellés de Profils et accès |
+
+Ajoutés les 10 et 11.12.2026 :
+
+| Couture | Fichier | Ce qui est vérifié |
+|---|---|---|
+| (1) NAS | `test_serveur_concurrence` | demandes qui se croisent : mot de passe, code d'activation |
+| | `test_serveur_cookie`, `test_serveur_inactivite`, `test_serveur_journal` | cookie de session, fin de session sans activité, journal de sécurité |
+| | `test_serveur_dernier_administrateur` | le dernier administrateur qui peut se connecter n'est jamais retiré ; commande locale de secours |
+| | `test_serveur_identifiants` | aucun code de page dans un identifiant (enregistrement, import) |
+| | `test_serveur_import` | import d'une base : administrateur gardé, données de Facturation gardées ou reprises, et dit |
+| | `test_serveur_pv` | PV d'un collaborateur : un PV, une section ou une ligne qu'il n'a pas ajoutés ne disparaissent pas (même s'il s'en dit l'auteur ; le texte d'une ligne, lui, reste modifiable, marqué à son nom), un PV envoyé ne change plus |
+| | `test_serveur_affaires` | affaire au contenu caché à ce profil : suppression refusée |
+| | `test_serveur_envoi_groupe`, `test_serveur_verrous`, `test_serveur_sauvegardes` | envoi d'un élément avec son contenu, verrous d'ouverture, copies horaires et leur état |
+| | `test_reprise_noms_internes`, `test_reprise_provenance` | fichiers préparés par les outils de reprise : rien d'interne servi ; saisies du bureau gardées à la reprise suivante |
+| (1)+(3) | `test_coquille_admin` | Données & sauvegarde, import, heures dues, bouclement, liens contrat ↔ projet |
+| | `test_coquille_validation` | À valider : décision sur ce qui est affiché, liste tenue à jour |
+| | `test_coquille_poste_partage` | poste partagé : rien du compte précédent, page de connexion comprise |
+| | `test_coquille_synchro`, `test_coquille_profils_fonctions`, `test_coquille_injection` | données Facturation entre postes, ce que chaque profil peut faire, textes piégés |
+| | `test_moteur_affaires`, `test_moteur_conflits`, `test_moteur_couts`, `test_moteur_fenetres`, `test_moteur_session` | suppression d'une affaire, deux postes sur la même fiche, auteur d'une modification, double-clic, saisie gardée sans réponse du serveur |
+| (3) app | `test_moteur_base_locale`, `test_moteur_commande`, `test_moteur_modeles` | base locale à deux onglets et import, document « Commande », documents types |
+| | `test_version1_accueil` | SUBGestion version 1 : l'accueil n'annonce aucune protection qui n'existe pas |
+| | `test_facturation_contrats`, `test_facturation_donnees`, `test_facturation_factures`, `test_facturation_pv` | calcul d'honoraires, exports et sauvegardes, factures et deux onglets, PV de chantier |
 
 Ajouter un test : choisir la couture, réutiliser `outillage.py` (bases fictives, poste du bureau, gestes, page Facturation, page
 appairée, compte activé… y sont déjà), constater le rouge sur le code d'avant, puis corriger. Une préparation, un script de page ou un geste
@@ -55,7 +77,8 @@ pour ce qui est vérifié**, et seulement quand aucun geste ne le permet sans fr
   geste ne crée (deux contrats du même identifiant) ou clés dont l'écran n'est pas ouvert au profil ;
 - attendre, avant le geste testé, que la page ait relevé une donnée d'un autre poste (`DS.get`, `localStorage`) ;
 - `SGESSAI.appliquer` : une seule fois, pour entrer dans l'essai avant l'envoi différé (700 ms) d'une modification.
-Lire le stockage local du poste est en revanche une vérification permise quand la règle porte sur lui (« rien ne reste sur le poste »).
+Lire le stockage local du poste est en revanche une vérification permise quand la règle porte sur lui (« rien ne reste sur le poste »), et de même la mémoire de
+la page quand la règle porte sur elle et que l'écran ne peut pas la montrer (`test_coquille_poste_partage` : ni profil, ni taux du compte précédent gardés par un onglet).
 
 **Attendre une condition, jamais une durée.** `outillage.attendre_que(valeur, condition, delai)` relit `valeur()` jusqu'à ce que
 `condition` soit vraie et rend la dernière valeur, que le test affirme ensuite (message utile en cas d'échec) ; côté page, une boucle
@@ -79,7 +102,7 @@ se voit. Pas de `time.sleep` ni de `setTimeout` de durée fixe avant une vérifi
 - `dossier_temp(prefixe)` ; `port_libre(exclus=())` ; `port_concepteur()` ; `arreter_tout()` ; `q(texte)` (paramètre d'adresse).
 - `attendre(condition, delai)` : pour PRÉPARER (lève `TimeoutError`) ; `attendre_que(valeur, condition=bool, delai=20)` : pour
   VÉRIFIER (rend la dernière valeur lue, voir plus haut).
-- `construire_page()` → chemin de SUBGestion3.html construit hors du dépôt (une fois par séance).
+- `construire_page()` → chemin de SUBGestion3.html construit hors du dépôt (une fois par séance) ; `construire_page("1")` : SUBGestion.html (v1).
 - Bases fictives (dict à passer à `ServeurNAS`, `PosteBureau` ou `App`) :
   - `base_fictive()` : comptes `COMPTES_FICTIFS` (`admin`, `cdp`, `collab` : ID, USERID, mdp) ; `base_avec(project=[{"ID": …}], …)` : tables en plus ;
     `ajouter(base, table, *enregistrements)` ; `enregistrement(base, table, id)` (modifiable) ;
@@ -110,6 +133,7 @@ st = nas.lier_staff(adm, appuser_id)                   # fiche de collaborateur 
 nas.donner_droits(adm, "cdp", {"contrats": "lecture"})  # Profils et accès : droits d'un profil
 nas.kv(cl, "sa_affaires")                              # donnée Facturation partagée telle que servie à ce client ({"v", "ver"} ou {})
 nas.deposer_kv(adm, "sa_contrats", [ … ])              # la remplace (un autre poste a enregistré)
+nas.table(adm, "project")                              # table servie à ce client → {"9701": {"s": version, "v": valeur}}, sans les supprimés
 nas.redemarrer(avance_jours=8)                         # même base, horloge du serveur avancée
 nas.commit(cl, ops) ; nas.ids(adm, "project", 2) ; nas.commande("--importer-base", f, "--remplacer")
 nas.lire_journal() ; nas.arreter()
@@ -136,6 +160,9 @@ app.etat                             # « pret » (données) ou « vide » (écr
 app.profil() ; app.evaluer("expression JS") ; app.erreurs_js() ; app.messages() ; app.recharger()
 app.nav.capturer(fichier) ; app.nav.choisir_fichier("input[type=file]", f) ; app.nav.taper("expression du champ", texte)
 b = nav.onglet(url)                  # second onglet du même Chrome (cookies et stockage local partagés) ; b.arreter()
+b = app.second_onglet() ; b.fermer_onglet()             # l'app ouverte deux fois sur la même base locale
+nav.couper("*/api/kv*") ; nav.couper()                  # ces adresses ne répondent plus ; réseau rétabli
+nav.hors_ligne(True) ; nav.hors_ligne(False)            # tout le réseau du navigateur
 ```
 
 ### Gestes de la coquille — `GestesDeLaCoquille` (communs à `App` et `PosteBureau`)
@@ -148,6 +175,7 @@ p.cliquer(".dlg button", "OK") ; p.dialogue("Nouvelle note", "OK", delai=20)
 p.texte("attendu") ; p.message("rien n’est enregistré") ; p.messages_affiches() ; p.oublier_les_messages()
 p.essai("cdp", membre=None) ; p.quitter_essai()                   # Profils et accès ▸ « Voir l'app comme… » ; bandeau orange
 p.ouvrir_controle_des_couts() ; p.liste_des_ecritures("Paiements", "acompte fictif")
+p.choisir_une_base("base.json.gz", octets)                        # Données & sauvegarde ▸ Importer : fichier choisi, la question s'affiche
 p.marquer_envoye("99DEP")                                         # dans le cadre Facturation : liste des contrats ▸ « envoyé »
 p.sonde_piege("x-piege", "texte attendu")                         # {"execute", "image", "texte"} : R5
 p.geste("await G.droit('#main td','Lot'); …")                     # suite de gestes ; G = window.__geste :
@@ -162,7 +190,7 @@ Port 7788 (vrai serveur du Mac) : `nav.appels_bloques()` → appels retenus (« 
 transmis à la copie (en-tête Host récrit pour elle), `nav.vers_mac(None)` → de nouveau retenus. Vaut pour tous les onglets du
 navigateur. Pages servies : `ServeurPages({"nom.html": chemin}, port=None)` (`.url(nom)`, `.origine`, `.ecrire(nom, texte)`).
 
-### (1)+(3) Poste du bureau — `PosteBureau(base="fictive")`
+### (1)+(3) Poste du bureau — `PosteBureau(base="fictive", reseau=None)` (reseau : comme `ServeurNAS`, frontière simulée)
 Copie du serveur du NAS (« essai.admin » administrateur) + Chrome connecté comme un poste du bureau. `p.adm` = second administrateur
 fictif (`COMPTE_VERIF`, créé par l'API) pour regarder le serveur par HTTP (la connexion du navigateur ferme les autres sessions de son
 compte).

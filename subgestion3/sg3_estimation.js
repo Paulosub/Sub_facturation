@@ -52,7 +52,8 @@ const cle=ctx=>String(ctx.id)+'/element';
 const lire=ctx=>{ const r=DS.get(T,cle(ctx)); return r&&r.doc?r:null; };
 const dos=(ctx,sous)=>ch03aDossier('eccc',ctx.p.ID,ctx.id,sous);
 const ecrit=ctx=>{ try{ return !!ctx.canEdit()&&sgDroit('chantier','ecriture'); }catch(_){ return !!ctx.canEdit(); } };
-const peutPdf=ctx=>{ try{ return !!ctx.canEdit()&&sgDroit('documents','depot'); }catch(_){ return !!ctx.canEdit(); } };
+/* PDF : un dépôt de fichier (« documents : dépôt », règle du serveur), pas une modification de l'estimation : permis aussi en lecture seule */
+const peutPdf=ctx=>{ try{ return sgDroit('documents','depot'); }catch(_){ return !!ctx.canEdit(); } };
 /* PDF de l'estimation : le PDF officiel s'il existe (documents/element.pdf), sinon le plus récent de la liste des fichiers ; une seule règle pour l'état, Ouvrir et Effacer */
 function pdfDe(ctx){ try{ return ch03aTrouve(dos(ctx),'element.pdf')||ch03aFichiers(dos(ctx,'archive')).sort((a,b)=>cmp(b.MODIFIED,a.MODIFIED))[0]||null; }catch(_){ return null; } }
 const concerne=ctx=>{ const p=ctx.p||{}, d=ctx.doc||{}; return [[p.NUMBER,p.TITLE].filter(Boolean).join(' '),d.VERSION||NOM].filter(Boolean).join(' · '); };
@@ -462,6 +463,8 @@ function habiller(m,id,R){ cssE(); const ctx=R&&R.ctx; if(!ctx) return;
   body.classList.add('sgee-corps'); bar.classList.add('sgee-x'); od.append(bPar,bPlein); ong.append(ongL,od);
   box.append(hd,kp,ong,...kids.filter(x=>x!==bar&&x!==body),body,bar); m.append(box);
   if(ED.plein) box._plein(true); else ED.box=box;
+  if(!peut()){ sgLectureSeule(box,EC_MSG_DROITS,{dbl:false,sauf:/^créer le pdf/i});   /* lecture seule : commandes d'écriture grisées (« Créer le PDF » suit le droit « documents : dépôt », peutPdf), pas de saisie au double-clic (10.12.2026) */
+    box.addEventListener('dblclick',e=>{ if(ctx.sub==='Documents'||!(e.target.closest&&e.target.closest('table,tr'))) return; e.stopPropagation(); e.preventDefault(); toast(EC_MSG_DROITS,true); },true); }
   deco(); }
 { const e0=ecEditor; ecEditor=function(m,id){ const R=e0.apply(this,arguments); try{ habiller(m,id,R); }catch(e){ console.error(e); } return R; }; }
 window.SGEE={ESTIM,ED,totaux,habiller};

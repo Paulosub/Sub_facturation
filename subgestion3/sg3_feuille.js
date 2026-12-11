@@ -126,7 +126,7 @@ function sgfhBloc(b,r,D,[i,n]){ const hol=!!r.ISHOLIDAY, c=hol?'#d7a13a':D.co.c(
   b.title=L.titre; b.insertBefore(box,rs||null); }
 /* Journal : une carte par jour, pour l'information du collaborateur */
 function sgfhEntree(D,r){ const c=r.ISHOLIDAY?'#d7a13a':D.co.c(r.PROJECT_ID);
-  return '<div class="sgfh-ent" data-fh="ed" data-id="'+r.ID+'" title="Modifier la saisie"><i class="k'+(r.ISHOLIDAY?' sgfh-vac':'')+'" style="background:'+c+'"></i><div class="a">'+sgfhBadge(r)+'<span class="nt">'+(r.ISHOLIDAY?'<b>Vacances</b>':'<b>'+nxE(sgfhNum(r.PROJECT_ID))+'</b> '+nxE(sgfhTit(r.PROJECT_ID)))+'</span></div>'
+  return '<div class="sgfh-ent" data-fh="ed" data-id="'+nxE(r.ID)+'" title="Modifier la saisie"><i class="k'+(r.ISHOLIDAY?' sgfh-vac':'')+'" style="background:'+c+'"></i><div class="a">'+sgfhBadge(r)+'<span class="nt">'+(r.ISHOLIDAY?'<b>Vacances</b>':'<b>'+nxE(sgfhNum(r.PROJECT_ID))+'</b> '+nxE(sgfhTit(r.PROJECT_ID)))+'</span></div>'
     +'<div class="du">'+nxH(r.TIMEPERIOD)+' h<small>'+sgfhHeures(r)+'</small></div><div class="b">'+nxE(sgfhPhAct(r))+'</div>'+(r.DESCRIPTION?'<div class="c">'+nxE(r.DESCRIPTION)+'</div>':'')+'</div>'; }
 function sgfhJournal(D){ const nomJ=d=>JOURS_L[d.getDay()].replace(/^./,x=>x.toUpperCase())+' '+d.getDate()+' '+MOISL[d.getMonth()].toLowerCase();
   return '<div class="sgfh-jr">'+D.J.filter(j=>HS.wk||j.ouvre||j.L.length).map(j=>{ const vide=!j.ouvre&&!j.L.length, m=sgfhManque(D,j);
@@ -333,8 +333,10 @@ function sgfhOutilsRendre(){ const tl=document.getElementById('tools'), bar=docu
         else if(k==='pres'&&typeof sgtabMenu==='function'){ colonnes(); sgtabMenu('notesfrais',a,()=>dessinerZone(z)); }
         else if(k==='imp'&&statOk()) imprimer(); else if(k==='fn') popMenu(a,fonctions());
         return; }
-      const l=ev.target.closest('tr[data-nfid]'); if(l){ choisir(idDe(l),ev); z.focus({preventScroll:true}); } });
-    z.addEventListener('dblclick',ev=>{ const l=ev.target.closest('tr[data-nfid]'); if(!l) return; const r=DS.get('projectcost',idDe(l)); if(r) modifier(r); });
+      const l=ev.target.closest('tr[data-nfid]'); if(!l) return; const id=idDe(l), r=DS.get('projectcost',id);
+      /* second clic d'un double-clic : le premier a redessiné le tableau, le navigateur n'envoie alors jamais « dblclick » (10.12.2026) */
+      if(ev.detail===2&&U.der===id&&!ev.shiftKey&&!ev.metaKey&&!ev.ctrlKey&&r){ modifier(r); return; }
+      choisir(id,ev); z.focus({preventScroll:true}); });
     z.addEventListener('contextmenu',ev=>{ const l=ev.target.closest('tr[data-nfid]'); if(!l||ev.altKey) return; const r=DS.get('projectcost',idDe(l)); if(!r) return;
       ev.preventDefault(); ev.stopPropagation(); sgMenuAt(ev.clientX,ev.clientY,ligne(r)); });
     /* clavier (zone active) : ↑ ↓ choisir, Entrée modifier, Suppr supprimer, Cmd-A tout choisir, Échap ne rien choisir */

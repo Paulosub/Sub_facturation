@@ -161,7 +161,33 @@ le code : docstrings de `serveur_deltasub.py`, `fact_backup_server.py`, `nas/net
   Depuis le 10.12.2026, le Chrome des tests envoie tout appel au port 7788 à l'outillage (retenu, ou transmis à une copie : `nav.vers_mac`) :
   jamais le vrai serveur du Mac. Aides communes (`PosteBureau`, `PageFacturation`, `ServeurMac.page_appairee`, `ServeurNAS.compte_actif` /
   `lier_staff` / `kv`) et règles d'écriture (des gestes plutôt que des appels internes, attendre une condition, jamais une durée) : `tests/LISEZMOI.md`.
-  Durée : environ 430 s (273 tests au 10.12.2026).
+  Durée : environ 17 min (476 tests au 11.12.2026, avec `SG_BASE_TEST`).
+- **Vague 2 (11.12.2026 ; intrusion sur copie locale et essais par profil : 120 défauts confirmés, corrigés sauf les questions ouvertes de la spec)** — règles
+  à connaître avant de modifier ; détail : contrat `.scratch/audit-securite/contrats/activation.md`, `references/architecture.md` du skill
+  `substances-app-bureau`, docstrings :
+  - **Version lue** : un enregistrement de `DS` porte la version lue (`DS_LU`), transmise aux copies `{...r}` ; modifié entre-temps ailleurs (autre poste, autre
+    onglet en base locale) = conflit annoncé, rien n'est écrasé. ⚠ Une copie par JSON perd la marque : `dsLu(copie, original)` ou `bseq`.
+  - **Saisie sans réponse du serveur** (session fermée, réseau) : gardée à l'écran et renvoyée d'elle-même (`dsAttendre`) ; Facturation : marques
+    `sg3_kv_att:` / `sg3_kv_base:` sur le poste, « Envoi en attente » au pied du menu ; rien n'est envoyé avant un premier relevé réussi.
+  - **Compte de l'onglet** contrôlé toutes les 5 s : autre compte = poste vidé ; profil abaissé = page rechargée ; session échue = voile opaque. La page de
+    connexion efface les données du compte précédent, sauf une modification pas encore envoyée.
+  - **Session** : cookie `__Host-ds_session` en https (tout le monde se reconnecte une fois au premier dépôt) ; 12 h sans geste = fermée, les relevés
+    automatiques ne comptent pas (`CH08_RELEVES` : y ajouter tout nouveau relevé). Jamais de base sans administrateur capable de se connecter.
+  - **Identifiants** : échappés dans la page (`nxE`), caractères dangereux refusés par le serveur (`id_refuse`). Données générales du bureau (`SG_T_BUREAU`)
+    jamais rattachées à un projet, même si le poste écrit un numéro de projet.
+  - **Profils** : contact d'un collègue servi réduit si c'est aussi son adresse privée (`SG_CONTACT_VU`) ; heures et frais sans projet d'un collègue non servis
+    sans « toutes » ; droit « heures : les siennes » = la page du projet dit « mes heures » ; « modifiable » se décide par `sgProjetModifiable` seulement.
+  - **PV de chantier, droit « saisie »** : seul ce que la personne a ajouté peut disparaître ; le reste est barré, à valider (`_sg_refus_pv` ↔ `pvSupprimable`).
+  - **Affaire** : suppression refusée tant qu'elle a un contenu, même caché au profil (`PROJ_CONTENU` ↔ `SG_PROJET_CONTENU` : toute nouvelle collection à
+    `PROJECT_ID` s'y ajoute). **À valider** : la décision porte sur la version affichée (`le`).
+  - **Factures** : montants d'une facture enregistrée figés (`inv.base`, `faFiger`), recalcul seulement par « Recalculer d'après le contrat actuel… » ; facture
+    annulée jamais « Impayée » d'office ; identifiants en double renommés à l'import. **Contrats** : un montant enregistré n'est jamais remplacé par 0.00 sans
+    question ; forfait : le total affiché est le calcul, le montant du contrat est le forfait arrêté ; parties d'ouvrage : `chPartieHT` seule règle.
+    Stockage plein = fenêtre « NON enregistré ». Dates par `jourLocal`, jamais `toISOString().slice(0,10)`.
+  - **Import d'une base (bureau)** : contrats, factures et PV du bureau gardés sauf case cochée. **Premier import de Facturation sur le NAS** : par Facturation ▸
+    Importer, jamais par un envoi direct (deux paires de factures ont le même identifiant).
+  - **Base reprise sans noms internes** : `outils_deltaproject/sans_noms_internes.py` (à passer sur tout export qui ne vient pas de `reprise_subgestion.py`).
+  - **Déploiement** : page et serveur ensemble (`bash nas/preparer.sh`), puis « Construire » : images Docker figées par empreinte, pas encore essayées sur le NAS.
 
 ## DeltaSub — app séparée, reproduction de Deltaproject
 
@@ -191,9 +217,9 @@ se fait uniquement en construisant `SUBGestion.html`, voir plus haut).
 - **Deux modes, choisis au démarrage** (`dsBureau()`, `dsEstBureau()`) : page servie par ce serveur → méthodes `DSB`
   (snapshot, commit avec conflits 409, `DS.poll` 4 s, comptes CH-08) ; double-clic ou serveur statique → base locale `LDB`.
   SUBGestion 3 (`sg3_plus.js`, fin) : `SGKV` synchronise les clés `sa_*` (+ `sg3_liens`, `sg3_heures_reprises`) — envoi sur
-  l'événement `storage` du cadre Facturation, relevé 5 s, fusion à trois par élément (`id`/`num`/`code`), bandeau
+  chaque écriture du cadre Facturation (0,7 s après, `sgKvCadreEcrit` ; l'événement `storage` n'envoie rien), relevé 5 s, fusion à trois par élément (`id`/`num`/`code`), bandeau
   « Actualiser » ; fichiers joints sur le serveur ; sauvegardes = celles du serveur. Installation : `nas/LISEZMOI.md`,
-  `nas/preparer.sh`, `nas/docker-compose.yml` (Container Manager, réseau host, python:3.12-slim).
+  `nas/preparer.sh`, `nas/docker-compose.yml` (Container Manager, réseau host, image Python figée par empreinte).
   **Version servie nettoyée + accès protégé (07.10.2026)** : `nas/preparer.sh` passe la page par `nas/nettoyer.py` (données de
   départ de Facturation retirées, cockpit anonymisé, commentaires retirés, mentions Deltaproject / DeltaSub / DELTA… / eCCC /
   CRB / CAN renommées — SIA et CFC gardés ; arrêt si un reste ou un nom de client subsiste) ; ne jamais copier les sources
@@ -222,7 +248,7 @@ se fait uniquement en construisant `SUBGestion.html`, voir plus haut).
 - **Modèle de données = celui de Deltaproject** : une collection par table Derby, en
   minuscules (`project`, `contact`, `contactowner`, `staff`, `timelog`…), champs en
   MAJUSCULES comme les colonnes. Côté page : `DS.all(t)`, `DS.get(t,id)`, `DS.by(t,champ,v)`,
-  `DS.save(t,rec)`, `DS.commit(ops)` (base locale : un seul poste, plus de conflits).
+  `DS.save(t,rec)`, `DS.commit(ops)` (conflits annoncés, aussi entre deux onglets en base locale : « Version lue », Sécurité et données).
   ⚠ `TIMELOG.TIMEMONTH`, `DATEMONTH`, `TARGETHOURS0..11` : mois **0 à 11**.
   `CONTACTOWNER` = entité (personne : NAME1 = nom, NAME2 = prénom), `CONTACT` = adresse.
 - **Reprise des données Deltaproject** (lecture seule, depuis la dernière sauvegarde

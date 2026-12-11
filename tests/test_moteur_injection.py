@@ -63,5 +63,43 @@ class StatutDUneMutation(unittest.TestCase):
         self.assertEqual(vu, {"execute": False, "image": False, "texte": True})
 
 
+# ───────────────────────────── genres de frais de l'affaire ─────────────────────────────
+GROUPE, GENRE = 9841, 9842
+
+
+def base_genres_de_frais():
+    """base_note_de_frais + le groupe et le genre de frais de cette note, aux noms piégés (le chef de projet les nomme pour son affaire)."""
+    b = base_note_de_frais()
+    outillage.enregistrement(b, "projectcost", NOTE).update(FOREIGNCURRENCYCODE=None, COSTCATEGORYGROUP_ID=GROUPE, COSTCATEGORY_ID=GENRE)
+    outillage.enregistrement(b, "project", PROJET)["PROJECTSTATECODE"] = 2
+    outillage.ajouter(b, "projectcostcategorygroup", {"ID": GROUPE, "PROJECT_ID": PROJET, "SORTORDER": 1,
+                                                      "NAMEFR": '<img src="x-piege-groupe" onerror="window.__pirate=1">'})
+    return outillage.ajouter(b, "projectcostcategory", {"ID": GENRE, "PROJECTCOSTCATEGORYGROUP_ID": GROUPE, "SORTORDER": 1,
+                                                        "NAMEFR": '<img src="x-piege-genre" onerror="window.__pirate=1">'})
+
+
+class GenreDeFraisDansLaFenetreDUneNote(unittest.TestCase):
+    """Notes de frais ▸ une note ▸ Modifier : le nom du groupe et du genre de frais s'affiche comme texte dans la fenêtre."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.p = outillage.PosteBureau(base_genres_de_frais()).demarrer("admin")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.p.arreter()
+
+    def test_les_noms_pieges_ne_sont_pas_executes(self):
+        self.p.ouvrir_par_le_menu("frais")
+        self.p.cliquer("#main tr[data-nfid] td", "note fictive")
+        self.p.cliquer("#main button", "Modifier")
+        vu = outillage.attendre_que(lambda: self.p.evaluer(
+            "(()=>{ const t=[...document.querySelectorAll('.dlg')].map(d=>d.innerText).join(' ');"
+            " return {execute:!!window.__pirate, image:!!document.querySelector('.dlg img'),"
+            " texte:t.includes('x-piege-groupe')&&t.includes('x-piege-genre')}; })()"), lambda v: any(v.values()), 10)
+        self.assertEqual(vu, {"execute": False, "image": False, "texte": True})
+
+
+
 if __name__ == "__main__":
     unittest.main()

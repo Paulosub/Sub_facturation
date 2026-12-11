@@ -25,9 +25,11 @@
     clearTimeout(rechT); rechT=setTimeout(()=>{ if(!ESS.on||Date.now()-rechD<5000||Date.now()-(w.__sgEssaiNe||0)<3000) return; rechD=Date.now(); try{ sgKvRecharger(); }catch(_){} },500); }
   function garderCadre(w){ if(!w||w.__sgEssaiGarde||!w.Storage) return; w.__sgEssaiGarde=1; w.__sgEssaiNe=Date.now(); const P=w.Storage.prototype, s0=P.setItem, r0=P.removeItem;
     const non=(st,k)=>ESS.on&&st===w.localStorage&&/^sa_/.test(String(k))&&!sgKvLibreEssai(String(k));   /* clés libres pendant l'essai : sgKvLibreEssai de sg3_plus.js */
-    const note=(st,k,ch)=>{ if(st===w.localStorage&&typeof sgKvCadreEcrit==='function') try{ sgKvCadreEcrit(String(k),ch); }catch(_){} };   /* écriture notée par la coquille (sg3_plus.js) */
-    P.setItem=function(k,v){ if(non(this,k)){ if(w.localStorage.getItem(k)!==String(v)) refusCadre(w); return; } note(this,k,this.getItem(k)!==String(v)); return s0.call(this,k,v); };
-    P.removeItem=function(k){ if(non(this,k)){ if(w.localStorage.getItem(k)!==null) refusCadre(w); return; } note(this,k,this.getItem(k)!==null); return r0.call(this,k); }; }
+    const note=(st,k,ch,v)=>{ if(st===w.localStorage&&typeof sgKvCadreEcrit==='function') try{ sgKvCadreEcrit(String(k),ch,v); }catch(_){} };   /* écriture notée par la coquille (sg3_plus.js) */
+    P.setItem=function(k,v){ if(non(this,k)){ if(w.localStorage.getItem(k)!==String(v)) refusCadre(w); return; } const ch=this.getItem(k)!==String(v);
+      if(this===w.sessionStorage&&k==='sa_import_ok'&&(ESS.on||SGKV.importe)){ if(!ESS.on) sgKvImport(String(v)); return; }   /* import d'une sauvegarde : réussite annoncée après la réponse du serveur */
+      try{ s0.call(this,k,v); }catch(x){ if(!sgKvLiberer()) throw x; s0.call(this,k,v); } note(this,k,ch,String(v)); };
+    P.removeItem=function(k){ if(non(this,k)){ if(w.localStorage.getItem(k)!==null) refusCadre(w); return; } const ch=this.getItem(k)!==null; r0.call(this,k); note(this,k,ch,null); }; }
   window.sgCadreNe=garderCadre;   /* seul point d'accroche : appelée par fxEnsure (sg3.js), seul endroit qui crée le cadre, AVANT que le cadre n'exécute son code —
      aucune écriture ne lui échappe, même au chargement ; ce fichier est lu avant toute création du cadre (10.12.2026) */
   /* import d'une base (remplace la base du navigateur, sans DS.commit) : jamais pendant l'essai */
@@ -97,7 +99,7 @@
     document.documentElement.classList.add('sg-essai-on');
     b.innerHTML='<span class="t">Essai</span><span>Vous voyez l’app comme</span>'
       +'<select data-e="p">'+profilsOk().map(([k,t])=>'<option value="'+k+'"'+(k===ESS.p?' selected':'')+'>'+e(t)+'</option>').join('')+'</select>'
-      +'<select data-e="s" title="Membre : définit « ses projets » et la feuille d’heures">'+membres().map(s=>'<option value="'+s.ID+'"'+(s.ID===ESS.sid?' selected':'')+'>'+e(staffName(s))+'</option>').join('')+'</select>'
+      +'<select data-e="s" title="Membre : définit « ses projets » et la feuille d’heures">'+membres().map(s=>'<option value="'+nxE(s.ID)+'"'+(s.ID===ESS.sid?' selected':'')+'>'+e(staffName(s))+'</option>').join('')+'</select>'
       +'<span class="i">rien n’est enregistré</span><button data-e="reg">Régler les accès</button><button data-e="q" class="q">Quitter l’essai</button>';
     b.querySelector('[data-e="p"]').onchange=ev=>appliquer(ev.target.value,ev.target.value===ESS.p?ESS.sid:membreDe(ev.target.value)&&membreDe(ev.target.value).ID);
     b.querySelector('[data-e="s"]').onchange=ev=>appliquer(ESS.p,+ev.target.value);
@@ -121,7 +123,7 @@
       const card=document.createElement('div'); card.className='nx-card c12 sg-essai-c'; card.style.marginBottom='24px';
       card.innerHTML='<h4>Tester l’app comme…</h4><div class="b">'+profilsOk().map(([k,t])=>{ const d=membreDe(k);
           return '<div class="pf"><b>'+e(t)+'</b><p>'+e(AIDE[k])+'</p><select class="inp" data-es="'+k+'" title="Membre : définit « ses projets »">'
-            +L.map(s=>'<option value="'+s.ID+'"'+(d&&d.ID===s.ID?' selected':'')+'>'+e(staffName(s))+'</option>').join('')+'</select>'
+            +L.map(s=>'<option value="'+nxE(s.ID)+'"'+(d&&d.ID===s.ID?' selected':'')+'>'+e(staffName(s))+'</option>').join('')+'</select>'
             +'<button class="btn" data-eg="'+k+'">Voir l’app comme '+e(t.toLowerCase())+'</button></div>'; }).join('')
         +'</div><div class="b" style="display:block;color:var(--s-gris,#706F6F);font-size:12.5px;font-weight:300;padding-top:0">L’essai ne change rien : ni la base, ni les contrats, factures et PV de Facturation. Il montre le menu, les écrans et les projets que verrait la personne (sur ce poste toutes les données restent chargées ; sur le NAS, le serveur ne transmettrait que son périmètre). Un bandeau orange permet de changer de profil ou de quitter l’essai.</div>';
       ref.parentNode.insertBefore(card,ref);

@@ -168,17 +168,17 @@ def q(texte):
 _PAGE = {}
 
 
-def construire_page():
-    """SUBGestion3.html construit HORS du dépôt (une fois par séance de tests) → chemin."""
-    if "chemin" not in _PAGE or not os.path.isfile(_PAGE["chemin"]):
-        d = dossier_temp("sgtests_page_")
-        sortie = os.path.join(d, "SUBGestion3.html")
-        r = subprocess.run([PYTHON, "-I", os.path.join(RACINE, "subgestion3", "construire.py"), "-o", sortie], cwd=RACINE,
+def construire_page(version="3"):
+    """SUBGestion3.html (version="1" : SUBGestion.html) construit HORS du dépôt, une fois par séance de tests → chemin."""
+    if version not in _PAGE or not os.path.isfile(_PAGE[version]):
+        n = "" if version == "1" else version
+        sortie = os.path.join(dossier_temp("sgtests_page_"), "SUBGestion%s.html" % n)
+        r = subprocess.run([PYTHON, "-I", os.path.join(RACINE, "subgestion" + n, "construire.py"), "-o", sortie], cwd=RACINE,
                            capture_output=True, text=True, timeout=300)
         if r.returncode or not os.path.isfile(sortie):
-            raise RuntimeError("construction de SUBGestion3 impossible :\n" + (r.stdout + r.stderr)[-2000:])
-        _PAGE["chemin"] = sortie
-    return _PAGE["chemin"]
+            raise RuntimeError("construction de SUBGestion%s impossible :\n" % n + (r.stdout + r.stderr)[-2000:])
+        _PAGE[version] = sortie
+    return _PAGE[version]
 
 
 def base_test_chemin():
@@ -634,6 +634,13 @@ class ServeurNAS:
         if r.statut != 200:
             raise AssertionError("fiche de collaborateur refusée : %r" % r)
         return st
+
+    def table(self, client, table):
+        """Enregistrements d'une table tels que le serveur les sert à ce client → {identifiant: {"s": version, "v": valeur}}, sans les supprimés."""
+        r = client.get("/api/snapshot?t=" + table)
+        if r.statut != 200:
+            raise AssertionError("table « %s » illisible : %r" % (table, r))
+        return {i: e for i, e in (r.json["tables"].get(table) or {}).items() if e.get("v")}
 
     def kv(self, client, cle):
         """Donnée Facturation partagée telle que le serveur la sert à ce client (GET /api/kv?since=0) → {"v", "ver", …} ou {}."""
@@ -1230,6 +1237,16 @@ class Navigateur:
         """Appels des pages au port 7788 envoyés à cette copie du serveur du Mac (None : de nouveau retenus)."""
         self.aiguillage.vers(mac)
 
+    def couper(self, *motifs):
+        """Réseau du navigateur : les adresses données (« * » permis) ne répondent plus ; sans motif : réseau rétabli."""
+        self.ws.cmd("Network.enable")
+        self.ws.cmd("Network.setBlockedURLs", urls=list(motifs))
+
+    def hors_ligne(self, coupe=True):
+        """Tout le réseau du navigateur coupé (True) ou rétabli (False), requêtes en cours comprises."""
+        self.ws.cmd("Network.enable")
+        self.ws.cmd("Network.emulateNetworkConditions", offline=coupe, latency=0, downloadThroughput=-1, uploadThroughput=-1)
+
     def capturer(self, fichier):
         r = self.ws.cmd("Page.captureScreenshot", format="png")
         with open(fichier, "wb") as f:
@@ -1451,6 +1468,18 @@ class GestesDeLaCoquille:
         vient pas dans le délai."""
         return self.geste("return await G.dialogue(%s,%s,%d);" % (json.dumps(titre), json.dumps(bouton), delai * 1000))
 
+    def choisir_une_base(self, nom, octets):
+        """Configuration ▸ Données & sauvegarde ▸ « Importer », fichier (nom, octets) choisi ; la question ou le refus s'affiche ensuite. Frontière du
+        système : la fenêtre du Finder est remplacée par le champ de fichier posé dans la page (le choix passe par Chrome, comme un vrai choix)."""
+        f = os.path.join(dossier_temp("sgtests_import_"), nom)
+        with open(f, "wb") as g:
+            g.write(octets)
+        self.evaluer("(()=>{ const c0=HTMLInputElement.prototype.click; HTMLInputElement.prototype.click=function(){ if(this.type!=='file') return c0.call(this);"
+                     " const a=document.getElementById('fichier-essai'); if(a) a.remove(); this.id='fichier-essai'; document.body.append(this); }; return true; })()")
+        self.ouvrir_par_le_menu("nx-data")
+        self.cliquer("#main button", "Importer")
+        self.nav.choisir_fichier("#fichier-essai", f)
+
     def marquer_envoye(self, affaire):
         """Administration ▸ Facturation ▸ Contrats d'honoraires (cadre Facturation) : clic sur « Marquer comme envoyé » du contrat de cette
         affaire — Facturation enregistre aussitôt sa liste des contrats (sa_contrats)."""
@@ -1576,6 +1605,18 @@ class App(GestesDeLaCoquille):
         self.nav.poser_gestes()
         return etat
 
+    def second_onglet(self):
+        """L'app ouverte une seconde fois dans le même Chrome (base locale commune), prête → objet aux mêmes méthodes (fermer_onglet())."""
+        o = copy.copy(self)
+        o.nav = self.nav.onglet(self.url)
+        attendre(lambda: o.evaluer("typeof DS!=='undefined'&&!!document.querySelector('#main')&&document.querySelector('#main').children.length>0"), 60,
+                 message="second onglet non prêt")
+        o.nav.poser_gestes()
+        return o
+
+    def fermer_onglet(self):
+        self.nav.arreter()
+
     def evaluer(self, expression, attente=120):
         return self.nav.evaluer(expression, attente)
 
@@ -1620,11 +1661,11 @@ class PosteBureau(GestesDeLaCoquille):
         p.kv("sa_affaires") ; p.verrous() ; p.cles_poste() ; p.evaluer(js) ; p.arreter()      # gestes : GestesDeLaCoquille
         p = PosteBureau(base_feuille("cdp")).demarrer(compte="cdp")     # raccourci : compte du profil du même nom, connecté"""
 
-    def __init__(self, base="fictive", taille="1500,1050"):
-        self.base, self.taille = base, taille
+    def __init__(self, base="fictive", taille="1500,1050", reseau=None):
+        self.base, self.taille, self.reseau = base, taille, reseau      # reseau : comme ServeurNAS (frontière du système simulée)
 
     def demarrer(self, compte=None):
-        self.nas = ServeurNAS(base=self.base if self.base is not None else "fictive").demarrer()
+        self.nas = ServeurNAS(base=self.base if self.base is not None else "fictive", reseau=self.reseau).demarrer()
         adm = self.nas.admin_fictif()
         v = COMPTE_VERIF
         i = self.nas.creer_compte(adm, v["USERID"], v["NAME"], v["INITIALS"])

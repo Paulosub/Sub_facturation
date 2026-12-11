@@ -255,7 +255,7 @@ const ttcBrut=f=>+f._ttc||+f.ttc||0, ttcF=f=>estNF(f)?0:ttcBrut(f), fraisF=f=>(e
 const isoJ=d=>{ const x=d instanceof Date?d:new Date(d); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
 const numAff=n=>{ const m=/_(\d{2}[A-Za-z][A-Za-z0-9]*)/.exec(String(n||'')); return m?m[1]:''; };
 const fxAnnulee=f=>/annul/i.test(f.statut||'');
-/* factures de l'affaire : contrats reliés, et factures sans contrat au code de l'affaire */
+/* factures de l'affaire : contrats reliés, et factures sans contrat au code de l'affaire. ⚠ JUMELLE de facture() dans _sg_portee (serveur_deltasub.py) : les modifier ensemble */
 function facturesDe(p,D){ const cs=sgContratsDuProjet(p,D), ids=new Set(cs.map(c=>String(c.id)));
   const fs=(D.f||[]).filter(f=>{ if(f.contrat_id&&!f.sansContrat) return ids.has(String(f.contrat_id));
     const q=sgProjetDuContrat({id:'facture:'+f.id,affaire:f.cl_affaire||numAff(f.num)}); return !!q&&String(q.ID)===String(p.ID); });
@@ -295,6 +295,7 @@ const ETAT_F={};   /* par affaire : contrat choisi, année */
    « facturesaff » sans la colonne Contrat (un seul contrat), « facturesaffc » avec (plusieurs contrats ou factures hors contrat), comme avant. */
 const catFactAff=()=>{ if(SGTAB.def.facturesaff) return; const vivantes=L=>L.filter(f=>!fxAnnulee(f));
   const etatF=(f,x)=>{ const ann=fxAnnulee(f), o=!ann&&fxUnpaid(f), e=o&&f.ech&&f.ech<x.auj; return {ann,o,e}; };
+  const aVal=f=>{ const v=sgListeKV('sa_factures5').find(x=>String(x.id)===String(f.id)), e=v&&v._validation&&v._validation.etat; return e==='a_valider'?'À valider':e==='refuse'?'Refusée':''; };   /* marque du serveur (le cadre ne l'a pas toujours en mémoire) */
   const C={num:{t:'Numéro',l:'Numéro de facture',cat:'Facture',nw:1,f:f=>'<b>'+E(f.num||f.id)+'</b>',v:f=>String(f.num||f.id||'')},
     date:{t:'Date',cat:'Facture',nw:1,v:f=>f.date?dfrT(f.date):'—'},type:{t:'Type',cat:'Facture',v:f=>f.type||''},
     contrat:{t:'Contrat',l:'Contrat facturé (ou hors contrat)',cat:'Facture',v:(f,x)=>horsC(f)?'Hors contrat':String((x.libC&&x.libC.get(String(f.contrat_id)))||f.contrat_id||'')},
@@ -302,8 +303,8 @@ const catFactAff=()=>{ if(SGTAB.def.facturesaff) return; const vivantes=L=>L.fil
     frais:{t:'Frais TTC',cat:'Montants',r:1,nw:1,v:f=>fraisF(f)?nxCHF(fraisF(f)):'—',sum:L=>nxCHF(vivantes(L).reduce((t,f)=>t+fraisF(f),0))},
     total:{t:'Total TTC',l:'Honoraires et frais TTC',cat:'Montants',r:1,nw:1,v:f=>nxCHF(ttcF(f)+fraisF(f)),sum:L=>nxCHF(vivantes(L).reduce((t,f)=>t+ttcF(f)+fraisF(f),0))},
     ech:{t:'Échéance',cat:'Paiement',nw:1,v:f=>f.ech?dfrT(f.ech):'—',cl:(f,x)=>etatF(f,x).e?'sgof-neg':''},
-    etat:{t:'État',cat:'Paiement',nw:1,f:(f,x)=>{ const z=etatF(f,x); return '<span class="nx-tag '+(z.ann?'':z.o?(z.e?'urg':'s3'):'s2')+'">'+(z.ann?'Annulée':z.o?(z.e?'Échue':'Ouverte'):'Payée'+(f.date_paiement?' le '+dfr(f.date_paiement):''))+'</span>'; },
-      v:(f,x)=>{ const z=etatF(f,x); return z.ann?'Annulée':z.o?(z.e?'Échue':'Ouverte'):'Payée'+(f.date_paiement?' le '+dfrT(f.date_paiement):''); }},
+    etat:{t:'État',cat:'Paiement',nw:1,f:(f,x)=>{ const z=etatF(f,x); return '<span class="nx-tag '+(z.ann?'':z.o?(z.e?'urg':'s3'):'s2')+'">'+(z.ann?'Annulée':z.o?(z.e?'Échue':'Ouverte'):'Payée'+(f.date_paiement?' le '+dfr(f.date_paiement):''))+'</span>'+(aVal(f)?' <span class="nx-tag '+(aVal(f)==='Refusée'?'urg':'s3')+'" title="Le PDF définitif sera disponible une fois la facture validée par l’administrateur">'+aVal(f)+'</span>':''); },
+      v:(f,x)=>{ const z=etatF(f,x); return (z.ann?'Annulée':z.o?(z.e?'Échue':'Ouverte'):'Payée'+(f.date_paiement?' le '+dfrT(f.date_paiement):''))+(aVal(f)?' · '+aVal(f):''); }},
     paye:{t:'Payée le',l:'Date de paiement',cat:'Paiement',nw:1,v:f=>f.date_paiement?dfrT(f.date_paiement):''},
     statut:{t:'Statut',l:'Statut de la facture dans Facturation',cat:'Paiement',nw:1,v:f=>f.statut||''},
     nf:{t:'Note de frais',l:'Note de frais (montant compté en frais)',cat:'Facture',nw:1,v:f=>estNF(f)?'Oui':''},

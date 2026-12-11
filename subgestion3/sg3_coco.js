@@ -36,7 +36,7 @@ const ouvrir=d=>{ CCV.g.sel=String(d.PROJECT_ID); ccOpen(d.ID); };
 const supprimer=async d=>{ if(d&&await confirmDlg('Supprimer le contrôle des coûts « '+(d.VERSION||'(sans titre)')+' » ?','Supprimer')) DS.save('costcontroldocument',{...d,ISMARKEDASDELETED:1}); };
 /* colonnes de la copie et de l'export : celles du tableau */
 const colsListe=G=>[...(G?[{k:'pn',t:'N° d’affaire',f:d=>E(prj(d).NUMBER||'')}]:[]),{k:'VERSION',t:'Variante'},{k:'VERSIONNUMBER',t:'N°'},{k:'st',t:'Statut',f:d=>E(ETATS[d.STATECODE]||'')},{k:'NOTE',t:'Remarque'},
-  {k:'cp',t:'Coût probable TTC',f:d=>{ const g=totaux(d); return g?E(num(z(g.coutProbable))):''; }},{k:'ec',t:'État du coût TTC',f:d=>{ const g=totaux(d); return g?E(num(z(g.etatCout))):''; }},{k:'dt',t:'Modifié',f:d=>E(dfrT(d.CHANGEDDATE))},{k:'USERID',t:'Par'}];
+  {k:'cp',t:'Coût probable TTC',f:d=>{ const g=totaux(d); return g?E(num(z(g.coutProbable))):''; }},{k:'ec',t:'État du coût TTC',f:d=>{ const g=totaux(d); return g?E(num(z(g.etatCout))):''; }},{k:'dt',t:'Modifié',f:d=>E(dfrT(d.CHANGEDDATE))},{k:'USERID',t:'Par',f:d=>E(d.CHANGEDBY||d.USERID||'')}];
 /* colonnes de la liste (bloc 57, catalogues « coco » / « cocog », 15.11.2026) : en-tête du contrôle des coûts (champs de l'ancien logiciel) et totaux calculés */
 const catCoco=()=>{ if(SGTAB.def.coco) return; const C=sgtabColsDoc({version:'Variante',note:'Remarque',statut:d=>ETATS[d.STATECODE]||''});
   Object.assign(C,{cp:{t:'Coût probable TTC',cat:'Montants',r:1,nw:1,v:d=>{ const g=totaux(d); return g?mt(g.coutProbable):'—'; }},
@@ -297,7 +297,14 @@ async function ouvrirListe(sec){ const L=LISTE_DOC[sec]||(sec==='CONTRÔLE DU CO
   const E={C:K.C,p:K.p,doc:K.doc,id:K.id,sec,touch:K.touch||(()=>{})};
   const o={E,dossier:L.dossier,type:L.type,nomDefaut:L.nomDefaut,label:L.label,fixe:L.nomDefaut,job:rep=>L.job(E,rep),sgBarre:'pdf'};   /* fenêtre ouverte par « Imprimer » : barre « Document PDF » */
   if(sec==='CONTRÔLE DU COÛT') try{ await suivreEcran(o); }catch(e){ console.error(e); }
-  try{ const r=ch01aRec(E,o.dossier); return r&&r.doc?await ch01aOpen(o):await ch01aNew(o); }catch(e){ console.error(e); toast('Document impossible à préparer : '+e.message,true); } }
+  try{ const r=ch01aRec(E,o.dossier); if(r&&r.doc) return await ch01aOpen(o); return ch03dLecture(E)||!ecrit()?await ouvrirEnLecture(o):await ch01aNew(o); }catch(e){ console.error(e); toast('Document impossible à préparer : '+e.message,true); } }
+/* lecture seule et document pas encore créé : ouvert avec le modèle d'office, tenu dans la mémoire de la page le temps de la fenêtre — rien n'est enregistré (10.12.2026) */
+async function ouvrirEnLecture(o){ const E=o.E, id=ch01aId(E,o.dossier), r0=DS.get('cocodoc',id)||null, t=await ch01aTplPick(ch01aType(o),E.p||{}); if(t==null) return; if(t==='aucun'){ ch01aOld(ch01aType(o),o.job,E); return; }
+  const v={ID:id,PROJECT_ID:E.p?E.p.ID:(E.doc||{}).PROJECT_ID,COSTCONTROLDOCUMENT_ID:E.id,dossier:o.dossier,options:{},...(r0||{}),doc:{nom:o.fixe||o.nomDefaut||'',type:ch01aType(o),templateDesc:t.desc,jeu:t.jeu,fichier:t.fichier,report:JSON.parse(JSON.stringify(t.rep)),creeLe:today(),creePar:ME.id}};
+  const T=DS.T.cocodoc||(DS.T.cocodoc={}), avant=new Set(document.querySelectorAll('.ov')), rendre=()=>{ if(T[id]===v){ if(r0) T[id]=r0; else delete T[id]; DS._idx={}; } };
+  T[id]=v; DS._idx={}; try{ await ch01aOpen(o); }catch(e){ rendre(); throw e; }
+  const ov=[...document.querySelectorAll('.ov')].find(x=>!avant.has(x)); if(!ov){ rendre(); return; }
+  const ob=new MutationObserver(()=>{ if(!ov.isConnected){ ob.disconnect(); rendre(); } }); ob.observe(document.body,{childList:true}); }
 /* ═══ Colonnes des listes des écritures (11.11.2026, Paulo : « adapter la liste des éléments selon les éléments visibles dans le tableau paiement, ou adjudication, etc. ;
    dans affichage adapter également les colonnes possibles selon l'ancien logiciel, pour chaque type de tableau ») : Mutations, Adjudications, Paiements ont chacune leur
    catalogue (colonnes d'origine pour ce type de liste) ; « Présentation » de ces listes = Standard (colonnes d'origine) · Personnalisée ·
@@ -773,6 +780,8 @@ function habillerEd(m,id){ cssC(); cssE();
   CC_SECS.forEach((s,i)=>{ if(its[i]&&its[i].textContent.trim()===s) secIt[s]=its[i]; });
   { const docsIts=its.slice(CC_SECS.length); SECS.forEach(s=>{ const it=docsIts.find(x=>x.textContent.trim()===SLIB(s)); if(it) docIt[s]=it; }); }   /* par libellé, plus par rang (15.11.2026) : depuis que « Devis général » passe avant « Contrôle du coût » dans SECS (11.11.2026), les documents de ces deux sections n'étaient plus proposés dans l'onglet Documents */
   if(CC_SECS.some(s=>!secIt[s])) return;
+  /* lecture seule (profil, projet non modifiable, document verrouillé) : aucune commande d'écriture active ; un double-clic n'ouvre pas la saisie (10.12.2026) */
+  const lect=(()=>{ try{ return !!ch03dLecture({id}); }catch(_){ return false; } })(), LECT='Lecture seule : ce contrôle des coûts n’est pas modifiable avec votre profil.';
   CCV.only3=false;   /* remplacé par le choix CFC Tout · 3 · 2 · 1 */
   const el=(t,c,x)=>{ const e=document.createElement(t); if(c) e.className=c; if(x!=null) e.innerHTML=x; return e; };
   const box=el('div','sgce'), hd=el('div','sgce-tete'), kp=el('div','nx-kpis sgce-kp'), ong=el('div','sgce-ong'), ongL=el('div','sg-onglets'), esub=el('div','sgce-niv sgce-esub'), bar2=el('div','ph2 sgce-bar'), dsub=el('div','sgce-niv sgce-dsub'), niv=el('div','sgce-niv');
@@ -792,7 +801,7 @@ function habillerEd(m,id){ cssC(); cssE();
       :!CCV.docs&&CCV.sec==='CONTRÔLE DU COÛT'&&typeof ch01aOverviewJob==='function'?[{t:'Contrôle des coûts (PDF)',fn:()=>ouvrirListe('CONTRÔLE DU COÛT')}]
       :!CCV.docs&&TABLE_SEC[CCV.sec]&&window.SGCD&&SGCD.tableVue?[{t:TABLE_SEC[CCV.sec][1],fn:()=>imprimerTable(TABLE_SEC[CCV.sec][0])},...(CCV.sec==='ARRÊTÉS DE COMPTE'?arrImp():[])]:fon(/^Imprimer/);   /* contrôle du coût : son document, fenêtre et réglages de Documents (14.11.2026) */   /* comptes d'entreprise : PDF au graphisme des listes (11.11.2026) */   /* listes des écritures : leur document au graphisme du devis général (11.11.2026) */
     return imp.length?imp:[{t:'Aucun document à imprimer',dis:true}]; }}),'Imprimer');   /* « Documents · <section> » et « Fichiers déposés » retirés du menu (Paulo, 20.11.2026 : « supprimer ») : ils sont dans l’onglet Documents */
-  const bFonN=lbl(ibtn({i:'gear',t:'Fonctions',menu:()=>!CCV.docs&&CCV.sec==='ORDRES DE PAIEMENT'?ordFonctions():[...(!CCV.docs&&ECR.includes(CCV.sec)?[]:[{t:'Éditer l’écriture',fn:()=>bEd.click()},{t:'Supprimer l’écriture…',fn:()=>bDel.click()},'-']),...fon(/^(Copier|Exporter)/)]   /* listes des écritures : éditer / supprimer seulement au clic droit (Paulo, 11.11.2026) ; plus d'« Enregistrer » (même jour : chaque modification est déjà enregistrée, touch) */}),'Fonctions');
+  const bFonN=lbl(ibtn({i:'gear',t:'Fonctions',menu:()=>!CCV.docs&&CCV.sec==='ORDRES DE PAIEMENT'?ordFonctions():[...(!CCV.docs&&ECR.includes(CCV.sec)?[]:[{t:'Éditer l’écriture',dis:lect,fn:()=>bEd.click()},{t:'Supprimer l’écriture…',dis:lect,fn:()=>bDel.click()},'-']),...fon(/^(Copier|Exporter)/)]   /* listes des écritures : éditer / supprimer seulement au clic droit (Paulo, 11.11.2026) ; plus d'« Enregistrer » (même jour : chaque modification est déjà enregistrée, touch) */}),'Fonctions');
   const bPlein=ibtn({i:'plein',t:'Plein écran',fn:()=>box._plein(!ED.plein)}); bPlein.classList.add('sgce-pl');
   box._plein=v=>{ ED.plein=!!v; ED.box=box; box.classList.toggle('sgce-plein',ED.plein); bPlein.classList.toggle('on',ED.plein); const s=bPlein.querySelector('svg'); if(s&&typeof nxSvg==='function') s.outerHTML=nxSvg(ED.plein?'pleinq':'plein'); bPlein.title=ED.plein?'Quitter le plein écran (Échap)':'Plein écran'; bPlein.setAttribute('aria-label',bPlein.title); };
   /* légende des couleurs des écritures retirée de la barre (Paulo, 14.11.2026 : « supprimer ») : les couleurs restent réglables dans Présentation ▸ Affichage ▸ Couleurs des écritures */
@@ -829,7 +838,7 @@ function habillerEd(m,id){ cssC(); cssE();
   /* bandeau et chiffres, à chaque dessin du moteur */
   hd.onclick=e=>{ if(e.target.closest('[data-a="liste"]')) fermer(); };
   const entete=()=>{ const d=doc(), p=DS.get('project',d.PROJECT_ID)||{}, mo=moT(p), et=ETATS[d.STATECODE]||'', g=totaux(d)||{};
-    hd.innerHTML=tete(p.NUMBER||'','Contrôle des coûts'+(et?' · '+et:''),d.VERSION||'(sans titre)',[p.TITLE,mo?'Maître de l’ouvrage : '+mo:'',d.VERSIONNUMBER!=null&&d.VERSIONNUMBER!==''?'version '+d.VERSIONNUMBER:'',d.CHANGEDDATE?'modifié le '+dfrT(d.CHANGEDDATE)+(d.USERID?' par '+d.USERID:''):''].filter(Boolean).join(' · '),
+    hd.innerHTML=tete(p.NUMBER||'','Contrôle des coûts'+(et?' · '+et:''),d.VERSION||'(sans titre)',[p.TITLE,mo?'Maître de l’ouvrage : '+mo:'',d.VERSIONNUMBER!=null&&d.VERSIONNUMBER!==''?'version '+d.VERSIONNUMBER:'',d.CHANGEDDATE?'modifié le '+dfrT(d.CHANGEDDATE)+((d.CHANGEDBY||d.USERID)?' par '+(d.CHANGEDBY||d.USERID):''):''].filter(Boolean).join(' · '),
       '<button class="nx-btn" data-a="liste" title="Retour aux contrôles des coûts du projet">‹ Contrôles du projet</button>');
     const v=k=>+g[k]||0;
     kp.innerHTML=kpi('Devis général TTC',mt(v('dg')),'','','Devis général attribué au contrôle des coûts, TVA comprise (Paramètres ▸ Attribuer le devis général validé)')
@@ -946,13 +955,15 @@ function habillerEd(m,id){ cssC(); cssE();
     if(CCV.sec==='DEVIS GENERAL') return;   /* Devis général : affiché seulement, aucun menu d'écriture (Paulo, 11.11.2026) */
     const ecr=CCV.sec!=='COMPTES D’ENTREPRISE'&&(!estCC()||tr.dataset.k.split('|').length>=3);   /* comptes d'entreprise : une ligne = une entreprise, pas une écriture */   /* Contrôle du coût : seules les lignes de détail sont des écritures */
     const liste=ECR.includes(CCV.sec);   /* listes des écritures : sans « Nouvelle écriture » au clic droit (Paulo, 11.11.2026 : « supprimer » ; reste dans la barre) */
-    const L=[...(ecr?[{t:'Éditer l’écriture',fn:()=>bEd.click()},{t:'Supprimer l’écriture…',danger:true,fn:()=>bDel.click()}]:[]),...(liste?[]:[...(ecr?['-']:[]),{t:'Nouvelle écriture',sub:()=>nouv(bNew._sgB.menu())}])];
+    const L=[...(ecr?[{t:'Éditer l’écriture',dis:lect,fn:()=>bEd.click()},{t:'Supprimer l’écriture…',danger:true,dis:lect,fn:()=>bDel.click()}]:[]),...(liste||lect?[]:[...(ecr?['-']:[]),{t:'Nouvelle écriture',sub:()=>nouv(bNew._sgB.menu())}])];
     if(L.length) sgMenuAt(e.clientX,e.clientY,L,tr); });
   pane.tabIndex=-1;
   pane.addEventListener('keydown',e=>{ if(e.target.closest('input,textarea,select,[contenteditable]')) return;
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){ const L=[...pane.querySelectorAll(':scope>table.g>tbody>tr:not(.sgce-cache)')], i=L.findIndex(t=>t.classList.contains('on')), n=L[i<0?0:i+(e.key==='ArrowDown'?1:-1)]; if(n){ e.preventDefault(); n.click(); n.scrollIntoView({block:'nearest'}); } }
     else if(e.key==='Enter'){ const t=pane.querySelector(':scope>table.g>tbody>tr.on'); if(t){ e.preventDefault(); t.dispatchEvent(new MouseEvent('dblclick',{bubbles:true})); } } });
   const ouvertA=performance.now(); box.addEventListener('dblclick',e=>{ if(performance.now()-ouvertA<450){ e.stopPropagation(); e.preventDefault(); } },true);   /* le 2e clic d'un double-clic d'habitude sur la liste n'ouvre pas une écriture */
+  if(lect){ [bNew,bPar].forEach(b=>{ b.disabled=true; b.title=LECT; }); sgLectureSeule(box,LECT,{dbl:false});
+    box.addEventListener('dblclick',e=>{ if(CCV.docs||CCV.sec==='DOCUMENTS'||CCV.sec==='DEVIS GENERAL'||!(e.target.closest&&e.target.closest('table.g'))) return; e.stopPropagation(); e.preventDefault(); toast(LECT,true); },true); }
   ong.append(ongL,niv); box.append(hd,kp,ong,esub,bar2,dsub,body); m.replaceChildren(box); box._plein(ED.plein);   /* plein écran gardé d'un contrôle des coûts à l'autre pendant la séance */
   maj(); entete(); deco(); decoDocs(); }
 { const e0=ccEditor; ccEditor=function(m,id){ try{ cpRestaurer(id); }catch(e){ console.error(e); } e0.apply(this,arguments); try{ habillerEd(m,id); }catch(e){ console.error(e); } }; }

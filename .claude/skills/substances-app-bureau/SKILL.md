@@ -93,11 +93,15 @@ Détails techniques (API du moteur, globales de Facturation, clés de session, i
   modifier ensemble et marquer chaque côté « ⚠ JUMELLE de … (fichier) : les modifier ensemble » :
   serveur ↔ `sg3_plus.js` : `SG_DROITS` / `SG_DEFAUTS` ; `_sg_interne` ↔ `sgInterne` ; `sg_contexte` ↔ `sgMesFiches` / `sgMesProjets` / `sgProjetsAssignes` /
   `sgProjetModifiable` ; `sg_controleur` ↔ `sgControleLigne` ; `sg_salaires` ↔ `sgSalairesVisibles` ; `sg_bancaire` ↔ `sgBancaireVisible` ; `SG_URL_WEB` ;
+  `sg_kv_ecrire` (« Suppression d'un élément validé ») ↔ `sgSupprimable` ;
   serveur ↔ `sg3_analyse_heures.js` : `sg_refus_ecriture` (heures et frais) ↔ `ecritContenu` et `sgSaisieProjets` (`sg3_plus.js`) ;
   période bloquée `sg_heures_bloquees` ↔ `hsFrozen` / `tlGelee` (DeltaSub.html) et `bloquee` ; serveur ↔ `sg3_coco.js` : `_sg_fichier_bancaire`,
   `SG_FICHIERS_MOTS` ↔ `SGCC.fichierBancaire`, `FT_MOTS` ; serveur ↔ `sg3_essai.js` : données retirées pendant l'essai
   (`SG_T_SALAIRES`, `SG_T_COUTS`, `SG_T_BANQUE`, `SG_T_BANQUE_DOC`, `SG_BANQUE_CLES`, `SG_COCO_LISTES`) ; serveur ↔ DeltaSub.html : `CH08_MINLEN` /
-  `CH08_MAXLEN` ↔ `CH08D_MDP_MIN` / `CH08D_MDP_MAX`, `CH08_SET_DROITS` ↔ `CH08A_RIGHTS`. Liste à jour : `grep -rn JUMELLE` dans ces fichiers.
+  `CH08_MAXLEN` ↔ `CH08D_MDP_MIN` / `CH08D_MDP_MAX`, `CH08_SET_DROITS` ↔ `CH08A_RIGHTS`, `SG_T_VERROU` ↔ `CH10C_DOCS`,
+  `SG_PROJET_CONTENU` ↔ `PROJ_CONTENU` ; serveur ↔ Facturation.html : `_sg_impayee_auto` ↔ marquage de `renderFacturesList`, `_sg_refus_pv` ↔
+  `pvSupprimable` / `pvAjoutDe` / `pvSecDel` / `pvLineDel` ; `_sg_portee` ↔ `facturesDe` (`sg3_offres.js`) ; page de connexion (`LOGIN_PAGE`) ↔ `SG_POSTE_CLES` ;
+  `sans_noms_internes.py` ↔ `FR_TRACES`. Liste à jour : `grep -rn JUMELLE` dans ces fichiers.
 - **Dates du moteur : `dfr` pour du HTML, `dfrT` pour du texte brut** (nœud de `h()`, attribut, `textContent`, document, CSV, valeur
   passée ensuite à `esc`) : `dfr` échappe ce qui n'est pas une date, l'échapper de nouveau affiche « &amp; ». Vaut aussi dans la
   coquille ; catalogue de tableau (`sgtabDef`) : `f` = HTML → `dfr`, `v` = texte → `dfrT`. Exceptions : `sg3_avancement.js`, `sg3_icc.js` et

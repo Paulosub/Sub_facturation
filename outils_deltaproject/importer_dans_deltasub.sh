@@ -3,6 +3,7 @@
 # ⚠ REMPLACE toutes les données de DeltaSub par celles de Deltaproject (à utiliser pendant la
 #   transition, tant que Deltaproject reste l'outil de référence).
 # Lecture seule côté Deltaproject : seule une copie de la sauvegarde est ouverte.
+# À lancer par « zsh outils_deltaproject/importer_dans_deltasub.sh » (une copie du dossier ne garde pas forcément le droit d'exécution).
 set -e
 HERE=${0:A:h}; APP=${HERE:h}
 BK=$(ls -d /Volumes/SUBSTANCES/Deltaproject/Backup/*/ | sort | tail -1)

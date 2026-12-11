@@ -29,6 +29,8 @@ from urllib.parse import quote
 
 OUTILS = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(OUTILS)
+sys.path.insert(0, OUTILS)   # « python3 -I » n'ajoute pas le dossier du script
+import sans_noms_internes
 BACKUPS = "/Volumes/SUBSTANCES/Deltaproject/Backup"
 # outil d’extraction, rangé hors de git (09.12.2026) : SEUL endroit où son chemin est écrit ; importer_dans_deltasub.sh
 # le demande par « --outil-extraction ». Lancé par /bin/zsh : extraire.sh n’a pas le droit d’exécution (ses copies ne le gardent pas).
@@ -53,8 +55,13 @@ def plage_precedente(base, force):
     if force:
         a, b = force.split("-"); return int(a), int(b), "--seq-import"
     m = base["tables"].get("sg_meta", {}).get("import")
-    if m and m.get("v"):
+    # la marque porte toujours la dernière version de sa plage ; sinon un import dans la base du bureau a changé les versions depuis
+    # (avant le 11.12.2026) : provenance perdue. Dans le doute, tout est tenu pour saisi au bureau : rien de la base n'est remplacé.
+    if m and m.get("v") and int(m.get("s") or 0) == int(m["v"]["SEQ_FIN"]):
         return int(m["v"]["SEQ_DEBUT"]), int(m["v"]["SEQ_FIN"]), "marque sg_meta de la base"
+    if m or str(base.get("source") or "").startswith("Base du bureau"):
+        print("⚠ Provenance des données inconnue dans cette base : ce qu'elle contient est gardé tel quel ; seul ce qui lui manque est ajouté.")
+        return 0, -1, "inconnue"
     for p in sorted(glob.glob(os.path.join(APP, "Sauvegarde DeltaSub", "deltasub_*.sqlite")), reverse=True):
         c = sqlite3.connect("file:%s?mode=ro&immutable=1" % quote(p), uri=True)
         a, b = c.execute("SELECT MIN(seq), MAX(seq) FROM rec WHERE who=? AND val IS NOT NULL", (IMPORT_WHO,)).fetchone()
@@ -138,7 +145,7 @@ def main():
     sd.import_deltaproject(c, extraction, force=True)
     fin = sd.cur_seq(c)
     sd.commit(c, [{"t": "sg_meta", "id": "import", "val": {"ID": "import", "SEQ_DEBUT": seq + 1, "SEQ_FIN": fin + 1,
-                   "LE": datetime.datetime.now().isoformat(timespec="seconds"), "SOURCE": os.path.basename(extraction.rstrip("/"))}}],
+                   "LE": datetime.datetime.now().isoformat(timespec="seconds")}}],   # sans le nom du dossier d'extraction : servi aux postes
               IMPORT_WHO, check=False)
     # filet de sécurité : saisie locale effacée par la reprise (collection non protégée) et absente de Deltaproject → rétablie ;
     # saisie locale remplacée par une autre version Deltaproject (même identifiant) → notée dans le rapport (version locale gardée)
@@ -164,6 +171,7 @@ def main():
         for t, i, val, s in c.execute("SELECT t, id, val, seq FROM rec WHERE val IS NOT NULL ORDER BY t"):
             if t != cur_t:
                 f.write(("}," if cur_t is not None else "") + json.dumps(t) + ":{"); cur_t, first = t, True
+            val = json.dumps(sans_noms_internes.enregistrement(t, json.loads(val)), ensure_ascii=False)   # rien d'interne chez les postes
             f.write(("" if first else ",") + json.dumps(i) + ':{"s":%d,"v":%s}' % (s, val)); first = False; n += 1
         f.write(("}" if cur_t is not None else "") + "}}")
     print("\nAvant → après la reprise :")

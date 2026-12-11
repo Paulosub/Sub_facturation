@@ -22,6 +22,27 @@ class SaisieRapide(unittest.TestCase):
         self.assertEqual(self.membres("cdp"), [outillage.STAFF_FH])
 
 
+class DoubleClicSurEnregistrer(unittest.TestCase):
+    """Liaison lente : un double-clic sur « Enregistrer » ne crée qu'une inscription."""
+
+    def test_une_seule_inscription(self):
+        b = outillage.base_feuille("collab")
+        outillage.ajouter(b, "projectactivitygroup", {"ID": 9201, "PROJECT_ID": outillage.PROJET_FH, "NAMEFR": "Affaire"})
+        outillage.ajouter(b, "projectactivity", {"ID": 9202, "PROJECTACTIVITYGROUP_ID": 9201, "NAMEFR": "Projet"})
+        p = outillage.PosteBureau(b).demarrer("collab")
+        self.addCleanup(p.arreter)
+        p.ouvrir_par_la_recherche("Saisie de temps rapide")
+        # décor : le serveur met 600 ms de plus à recevoir l'inscription
+        p.evaluer("(()=>{ const f=fetch; window.fetch=(u,o)=>/api\\/commit/.test(String(u))?new Promise(r=>setTimeout(r,600)).then(()=>f(u,o)):f(u,o); return true; })()")
+        p.geste("const d=await G.trouve('.dlg','Commentaire'), S=[...d.querySelectorAll('select')]; for(const s of S.slice(1)){ const o=[...s.options].find(x=>x.value&&/88ESS|Affaire|Projet/.test(x.textContent));"
+                " if(o&&!s.value){ s.value=o.value; s.dispatchEvent(new Event('change',{bubbles:true})); } else if(o&&/88ESS/.test(o.textContent)){ s.value=o.value; s.dispatchEvent(new Event('change',{bubbles:true})); } }"
+                " const t=[...d.querySelectorAll('input[type=time]')]; if(t[0]){ t[0].value='18:00'; t[1].value='18:30'; t.forEach(x=>x.dispatchEvent(new Event('change',{bubbles:true}))); }"
+                " const e=[...d.querySelectorAll('button')].find(x=>x.textContent.trim()==='Enregistrer'); e.click(); await new Promise(r=>setTimeout(r,120)); e.click();")
+        lire = lambda: len([1 for v in p.adm.get("/api/snapshot?t=timelog").json["tables"]["timelog"].values() if v.get("v")])
+        self.assertEqual(outillage.attendre_que(lire, lambda n: n > 1, 10), 2)          # celle de la base et la nouvelle
+        self.assertEqual(outillage.attendre_que(lire, lambda n: n > 2, 2), 2)
+
+
 class CompteLieADeuxFiches(unittest.TestCase):
     """Compte lié à deux fiches de collaborateur (deux engagements) : « ses projets » sont ceux des deux, comme pour le serveur."""
 

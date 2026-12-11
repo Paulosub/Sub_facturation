@@ -2,9 +2,10 @@
 # Prépare (ou met à jour) l'app sur le NAS : reconstruit SUBGestion 3, puis nettoie (nas/nettoyer.py) la page, le serveur et
 # docker-compose.yml avant de les copier. Rien n'est copié si un contrôle échoue (traces de l'ancien logiciel, données du bureau,
 # gabarits PDF non approuvés, sites externes).
-#   nas/preparer.sh                      → copie dans /Volumes/subgestion/app si le partage est monté, sinon dans nas/a_copier/app
-#   nas/preparer.sh <dossier>            → copie dans ce dossier
-#   nas/preparer.sh --retirer-ancien [<dossier>]
+# À lancer par « bash » : une copie du dossier (partage réseau, clone) ne garde pas forcément le droit d'exécution.
+#   bash nas/preparer.sh                 → copie dans /Volumes/subgestion/app si le partage est monté, sinon dans nas/a_copier/app
+#   bash nas/preparer.sh <dossier>       → copie dans ce dossier
+#   bash nas/preparer.sh --retirer-ancien [<dossier>]
 #                                        → APRÈS « Construire » : retire le lanceur de transition (ancien nom du fichier du serveur)
 # Prérequis : nas/controle_donnees.txt (liste locale des données interdites, hors de git) — voir nas/nettoyer.py --extraire-donnees.
 # Serveur déployé : serveur_subgestion.py (copie nettoyée de serveur_deltasub.py), variables SUBGESTION_* dans docker-compose.yml.
@@ -25,7 +26,7 @@ if [ "${1:-}" = "--retirer-ancien" ]; then
   DEST="${2:-$(dest_defaut)}"
   if [ ! -e "$DEST/$ANCIEN" ]; then echo "✓ Rien à retirer : $DEST/$ANCIEN n'existe pas."; exit 0; fi
   if ! grep -q "/app/serveur_subgestion.py" "$DEST/docker-compose.yml" 2>/dev/null; then
-    echo "✗ $DEST/docker-compose.yml ne lance pas encore serveur_subgestion.py : lancez d'abord nas/preparer.sh." >&2; exit 1
+    echo "✗ $DEST/docker-compose.yml ne lance pas encore serveur_subgestion.py : lancez d'abord bash nas/preparer.sh." >&2; exit 1
   fi
   echo "${G}Le lanceur de transition $ANCIEN ne doit être retiré qu'APRÈS :${N}"
   echo "  Container Manager ▸ Projet ▸ subgestion ▸ Action ▸ Construire, puis l'app ouverte et la connexion vérifiée."
@@ -44,7 +45,7 @@ bandeau() {   # rappel en tête et en fin de sortie
   echo "${G}⚠ À FAIRE SUR LE NAS : Container Manager ▸ Projet ▸ subgestion ▸ Action ▸ CONSTRUIRE (pas « Redémarrer »).${N}"
   echo "${G}  $1${N}"
   if [ -e "$DEST/$ANCIEN" ]; then
-    echo "${G}  Ensuite seulement (app ouverte, connexion vérifiée) : nas/preparer.sh --retirer-ancien  (retire $ANCIEN).${N}"
+    echo "${G}  Ensuite seulement (app ouverte, connexion vérifiée) : bash nas/preparer.sh --retirer-ancien  (retire $ANCIEN).${N}"
   fi
   echo "${G}════════════════════════════════════════════════════════════════════════════════════════════════════${N}"
 }

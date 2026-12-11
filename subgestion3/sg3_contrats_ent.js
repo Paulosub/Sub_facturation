@@ -40,7 +40,7 @@ const ONG=[['contrat','Contrat'],['positions','Positions et conditions'],['avena
 const COND_TYPES=['Rabais','Escompte','Prorata (%)'];
 const ETAT={sel:{},ong:{},rec:null,cour:null,imp:{}}, SV={t:null,cours:false,encore:false};
 const PIECES=[['garde','Page de garde'],['contrat','Contrat'],['soumission','Soumission'],['cg','Conditions générales'],['preadj','PV de préadjudication']], IMP_DEF={garde:true,contrat:true,soumission:false,cg:false,preadj:false};
-const peut=p=>{ try{ return !!((sgAdmin()||sgDroit('projets_modifier','tous')||(sgDroit('projets_modifier','siens')&&sgMesProjets().has(String(p.ID))))&&(sgAdmin()||sgDroit('chantier','ecriture'))); }catch(_){ return false; } };
+const peut=p=>{ try{ return !!(sgProjetModifiable(p)&&(sgAdmin()||sgDroit('chantier','ecriture'))); }catch(_){ return false; } };
 const num2=n=>svdFmtAmt(+n||0), dmy=d=>d?dfrT(d):'', sn=v=>{ const x=parseFloat(String(v==null?'':v).replace(/['’\s]/g,'').replace(',','.')); return isFinite(x)?x:0; };
 const r2=x=>Math.round((+x||0)*100)/100, r5=x=>svdRnd(x,true), uid=()=>Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36);
 const isoDe=t=>{ const s=String(t==null?'':t).trim(), m=/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(s); return m?m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2):(/^\d{4}-\d{2}-\d{2}/.test(s)?s.slice(0,10):''); };
@@ -324,7 +324,7 @@ function liste(p){ const L=contrats(p), A=lots(p), sign=L.filter(c=>c.ETAT==='si
   catContrats();
   return '<div class="sgsv sgcn">'+tete(p.NUMBER||'','Contrats d’entreprise',p.TITLE||'',[moT(p)?'Maître de l’ouvrage : '+moT(p):'',pl(L.length,'contrat')].filter(Boolean).join(' · '),(ec?btn('new','Nouveau contrat','plus',1):'')+sgtabBoutons(btn)+'<button class="nx-btn" data-a="menu" title="Copier, exporter" aria-label="Copier, exporter">⋯</button>')
     +'<div class="nx-kpis sgsv-kp sgcn-kp">'+kpi('Contrats',String(L.length),'')+kpi('Signés',String(sign.length),'')+kpi('À établir',String(A.length),'lots adjugés')+kpi('Montant des contrats',num2(tot),'TTC')+kpi('Avenants',num2(av),'TTC')+'</div>'
-    +(A.length?'<div class="sgcn-t">Lots adjugés sans contrat <small>entreprise proposée dans la soumission</small></div><table class="nx-tbl"><thead><tr><th>CFC</th><th>Lot</th><th>Entreprise proposée</th><th class="r">Offre TTC</th><th></th></tr></thead><tbody>'+A.map(x=>'<tr><td class="nw"><b>'+E(x.d.BKP||'—')+'</b></td><td>'+E(x.d.AWARDINGTEXT||'')+'</td><td>'+E(svcName(x.e))+'</td><td class="r nw">'+num2(x.o.net)+'</td><td class="r">'+(ec?btn('lot','Établir le contrat','',0,'',' data-d="'+x.d.ID+'"'):'')+'</td></tr>').join('')+'</tbody></table>':'')
+    +(A.length?'<div class="sgcn-t">Lots adjugés sans contrat <small>entreprise proposée dans la soumission</small></div><table class="nx-tbl"><thead><tr><th>CFC</th><th>Lot</th><th>Entreprise proposée</th><th class="r">Offre TTC</th><th></th></tr></thead><tbody>'+A.map(x=>'<tr><td class="nw"><b>'+E(x.d.BKP||'—')+'</b></td><td>'+E(x.d.AWARDINGTEXT||'')+'</td><td>'+E(svcName(x.e))+'</td><td class="r nw">'+num2(x.o.net)+'</td><td class="r">'+(ec?btn('lot','Établir le contrat','',0,'',' data-d="'+nxE(x.d.ID)+'"'):'')+'</td></tr>').join('')+'</tbody></table>':'')
     +'<div class="sgcn-t">Contrats</div>'+(L.length?sgtabTableau('contratsent',L,null,c=>' data-id="'+E(c.ID)+'"'):'<p class="sgcn-note">Aucun contrat pour ce projet. Choisissez l’entreprise dans le comparatif de la soumission : le lot apparaît ici, prêt à être établi.</p>')+'</div>'; }
 
 /* ── écran : fiche d'un contrat (présentation des documents de l'app) ── */

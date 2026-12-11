@@ -259,11 +259,7 @@ const comprises=d=>{ const L=[]; d.phases.forEach(ph=>ph.parts.forEach(x=>{ if(x
 const confirmer=(m,f,o)=>{ if(typeof sgConfirm==='function') sgConfirm(m,f,o); else if(typeof confirmDlg==='function') confirmDlg(m,o&&o.yesText).then(r=>{ if(r) f(); }); };   /* jamais confirm() natif */
 
 /* droits : modification de l'avancement = droit de modifier le projet ; montants = règle de « Phases contrat » */
-function peut(p){ try{
-    if(typeof sgAdmin!=='function'||typeof sgDroit!=='function') return true;
-    if(sgAdmin()||sgDroit('projets_modifier','tous')) return true;
-    return sgDroit('projets_modifier','siens')&&typeof sgMesProjets==='function'&&sgMesProjets().has(String(p.ID));
-  }catch(e){ console.error(e); return false; } }
+function peut(p){ try{ return typeof sgProjetModifiable!=='function'||sgProjetModifiable(p); }catch(e){ console.error(e); return false; } }
 function montants(){ try{
     if(typeof sgAdmin!=='function') return true;
     const prof=typeof SG_ACC==='object'&&SG_ACC?SG_ACC.profil:'';

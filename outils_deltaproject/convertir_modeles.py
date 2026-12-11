@@ -42,6 +42,9 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # « python3 -I » n'ajoute pas le dossier du script
+import sans_noms_internes
+
 LANGUES = {"french": "fr", "german": "de", "italian": "it", "english": "en", "englisch": "en", "englsh": "en"}
 
 
@@ -303,8 +306,8 @@ def main(argv):
         for g_dir in sorted(glob.glob(os.path.join(cat_dir, "*"))):
             grp = os.path.basename(g_dir)
             gr = groupes.get((cat, grp), {})
-            out["modelegroupe"]["%s/%s" % (cat, grp)] = {"categorie": cat, "groupe": grp, "libelle": gr.get("NAMEFR") or ("DELTA Originaux" if grp == "Default" else grp),
-                                                         "ordre": int(gr.get("SORTORDER") or 9), "verrouille": grp == "Default"}
+            out["modelegroupe"]["%s/%s" % (cat, grp)] = sans_noms_internes.enregistrement("modelegroupe", {
+                "categorie": cat, "groupe": grp, "libelle": gr.get("NAMEFR") or grp, "ordre": int(gr.get("SORTORDER") or 9), "verrouille": grp == "Default"})
             for t_dir in sorted(glob.glob(os.path.join(g_dir, "*"))):
                 typ = os.path.basename(t_dir)
                 if not os.path.isdir(t_dir):
@@ -358,7 +361,8 @@ def main(argv):
         out["modeledocument"]["%s/%s" % (jeu, nom)] = {
             "jeu": jeu, "fichier": nom, "type": (meta or {}).get("DOCUMENTTYPEKEY") or (m.group(1) if m else nom),
             "langue": (meta or {}).get("LANGUAGEKEY") or (m.group(2) if m else ""), "description": (meta or {}).get("DESCRIPTION") or rep.get("reportTitle") or "",
-            "masque": (meta or {}).get("ISHIDDEN") == "1", "verrouille": (meta or {}).get("ISLOCKED") == "1", "report": rep}
+            "masque": (meta or {}).get("ISHIDDEN") == "1", "verrouille": (meta or {}).get("ISLOCKED") == "1",
+            "report": sans_noms_internes.champs(rep)}
     for d in ("Graphics", "UserLogo"):
         for f in sorted(glob.glob(os.path.join(racine, d, "*"))):
             ext = f.rsplit(".", 1)[-1].lower()

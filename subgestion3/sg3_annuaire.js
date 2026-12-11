@@ -61,10 +61,10 @@ const sgaBtn=(fn,ico,t,ti,data)=>'<button data-fn="'+fn+'"'+(data||'')+(ti?' tit
 function sgaEntete(ix,o,c0,prj){ const cs=ix.byO.get(String(o.ID))||[], ids=new Set(cs.map(c=>String(c.ID))), st=DS.all('staff').find(s=>ids.has(String(s.PERSON_ID)));
   const rel=c0&&c0.CONTACTRELATION_ID!=null&&String(c0.CONTACTRELATION_ID)!==String(o.ID)?DS.get('contactowner',c0.CONTACTRELATION_ID):null;
   const R=sgaRoles(ix,o).filter(r=>!/collaborateur/i.test(r)), cfc=sgaCfc(ix,o), der=prj[0], tel=c0&&(sgaTelHref(c0,1)||sgaTelHref(c0,2)), mail=c0&&c0.EMAIL1, adr=c0&&(c0.STREET||c0.LOCATION);
-  const l2=[R.length?nxE(R.join(', ')):'',cfc.length?'<b>CFC '+cfc.map(nxE).join(', ')+'</b>':'',st?'<span class="nx-tag num sga-lien" data-ref="s:'+st.ID+'">Membre de l’équipe</span>':'',der?'Dernier projet : <b>'+nxE(der.p.NUMBER||der.p.TITLE||'')+'</b>':''].filter(Boolean);
+  const l2=[R.length?nxE(R.join(', ')):'',cfc.length?'<b>CFC '+cfc.map(nxE).join(', ')+'</b>':'',st?'<span class="nx-tag num sga-lien" data-ref="s:'+nxE(st.ID)+'">Membre de l’équipe</span>':'',der?'Dernier projet : <b>'+nxE(der.p.NUMBER||der.p.TITLE||'')+'</b>':''].filter(Boolean);
   return '<div class="nx-hero sga-hero"><div class="sg-pnum" title="'+nxE(OWNER_T[o.TYPECODE]||'Contact')+'">'+nxE(sgaMono(o))+'</div><div class="tx"><h2>'+nxE(sgaNom(o))+'</h2>'
     +'<div class="meta"><span class="nx-tag">'+nxE(OWNER_T[o.TYPECODE]||'Contact')+'</span>'+(+o.ISHIDDEN?'<span class="nx-tag urg">Masqué dans les listes</span>':'')
-    +(c0&&c0.LOCATION?'<span>'+nxSvg('map')+nxE(c0.LOCATION)+'</span>':'')+(rel?'<span class="sga-lien" data-ref="c:'+rel.ID+'" title="Ouvrir la fiche">'+nxSvg('building')+nxE(ownerName(rel))+'</span>':'')
+    +(c0&&c0.LOCATION?'<span>'+nxSvg('map')+nxE(c0.LOCATION)+'</span>':'')+(rel?'<span class="sga-lien" data-ref="c:'+nxE(rel.ID)+'" title="Ouvrir la fiche">'+nxSvg('building')+nxE(ownerName(rel))+'</span>':'')
     +(o.UID?'<span>IDE '+nxE(o.UID)+'</span>':'')+(o.CREATED?'<span>'+nxSvg('cal')+'Dans l’annuaire depuis '+nxE(String(o.CREATED).slice(0,4))+'</span>':'')+'</div>'
     +(l2.length?'<div class="sga-meta2">'+l2.join('<span class="sga-pt">·</span>')+'</div>':'')+'</div></div>'; }
 /* actions de la fiche : barre en texte sous les chiffres (15.11.2026, Paulo, capture annotée des tuiles Appeler … Plus du bandeau, flèche vers le dessous des chiffres :
@@ -83,31 +83,31 @@ function sgaCoord(c,o,court){ if(!c) return '<div class="nx-empty">Aucune adress
   const rel=c.CONTACTRELATION_ID!=null&&String(c.CONTACTRELATION_ID)!==String(c.CONTACTOWNER_ID)?DS.get('contactowner',c.CONTACTRELATION_ID):null, L=adrLines(c);
   const lignes=[['phone','Téléphone',nxPhone(c,1),sgaTelHref(c,1)],['phone','Mobile',nxPhone(c,2),sgaTelHref(c,2)],['print','Fax',nxPhone(c,3),''],['mail','Courriel',c.EMAIL1,c.EMAIL1?'mailto:'+c.EMAIL1:''],
     ['share','Site internet',c.INTERNET,c.INTERNET?sgaWeb(c.INTERNET):''],['person','Fonction',c.COMPANYROLE||c.PROFESSION,''],['ruler','CFC',c.BKP,''],['info','Remarque',court?'':c.REMARK,'']].filter(x=>x[2]);
-  return '<div class="sga-adr"><span class="h">'+nxE(ADR_T[c.ADDRESSTYPECODE]||'Adresse')+(rel?' · rattachée à <a class="sga-lien" data-ref="c:'+rel.ID+'">'+nxE(ownerName(rel))+'</a>':'')+(+c.ISHIDDEN?' · <span class="nx-tag urg">masquée</span>':'')+'</span>'
+  return '<div class="sga-adr"><span class="h">'+nxE(ADR_T[c.ADDRESSTYPECODE]||'Adresse')+(rel?' · rattachée à <a class="sga-lien" data-ref="c:'+nxE(rel.ID)+'">'+nxE(ownerName(rel))+'</a>':'')+(+c.ISHIDDEN?' · <span class="nx-tag urg">masquée</span>':'')+'</span>'
     +'<div class="a">'+(L.length?L.map((x,i)=>i===0?'<b>'+nxE(x)+'</b>':nxE(x)).join('<br>'):'—')+'</div>'+(c.STREET||c.LOCATION?'<button class="sga-c" data-fn="lien" data-href="'+nxE(sgaCarte(c))+'">'+nxSvg('map')+'Voir sur la carte</button>':'')+'</div>'
     +lignes.map(([i,t,v,href])=>'<div class="sga-co">'+nxSvg(i)+'<em>'+nxE(t)+'</em>'+(href?'<a data-fn="lien" data-href="'+nxE(href)+'">'+nxE(v)+'</a>':'<span>'+nxE(v)+'</span>')+'</div>').join(''); }
 /* liste compacte (vue d'ensemble) : nom, fonction, téléphone ; appeler / écrire */
 function sgaPersListe(pers){ if(!pers.length) return '<div class="nx-empty">Aucune personne rattachée.</div>';
   return pers.map(({c,o})=>{ const tel=nxPhone(c,1)||nxPhone(c,2), th=sgaTelHref(c,1)||sgaTelHref(c,2);
-    return '<div class="nx-row sga-pers" data-ref="c:'+o.ID+'">'+sgaAv(o)+'<div class="t"><b>'+nxE(sgaNom(o))+'</b><span>'+nxE([c.COMPANYROLE||c.PROFESSION,tel].filter(Boolean).join(' · '))+'</span></div>'
+    return '<div class="nx-row sga-pers" data-ref="c:'+nxE(o.ID)+'">'+sgaAv(o)+'<div class="t"><b>'+nxE(sgaNom(o))+'</b><span>'+nxE([c.COMPANYROLE||c.PROFESSION,tel].filter(Boolean).join(' · '))+'</span></div>'
       +'<span class="sga-ic">'+(th?'<button data-fn="lien" data-href="'+nxE(th)+'" title="Appeler '+nxE(tel)+'">'+nxSvg('phone')+'</button>':'')+(c.EMAIL1?'<button data-fn="lien" data-href="mailto:'+nxE(c.EMAIL1)+'" title="'+nxE(c.EMAIL1)+'">'+nxSvg('mail')+'</button>':'')+'</span></div>'; }).join(''); }
 function sgaPersTable(ix,pers){ if(!pers.length) return '<div class="nx-empty">Aucune personne rattachée.</div>';
   return '<table class="nx-tbl sga-tbl"><thead><tr><th>Nom</th><th>Fonction</th><th>Téléphone</th><th>Courriel</th><th class="r">Projets</th><th class="sg-notri"></th></tr></thead><tbody>'
     +pers.map(({c,o})=>{ const tel=nxPhone(c,1)||nxPhone(c,2), th=sgaTelHref(c,1)||sgaTelHref(c,2), np=(ix.prj.get(String(o.ID))||new Set()).size;
-      return '<tr data-ref="c:'+o.ID+'"><td><span class="sga-nm">'+sgaAv(o)+'<b>'+nxE(sgaNom(o))+'</b></span></td><td>'+nxE(c.COMPANYROLE||c.PROFESSION||'')+'</td><td>'+nxE(tel||'')+'</td><td>'+nxE(c.EMAIL1||'')+'</td><td class="r">'+(np||'—')+'</td>'
+      return '<tr data-ref="c:'+nxE(o.ID)+'"><td><span class="sga-nm">'+sgaAv(o)+'<b>'+nxE(sgaNom(o))+'</b></span></td><td>'+nxE(c.COMPANYROLE||c.PROFESSION||'')+'</td><td>'+nxE(tel||'')+'</td><td>'+nxE(c.EMAIL1||'')+'</td><td class="r">'+(np||'—')+'</td>'
         +'<td class="r"><span class="sga-ic">'+(th?'<button data-fn="lien" data-href="'+nxE(th)+'" title="Appeler">'+nxSvg('phone')+'</button>':'')+(c.EMAIL1?'<button data-fn="lien" data-href="mailto:'+nxE(c.EMAIL1)+'" title="Écrire">'+nxSvg('mail')+'</button>':'')+'</span></td></tr>'; }).join('')+'</tbody></table>'; }
 function sgaProjTable(prj,max){ const L=max?prj.slice(0,max):prj; if(!L.length) return '<div class="nx-empty">Intervenant d’aucun projet.</div>';
   return '<table class="nx-tbl sga-tbl"><thead><tr><th>N°</th><th>Projet</th><th>Rôle</th><th>Fonction</th><th class="r">CFC</th><th>État</th></tr></thead><tbody>'
-    +L.map(x=>'<tr data-ref="p:'+x.p.ID+'"><td><span class="nx-tag num">'+nxE(x.p.NUMBER||'—')+'</span></td><td><b>'+nxE(x.p.TITLE||'')+'</b>'+(x.via.size?'<br><small class="sga-via">par '+nxE([...x.via].join(', '))+'</small>':'')+'</td>'
+    +L.map(x=>'<tr data-ref="p:'+nxE(x.p.ID)+'"><td><span class="nx-tag num">'+nxE(x.p.NUMBER||'—')+'</span></td><td><b>'+nxE(x.p.TITLE||'')+'</b>'+(x.via.size?'<br><small class="sga-via">par '+nxE([...x.via].join(', '))+'</small>':'')+'</td>'
       +'<td>'+nxE([...x.r].join(', '))+'</td><td>'+nxE([...x.fn].join(', '))+'</td><td class="r">'+nxE([...x.bkp].join(', '))+'</td><td>'+nxStateTag(x.p)+'</td></tr>').join('')+'</tbody></table>'; }
 function sgaNotesHtml(notes,max){ const L=max?notes.slice(0,max):notes; if(!L.length) return '<div class="nx-empty">Aucune note.</div>'; const ed=sgaPeut('contactEdit');
   return L.map(({n,c})=>'<div class="sga-note"><div><b>'+nxE(n.SUBJECT||'Note')+'</b>'+(n.CONTENT?'<br>'+nxE(n.CONTENT).replace(/\n/g,'<br>'):'')+'</div>'
-    +(ed&&!max?'<span class="sga-ic"><button data-fn="note-mod" data-id="'+n.ID+'" title="Modifier la note">'+nxSvg('edit')+'</button><button data-fn="note-sup" data-id="'+n.ID+'" title="Supprimer la note">'+nxSvg('trash')+'</button></span>':'<span></span>')
+    +(ed&&!max?'<span class="sga-ic"><button data-fn="note-mod" data-id="'+nxE(n.ID)+'" title="Modifier la note">'+nxSvg('edit')+'</button><button data-fn="note-sup" data-id="'+nxE(n.ID)+'" title="Supprimer la note">'+nxSvg('trash')+'</button></span>':'<span></span>')
     +'<small>'+nxE([n.OWNER,dfrT(n.CHANGEDDATE),+n.ISPUBLIC?'':'privée',sgaAdrLib(c)].filter(Boolean).join(' · '))+'</small></div>').join(''); }
 function sgaTagsHtml(props,modif){ if(!props.length) return '<div class="nx-empty">Aucune catégorie.</div>'; const G=new Map();
   props.forEach(({p,c})=>{ const g=nm(propGroup(p))||'Catégories'; (G.get(g)||G.set(g,[]).get(g)).push({p,c}); });
   return [...G].map(([g,L])=>'<div class="sga-grp">'+nxE(g)+'</div><div class="sga-tags">'+L.map(({p,c})=>'<span class="nx-tag" title="'+nxE(sgaAdrLib(c))+'">'+nxE(nm(p))
-    +(modif?'<button data-fn="cat-sup" data-id="'+c.ID+'" data-p="'+p.ID+'" title="Retirer la catégorie">×</button>':'')+'</span>').join('')+'</div>').join(''); }
+    +(modif?'<button data-fn="cat-sup" data-id="'+nxE(c.ID)+'" data-p="'+nxE(p.ID)+'" title="Retirer la catégorie">×</button>':'')+'</span>').join('')+'</div>').join(''); }
 function sgaOnglet(ong,ix,o,D){ const {cs,c0,pers,prj,soum,notes,props}=D, nw=sgaPeut('contactNew'), ed=sgaPeut('contactEdit'), del=sgaPeut('contactDelete'), soc=+o.TYPECODE!==1;
   if(ong==='vue'){ const enCours=prj.filter(x=>[1,2,3].includes(+x.p.PROJECTSTATECODE)).length, autres=cs.slice(1);
     return '<div class="nx-kpis sg-pkpis">'+sgaTuile(prj.length?'o_proj':'','folder','Projets',String(prj.length),enCours+' en cours')
@@ -123,24 +123,24 @@ function sgaOnglet(ong,ix,o,D){ const {cs,c0,pers,prj,soum,notes,props}=D, nw=sg
       +(prj.length?'<div class="sga-bloc">'+nxCard('','Projets','<div class="b flush">'+sgaProjTable(prj,8)+'</div>','<span class="n">'+prj.length+'</span>'+(prj.length>8?'<a class="a" data-fn="o_proj">Tous les projets</a>':''))+'</div>':''); }
   if(ong==='adr') return '<div class="sg-htls sg-iacts sga-barre-ong">'+(nw?sgaBtn('nadr','plus','Nouvelle adresse','Ajouter une adresse à cette entité'):'')+(nw?sgaBtn('lier','person','Rattacher…','Rattacher une personne ou une entité à celle-ci'):'')+'</div>'
     +'<div class="sga-grille">'+(cs.length?cs.map(c=>nxCard('',nxE(ADR_T[c.ADDRESSTYPECODE]||'Adresse'),'<div class="b">'+sgaCoord(c,o)+'</div><div class="sg-htls sg-iacts sga-adr-acts">'
-      +(ed?sgaBtn('adr-mod','edit','Modifier','Modifier l’adresse',' data-id="'+c.ID+'"'):'')+sgaBtn('adr-copie','dup','Copier','Copier l’adresse',' data-id="'+c.ID+'"')
-      +(ed?sgaBtn('adr-fav','star','Mes favoris','Ajouter l’adresse à « Mes favoris »',' data-id="'+c.ID+'"')+sgaBtn('adr-liste','mail','Liste…','Ajouter à une liste de diffusion',' data-id="'+c.ID+'"'):'')
-      +(del?sgaBtn('adr-sup','trash','Supprimer','Supprimer l’adresse',' data-id="'+c.ID+'"'):'')+'</div>')).join(''):'<div class="nx-empty">Aucune adresse.</div>')+'</div>';
+      +(ed?sgaBtn('adr-mod','edit','Modifier','Modifier l’adresse',' data-id="'+nxE(c.ID)+'"'):'')+sgaBtn('adr-copie','dup','Copier','Copier l’adresse',' data-id="'+nxE(c.ID)+'"')
+      +(ed?sgaBtn('adr-fav','star','Mes favoris','Ajouter l’adresse à « Mes favoris »',' data-id="'+nxE(c.ID)+'"')+sgaBtn('adr-liste','mail','Liste…','Ajouter à une liste de diffusion',' data-id="'+nxE(c.ID)+'"'):'')
+      +(del?sgaBtn('adr-sup','trash','Supprimer','Supprimer l’adresse',' data-id="'+nxE(c.ID)+'"'):'')+'</div>')).join(''):'<div class="nx-empty">Aucune adresse.</div>')+'</div>';
   if(ong==='pers') return (nw?'<div class="sg-htls sg-iacts sga-barre-ong">'+sgaBtn('lier','person','Rattacher…','Rattacher une personne ou une entité à celle-ci')+'</div>':'')+nxCard('','Personnes rattachées','<div class="b flush">'+sgaPersTable(ix,pers)+'</div>','<span class="n">'+pers.length+'</span>');
   if(ong==='proj') return nxCard('','Projets','<div class="b flush">'+sgaProjTable(prj)+'</div>','<span class="n">'+prj.length+'</span>');
   if(ong==='cat') return (ed&&c0?'<div class="sg-htls sg-iacts sga-barre-ong">'+sgaBtn('cat-ajout','tag','Ajouter…','Ajouter des catégories à une adresse')+'</div>':'')+nxCard('','Catégories','<div class="b">'+sgaTagsHtml(props,ed)+'</div>','<span class="n">'+props.length+'</span>');
   if(ong==='notes') return (ed&&c0?'<div class="sg-htls sg-iacts sga-barre-ong">'+sgaBtn('note-nouv','plus','Nouvelle note','Ajouter une note')+'</div>':'')+nxCard('','Notes','<div class="b">'+sgaNotesHtml(notes)+'</div>','<span class="n">'+notes.length+'</span>');
   if(ong==='soum') return nxCard('','Soumissions','<div class="b flush">'+(soum.length?'<table class="nx-tbl sga-tbl"><thead><tr><th>N°</th><th>Projet</th><th>État</th><th class="r">CFC</th><th>Responsable</th></tr></thead><tbody>'
-    +soum.map(({t,p})=>'<tr data-ref="p:'+p.ID+'"><td><span class="nx-tag num">'+nxE(p.NUMBER||'—')+'</span></td><td><b>'+nxE(p.TITLE||'')+'</b></td><td>'+nxStateTag(p)+'</td><td class="r">'+nxE(t.BKP||'')+'</td><td>'+nxE(contactName(DS.get('contact',t.RESPCONTACT_ID)))+'</td></tr>').join('')+'</tbody></table>':'<div class="nx-empty">Aucune soumission.</div>')+'</div>','<span class="n">'+soum.length+'</span>');
+    +soum.map(({t,p})=>'<tr data-ref="p:'+nxE(p.ID)+'"><td><span class="nx-tag num">'+nxE(p.NUMBER||'—')+'</span></td><td><b>'+nxE(p.TITLE||'')+'</b></td><td>'+nxStateTag(p)+'</td><td class="r">'+nxE(t.BKP||'')+'</td><td>'+nxE(contactName(DS.get('contact',t.RESPCONTACT_ID)))+'</td></tr>').join('')+'</tbody></table>':'<div class="nx-empty">Aucune soumission.</div>')+'</div>','<span class="n">'+soum.length+'</span>');
   return ''; }
 /* Fiche sans onglets (15.11.2026, Paulo, capture annotée de la ligne « Vue d'ensemble · Adresses · Personnes · Projets · Catégories · Notes » : « supprimer ») :
    une seule page qui reprend tout le contenu des anciens onglets — chiffres, adresses complètes avec leurs actions (Modifier, Copier, Mes favoris, Liste…,
    Supprimer ; Nouvelle adresse, Rattacher… dans le titre), catégories modifiables (× pour retirer, Ajouter…), personnes rattachées (toutes), notes (toutes, à
    modifier ou supprimer), projets (tous), soumissions. Un chiffre cliquable descend à sa partie (data-sga-sec). sgaOnglet reste défini, plus appelé. */
 function sgaPage(ix,o,D){ const {cs,c0,pers,prj,soum,notes,props}=D, nw=sgaPeut('contactNew'), ed=sgaPeut('contactEdit'), del=sgaPeut('contactDelete'), soc=+o.TYPECODE!==1;
-  const enCours=prj.filter(x=>[1,2,3].includes(+x.p.PROJECTSTATECODE)).length, sec=(k,html)=>html?'<div data-sga-sec="'+k+'">'+html+'</div>':'';
+  const enCours=prj.filter(x=>[1,2,3].includes(+x.p.PROJECTSTATECODE)).length, sec=(k,html)=>html?'<div data-sga-sec="'+nxE(k)+'">'+html+'</div>':'';
   /* actions de chaque adresse : barre en texte sous l'adresse (comme les autres pages), Supprimer à droite */
-  const tb=(fn,ico,t,ti,id,cl)=>'<button type="button" class="sg-tb'+(cl?' '+cl:'')+'" data-fn="'+fn+'" data-id="'+id+'" title="'+nxE(ti)+'">'+nxSvg(ico)+'<span>'+nxE(t)+'</span></button>';
+  const tb=(fn,ico,t,ti,id,cl)=>'<button type="button" class="sg-tb'+(cl?' '+cl:'')+'" data-fn="'+fn+'" data-id="'+nxE(id)+'" title="'+nxE(ti)+'">'+nxSvg(ico)+'<span>'+nxE(t)+'</span></button>';
   const actsAdr=c=>'<div class="sg-tbar sga-adr-tbar">'+(ed?tb('adr-mod','edit','Modifier','Modifier l’adresse',c.ID):'')+tb('adr-copie','dup','Copier','Copier l’adresse',c.ID)
     +(sgaPeut('contactEdit')?tb('adr-fav','star','Mes favoris','Ajouter l’adresse à « Mes favoris »',c.ID)+tb('adr-liste','mail','Liste…','Ajouter à une liste de diffusion',c.ID):'')
     +'<span class="sg-tfin"></span>'+(del?tb('adr-sup','trash','Supprimer','Supprimer l’adresse',c.ID,'danger'):'')+'</div>';
@@ -241,13 +241,13 @@ function sgaTiroir(w,ouvrir){ w=w||document.querySelector('.sga-vue'); if(!w) re
     sgaMajListe(t,ix,true); if(!document.querySelector('.ov')) setTimeout(()=>q.focus(),0); } }
 function sgaMajListe(t,ix,premier){ t=t||document.querySelector('.sga-tiroir'); if(!t) return; ix=ix||sgaIndex(); const L=sgaListe(ix);
   t.querySelector('.sga-nb').textContent=L.length;
-  t.querySelector('.sga-types .sg-htls').innerHTML=SGA_TYPES.map(([k,l,ico])=>'<button data-ty="'+k+'" class="'+(k===SGA.type?'on':'')+'">'+nxSvg(ico)+'<span>'+l+'</span><i>'+sgaListe(ix,k).length+'</i></button>').join('');
-  t.querySelector('.sga-roles').innerHTML='<em>Rôle</em>'+SGA_ROLES.map(([k,l])=>'<button data-ro="'+k+'" class="'+(k===SGA.role?'on':'')+'">'+nxE(l)+'</button>').join('');
+  t.querySelector('.sga-types .sg-htls').innerHTML=SGA_TYPES.map(([k,l,ico])=>'<button data-ty="'+nxE(k)+'" class="'+(k===SGA.type?'on':'')+'">'+nxSvg(ico)+'<span>'+l+'</span><i>'+sgaListe(ix,k).length+'</i></button>').join('');
+  t.querySelector('.sga-roles').innerHTML='<em>Rôle</em>'+SGA_ROLES.map(([k,l])=>'<button data-ro="'+nxE(k)+'" class="'+(k===SGA.role?'on':'')+'">'+nxE(l)+'</button>').join('');
   const lb=t.querySelector('.sga-lbody'); let lettre='', html='';
   L.forEach(o=>{ const l=sgaLettre(o); if(l!==lettre){ lettre=l; html+='<div class="sga-let" data-l="'+l+'">'+l+'</div>'; } const k=String(o.ID), c=sgaAdrs(ix,o)[0], np=(ix.prj.get(k)||new Set()).size;
     const rel=c&&c.CONTACTRELATION_ID!=null&&String(c.CONTACTRELATION_ID)!==k?ownerName(DS.get('contactowner',c.CONTACTRELATION_ID)):'', cfc=sgaCfc(ix,o)[0], R=sgaRoles(ix,o).filter(r=>!/collaborateur/i.test(r));
     const sous=[c&&c.LOCATION,rel||(cfc?'CFC '+cfc:'')||R[0]||''].filter(Boolean).join(' · ');
-    html+='<div class="sga-row'+(k===String(SGA.id)?' on':'')+(+o.ISHIDDEN?' cache':'')+'" data-id="'+k+'">'+sgaAv(o)+'<div class="t"><b>'+(+o.TYPECODE===1&&o.NAME2?nxE(o.NAME1)+' <small>'+nxE(o.NAME2)+'</small>':nxE(sgaNom(o)))+'</b>'
+    html+='<div class="sga-row'+(k===String(SGA.id)?' on':'')+(+o.ISHIDDEN?' cache':'')+'" data-id="'+nxE(k)+'">'+sgaAv(o)+'<div class="t"><b>'+(+o.TYPECODE===1&&o.NAME2?nxE(o.NAME1)+' <small>'+nxE(o.NAME2)+'</small>':nxE(sgaNom(o)))+'</b>'
       +(sous?'<span>'+nxE(sous)+'</span>':'')+'</div>'+(np?'<span class="n" title="Projets">'+np+'</span>':'')+'</div>'; });
   lb.innerHTML=html||'<div class="sga-vide">Aucun contact ne correspond.'+(SGA.q||SGA.type!=='tous'||SGA.role!=='tous'?' <a class="sga-lien" data-ty="tous" data-ro="tous">Tout afficher</a>':'')+'</div>';
   const vide=lb.querySelector('.sga-vide [data-ty]'); if(vide) vide.onclick=e=>{ e.stopPropagation(); SGA.type='tous'; SGA.role='tous'; SGA.q=''; t.querySelector('.sga-q input').value=''; sgaMajListe(t); };

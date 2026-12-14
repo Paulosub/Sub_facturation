@@ -51,6 +51,8 @@ Ajoutés les 10 et 11.12.2026 :
 | | `test_serveur_envoi_groupe`, `test_serveur_verrous`, `test_serveur_sauvegardes` | envoi d'un élément avec son contenu, verrous d'ouverture, copies horaires et leur état |
 | | `test_serveur_perimetre` | affaire attribuée ou retirée pendant la séance, contrat ou PV rattaché à une autre affaire : tout arrive ou repart sans rechargement ; conflit au lieu d'une suppression |
 | | `test_serveur_valeurs` | nombres impossibles (NaN, infini), fiche enregistrée sous un autre identifiant que le sien : refusés |
+| | `test_serveur_taches` | tâches : réglage et notes sur autorisation, propres tâches du collaborateur, auteur établi par le serveur, état posé par le chef de projet gardé |
+| | `test_coquille_taches_collaborateur` | (app) « Nouvelle tâche » du collaborateur, projets proposés, lecture seule annoncée, notes des autres, tâche annulée, case d'autorisation |
 | | `test_serveur_regles` | état des heures, contenu et dépôt des fichiers, affaire cachée (notes, suppressions), version jointe à un conflit, indice émis du planning, connexion en clair, compte désactivé / renommé / supprimé puis rétabli, réglages du bureau, signatures, comptes bancaires, relais public refusé |
 | | `test_reprise_noms_internes`, `test_reprise_provenance` | fichiers préparés par les outils de reprise : rien d'interne servi ; saisies du bureau gardées à la reprise suivante |
 | (1)+(3) | `test_coquille_admin` | Données & sauvegarde, import, heures dues, bouclement, liens contrat ↔ projet |

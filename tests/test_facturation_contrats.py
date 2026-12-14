@@ -94,6 +94,18 @@ class Contrats(unittest.TestCase):
         c = self.contrat(affaire)
         return round(c["hht"], 2), round(c["httc"], 2)
 
+    def parties(self):
+        """« Total HT » affiché pour chaque partie."""
+        return [nombre(x) for x in self.page.evaluer("[...document.querySelectorAll('#ch-ouvrages-recap input.money')].map(e=>e.value)")]
+
+    def ligne_non_ordinaire(self, montant=10000):
+        """« + Ligne » : une prestation « Analyse », 100 h au tarif qui donne ce montant."""
+        self.page.faire("await G.cliquer('#card-chno button', '+ Ligne');"
+                        " await G.saisir('#chno-body input[placeholder]', 'Analyse');"
+                        " const n=[...document.querySelectorAll('#chno-body input[type=number], #chno-body input.money')].filter(G.visible);"
+                        " n[0].value=100; n[0].dispatchEvent(new Event('input',{bubbles:true}));"
+                        " n[1].value=%d; n[1].dispatchEvent(new Event('input',{bubbles:true}));" % (montant // 100))
+
 
 class MontantsEnregistres(Contrats):
     def test_premier_contrat_modifie_apres_l_ouverture(self):
@@ -214,14 +226,6 @@ class SansTva(Contrats):
 
 
 class NatureDesPrestations(Contrats):
-    def ligne_non_ordinaire(self, montant=10000):
-        """« + Ligne » : une prestation « Analyse », 100 h au tarif qui donne ce montant."""
-        self.page.faire("await G.cliquer('#card-chno button', '+ Ligne');"
-                        " await G.saisir('#chno-body input[placeholder]', 'Analyse');"
-                        " const n=[...document.querySelectorAll('#chno-body input[type=number], #chno-body input.money')].filter(G.visible);"
-                        " n[0].value=100; n[0].dispatchEvent(new Event('input',{bubbles:true}));"
-                        " n[1].value=%d; n[1].dispatchEvent(new Event('input',{bubbles:true}));" % (montant // 100))
-
     def test_prestations_ordinaires_decochees(self):
         """Phases et coût saisis, puis « Prestations ordinaires » décoché : seule la ligne non ordinaire compte (10'000 HT, 10'810 TTC)."""
         self.mandat_ordinaire()
@@ -405,10 +409,6 @@ class PartiesDOuvrage(Contrats):
         self.cliquer("+ Ajouter une partie")
         self.saisir(ch_cfc2=2000000)
 
-    def parties(self):
-        """« Total HT » affiché pour chaque partie."""
-        return [nombre(x) for x in self.page.evaluer("[...document.querySelectorAll('#ch-ouvrages-recap input.money')].map(e=>e.value)")]
-
     def test_total_de_chaque_partie(self):
         maison, commerce, agrandie = self.seul(3000000), self.seul(2000000), self.seul(5000000)
         self.deux_parties()
@@ -487,6 +487,113 @@ class PartiesDOuvrage(Contrats):
         self.action("99AUT", "Modifier dans Calcul honoraires")
         self.deux_parties()
         self.assertEqual(self.parties(), [maison, commerce])
+
+
+class PartiesEtRabais(Contrats):
+    """Deux parties égales au contrat de 5 mio (633'500 HT chacune, rabais 5 % et arrondi compris) : 1'267'000 HT, 1'369'627 TTC. Le rabais n'est retiré
+    qu'une fois (réponse de Paulo, 11.12.2026)."""
+    HT, TTC = 1267000, 1369627
+
+    def deux_parties(self, **champs):
+        self.mandat_ordinaire(**champs)
+        self.cliquer("+ Ajouter une partie")
+
+    def total(self):
+        return nombre(self.champ("ch_res_ht"))
+
+    def test_somme_des_parties_nettes(self):
+        self.deux_parties()
+        self.assertEqual((self.total(), nombre(self.champ("ch_res_ttc"))), (self.HT, self.TTC))
+        self.enregistrer()
+        self.assertEqual(self.montants(), (self.HT, self.TTC))
+
+    def test_prestations_non_ordinaires(self):
+        """« Analyse » à 10'000, rabais 5 % : 9'500 nets, arrondis à la centaine, s'ajoutent aux parties ; rien si la ligne est une option."""
+        self.deux_parties()
+        self.saisir(ch_chk_no=True)
+        self.ligne_non_ordinaire()
+        self.assertEqual((self.total(), nombre(self.champ("ch_res_rabais"))), (self.HT + 9500, -500))
+        self.assertEqual(nombre(self.champ("ch_stm")), self.HT)            # les phases : les seules prestations ordinaires
+        self.page.faire("document.querySelector('#chno-body input[type=checkbox][onchange*=\"option\"]').click();")
+        self.assertEqual(self.total(), self.HT)
+
+    def test_totaux_arretes_a_la_main(self):
+        """Une partie arrêtée à 350'050 compte pour ce montant exact ; le total du contrat arrêté à 1'200'000 prime sur la somme, « ↺ auto » y revient."""
+        self.deux_parties()
+        self.page.faire("await G.saisir('#ch-ouvrages-recap input.money', '350050');")
+        self.assertEqual(self.total(), 350050 + HT_5_MIO)
+        self.saisir(ch_res_ht="1200000")
+        self.enregistrer()
+        self.assertEqual(self.montants(), (1200000, 1297200))
+        self.action("99TST", "Modifier dans Calcul honoraires")
+        self.assertEqual(self.total(), 1200000)
+        self.page.faire("await G.cliquer('#ch_res_ht_auto');")
+        self.assertEqual(self.total(), 350050 + HT_5_MIO)
+
+    def test_rabais_differents(self):
+        """Rabais de 10 % saisi sur la seconde partie (604'000 HT) : il ne vaut que pour elle, le taux de chaque partie est dit à côté."""
+        self.deux_parties()
+        self.assertEqual(self.champ("ch_res_rabais"), "compris dans les parties")
+        self.saisir(ch_rabais=10)
+        self.assertEqual((self.parties(), self.total()), ([HT_5_MIO, 604000], HT_5_MIO + 604000))
+        self.assertEqual(self.champ("ch_res_rabais"), "compris dans les parties (5 %, 10 %)")
+
+    def test_total_arrete_avant_le_decoupage(self):
+        """Contrat mixte arrêté à 640'000, prestations non ordinaires comprises (9'500 nets) : découpé, elles ne comptent qu'une fois ; réuni, il retrouve
+        son total. Total arrêté trop bas pour elles : retour au calcul, et c'est dit."""
+        self.mandat_ordinaire(ch_chk_no=True)
+        self.ligne_non_ordinaire()
+        self.saisir(ch_res_ht="640000")
+        self.cliquer("+ Ajouter une partie")
+        self.assertEqual((self.parties(), self.total()), ([630500, HT_5_MIO], 640000 + HT_5_MIO))
+        self.cliquer("Supprimer", "#ch_ouvrage_del")
+        self.cliquer("Supprimer la partie", "#ch-confirm-ov button")
+        self.assertEqual(self.total(), 640000)
+        self.saisir(ch_res_ht="5000")
+        self.cliquer("+ Ajouter une partie")
+        self.assertEqual((self.parties(), self.total()), ([HT_5_MIO, HT_5_MIO], self.HT + 9500))
+        self.assertIn("total arrêté", self.page.message())
+
+    def test_curseur_dans_le_total_pendant_l_apercu(self):
+        """Curseur posé dans le Total HT arrêté pendant que l'aperçu du document se prépare : le champ garde le total du contrat, pas celui d'une partie."""
+        self.deux_parties()
+        self.saisir(ch_res_ht="1200000")
+        self.enregistrer()
+        self.action("99TST", "Modifier dans Calcul honoraires")
+        self.page.faire("(await G.trouve('button','↻ Actualiser')).click(); document.getElementById('ch_res_ht').focus();"
+                        " if(!await G.attendre(()=>document.querySelector('#offre-frame canvas'),30000)) throw new Error('aperçu');")
+        self.assertEqual(self.page.evaluer("document.activeElement.id"), "ch_res_ht")        # décor
+        self.assertEqual((self.total(), nombre(self.champ("ch_res_ttc"))), (1200000, 1297200))
+
+    def test_contrat_au_forfait(self):
+        """Forfait de 30'000 TTC, forfaitaire ou relatif : le montant du contrat ne dépend pas des parties ; rien à contrôler à l'ouverture."""
+        for remuneration in ("forfait", "relatif"):
+            with self.subTest(remuneration=remuneration):
+                self.page.importer(VIDE)
+                self.deux_parties(ch_remu_type=remuneration, ch_forfait_mnt="30000")
+                self.enregistrer()
+                self.assertEqual(self.montants(), (27752.08, 30000))
+                self.action("99TST", "Modifier dans Calcul honoraires")
+                self.assertFalse(self.page.affiche("À contrôler avant l’envoi"))
+
+    def test_contrat_enregistre_avec_le_second_rabais(self):
+        """Contrat enregistré avant à 1'203'600 HT (rabais retiré deux fois) : gardé dans la liste, l'écart est dit à l'ouverture, au formulaire et au-dessus du
+        document ; « Mettre à jour » sans rien modifier demande."""
+        self.deux_parties()
+        self.enregistrer()
+        enregistre = (1203600, 1301091.6)
+        self.reprendre(hht=enregistre[0], httc=enregistre[1])
+        dit = lambda: [self.page.affiche(t) for t in ("1 203 600.00 Fr. HT", "1 267 000.00 Fr. HT")]
+        self.assertEqual(dit(), [True, True])
+        self.assertEqual(self.montants(), enregistre)
+        self.page.faire("await G.cliquer('#ch_btn_apply');")
+        self.assertIn("1 267 000.00", self.page.visible())
+        self.cliquer("Annuler", "#ch-confirm-ov button")
+        self.assertEqual(self.montants(), enregistre)
+        self.action("99TST", "Afficher le contrat")
+        self.page.faire("if(!await G.attendre(()=>document.querySelector('#offre-scroll canvas'),30000)) throw new Error('PDF');")
+        self.assertEqual(dit(), [True, True])
+        self.assertEqual(self.montants(), enregistre)
 
 
 if __name__ == "__main__":

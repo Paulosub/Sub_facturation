@@ -535,21 +535,23 @@ const retT=t=>!finieT(t)&&!!t.DEADLINE&&t.DEADLINE<today();
 const respT=t=>staffName(DS.get('staff',t.STAFF_ID))||'';
 const tachesDe=(p,q)=>DS.by('projecttask','PROJECT_ID',p.ID).filter(t=>trouve(q,...ptText(t))).sort((a,b)=>(b.ISURGENT?1:0)-(a.ISURGENT?1:0)||cmp(a.DEADLINE||'9',b.DEADLINE||'9')||cmp(b.STARTDATE,a.STARTDATE));
 const TACHES={
-  rendre(I){ const p=I.p, u=I.u, tout=DS.by('projecttask','PROJECT_ID',p.ID);
-    if(!tout.length) return '<div class="sgsv">'+tete(p.NUMBER||'','Tâches',p.TITLE||'',moT(p)?'Maître de l’ouvrage : '+moT(p):'','')+'<div class="sgsv-vide"><b>Aucune tâche pour ce projet.</b>'+(u.peut?'<div class="acts">'+btn('nt','Nouvelle tâche','plus',1)+'</div>':'')+'</div></div>';
+  rendre(I){ const p=I.p, u=I.u, tout=DS.by('projecttask','PROJECT_ID',p.ID), cr=sgTacheCreer(p);   /* droits : sgTacheDroit, sgTacheCreer (sg3_plus.js), jumelles du serveur */
+    if(!tout.length) return '<div class="sgsv">'+tete(p.NUMBER||'','Tâches',p.TITLE||'',moT(p)?'Maître de l’ouvrage : '+moT(p):'','')+'<div class="sgsv-vide"><b>Aucune tâche pour ce projet.</b>'+(cr?'<div class="acts">'+btn('nt','Nouvelle tâche','plus',1)+'</div>':'')+'</div></div>';
     const L=tachesDe(p,u.q), ouv=u.ouvT||(u.ouvT={1:true,0:true}); let t=L.find(x=>String(x.ID)===String(u.sel))||L.find(x=>!finieT(x))||L[0]||null; u.sel=t?String(t.ID):null;
     const nb=k=>tout.filter(x=>+x.PROJECTTASKSTATECODE===k).length;
     const grp=GR_T.map(([k,lib])=>{ const G=L.filter(x=>+x.PROJECTTASKSTATECODE===k); if(!G.length) return ''; const de=(u.q?true:ouv[k])||(t&&+t.PROJECTTASKSTATECODE===k&&String(u.sel)===String(t.ID)&&u.forceG===k);
       return '<button class="sgd-gt" data-a="grp" data-k="'+nxE(k)+'"><span class="t">'+(de?'▾ ':'▸ ')+E(lib)+'</span><span class="n">'+G.length+'</span></button>'
         +(de?G.map(x=>{ const r=respT(x), ro=x.ISURGENT?'urgente':'', dl=x.DEADLINE?'délai '+dmy(x.DEADLINE):''; return '<button class="sgd-it'+(t&&x.ID===t.ID?' on':'')+'" data-a="t" data-t="'+nxE(x.ID)+'"><span class="sgsv-ini" title="'+E(r)+'">'+E(inis(r)||'—')+'</span><span class="m"><b>'+E(x.SUBJECT||'(sans objet)')+'</b><span'+(retT(x)||x.ISURGENT?' class="sgsv-ret"':'')+'>'+E([ro,dl].filter(Boolean).join(' · ')||(+x.PROJECTTASKSTATECODE===3&&x.DONEDATE?'réglée le '+dmy(x.DONEDATE):'sans délai'))+'</span></span></button>'; }).join(''):''); }).join('');
-    const col='<div class="sgd-col"><div class="sgd-ct"><b>Tâches</b><span class="dr"><span>'+pl(tout.length,'tâche')+'</span>'+(u.peut?'<button class="sgsv-mini" data-a="nt" title="Nouvelle tâche" aria-label="Nouvelle tâche">+</button>':'')+'<button class="sgsv-mini" data-a="tmenu" title="Imprimer, copier, exporter" aria-label="Imprimer, copier, exporter">⋯</button></span></div>'+rechercheH(u,'Rechercher dans les tâches')+'<div class="sgd-l">'+(L.length?grp:'<p class="sgsv-rien" style="padding:12px">Aucune tâche trouvée.</p>')+'</div></div>';
+    const col='<div class="sgd-col"><div class="sgd-ct"><b>Tâches</b><span class="dr"><span>'+pl(tout.length,'tâche')+'</span>'+(cr?'<button class="sgsv-mini" data-a="nt" title="Nouvelle tâche" aria-label="Nouvelle tâche">+</button>':'')+'<button class="sgsv-mini" data-a="tmenu" title="Imprimer, copier, exporter" aria-label="Imprimer, copier, exporter">⋯</button></span></div>'+rechercheH(u,'Rechercher dans les tâches')+'<div class="sgd-l">'+(L.length?grp:'<p class="sgsv-rien" style="padding:12px">Aucune tâche trouvée.</p>')+'</div></div>';
     const nR=tout.filter(retT).length, nU=tout.filter(x=>x.ISURGENT&&!finieT(x)).length, chiffres='<div class="nx-kpis sgsv-kp">'+kpi('En traitement',String(nb(1)),'')+kpi('Urgentes',String(nU),'',nU?'ret':'')+kpi('En retard',String(nR),nR?'délai dépassé':'aucune',nR?'ret':'')+kpi('Brouillons',String(nb(0)),'')+kpi('Réglées',String(nb(3)),'')+'</div>';
     if(!t) return '<div class="sgd sgsv-b">'+col+'<div class="sgd-m">'+chiffres+'</div></div>';
     const r=respT(t), N=DS.by('projecttasknote','PROJECTTASK_ID',t.ID).slice().sort((a,b)=>cmp(b.CHANGEDDATE,a.CHANGEDDATE)), ent=ptContact(DS.get('contact',t.CONTACT_ID)), ou=ptSub(DS.get('subproject',t.SUBPROJECT_ID));
+    const d=sgTacheDroit(t), sienne=sgMesFiches().some(s=>String(s.ID)===String(t.STAFF_ID));
     const champ=(l,v,c)=>v?'<div><b>'+E(l)+'</b><span'+(c?' class="'+c+'"':'')+'>'+E(v)+'</span></div>':'';
     return '<div class="sgd sgsv-b">'+col+'<div class="sgd-m">'+tete(inis(r)||'—','Tâche · '+(PT_STATE[t.PROJECTTASKSTATECODE]||'Nouvelle')+(t.ISURGENT?' · urgente':''),t.SUBJECT||'(sans objet)',[r?'responsable '+r:'',t.USERNAME?'créée par '+t.USERNAME+(t.STARTDATE?' le '+dmy(t.STARTDATE):''):''].filter(Boolean).join(' · '),
-        (u.peut?btn('modt','Modifier','edit',1):'')+btn('impt','Imprimer','print')+(u.peut?'<button class="nx-btn" data-a="supt">Supprimer</button>':''))+chiffres
-      +'<section class="sgsv-sec fl"><h3>Fiche</h3><div class="sgsv-fiche" style="padding-top:0">'+champ('Responsable',r)+champ('Entité',ent)+champ('Ouvrage',ou)+champ('Priorité',+t.PROJECTTASKPRIORITYCODE?PT_PRIO[t.PROJECTTASKPRIORITYCODE]:'')+champ('Début',dmy(t.STARTDATE))+champ('Délai',dmy(t.DEADLINE),retT(t)?'sgsv-ret':'')+champ('Réglée le',dmy(t.DONEDATE))+'</div></section>'
+        (d==='lecture'?'':btn('modt',d==='autorisee'?'Régler ou commenter':'Modifier','edit',1))+btn('impt','Imprimer','print')+(d==='libre'||d==='propre'?'<button class="nx-btn" data-a="supt">Supprimer</button>':''))+chiffres
+      +'<section class="sgsv-sec fl"><h3>Fiche</h3><div class="sgsv-fiche" style="padding-top:0">'+champ('Responsable',r)+champ('Entité',ent)+champ('Ouvrage',ou)+champ('Phase',nmFr(DS.get('projectsubphase',t.SUBPHASE_ID)||DS.get('projectphase',t.PHASE_ID)))+champ('Priorité',+t.PROJECTTASKPRIORITYCODE?PT_PRIO[t.PROJECTTASKPRIORITYCODE]:'')+champ('Début',dmy(t.STARTDATE))+champ('Délai',dmy(t.DEADLINE),retT(t)?'sgsv-ret':'')+champ('Réglée le',dmy(t.DONEDATE))
+        +champ('Réglage par le collaborateur',!t.STAFF_ID?'':t.PROPRE?'sa propre tâche':t.COLLABAUTORISE?'autorisé':'non autorisé')+'</div>'+(d==='lecture'&&sienne?'<p class="sgsv-rien">'+E(PT_LECTURE)+'</p>':'')+'</section>'
       +'<section class="sgsv-sec fl"><h3>Description</h3><div class="sgsv-texte">'+(t.DESCRIPTION?E(t.DESCRIPTION):'<span style="color:var(--s-gris)">Aucune description.</span>')+'</div></section>'
       +(N.length?'<section class="sgsv-sec fl"><h3>Notes de la tâche<span>'+N.length+'</span></h3>'+N.map(x=>'<div class="sgsv-note"><div class="q">'+E([dmy(x.CHANGEDDATE),auteur(x.OWNER)].filter(Boolean).join(' · '))+'</div>'+(x.SUBJECT?'<b>'+E(x.SUBJECT)+'</b>':'')+(x.CONTENT?'<p>'+E(x.CONTENT)+'</p>':'')+'</div>').join('')+'</section>':'')+'</div></div>'; },
   action(I,a,tg){ const p=I.p, u=I.u, t=DS.get('projecttask',u.sel);
@@ -558,7 +560,7 @@ const TACHES={
     else if(a==='modt'){ if(t) ptEditFull(t,p); } else if(a==='impt'){ if(t) ptPrintTask(t); } else if(a==='supt'){ if(t) ptDelete(t); }
     else if(a==='tmenu'){ const L=tachesDe(p,u.q), g={view:L,cols:PT_DCOLS}; menuSous(tg,[{t:'Liste des tâches…',dis:!L.length,fn:()=>ptPrintList(L,p,null)},'-',...ptExport(g,'Taches_'+(p.NUMBER||p.ID))]); } },
   ctx(I,tg,e){ if(tg.dataset.a!=='t') return false; const p=I.p, u=I.u, t=DS.get('projecttask',tg.dataset.t); if(!t) return false;
-    sgMenuAt(e.clientX,e.clientY,[...(u.peut?[{t:'Modifier…',fn:()=>ptEditFull(t,p)}]:[]),{t:'Imprimer',fn:()=>ptPrintTask(t)},...(u.peut?['-',{t:'Supprimer…',danger:true,fn:()=>ptDelete(t)}]:[])]); return true; } };
+    const d=sgTacheDroit(t); sgMenuAt(e.clientX,e.clientY,[...(d==='lecture'?[]:[{t:d==='autorisee'?'Régler ou commenter…':'Modifier…',fn:()=>ptEditFull(t,p)}]),{t:'Imprimer',fn:()=>ptPrintTask(t)},...(d==='libre'||d==='propre'?['-',{t:'Supprimer…',danger:true,fn:()=>ptDelete(t)}]:[])]); return true; } };
 ptDomain=function(C,top,pane,p){ monter(C,p,'taches',['projecttask','projecttasknote','subproject','staff','contact'],TACHES); };
 
 /* ── TÂCHES DU BUREAU (15.11.2026, refonte d'ensemble, lot 3) : les trois listes du menu Projets ▸ Tâches — Urgent, En cours, Réglé (taches-urgent, taches-encours,
@@ -568,6 +570,8 @@ ptDomain=function(C,top,pane,p){ monter(C,p,'taches',['projecttask','projecttask
    projets), choix Urgent · En cours · Réglé (= les trois entrées du menu), collaborateur (ceux qui sont liés à l'utilisateur, comme le moteur ; d'office le sien, comme
    les pastilles du menu ; choix gardé pour la séance), recherche, tableau trié par le tri commun ; clic = ouvrir la tâche ; clic droit : ouvrir, voir dans le projet,
    imprimer.
+   « Nouvelle tâche » (11.12.2026, réponse de Paulo) : pour le collaborateur affiché, sur un projet en cours à choisir parmi ceux où la personne peut en créer une (sgTacheProjets) ;
+   fenêtre courte ptEditCourt, la même pour sa tâche, une tâche autorisée ou en lecture seule (sgTacheDroit).
    DeltaSub.html seul garde l'écran d'origine. ── */
 const KIND_T={'taches-urgent':'urgent','taches-encours':'pending','taches-regle':'done'}, KLIB_T={urgent:'Tâches urgentes',pending:'Tâches en cours',done:'Tâches réglées'}, KVUE_T={urgent:'taches-urgent',pending:'taches-encours',done:'taches-regle'};
 const BES_TG=['projecttask','projecttasknote','project','staff','appuser_staff','contact','contactowner','subproject'];
@@ -580,7 +584,7 @@ const TACHESG={
     const L=base.filter(t=>trouve(u.q,...ptText(t,true))).sort(tri); I.R=L;
     const nR=P.filter(retT).length, nP=new Set(P.map(t=>t.PROJECT_ID)).size, prj=t=>DS.get('project',t.PROJECT_ID)||{};
     const cle=kind==='done'?'tachesreg':'taches', cols=sgtabCols(cle);   /* colonnes de la présentation (bloc 57, catalogues « taches » / « tachesreg », 15.11.2026) */
-    const acts=btn('pres','Présentation ▾','list',0,'Colonnes du tableau : Standard, présentations enregistrées, Personnalisé …')+btn('imp','Imprimer','print',0,'Liste affichée (PDF)')
+    const acts=(sl.length&&sgTacheProjets().length?btn('nt','Nouvelle tâche','plus',1,'Nouvelle tâche pour '+nom):'')+btn('pres','Présentation ▾','list',0,'Colonnes du tableau : Standard, présentations enregistrées, Personnalisé …')+btn('imp','Imprimer','print',0,'Liste affichée (PDF)')
       +(typeof sgAdmin==='function'&&sgAdmin()?'<button class="nx-btn" data-a="menu" title="Copier, exporter" aria-label="Copier, exporter">⋯</button>':'');   /* Fonctions (copie, CSV) : administrateur seulement (05.12.2026, Paulo, essai « Chef de projet » : « supprimer pour chef de projet et collaborateur ») */
     const teteP=tete(inis(nom)||'TÂ','Tâches'+(nom?' · '+nom:''),KLIB_T[kind],[pl(base.length,'tâche'),'projets en cours'].join(' · '),acts);
     if(!sl.length) return '<div class="sgsv">'+teteP+'<div class="sgsv-vide"><b>'+(ME.u?'Aucun collaborateur n’est lié à votre utilisateur.':'Choisissez votre nom d’utilisateur (en bas à gauche).')+'</b><br>Les tâches affichées ici sont celles dont un collaborateur est responsable.</div></div>';
@@ -595,6 +599,7 @@ const TACHESG={
         :'<p class="sgsv-rien">'+(u.q?'Aucune tâche trouvée.':{urgent:'Aucune tâche urgente.',pending:'Aucune tâche en cours.',done:'Aucune tâche réglée.'}[kind])+'</p>')+'</div>'; },
   action(I,a,tg,e){ const u=I.u, t=tg.dataset.t?DS.get('projecttask',tg.dataset.t):null;
     if(a==='open'){ if(t&&!(e&&e.detail>1)) ptEditReduced(t); }
+    else if(a==='nt') ptEditCourt(ptNewSienne(null,u.staff),sgTacheProjets());   /* pour le collaborateur affiché (une de ses fiches), sur un projet à choisir parmi les siens */
     else if(a==='kind'){ const v=KVUE_T[tg.dataset.k]; if(v&&(typeof VIEW==='undefined'||!VIEW||VIEW.id!==v)) go(v); }
     else if(a==='staff'){ menuSous(tg,ptStaffs().map(s=>({t:staffName(s),chk:s.ID===u.staff,fn:()=>{ u.staff=s.ID; I.dessiner(); }}))); }
     else if(a==='pres'){ sgtabMenu(I.p.KIND==='done'?'tachesreg':'taches',tg,()=>I.dessiner()); }

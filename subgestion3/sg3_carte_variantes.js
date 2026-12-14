@@ -742,22 +742,11 @@ Object.assign(MK,{PROPS,ajouter(v){ const i=PROPS.findIndex(x=>x.n===v.n); if(i>
   outils:{E,N0,HR,KM,iso,jma,jmc,dOf,MOIS,AUJ,DIR,ini,h,wgs,PH,PH_ORD,CAT,CAT_ORD,SC,enCours,tous,projets,X,XC,placés,lieu,LK,preparer,rafraichir,
     Carte,FONDS,fond,couche,toile,teinte,hachures,pathGeo,dedans,burSvg,tipP,tipBur,tipDe,fiche,actions,seg,segs,IC}});
 
-/* ── 5 bis. Cockpit : la carte « Relevé · densité » (variante 2 : carte, relevés, filtres, zoom) en haut de l'accueil (24.11.2026, Paulo : « ajoute la
-   carte au cockpit ») — palette choisie dans Proposition (sgcv2_pal), sans la rangée de choix des couleurs ; « En cours / Tous » dans le titre de la carte
-   (même choix que la variante 2, sgcv_f2) ; « Ouvrir en grand » = Proposition ▸ Carte · variantes ▸ 2 ; la vue de la carte est gardée quand le Cockpit se
-   redessine (heures ou projets modifiés) ; rien n'est écrit dans la base ── */
-/* Repliée au départ (03.12.2026, Paulo : « réduire l'affichage, afficher la carte dès validation », choix « carte repliée au départ ») : le Cockpit
-   montre une ligne « Carte des projets » ; un clic (ou « Afficher la carte ») monte la carte et ses relevés, « Masquer » la replie. Ouverte, elle le reste
-   pendant la séance quand le Cockpit se redessine (ckOuv, en mémoire) ; à l'ouverture de l'app, elle est repliée. Repliée, rien n'est chargé. */
-{ const V=VIEWS['nx-home'], r0=V.render, l0=V.leave; let vueCk=null, ckOuv=false;
-  const fin=()=>{ if(MK.cur&&MK.cur.cockpit){ try{ vueCk=MK.cur.vue(); }catch(_){} try{ MK.cur.detruire(); }catch(_){} MK.cur=null; } };
-  V.render=function(m){ fin(); r0.apply(this,arguments);
+/* Cockpit : ordre du haut de page (chiffres, « Mes tâches à exécuter », « Jours sans heures », « À traiter », mes projets). La carte des projets, ici jusqu'au
+   13.12.2026, est passée dans la vue d'ensemble Affaires (14.12.2026, Paulo : « déplacer dans le module affaires »). */
+{ const V=VIEWS['nx-home'], r0=V.render;
+  V.render=function(m){ r0.apply(this,arguments);
     const col=m.querySelector('.nx-page .sg-split>div:last-child'); if(!col) return;
-    const f=MK.F[2]||'tous', wrap=h('div','nx-grid sgcv-ckg');
-    const dr=ckOuv?'<span class="dr">'+seg('flt',f,[['encours','En cours'],['tous','Tous']])+'<span class="a" data-ck="masquer">Masquer</span>'+(sgVueOk('nx-carte-v2')?'<span class="a" data-go="nx-carte-v2">Ouvrir en grand</span>':'')+'</span>'
-      :'<span class="dr"><span class="a" data-ck="afficher">Afficher la carte</span>'+(sgVueOk('nx-carte-v2')?'<span class="a" data-go="nx-carte-v2">Ouvrir en grand</span>':'')+'</span>';
-    wrap.innerHTML=nxCard('c12 sgcv-ck'+(ckOuv?'':' sgcv-ck-plie'),'Carte des projets',ckOuv?'<div class="sgcv-zone"></div>':'',dr);
-    col.prepend(wrap);   /* tout en haut du Cockpit, avant « À traiter » (même jour, « déplacer la carte tout en haut du cockpit ») */
     { const kp=col.querySelector(':scope > .nx-kpis'); if(kp) col.prepend(kp);   /* chiffres (mon temps, mes projets…) tout en haut, au-dessus de la carte (05.12.2026, Paulo : « afficher tout en haut ») */
       /* puis « Mes projets en cours » et « Mes tâches à exécuter » juste sous les chiffres (même jour, « déplacer en haut sous les données ») : les deux premières
          cartes de la grille du Cockpit, dans une grille à elles */
@@ -770,10 +759,21 @@ Object.assign(MK,{PROPS,ajouter(v){ const i=PROPS.findIndex(x=>x.n===v.n); if(i>
         [c1,c2].forEach(c=>{ c.classList.remove('c5','c7'); c.classList.add('c12'); });
         /* « Jours sans heures saisies » à droite de « Mes tâches à exécuter », retiré de « À traiter » (06.12.2026, Paulo : « ajouter ici à côté de mes tâches ») :
            sgAtMaj / sgHmMaj de sg3_plus.js ; sans jour manquant, les tâches reprennent toute la largeur */
-        if(typeof sgAtMaj==='function'){ const hm=document.createElement('div'); hm.id='sg-hm'; g3.append(hm); sgAtMaj(SG_AT); } } }   /* ordre : chiffres, « À traiter aujourd'hui », mes projets et mes tâches, puis la carte (06.12.2026, Paulo : « déplacer plus bas avant la carte des projets ») */
+        if(typeof sgAtMaj==='function'){ const hm=document.createElement('div'); hm.id='sg-hm'; g3.append(hm); sgAtMaj(SG_AT); } } }   /* ordre : chiffres, « À traiter aujourd'hui », mes projets et mes tâches, puis la carte (06.12.2026, Paulo : « déplacer plus bas avant la carte des projets ») */ }; }
+
+/* Vue d'ensemble Affaires : la carte « Relevé · densité » (variante 2 : carte, relevés, filtres, zoom) tout en haut de la page, repliée au départ */
+{ const V=VIEWS['dom-affaires'], r0=V.render, l0=V.leave; let vueCk=null, ckOuv=false;
+  const fin=()=>{ if(MK.cur&&MK.cur.cockpit){ try{ vueCk=MK.cur.vue(); }catch(_){} try{ MK.cur.detruire(); }catch(_){} MK.cur=null; } };
+  V.render=function(m){ fin(); r0.apply(this,arguments);
+    const col=m.querySelector('.sg-pv'); if(!col) return;
+    const f=MK.F[2]||'tous', wrap=h('div','nx-grid sgcv-ckg');
+    const dr=ckOuv?'<span class="dr">'+seg('flt',f,[['encours','En cours'],['tous','Tous']])+'<span class="a" data-ck="masquer" title="Réduire la carte à une ligne">Réduire ▴</span>'+(sgVueOk('nx-carte-v2')?'<span class="a" data-go="nx-carte-v2">Ouvrir en grand</span>':'')+'</span>'
+      :'<span class="dr"><span class="a" data-ck="afficher">Afficher la carte ▾</span>'+(sgVueOk('nx-carte-v2')?'<span class="a" data-go="nx-carte-v2">Ouvrir en grand</span>':'')+'</span>';
+    wrap.innerHTML=nxCard('c12 sgcv-ck'+(ckOuv?'':' sgcv-ck-plie'),'Carte des projets',ckOuv?'<div class="sgcv-zone"></div>':'',dr);
+    wrap.style.marginBottom='30px'; col.prepend(wrap);   /* tout en haut de la page (14.12.2026, Paulo : « déplacer tout en haut ») */
     wrap.querySelectorAll('[data-go="nx-carte-v2"]').forEach(a=>a.onclick=e=>{ e.stopPropagation(); go('nx-carte-v2'); });
-    wrap.querySelectorAll('[data-ck]').forEach(a=>a.onclick=e=>{ e.stopPropagation(); ckOuv=a.dataset.ck==='afficher'; if(!ckOuv){ fin(); vueCk=null; } go(VIEW&&/^nx-ckp-/.test(VIEW.id)?VIEW.id:'nx-home'); });
-    if(!ckOuv){ const c=wrap.querySelector('.sgcv-ck'); if(c){ c.style.cursor='pointer'; c.title='Afficher la carte des projets'; c.onclick=()=>{ ckOuv=true; go(VIEW&&/^nx-ckp-/.test(VIEW.id)?VIEW.id:'nx-home'); }; }   /* reste sur la proposition du Cockpit (bloc 64) */ return; }
+    wrap.querySelectorAll('[data-ck]').forEach(a=>a.onclick=e=>{ e.stopPropagation(); ckOuv=a.dataset.ck==='afficher'; if(!ckOuv){ fin(); vueCk=null; } go('dom-affaires'); });
+    if(!ckOuv){ const c=wrap.querySelector('.sgcv-ck'); if(c){ c.style.cursor='pointer'; c.title='Afficher la carte des projets'; c.onclick=()=>{ ckOuv=true; go('dom-affaires'); }; }   /* reste sur la proposition du Cockpit (bloc 64) */ return; }
     const zone=wrap.querySelector('.sgcv-zone');
     const monter=garder=>{ fin(); zone.innerHTML=''; MK.prop=2; MK.sel=null; MK.cur=P2(zone); MK.cur.cockpit=true; MK.toutVoir=false; preparer(); MK.cur.maj(); if(garder&&vueCk) MK.cur.poser(vueCk); };
     segs(wrap,(k,v)=>{ MK.F[2]=v; try{ sessionStorage.setItem('sgcv_f2',v); }catch(_){} wrap.querySelectorAll('.sgcv-seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); vueCk=null; MK.toutVoir=true; monter(false); });

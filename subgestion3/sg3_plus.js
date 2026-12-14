@@ -3425,6 +3425,18 @@ DS.on(ts=>{ if(hit(ts,'projectmember','timelog','project','staff','appuser_staff
 const sgProjetPermis=id=>sgAdmin()||sgDroit('projets_voir','tous')||sgProjetsPermisIds().has(String(id));
 /* projet modifiable par le profil (« projets modifiables ») ; « tous » avec « projets visibles : les siens » : seulement ceux qu'il voit. SEULE fonction qui en décide. ⚠ JUMELLE de sg_contexte (serveur_deltasub.py) : les modifier ensemble */
 const sgProjetModifiable=p=>!!p&&(sgAdmin()||(sgDroit('projets_modifier','tous')?sgProjetPermis(p.ID):sgDroit('projets_modifier','siens')&&sgProjetsPermisIds().has(String(p.ID))));
+/* tâches (11.12.2026, réponse de Paulo : « oui si autorisé par admin ou chef de projet. il doit pouvoir aussi créer ses propres tâches ») : « libre » = administrateur, ou chef de
+   projet qui peut modifier le projet ; sinon, et toujours pour le collaborateur, sur une tâche dont il est le responsable : « propre » (créée par lui pour lui-même : PROPRE =
+   son compte), « autorisee » (COLLABAUTORISE, en cours ou réglée : la régler, la commenter) ou « lecture ». ⚠ JUMELLE de sg_tache_droit, sg_tache_libre (serveur_deltasub.py) : les modifier ensemble */
+const sgTacheLibre=p=>sgAdmin()||(SG_ACC.profil!=='collab'&&sgProjetModifiable(p));
+function sgTacheDroit(t){ const p=DS.get('project',t.PROJECT_ID); if(sgTacheLibre(p)) return 'libre';
+  if(!p||!sgProjetPermis(p.ID)||!sgMesFiches().some(s=>String(s.ID)===String(t.STAFF_ID))) return 'lecture';
+  if(t.PROPRE&&ME.u&&String(t.PROPRE)===String(ME.u.ID)) return 'propre';
+  return t.COLLABAUTORISE&&[1,3].includes(+t.PROJECTTASKSTATECODE)?'autorisee':'lecture'; }
+/* nouvelle tâche sur ce projet : « libre », « propre » (pour lui-même, projet attribué) ou « » (aucune). ⚠ JUMELLE de sg_refus_tache (serveur_deltasub.py) : les modifier ensemble */
+const sgTacheCreer=p=>!p?'':sgTacheLibre(p)?'libre':sgProjetPermis(p.ID)&&sgProjetsAssignes().has(String(p.ID))?'propre':'';
+/* projets proposés pour une nouvelle tâche dans les listes du bureau (elles ne montrent que les projets en cours) */
+const sgTacheProjets=()=>DS.all('project').filter(p=>+p.PROJECTSTATECODE===2&&sgTacheCreer(p)).sort((a,b)=>cmp(b.NUMBER,a.NUMBER));
 /* documents de chantier (estimations, devis, soumissions, contrôles des coûts) : créer et modifier demande « chantier : écriture » ET le projet modifiable, comme le serveur.
    p = un projet, ou la liste de tous les projets (p.GLOBAL) : au moins un projet où créer (11.12.2026). ⚠ JUMELLE de sg_refus_ecriture (serveur_deltasub.py, SG_T_CHANTIER) : les modifier ensemble */
 const sgChantierModifiable=p=>sgAdmin()||(sgDroit('chantier','ecriture')&&(p&&p.GLOBAL?DS.all('project').some(sgProjetModifiable):sgProjetModifiable(p)));

@@ -93,7 +93,7 @@ Détails techniques (API du moteur, globales de Facturation, clés de session, i
 - **Règles jumelles** (écrites deux fois : le serveur du NAS contrôle, la page affiche ; elles doivent dire la même chose) — les
   modifier ensemble et marquer chaque côté « ⚠ JUMELLE de … (fichier) : les modifier ensemble » :
   serveur ↔ `sg3_plus.js` : `SG_DROITS` / `SG_DEFAUTS` ; `_sg_interne` ↔ `sgInterne` ; `sg_contexte` ↔ `sgMesFiches` / `sgMesProjets` / `sgProjetsAssignes` /
-  `sgProjetModifiable` ; `sg_refus_ecriture` (documents du chantier) ↔ `sgChantierModifiable` ; `sg_controleur` ↔ `sgControleLigne` ; `sg_salaires` ↔ `sgSalairesVisibles` ; `sg_bancaire` ↔ `sgBancaireVisible` ; `SG_URL_WEB` ;
+  `sgProjetModifiable` ; `sg_refus_ecriture` (documents du chantier) ↔ `sgChantierModifiable` ; `sg_controleur` ↔ `sgControleLigne` ; `sg_tache_droit` / `sg_tache_libre` ↔ `sgTacheDroit` / `sgTacheLibre`, `sg_refus_tache` ↔ `sgTacheCreer` (création) et `figee` de `ptEditCourt` (état, DeltaSub.html), `sg_refus_note_tache` ↔ `ptNotesEditor` (DeltaSub.html), `sg_tache_auteur` (PROPRE) ↔ `ptEditCourt` / `ptEditFull` (DeltaSub.html) ; `sg_salaires` ↔ `sgSalairesVisibles` ; `sg_bancaire` ↔ `sgBancaireVisible` ; `SG_URL_WEB` ;
   `sg_kv_ecrire` (« Suppression d'un élément validé ») ↔ `sgSupprimable`, (clés `SG_KV_LECTURE` et `SG_KV_AFFAIRES` : `sa_affaires`, `sa_affaires_statut` — lues selon le périmètre, écrites avec la validation des contrats ou des factures) ↔ `sgKvMarquesOk` ;
   serveur ↔ `sg3_analyse_heures.js` : `sg_refus_ecriture` (heures et frais) ↔ `ecritContenu` et `sgSaisieProjets` (`sg3_plus.js`) ;
   période bloquée `sg_heures_bloquees` ↔ `hsFrozen` / `tlGelee` (DeltaSub.html) et `bloquee` ; serveur ↔ `sg3_coco.js` : `_sg_fichier_bancaire`,

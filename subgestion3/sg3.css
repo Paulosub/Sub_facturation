@@ -1914,3 +1914,47 @@ html[data-vep] #main .pp-fix tr.mgl1 td:first-child{background:var(--s-nuit3)!im
 /* Notes de frais ▸ Rapport des notes de frais (05.12.2026, sg3_rapport_frais.js) : mêmes bandeau, chiffres, onglets et tableau que le Rapport des heures */
 .sgrf-corps{flex:1;min-height:0;overflow:auto;padding:0 24px 20px}.sgrf-corps .sghr-tab{overflow:visible}
 .nx-it[data-go="frais-rapport-sg-adm"]{white-space:normal;height:auto;min-height:30px;padding-top:5px;padding-bottom:5px;line-height:1.3}
+
+/* ═══ 66. Fenêtres des tâches (sg3_taches.js, 14.12.2026) ═══ */
+.dlg.sgpt-dlg{width:min(860px,94vw);max-height:94vh}
+.dlg.sgpt-dlg .bd{padding:14px 24px}
+.sgpt{display:flex;flex-direction:column;gap:12px}
+.sgpt-ent{display:flex;align-items:stretch;gap:18px;background:var(--s-jaune2);border-top:2px solid var(--s-noir);padding:12px 18px}
+.sgpt-no{display:flex;align-items:center;font-size:26px;font-weight:700;color:var(--s-nuit);padding-right:18px;border-right:2px solid var(--s-noir);line-height:1;white-space:nowrap}
+.sgpt-qui{flex:1;min-width:0}
+.sgpt-qui>.tt{padding:0;font-size:17px;font-weight:700}
+.sgpt-qui>.tt::before{display:none}
+.sgpt-ds{font-size:13px;font-weight:700;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sgpt-inf{font-size:12px;color:var(--s-gris);margin-top:2px}
+.sgpt-inf:empty{display:none}
+.sgpt-s{border-top:1px solid var(--s-filet);padding-top:8px}
+.sgpt-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.sgpt-h .no{display:inline-grid;place-items:center;width:20px;height:20px;background:var(--s-nuit);color:#fff;font-size:11px;font-weight:700;flex:none}
+.sgpt-h b{font-size:13px}
+.sgpt-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px 18px;margin-left:28px}
+.sgpt-g.deux{grid-template-columns:1fr 1fr}
+.sgpt-c{display:flex;flex-direction:column;gap:3px;min-width:0}
+.sgpt-s>.sgpt-c{margin:0 0 8px 28px}
+.sgpt-c>.lb{font-size:11.5px;font-weight:700;color:var(--s-gris)}
+.sgpt-c>.lb:empty{display:none}
+.sgpt-g>.sgpt-c.large{grid-column:1/-1}
+.sgpt-g>.sgpt-c.case{justify-content:flex-end;padding-bottom:4px}
+.sgpt-g>.sgpt-c.case.large{justify-content:flex-start;padding-bottom:0}
+.sgpt-c .inp{max-width:100%}
+.sgpt-c textarea.inp{resize:vertical;min-height:90px}
+.sgpt .pt-lecture{background:var(--s-jaune2);border-left:2px solid var(--s-noir);padding:8px 12px;font-size:12.5px}
+@media (max-width:700px){ .sgpt-g.deux{grid-template-columns:1fr} }
+.sgpt .sgpt-c>label{display:flex;flex-direction:row;align-items:center;gap:6px;font-size:12.5px;color:var(--s-noir);min-width:0;margin:0}
+.sgpt .sgpt-c.case:not(.large)>label{height:32px}
+.sgpt .sgpt-g.deux>.sgpt-c>div{gap:4px;border:1px solid var(--line);padding:0 4px 0 10px;min-height:34px}
+.sgpt .sgpt-g.deux>.sgpt-c>div>span{flex:1;min-width:0!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.sgpt .sgpt-g.deux>.sgpt-c>div>span:empty::before{content:"à choisir";color:var(--s-gris)}
+.sgpt .sgpt-c>div label{display:inline-flex;flex-direction:row;align-items:center;gap:6px;font-size:12.5px;color:var(--s-noir);min-width:0;margin:0 0 0 4px;white-space:nowrap}
+.sgpt-outils{display:flex;align-items:center;gap:14px;margin:0 0 6px 28px}
+.sgpt-outils .inp{flex:1;max-width:340px}
+.sgpt-outils label{display:flex;align-items:center;gap:6px;font-size:12.5px}
+.sgpt-plist{margin-left:28px;height:180px;overflow:auto;border-top:2px solid var(--s-noir);border-bottom:1px solid var(--s-filet)}
+.sgpt-plist table.g{width:100%}
+.sgpt-vide{margin:6px 0 0 28px;font-size:12px;color:var(--s-gris)}
+.sgpt-outils.sgpt-rediger{margin:6px 0 0;flex-wrap:wrap;gap:10px}
+.sgpt-red{font-size:12.5px;padding:6px 12px}

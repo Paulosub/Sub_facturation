@@ -256,9 +256,6 @@ class ReponsePerduePuisSecondClic(LiaisonLente):
         outillage.ajouter(b, "costestimatedocument", {"ID": cls.DEVIS, "PROJECT_ID": cls.PROJET, "VERSION": "Devis fictif", "VERSIONNUMBER": 1, "STATECODE": 1})
         outillage.ajouter(b, "costestimate", {"ID": cls.DEVIS, "positions": [{"cfc": "271", "texte": "Position fictive", "parts": []}], "ouvrages": [], "reglages": {}, "remarques": []})
         outillage.enregistrement(b, "costestimate", cls.DEVIS).pop("ID")
-        outillage.ajouter(b, "taskgroup", {"ID": 9781, "NAMEFR": "Groupe fictif", "SORTORDER": 1})
-        outillage.ajouter(b, "task", {"ID": 9782, "TASKGROUP_ID": 9781, "NAMEFR": "Tâche type un", "SORTORDER": 1},
-                          {"ID": 9783, "TASKGROUP_ID": 9781, "NAMEFR": "Tâche type deux", "SORTORDER": 2})
         return b
 
     def valeurs(self, table, champ):
@@ -280,18 +277,12 @@ class ReponsePerduePuisSecondClic(LiaisonLente):
         self.assertEqual(self.creer_un_devis("Variante copiée", geste), ["Variante copiée"])
 
     def test_taches(self):
-        ouvrir = "await G.cliquer('#main button','Nouvelle tâche'); const d=await G.trouve('.dlg','Sélection des tâches');"
         self.p.ouvrir_dans_le_projet("88ESS", "Suivi du projet", "Tâches")
-        self.p.geste(ouvrir + " await G.cliquer('button','Nouveau',d); const t=await G.trouve('.dlg','Concerne'); await G.saisir('input[maxlength=\"255\"]','Tâche fictive',t);"
+        # « Nouvelle tâche » ouvre directement la saisie : plus de catalogue (14.12.2026)
+        self.p.geste("await G.cliquer('#main button','Nouvelle tâche'); const t=await G.trouve('.dlg','Concerne'); await G.saisir('input[maxlength=\"255\"]','Tâche fictive',t);"
                      " const s=[...t.querySelectorAll('select')].find(x=>[...x.options].some(o=>o.text==='En traitement')); s.value='1'; s.dispatchEvent(new Event('change',{bubbles:true}));")
         self.assertEqual(self.p.valider_deux_fois("Concerne", "OK"), [])
         self.assertEqual(self.valeurs("projecttask", "SUBJECT"), ["Tâche fictive"])
-        self.p.ouvrir_dans_le_projet("88ESS", "Suivi du projet", "Tâches")
-        self.p.geste(ouvrir + " await G.cliquer('td','Groupe fictif',d); await G.cliquer('td','Tâche type un',d); const x=await G.trouve('td','Tâche type deux',d);"
-                     " x.dispatchEvent(new MouseEvent('click',{bubbles:true,metaKey:true}));")
-        self.assertEqual(self.p.valider_deux_fois("Sélection des tâches", "OK"), [])
-        self.assertEqual(self.valeurs("projecttask", "SUBJECT"), ["Tâche fictive", "Tâche type deux", "Tâche type un"])
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -161,10 +161,10 @@ const SG_DOM=[
     {v:'nx-situation',t:'Situation des heures',ico:'analyse',d:'Heures par projet, par collaborateur, par phase ou par mois ; export.'},
     /* Équipe, Ressources humaines, Facturation et Finances regroupés ici en sous-menus (25.10.2026, demandes de Paulo « glisser … dans admin ») :
        dom = chapitre d'origine (droits, code d'accès, visuel) ; les chapitres d'origine restent dans SG_DOM, hors menu (menu:0, items vides) */
-    {v:'collab-actuels',grp:'Équipe',dom:'equipe',t:'Membres',ico:'users',d:'L’équipe actuelle du bureau.'},
-    {v:'collab-tous',grp:'Équipe',dom:'equipe',t:'Tous les membres',ico:'group',d:'Membres actuels et anciens.'},
-    {v:'collab-anciens',grp:'Équipe',dom:'equipe',t:'Anciens membres',ico:'list',d:'Membres ayant quitté le bureau.'},
-    {v:'mg-heures',grp:'Équipe',dom:'equipe',t:'Temps de l’équipe',ico:'clock',d:'Heures de tous les membres par projet.'},
+    {v:'collab-actuels',grp:'Ressources humaines',dom:'equipe',t:'Membres',ico:'users',d:'L’équipe actuelle du bureau.'},
+    {v:'collab-tous',grp:'Ressources humaines',dom:'equipe',t:'Tous les membres',ico:'group',d:'Membres actuels et anciens.'},
+    {v:'collab-anciens',grp:'Ressources humaines',dom:'equipe',t:'Anciens membres',ico:'list',d:'Membres ayant quitté le bureau.'},
+    {v:'mg-heures',grp:'Ressources humaines',dom:'equipe',t:'Temps de l’équipe',ico:'clock',d:'Heures de tous les membres par projet.'},
     {v:'nx-occupation',grp:'Ressources humaines',dom:'rh',t:'Occupation et effectif',ico:'gauge',d:'Taux d’occupation de chacun mois par mois, effectif et ETP, charge de travail du mois et échéances RH (temps d’essai, préavis, fins de contrat).'},
     {v:'nx-contrats-travail',grp:'Ressources humaines',dom:'rh',t:'Contrats de travail',ico:'contrat',d:'Engagements, avenants annuels, fins de contrat et décomptes de sortie, selon la CCT vaudoise.'},
     {v:'nx-cct',grp:'Ressources humaines',dom:'rh',t:'Heures dues et vacances',ico:'cal',d:'Heures dues et droit aux vacances selon la CCT vaudoise, jours fériés vaudois.'},
@@ -593,7 +593,8 @@ VIEWS['nx-home']={
       +(D_('projets_modifier','tous')?'<button class="nx-btn" data-fn="np">'+nxSvg('folder')+'Nouveau projet</button>':'')
       +(D_('contrats','validation')?'<button class="nx-btn" data-go="fx-calchono" data-arg="new">'+nxSvg('contrat')+'Nouveau contrat</button>':'')
       +(D_('factures','validation')?'<button class="nx-btn" data-go="fx-saisie" data-arg="new">'+nxSvg('receipt')+'Nouvelle facture</button>':'')
-      +'<button class="nx-btn" data-go="frais">'+nxSvg('coins')+'Note de frais</button><button class="nx-btn" data-fn="pal">'+nxSvg('search')+'Rechercher <span class="nx-kbd" style="margin-left:auto">⌘K</span></button></div>';
+      +'<button class="nx-btn" data-go="frais">'+nxSvg('coins')+'Note de frais</button><button class="nx-btn" data-fn="pal">'+nxSvg('search')+'Rechercher <span class="nx-kbd" style="margin-left:auto">⌘K</span></button>'
+      +(typeof sgTacheCockpitProjets==='function'&&sgTacheCockpitProjets().length?'<button class="nx-btn" data-fn="tache">'+nxSvg('task')+'Tâches</button>':'')+'</div>';
     const tache=t=>{ const p=DS.get('project',t.PROJECT_ID), late=t.DEADLINE&&t.DEADLINE<today();
       const dom=p&&(typeof sgPdomListe!=='function'||sgPdomListe().some(([,L])=>L.includes('Tâches')));   /* la tâche elle-même : page du projet ▸ Tâches (le tableau de bord n'a plus d'onglet des tâches, 10.12.2026) */
       return '<div class="nx-row" '+(dom?'data-go="nx-pdom" data-arg="'+nxE(p.ID)+'|Tâches"':'data-go="taches-encours"')+'>'+nxSvg('task')+'<div class="t"><b>'+nxE(t.SUBJECT||'(sans objet)')+'</b><span>'+nxE(p?projLabel(p):'')+'</span></div>'
@@ -616,7 +617,7 @@ VIEWS['nx-home']={
       +((typeof SG_ACC==='undefined'||SG_ACC.profil!=='collab')?nxCard('c5','Favoris',pins.length?'<div class="b flush">'+pins.map(r=>'<div class="nx-row" data-ref="'+r.k+':'+nxE(r.id)+'">'+nxSvg(r.ico)+'<div class="t"><b>'+nxE(r.t)+'</b><span>'+nxE(r.tag||r.sub||'')+'</span></div></div>').join('')+'</div>':'<div class="nx-empty">Épinglez un projet, un contact ou un membre depuis sa fiche pour le retrouver ici.</div>'):'')   /* Favoris : pas pour le collaborateur (05.12.2026, Paulo : « supprimer pour collaborateur ») */
       +'</div>';
     const pg=nxPage(m,'<div class="sg-split">'+sgIntro('',nxE(greet)+(fn?' <br>'+nxE(fn):''),nxE(nxCap(nxDay(now)))+' · semaine '+isoWeek(now)[1],acts)+'<div>'+right+'</div></div>');
-    pg._fn.np=()=>editProject(); pg._fn.pal=()=>nxPal();
+    pg._fn.np=()=>editProject(); pg._fn.pal=()=>nxPal(); pg._fn.tache=()=>sgTacheCockpit();
     pg.querySelectorAll('.nx-kpi.lnk').forEach(k=>k.onclick=()=>go(k.dataset.go));
     if(document.getElementById('sg-home-fx')) fxEnsure().then(()=>{ const box=document.getElementById('sg-home-fx'); if(!box) return; const D=fxData(); if(!D){ box.innerHTML='<div class="nx-empty">Facturation indisponible.</div>'; return; }
       const td=today(), lst=D.f.filter(fxUnpaid).sort((a,b)=>cmp(a.ech,b.ech)).slice(0,6);

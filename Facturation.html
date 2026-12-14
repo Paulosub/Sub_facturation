@@ -4758,7 +4758,7 @@ function updCalcHono() {
   // ── Agrégat du récap 8 ──
   // MULTI-OUVRAGE (choix utilisateur) : « H — Honoraires HT bruts (ordinaires) » = SOMME des Total HT arrêtés
   // des parties ; chaque partie a déjà son rabais/arrondi → PAS de rabais/arrondi GLOBAL ; Total HT = cette
-  // somme (+ honoraires non ordinaires). Le champ Total HT principal (#ch_res_ht, partagé avec la partie
+  // somme (+ honoraires non ordinaires, nets du rabais et arrondis). Le champ Total HT principal (#ch_res_ht, partagé avec la partie
   // courante) devient un affichage en lecture seule de l'agrégat → on ne peut plus corrompre une partie en
   // l'éditant. MONO-OUVRAGE : comportement strictement inchangé.
   // Masquage rabais/arrondi : autorisé UNIQUEMENT si expertise/non-ord/faisa sont sélectionnés SEULS (sans
@@ -4770,18 +4770,18 @@ function updCalcHono() {
   let hOrd, Htot, aggRabaisPct, montantRabais, sousTotal, htAuto, htManuel, htFinal, arrondi;
   if(isMulti){
     const sumPartHT=chOuvrages.reduce((s,o,idx)=>s+chPartieHT(idx).ht,0);   // Total HT de chaque partie (arrêté à la main, sinon calculé)
-    // « H — Honoraires HT bruts (ordinaires) » = somme des Total HT arrêtés des parties. Le rabais % et
-    // l'arrondi du récap s'appliquent à cette somme. Total HT = auto (somme − rabais, centaine inf.) OU saisi
-    // manuellement (override AGRÉGÉ mémorisé dans _chAggHtManual, indépendant des parties → n'écrit pas Maison).
+    // « H — Honoraires HT bruts (ordinaires) » = somme des Total HT arrêtés des parties, déjà nets (chPartieHT). Le rabais et l'arrondi
+    // du récap ne portent donc que sur les prestations non ordinaires (11.12.2026 ; avant, le rabais était retiré deux fois).
+    // Total HT = auto OU saisi manuellement (override AGRÉGÉ mémorisé dans _chAggHtManual, indépendant des parties → n'écrit pas Maison).
     hOrd=sumPartHT; Htot=sumPartHT+chnoTot;
     aggRabaisPct = _hideRabais ? 0 : rabaisPct;
-    montantRabais = _hideRabais ? 0 : Htot*rabaisPct/100;
+    montantRabais = _hideRabais ? 0 : chnoTot*rabaisPct/100;
     sousTotal = Htot - montantRabais;
-    htAuto = _hideArrondi ? sousTotal : Math.floor(sousTotal/100)*100;
+    htAuto = _hideArrondi ? sousTotal : sumPartHT + chNonOrdHT(aggRabaisPct);
     htManuel=(_chAggHtManual!=null && _chAggHtManual>0);
     htFinal=htManuel?_chAggHtManual:htAuto;
     arrondi=sousTotal-htFinal;
-    if(!_chRecomputing){ const htEl=document.getElementById('ch_res_ht'); if(htEl){ htEl.readOnly=false; htEl.style.background=htManuel?'#FFFDE0':''; if(htManuel){ htEl.dataset.manual='1'; } else { delete htEl.dataset.manual; htEl.value=CHF(htAuto); } } }
+    if(!_chRecomputing){ const htEl=document.getElementById('ch_res_ht'); if(htEl){ htEl.readOnly=false; htEl.style.background=htManuel?'#FFFDE0':''; if(htManuel){ htEl.dataset.manual='1'; const tape=document.activeElement===htEl; if(!tape || gn('ch_res_ht')!==_chAggHtManual) htEl.value=tape ? moneyFormatStr(_chAggHtManual) : CHF(_chAggHtManual); /* sinon total de la partie chargée (aperçu) ; frappe en cours gardée */ } else { delete htEl.dataset.manual; htEl.value=CHF(htAuto); } } }
   } else {
     hOrd=Hsum; Htot=Hsum+chnoTot;
     // Rabais et arrondi masquables INDÉPENDAMMENT (expertise/non-ord/faisa seuls) : rabais masqué → 0 ;
@@ -4825,7 +4825,7 @@ function updCalcHono() {
   T('ch_res_tp', CHF(Tp, 1) + ' h');
   T('ch_res_h', CHF(hOrd) + ' Fr.');   // multi = somme des Total HT arrêtés des parties ; mono = H
   T('ch_res_rabais_pct', aggRabaisPct.toFixed(2) + ' %');
-  T('ch_res_rabais', _hideRabais ? 'masqué' : ('− ' + CHF(montantRabais) + ' Fr.'));
+  T('ch_res_rabais', _hideRabais ? 'masqué' : isMulti && !chnoTot ? 'compris dans les parties'+chTauxDesParties() : ('− ' + CHF(montantRabais) + ' Fr.' + (isMulti ? chTauxDesParties() : '')));
   T('ch_res_arrondi', _hideArrondi ? 'masqué' : ((arrondi>=0?'− ':'+ ') + CHF(Math.abs(arrondi)) + ' Fr.'));
   T('ch_res_tva_pct', tva.toFixed(2) + ' %');
   T('ch_res_tva', CHF(tvaMontant) + ' Fr.');
@@ -5392,6 +5392,23 @@ function chPartieHT(i){
   const val=(id,def)=>(i===chOuvrageIdx && !_chGather && !_chRecomputing) ? gn(id) : num(inp[id]!=null?inp[id]:def);
   const rab=val('ch_rabais',5), tva=val('ch_tva',8.1), arrete=num(inp['ch_res_ht']), manuel=ds.manual==='1' && arrete>0;
   return { H, rab, tva, manuel, ht: manuel ? arrete : Math.floor((H-H*rab/100)/100)*100 };
+}
+/* Parties aux rabais différents : « (5 %, 10 %) », dans leur ordre ; sinon rien. Le champ « Rabais % » ne règle que celui de la partie affichée (11.12.2026) */
+function chTauxDesParties(){
+  const t=chOuvrages.map((o,i)=>chPartieHT(i)).filter(p=>p.H>0).map(p=>p.rab);
+  return new Set(t).size>1 ? ' ('+t.map(x=>x+' %').join(', ')+')' : '';
+}
+/* Prestations non ordinaires du contrat en parties : hors options, rabais retiré, à la centaine inférieure */
+function chNonOrdHT(rab){ const b=CH_NO.reduce((s,l)=>s+(l.option?0:(l.amt||0)),0); return Math.floor((b-b*rab/100)/100)*100; }
+/* Total arrêté à la main : celui d'un contrat en une partie comprend les prestations non ordinaires, celui d'une partie non. Au découpage (signe -1) on
+   les en retire, à la réunion (+1) on les y remet ; avant, elles comptaient deux fois (11.12.2026). Rien de positif ne reste : retour au calcul, dit. */
+function chTotalArreteNonOrd(o, signe){
+  const d=o.detail||{}, ds=(d.dsets||{})['ch_res_ht'], num=x=>parseFloat(String(x).replace(/\s/g,'').replace(',','.'))||0;
+  const no=chNonOrdHT(num(d.inputs?.ch_rabais ?? 5)); if(!ds || ds.manual!=='1' || !no) return;
+  const t=num(d.inputs['ch_res_ht'])+signe*no;
+  if(t>0){ d.inputs['ch_res_ht']=CHF(t); return; }
+  delete d.inputs['ch_res_ht']; delete d.dsets['ch_res_ht'];
+  toast('Le total arrêté à la main ne couvrait que les prestations non ordinaires : la partie « '+(o.name||'')+' » revient au montant calculé.');
 }
 function offreGatherParts(){
   if(!(typeof chOuvrages!=='undefined' && Array.isArray(chOuvrages) && chOuvrages.length>1)) return null;
@@ -6321,8 +6338,8 @@ async function offrePDFBytes(){
     // updCalcHono agrège déjà le multi-ouvrage : d.R.htFinal / d.R.ttc / d.R.tvaMontant sont DÉJÀ la somme
     // (calculés sur Hsum). On reconstruit juste la ligne « Prestations ordinaires » (Σ H) et le rabais/arrondi.
     const AGG = (NP>1) ? (()=>{
-      const rabaisPct=d.R.rabaisPct||0;
-      const Htot=aggHsum+(d.chno||0), rabaisMnt=Htot*rabaisPct/100, sousTot=Htot-rabaisMnt;
+      const rabaisPct=d.R.rabaisPct||0;   // de la partie affichée : ne vaut que pour les prestations non ordinaires, chaque partie a le sien (11.12.2026)
+      const Htot=aggHsum+(d.chno||0), rabaisMnt=OUV.reduce((s,o)=>s+(o.rabaisMnt||0),0)+(d.chno||0)*rabaisPct/100, sousTot=Htot-rabaisMnt;
       const htFinal=d.R.htFinal, arrondi=sousTot-htFinal;
       const tvaMontant=d.R.tvaMontant, ttc=d.R.ttc, fraisMnt=(d.fraisMode==='perso')?(d.fraisMnt||0):ttc*((d.fraisPct||0)/100);
       // Titre forfaitaire : le montant SAISI du mandat (global au contrat) prime sur le TTC agrégé (2026-09-19)
@@ -6573,7 +6590,7 @@ async function offrePDFBytes(){
       }
       // Cascade décalée (mêmes libellés que le gabarit) — décalage SH = N interlignes.
       const crow=(y,label,val,vf,pctTxt)=>{ dL(p8,fR,8,cN,label,Lx,y); if(pctTxt) dR(p8,fR,8,cN,pctTxt,415,y); dL(p8,fR,8,cN,'Fr.',FRx,y); dR(p8,vf||fR,8,cN,val,Vx,y); };
-      crow(684.9-SH,'Rabais','- '+fc(vRab),fR,R8.rabaisPct.toFixed(2)+'%');
+      crow(684.9-SH,'Rabais','- '+fc(vRab),fR,chTauxDesParties() ? '' : R8.rabaisPct.toFixed(2)+'%');   // taux différents : sur la page de chaque partie
       crow(670.7-SH,'Sous-total intermédiaire',fc(vSous),fR);
       crow(656.5-SH,'Arrondi',arrTxt(vArr),fR);
       crow(642.3-SH,'Total des Honoraires HT',fc(vHtF),fReg);
@@ -8360,7 +8377,7 @@ function chRestoreDetail(d){
    Un contrat peut être découpé en plusieurs parties (ex. logements + espace commercial).
    Chaque partie possède ses chapitres 5 (estimation), 6 (phases SIA) et 7 (CFC/B/H). Les chapitres
    0–4, le tarif horaire, le mandat forfaitaire et le récap 8 (rabais/arrondi/TVA) sont COMMUNS.
-   Le récap 8 additionne les honoraires bruts H de toutes les parties. Mono-ouvrage = comportement
+   Le récap 8 additionne les Total HT de toutes les parties (nets : rabais et arrondi compris). Mono-ouvrage = comportement
    identique à avant (aucune régression). */
 let chOuvrages = [];      // [{name, detail, phases, H, cfcTot, B}]
 let chOuvrageIdx = 0;
@@ -8548,6 +8565,7 @@ function chSwitchOuvrage(i){
 function chAddOuvrage(){
   if(!chOuvrages.length) chInitOuvrages(null);   // capture l'état courant comme 1re partie
   chSaveCurrentOuvrage();
+  if(chOuvrages.length===1) chTotalArreteNonOrd(chOuvrages[0], -1);
   const cap = chCaptureOuvrageState();   // la nouvelle partie démarre comme copie de la courante (tarif/coefficients hérités)
   delete cap.detail.inputs['ch_res_ht']; delete cap.detail.dsets['ch_res_ht'];   // … sauf son total : calculé (10.12.2026, celui de la première était recopié)
   chOuvrages.push({ name:'Ouvrage '+(chOuvrages.length+1), detail:cap.detail, phases:cap.phases, H:0 });
@@ -8606,6 +8624,7 @@ function chDeleteOuvrage(){
       chOuvrages.splice(chOuvrageIdx,1);
       if(Array.isArray(_chRecapH)){ _chRecapH.splice(chOuvrageIdx,1); _chRecapBase.splice(chOuvrageIdx,1); }
       chOuvrageIdx=Math.max(0,chOuvrageIdx-1);
+      if(chOuvrages.length===1) chTotalArreteNonOrd(chOuvrages[0], 1);
       chLoadOuvrageState(chOuvrages[chOuvrageIdx]);
       chRecomputeAll();                                    // recalcule H des parties restantes
       chRenderOuvrageBar(); chRenderOuvrageRecap(); updEstimCout(); updCalcHono();   // rafraîchit sélecteur + récap + totaux

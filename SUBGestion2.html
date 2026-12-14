@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>SUBGestion</title>
-<!-- SUBGestion 2 — générée le 11.12.2026 11:48 par subgestion2/construire.py à partir de DeltaSub.html (moteur et données)
+<!-- SUBGestion 2 — générée le 14.12.2026 16:19 par subgestion2/construire.py à partir de DeltaSub.html (moteur et données)
      + subgestion2/nx.css et nx.js (interface). NE PAS MODIFIER À LA MAIN : modifier les sources puis reconstruire. -->
 <script type="text/plain" data-vendor="licences-tierces" id="licences-tierces">
 Module QR-facture : bibliothèques libres dont il suit le fonctionnement.
@@ -10677,8 +10677,14 @@ const ptSub=s=>s?[s.CODE,s.DESCRIPTION].filter(Boolean).join(' ')+(s.LOCATIONDES
 const ptContact=c=>c?[ownerName(DS.get('contactowner',c.CONTACTRELATION_ID)),ownerName(ownerOf(c))].filter(Boolean).join(', '):'';
 const ptCrop=s=>!s?'':s.length>30?s.slice(0,29)+'…':s;
 const ptCreated=t=>(t.USERNAME||'')+', '+dfrT(t.STARTDATE);
+/* droit de la personne sur une tâche : « libre » (tout), « propre » (la sienne, créée par elle), « autorisee » (la régler, la commenter) ou « lecture » ; nouvelle tâche :
+   « libre », « propre » (pour elle-même) ou « » (aucune). Décidé par SUBGestion 3 (sgTacheDroit, sgTacheCreer) ; moteur seul, sans profils : libre */
+const ptDroit=t=>typeof sgTacheDroit==='function'?sgTacheDroit(t):'libre', ptCreer=p=>typeof sgTacheCreer==='function'?sgTacheCreer(p):'libre';
+const PT_LECTURE='Tâche en lecture seule : pour la régler ou la commenter, demandez à l’administrateur ou au chef de projet de vous y autoriser.';
 function ptNew(p){ return {ID:null,PROJECT_ID:p.ID,SUBJECT:'',DESCRIPTION:null,USERNAME:(ME.u||{}).NAME||ME.id||'',STARTDATE:today(),DEADLINE:null,DONEDATE:null,
   ISURGENT:0,ISUNTOUCHED:1,PROJECTTASKSTATECODE:-1,PROJECTTASKPRIORITYCODE:0,STAFF_ID:null,CONTACT_ID:null,SUBPROJECT_ID:null}; }
+/* tâche que la personne crée pour elle-même : « en cours » d'office */
+const ptNewSienne=(p,sid)=>({...ptNew(p||{ID:null}),PROJECTTASKSTATECODE:1,ISUNTOUCHED:0,STAFF_ID:sid||(ME.staff||{}).ID||null});
 /* reprise du catalogue : Brouillon, nom français (repli sur l'allemand si vide) et description */
 function ptFromCatalog(p,x){ return {...ptNew(p),PROJECTTASKSTATECODE:0,SUBJECT:x.NAMEFR||x.NAMEGE||'',DESCRIPTION:x.DESCRIPTION||null}; }
 const ptText=(t,mod)=>[dfrT(t.STARTDATE),mod?ptProj(DS.get('project',t.PROJECT_ID)):'',t.SUBJECT,t.DESCRIPTION,mod?'':PT_STATE[t.PROJECTTASKSTATECODE],PT_PRIO[t.PROJECTTASKPRIORITYCODE],
@@ -10734,20 +10740,22 @@ function taskModule(kind){ return {
 VIEWS['taches-urgent']=taskModule('urgent'); VIEWS['taches-encours']=taskModule('pending'); VIEWS['taches-regle']=taskModule('done');
 VIEWS['taches']=VIEWS['taches-encours'];   // ancien identifiant mémorisé
 
-/* ── Notes d'une tâche : copie locale, écrites seulement au OK de la tâche (cascade de l'ancien logiciel) ── */
-function ptNotesEditor(taskId){
+/* ── Notes d'une tâche : copie locale, écrites seulement au OK de la tâche (cascade de l'ancien logiciel) ──
+   mode : sans = toutes modifiables ; « siennes » = en ajouter, modifier et supprimer les siennes seulement ; « lecture ». ⚠ JUMELLE de sg_refus_note_tache (serveur_deltasub.py) : les modifier ensemble */
+function ptNotesEditor(taskId,mode){ const libre=n=>!mode||(mode==='siennes'&&(!n||n.OWNER===ME.id));
   const notes=taskId?DS.by('projecttasknote','PROJECTTASK_ID',taskId).map(n=>({...n})):[], del=new Set(), o={}; let tmp=0;
   const box=h('div',{style:{height:'120px',overflow:'auto',border:'1px solid var(--line)',background:'#fff'}});
   const key=n=>String(n.ID??n._k);
   const draw=()=>grid(box,Object.assign(o,{key,cols:[{k:'CHANGEDDATE',t:'Date',w:84,f:n=>dfr(n.CHANGEDDATE)},{k:'OWNER',t:'Auteur',w:80},{k:'SUBJECT',t:'Sujet',w:150},{k:'CONTENT',t:'Texte'}],rows:notes,sort:null,onDbl:n=>ed(n)}));
   const cur=()=>notes.find(n=>key(n)===String(o.sel));
-  const ed=n=>{ const s=h('input',{class:'inp',maxlength:64,value:n?n.SUBJECT||'':''}), c=h('textarea',{class:'inp',rows:8,maxlength:1024,style:{width:'100%'}},n?n.CONTENT||'':'');
+  const lire=n=>dialog({title:'Note de '+(n.OWNER||'?'),body:h('div',{style:{minWidth:'440px'}},formRows([['Concerne',ptRO(n.SUBJECT)]]),h('div',{style:{height:'6px'}}),ptRO(n.CONTENT)),buttons:[{t:'Fermer',pri:true}]});
+  const ed=n=>{ if(!libre(n)) return n&&lire(n); const s=h('input',{class:'inp',maxlength:64,value:n?n.SUBJECT||'':''}), c=h('textarea',{class:'inp',rows:8,maxlength:1024,style:{width:'100%'}},n?n.CONTENT||'':'');
     const D=dialog({title:n?'Modifier la note':'Nouvelle note',body:h('div',{style:{minWidth:'440px'}},formRows([['Concerne',s]]),h('div',{style:{height:'6px'}}),c),
       buttons:[{t:'Annuler'},{t:'OK',pri:true,fn:()=>{ if(!s.value.trim()) return false;
         const x=n||{ID:null,_k:'n'+(++tmp)}; Object.assign(x,{SUBJECT:s.value.trim(),CONTENT:c.value.trim()||null,CHANGEDDATE:today(),OWNER:ME.id,_d:1}); if(!n) notes.push(x); o.sel=key(x); draw(); }}]});
     const okB=D.bd.parentNode.querySelector('.ft .btn.pri'), g2=()=>{ okB.disabled=!s.value.trim(); }; s.oninput=g2; g2(); };
-  const el=h('div',{},phead([{i:'plus',t:'Nouvelle note',fn:()=>ed()},{i:'edit',t:'Modifier la note',fn:()=>cur()&&ed(cur())},
-    {i:'minus',t:'Supprimer la note',fn:async()=>{ const n=cur(); if(!n) return; if(!await confirmDlg('Voulez-vous vraiment supprimer cette inscription ?','Supprimer')) return;
+  const el=mode==='lecture'?h('div',{},box):h('div',{},phead([{i:'plus',t:'Nouvelle note',fn:()=>ed()},{i:'edit',t:'Modifier la note',fn:()=>cur()&&ed(cur())},
+    {i:'minus',t:'Supprimer la note',fn:async()=>{ const n=cur(); if(!n) return; if(!libre(n)){ toast('Vous ne pouvez supprimer que vos notes.',true); return; } if(!await confirmDlg('Voulez-vous vraiment supprimer cette inscription ?','Supprimer')) return;
       notes.splice(notes.indexOf(n),1); if(n.ID!=null) del.add(n.ID); o.sel=null; draw(); }}]),box);
   draw();
   return {el, ops(tid){ const fresh=notes.filter(n=>n.ID==null), ids=fresh.length?DS.newIds('projecttasknote',fresh.length):[]; fresh.forEach((n,i)=>n.ID=ids[i]);
@@ -10757,7 +10765,7 @@ const ptRO=x=>h('div',{class:'inp',style:{background:'#f4f4f4',minHeight:'24px',
 const ptOk=()=>$$('.dlg .ft .btn.pri').at(-1);
 
 /* ── Dialogue réduit du module (« Edition ») : priorité, délai, urgent, notes, réglé ── */
-function ptEditReduced(t0){ const t=DS.get('projecttask',t0.ID); if(!t) return; const bs=(DS.S.projecttask||{})[String(t.ID)]||0, v={...t}, p=DS.get('project',v.PROJECT_ID);
+function ptEditReduced(t0){ const t=DS.get('projecttask',t0.ID); if(!t) return; if(ptDroit(t)!=='libre') return ptEditCourt(t); const bs=(DS.S.projecttask||{})[String(t.ID)]||0, v={...t}, p=DS.get('project',v.PROJECT_ID);
   const prio=h('select',{class:'inp',style:{width:'160px'}},...Object.entries(PT_PRIO).map(([k,x])=>h('option',{value:k,selected:+k===(v.PROJECTTASKPRIORITYCODE||0)||null},x)));
   const dl=h('input',{class:'inp',type:'date',value:v.DEADLINE||'',style:{width:'160px'}}), urg=h('input',{type:'checkbox',checked:!!v.ISURGENT||null});
   const done=h('input',{type:'checkbox',checked:v.PROJECTTASKSTATECODE===3||null}), dd=h('input',{class:'inp',type:'date',value:v.DONEDATE||'',style:{width:'160px',display:v.PROJECTTASKSTATECODE===3?'':'none'}});
@@ -10772,6 +10780,35 @@ function ptEditReduced(t0){ const t=DS.get('projecttask',t0.ID); if(!t) return; 
     if(done.checked) Object.assign(v,{PROJECTTASKSTATECODE:3,DONEDATE:dd.value||null}); else Object.assign(v,{PROJECTTASKSTATECODE:1,DONEDATE:null});
     await DS.commit([{t:'projecttask',id:v.ID,val:v,bseq:bs},...N.ops(v.ID)]); }}]});
   if(!(v.SUBJECT||'').trim()){ const b=ptOk(); if(b){ b.disabled=true; b.title='Concerne vide : la tâche doit être complétée dans l’affaire.'; } }
+}
+
+/* ── Fenêtre courte (11.12.2026, Paulo) : la personne crée une tâche pour elle-même (projets : liste où choisir, sinon celui de la tâche), dispose de la sienne, règle et
+   commente une tâche reçue si on l'y a autorisée ; sinon lecture seule, la fenêtre le dit. Le responsable n'est pas à choisir. figee : annulée ou en brouillon, son
+   état ne change pas ici. ⚠ JUMELLE de sg_refus_tache (serveur_deltasub.py) : les modifier ensemble ── */
+function ptEditCourt(t0,projets){ const isNew=t0.ID==null, t=isNew?t0:DS.get('projecttask',t0.ID); if(!t) return;
+  const bs=isNew?0:((DS.S.projecttask||{})[String(t.ID)]||0), v={...t}, d=isNew?'propre':ptDroit(t), texte=d==='propre'||d==='libre', ids=sgIdsGardes(), figee=!isNew&&![1,3].includes(+v.PROJECTTASKSTATECODE);
+  const pj=projets?h('select',{class:'inp'},h('option',{value:''},projets.length?'Choisir le projet …':'Aucun projet attribué'),...projets.map(p=>h('option',{value:p.ID},ptProj(p)))):null;
+  const subj=h('input',{class:'inp',maxlength:255,value:v.SUBJECT||''}), desc=h('textarea',{class:'inp',rows:6,maxlength:4096,style:{width:'100%'}},v.DESCRIPTION||'');
+  const prio=h('select',{class:'inp',style:{width:'160px'}},...Object.entries(PT_PRIO).map(([k,x])=>h('option',{value:k,selected:+k===(v.PROJECTTASKPRIORITYCODE||0)||null},x)));
+  const dl=h('input',{class:'inp',type:'date',value:v.DEADLINE||'',style:{width:'160px'}}), urg=h('input',{type:'checkbox',checked:!!v.ISURGENT||null});
+  const done=h('input',{type:'checkbox',checked:v.PROJECTTASKSTATECODE===3||null}), dd=h('input',{class:'inp',type:'date',value:v.DONEDATE||'',style:{width:'160px',display:v.PROJECTTASKSTATECODE===3?'':'none'}});
+  done.onchange=()=>{ dd.value=done.checked?today():''; dd.style.display=done.checked?'':'none'; };
+  const N=ptNotesEditor(v.ID,d==='lecture'?'lecture':'siennes'), reglee=v.PROJECTTASKSTATECODE===3?'Réglée'+(v.DONEDATE?' le '+dfrT(v.DONEDATE):''):PT_STATE[v.PROJECTTASKSTATECODE]||'';
+  const rows=[['Projet',pj||h('span',{},ptProj(DS.get('project',v.PROJECT_ID)))],['Concerne',texte?subj:ptRO(v.SUBJECT)],['Description',texte?desc:ptRO(v.DESCRIPTION)],
+    ...(isNew?[]:[['Création',h('span',{},ptCreated(v))]]),
+    ['Délai',texte?h('div',{style:{display:'flex',gap:'14px',alignItems:'center'}},dl,h('label',{},urg,' Urgent')):h('span',{},[dfrT(v.DEADLINE),v.ISURGENT?'urgent':''].filter(Boolean).join(' · '))],
+    ['Priorité',texte?prio:h('span',{},PT_PRIO[v.PROJECTTASKPRIORITYCODE]||'')],['Notes',N.el],
+    ...(isNew?[]:[[d==='lecture'||figee?'Statut':'',d==='lecture'||figee?h('span',{},reglee+(d==='lecture'?'':' · seul l’administrateur ou le chef de projet peut changer ce statut')):h('div',{style:{display:'flex',gap:'10px',alignItems:'center'}},h('label',{},done,' Réglé'),dd)]])];
+  const body=h('div',{style:{minWidth:'600px'}},d==='lecture'?h('div',{class:'pt-lecture',style:{margin:'0 0 10px',maxWidth:'600px'}},PT_LECTURE):null,formRows(rows,600));
+  const D=dialog({title:isNew?'Nouvelle tâche':'Tâche',body,buttons:d==='lecture'?[{t:'Fermer',pri:true}]:[{t:'Annuler'},{t:'OK',pri:true,fn:async()=>{
+    if(texte){ if(!subj.value.trim()) return false;
+      Object.assign(v,{SUBJECT:subj.value.trim(),DESCRIPTION:desc.value.trim()||null,DEADLINE:dl.value||null,ISURGENT:urg.checked?1:0,PROJECTTASKPRIORITYCODE:+prio.value}); }
+    if(isNew){ if(pj) v.PROJECT_ID=+pj.value||null; const p=DS.get('project',v.PROJECT_ID); if(!p) return false;
+      v.ID=ids('projecttask')[0]; if(ptCreer(p)==='propre') v.PROPRE=(ME.u||{}).ID; else delete v.PROPRE; }   // PROPRE : établi par le serveur (sg_tache_auteur), écrit ici à l'identique
+    else Object.assign(v,figee?{}:done.checked?{PROJECTTASKSTATECODE:3,DONEDATE:dd.value||null}:{PROJECTTASKSTATECODE:1,DONEDATE:null},{ISUNTOUCHED:0});
+    await DS.commit([{t:'projecttask',id:v.ID,val:v,bseq:bs},...N.ops(v.ID)]);
+    if(isNew){ AM.pt.keep.add(String(v.ID)); AM.pt.g.selSet=new Set([String(v.ID)]); AM.pt.g.sel=String(v.ID); } }}]});
+  if(texte){ const b=D.bd.parentNode.querySelector('.ft .btn.pri'), g=()=>{ b.disabled=!(subj.value.trim()&&(!pj||pj.value)); }; subj.oninput=g; if(pj) pj.onchange=g; g(); }
 }
 
 /* ── Domaine « Tâches » de l'affaire ── */
@@ -10795,7 +10832,9 @@ function ptDomain(C,top,pane,p){ const S=AM.pt; if(S.pid!==p.ID){ S.pid=p.ID; S.
     head.setCount(rows.length+' Tâches'); flt.textContent=S.state==null?'':PT_STATE[S.state]; };
   draw(); }
 /* Dialogue complet (« Nouveau » / « Edition ») */
-function ptEditFull(t0,p){ const isNew=t0.ID==null, t=isNew?t0:DS.get('projecttask',t0.ID); if(!t) return; const bs=isNew?0:((DS.S.projecttask||{})[String(t.ID)]||0), v={...t};
+function ptEditFull(t0,p){ const isNew=t0.ID==null, t=isNew?t0:DS.get('projecttask',t0.ID); if(!t) return; if(!isNew&&ptDroit(t)!=='libre') return ptEditCourt(t);
+  const bs=isNew?0:((DS.S.projecttask||{})[String(t.ID)]||0), v={...t};
+  const aut=typeof sgTacheDroit==='function'?h('input',{type:'checkbox',checked:!!v.COLLABAUTORISE||null}):null;   // tâche reçue : le collaborateur responsable peut la régler et la commenter (non, d'office)
   const subj=h('input',{class:'inp',maxlength:255,value:v.SUBJECT||''}), desc=h('textarea',{class:'inp',rows:6,maxlength:4096,style:{width:'100%'}},v.DESCRIPTION||'');
   const st=h('select',{class:'inp',style:{width:'180px'}},h('option',{value:''},''),...[0,1,2,3].map(k=>h('option',{value:k,selected:k===v.PROJECTTASKSTATECODE||null},PT_STATE[k])));
   const pr=h('select',{class:'inp',style:{width:'180px'}},...[0,1,2,3].map(k=>h('option',{value:k,selected:k===(v.PROJECTTASKPRIORITYCODE||0)||null},PT_PRIO[k])));
@@ -10812,10 +10851,13 @@ function ptEditFull(t0,p){ const isNew=t0.ID==null, t=isNew?t0:DS.get('projectta
   subj.oninput=st.onchange=guard; showS(); showC();
   const line=(...x)=>h('div',{style:{display:'flex',gap:'6px',alignItems:'center'}},...x);
   const body=h('div',{style:{minWidth:'620px'}},formRows([['Concerne',subj],['Description',desc],['Création',h('span',{},ptCreated(v))],['Statut',st],['Priorité',pr],
-    ['Responsable',line(sL,sBtn,sInf)],['Entité',line(cL,cBtn,cInf)],['Délai',line(dl,h('label',{style:{marginLeft:'14px'}},urg,' Urgent'))],['Ouvrage',sub],['Notes',N.el]],620));
+    ['Responsable',line(sL,sBtn,sInf)],
+    ...(aut?[['',h('label',{title:v.PROPRE?'Tâche créée par le collaborateur pour lui-même : il en dispose déjà':'Sinon, la tâche est en lecture seule pour le collaborateur'},aut,' Le collaborateur peut la régler et la commenter')]]:[]),['Entité',line(cL,cBtn,cInf)],['Délai',line(dl,h('label',{style:{marginLeft:'14px'}},urg,' Urgent'))],['Ouvrage',sub],['Notes',N.el]],620));
   dialog({title:isNew?'Nouveau':'Edition',body,buttons:[{t:'Annuler'},{t:'OK',pri:true,fn:async()=>{
     if(!subj.value.trim()||st.value==='') return false;
     Object.assign(v,{SUBJECT:subj.value.trim(),DESCRIPTION:desc.value.trim()||null,PROJECTTASKSTATECODE:+st.value,PROJECTTASKPRIORITYCODE:+pr.value,DEADLINE:dl.value||null,ISURGENT:urg.checked?1:0,SUBPROJECT_ID:+sub.value||null});
+    if(aut&&(aut.checked||v.COLLABAUTORISE)) v.COLLABAUTORISE=aut.checked?1:0;
+    if(v.PROPRE&&v.STAFF_ID!==t.STAFF_ID) delete v.PROPRE;   // réattribuée : tâche reçue (sg_tache_auteur, serveur)
     if(v.PROJECTTASKSTATECODE!==3) v.DONEDATE=null;          // Réglé : DONEDATE laissé tel quel (l'ancien logiciel) ; ISUNTOUCHED jamais modifié ici
     if(v.ID==null) v.ID=DS.newIds('projecttask')[0];         // second clic après une réponse perdue : la même tâche
     await DS.commit([{t:'projecttask',id:v.ID,val:v,bseq:bs},...N.ops(v.ID)]);
@@ -10828,13 +10870,14 @@ function ptPickStaff(p,current,fn){ const o={}, mem=DS.by('projectmember','PROJE
   const box=h('div',{style:{width:'320px',height:'300px',overflow:'auto',border:'1px solid var(--line)',background:'#fff'}});
   grid(box,Object.assign(o,{cols:[{k:'n',t:'Collaborateur',f:s=>esc(staffName(s)),v:staffName}],rows,sort:['n',1],onDbl:()=>ptOk().click(),empty:'Aucun collaborateur intervenant dans cette affaire (Intervenants ▸ rôle Collaborateurs).'}));
   dialog({title:'Choix du collaborateur',body:box,buttons:[{t:'Annuler'},{t:'OK',pri:true,fn:()=>{ const s=DS.get('staff',o.sel); if(!s) return false; fn(s); }}]}); }
-async function ptDelete(t){
+async function ptDelete(t0){ const t=DS.get('projecttask',t0.ID); if(!t) return;   // relue : réattribuée ailleurs pendant que le menu était ouvert
+  if(!['libre','propre'].includes(ptDroit(t))){ toast('Suppression d’une tâche reçue : réservée à l’administrateur et au chef de projet.',true); return; }
   if(DS.by('meetingitem','PROJECTTASK_ID',t.ID).length){ dialog({title:'Avertissement',body:h('div',{style:{whiteSpace:'pre-line'}},'Cette tâche ne peut pas être effacée, car elle\nest utilisée dans un procès-verbaux.'),buttons:[{t:'OK',pri:true}]}); return; }
   if(!await confirmDlg('Voulez-vous vraiment supprimer cette inscription ?','Supprimer')) return;
   await DS.commit([{t:'projecttask',id:t.ID,val:null},...DS.by('projecttasknote','PROJECTTASK_ID',t.ID).map(n=>({t:'projecttasknote',id:n.ID,val:null}))]);
   AM.pt.g.selSet=new Set(); AM.pt.g.sel=null; }
 /* « + » : « Sélection des tâches » dans le catalogue (TASKGROUP / TASK) */
-function ptPickCatalog(p){ const og={}, ot={multi:true}, gardes=sgIdsGardes();
+function ptPickCatalog(p){ const cr=ptCreer(p); if(cr!=='libre'){ if(cr) ptEditCourt(ptNewSienne(p)); else toast('Nouvelle tâche : seulement sur un projet qui vous est attribué.',true); return; } const og={}, ot={multi:true}, gardes=sgIdsGardes();
   const bg=h('div',{style:{width:'260px',height:'300px',overflow:'auto',border:'1px solid var(--line)',background:'#fff'}}), bt=h('div',{style:{width:'380px',height:'300px',overflow:'auto',border:'1px solid var(--line)',background:'#fff'}});
   const name=x=>x.NAMEFR||x.NAMEGE||'';
   let upd=()=>{};

@@ -3171,8 +3171,8 @@ def _sg_noter_rattachements(c, ops, envoi, seq):
 
 def sg_contexte(h, c):
     """Profil de la session : None = administrateur (ou base d'essai du Mac sans mot de passe) : aucun filtrage ; sinon dict
-    {profil, droits, user, staffs, personnes (ses contacts), entites (celles de ces contacts), voir (projets visibles), modif (projets
-    modifiables ; None = tous), internes et personnel (_SgIndex), seq (version de la base à laquelle tout cela vaut), kv (_sg_perimetre)}."""
+    {profil, droits, user, staffs, personnes (ses contacts), entites (celles de ces contacts), equipe (projets qui lui sont attribués), voir
+    (projets visibles), modif (projets modifiables ; None = tous), internes et personnel (_SgIndex), seq (version de la base à laquelle tout cela vaut), kv (_sg_perimetre)}."""
     if not ch08_auth_on(c):
         return None
     s = getattr(h, "ch08_user", None)
@@ -3225,7 +3225,7 @@ def _sg_contexte(c, u):
         modif = voir if modif is None else modif & voir
     heures_p, saisie_p = (frozenset(x - voir) if voir is not None else frozenset() for x in (heures, heures | frais))
     return {"profil": profil, "droits": droits, "user": u, "userid": str(u.get("USERID") or ""), "staffs": staffs,
-            "personnes": personnes, "entites": _sg_entites(c, personnes), "voir": voir, "modif": modif, "heures_p": heures_p, "saisie_p": saisie_p,
+            "personnes": personnes, "entites": _sg_entites(c, personnes), "equipe": equipe, "voir": voir, "modif": modif, "heures_p": heures_p, "saisie_p": saisie_p,
             "internes": internes, "personnel": personnel}
 
 
@@ -3708,6 +3708,116 @@ def sg_projets_crees(c, ops):
             and SG_IDX.projet(c, "project", str(op.get("id"))) is None}
 
 
+# ── Tâches d'un projet (projecttask) et leurs notes (projecttasknote) : réponse de Paulo du 11.12.2026 (« oui si autorisé par admin ou chef de projet.
+# il doit pouvoir aussi créer ses propres tâches »). Administrateur, Concepteur et chef de projet qui peut modifier le projet : tout, dont
+# l'autorisation COLLABAUTORISE. Les autres, et toujours le profil collaborateur, sur un projet visible et une tâche dont ils sont le responsable :
+# - COLLABAUTORISE : la régler, la rouvrir, y ajouter des notes ;  - PROPRE (leur compte) : en disposer ;  - sinon : lecture seule.
+# Réglage : entre « En cours » et « Réglée » seulement ; annulée ou en brouillon (posé par le chef de projet), l'état ne change plus de leur main.
+# PROPRE est posé par le serveur seul (sg_tache_auteur), à la création par la personne pour elle-même ; il tombe dès que le responsable ou le projet
+# change. « Créé par » (USERNAME, aussi dans les tâches reprises) n'est qu'un texte : il ne donne aucun droit.
+SG_TACHE_REGLER = {"PROJECTTASKSTATECODE", "DONEDATE", "ISUNTOUCHED"}
+SG_TACHE_TEXTE = SG_TACHE_REGLER | {"SUBJECT", "DESCRIPTION", "DEADLINE", "ISURGENT", "PROJECTTASKPRIORITYCODE"}
+SG_TACHE_NEUVE = SG_TACHE_TEXTE | {"ID", "PROJECT_ID", "STAFF_ID", "STARTDATE", "USERNAME", "PROPRE"}
+SG_TACHE_LECTURE = "Tâche en lecture seule : pour la régler ou la commenter, demandez à l'administrateur ou au chef de projet de vous y autoriser."
+RE_JOUR = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def sg_tache_droit(ctx, v):   # ⚠ JUMELLE de sgTacheDroit (subgestion3/sg3_plus.js) : les modifier ensemble
+    """« propre », « autorisee » ou « lecture » : tâche v (enregistrée) pour un profil qui n'a pas la main sur le projet"""
+    p = _sg_s(v.get("PROJECT_ID"))
+    if _sg_s(v.get("STAFF_ID")) not in ctx["staffs"] or (ctx["voir"] is not None and p not in ctx["voir"]):
+        return "lecture"
+    if v.get("PROPRE") and str(v["PROPRE"]) == str(ctx["user"].get("ID")):
+        return "propre"
+    return "autorisee" if v.get("COLLABAUTORISE") and _sg_etat(v.get("PROJECTTASKSTATECODE")) in (1, 3) else "lecture"
+
+
+def sg_refus_tache(ctx, c, i, v):   # création : ⚠ JUMELLE de sgTacheCreer (subgestion3/sg3_plus.js) : les modifier ensemble
+    """Tâche écrite ou supprimée par un profil qui n'a pas la main sur le projet : message du refus, ou None"""
+    old = ch08_rec(c, "projecttask", i)
+    if old is None and v is None:
+        return None   # déjà supprimée
+    if old is None:
+        if _sg_s(v.get("PROJECT_ID")) not in ctx["equipe"] or (ctx["voir"] is not None and _sg_s(v.get("PROJECT_ID")) not in ctx["voir"]):
+            return "Nouvelle tâche : seulement sur un projet qui vous est attribué."
+        if _sg_s(v.get("STAFF_ID")) not in ctx["staffs"]:
+            return "Nouvelle tâche : seulement pour vous-même ; une tâche est donnée à un collègue par l'administrateur ou le chef de projet."
+        if {k for k in v if v[k] not in (None, "", 0)} - SG_TACHE_NEUVE or _sg_etat(v.get("PROJECTTASKSTATECODE")) != 1 or v.get("DONEDATE"):
+            return "Nouvelle tâche : texte, délai, priorité, urgence et notes seulement, à l'état « En cours »."
+        change = {k for k in v if k not in ("PROPRE", "USERNAME")}   # remplacés par le serveur (sg_tache_auteur)
+    else:
+        droit = sg_tache_droit(ctx, old)
+        if droit == "lecture":
+            return SG_TACHE_LECTURE
+        if v is None:
+            return None if droit == "propre" else "Suppression d'une tâche reçue : réservée à l'administrateur et au chef de projet."
+        change = {k for k in set(old) | set(v) if old.get(k) != v.get(k)}
+        if change - (SG_TACHE_TEXTE if droit == "propre" else SG_TACHE_REGLER):
+            return "Votre tâche : texte, délai, priorité, urgence, réglage et notes seulement ; ni le responsable, ni le projet." if droit == "propre" \
+                else "Tâche reçue : vous pouvez seulement la régler, la rouvrir et y ajouter des notes."
+        if "PROJECTTASKSTATECODE" in change:   # ⚠ JUMELLE de « figee » (ptEditCourt, DeltaSub.html) : les modifier ensemble
+            if _sg_etat(old.get("PROJECTTASKSTATECODE")) not in (1, 3):
+                return "Tâche annulée ou en brouillon : son état est changé par l'administrateur ou le chef de projet."
+            if _sg_etat(v.get("PROJECTTASKSTATECODE")) not in (1, 3):
+                return "Tâche : « En cours » ou « Réglée » seulement avec votre profil."
+    if any(isinstance(v.get(k), (dict, list)) for k in change) or any(v.get(k) and not RE_JOUR.fullmatch(str(v[k])) for k in change & {"DEADLINE", "DONEDATE", "STARTDATE"}):
+        return "Tâche : date ou texte illisible."
+    return None
+
+
+def sg_refus_note_tache(ctx, c, i, v, ops):   # ⚠ JUMELLE de ptNotesEditor (DeltaSub.html) : les modifier ensemble
+    """Note d'une tâche, profil qui n'a pas la main sur le projet : à son nom, sur une tâche réglable ou à lui, seulement ses notes ; celles des autres
+    partent avec sa propre tâche quand il la supprime"""
+    old = ch08_rec(c, "projecttasknote", i)
+    if old is None and v is None:
+        return None
+    taches = {str(op.get("id")): op.get("val") for op in ops if op.get("t") == "projecttask"}   # jugées pour elles-mêmes (sg_refus_tache)
+    for x in (old, v):
+        if x is None:
+            continue
+        k = str(x.get("PROJECTTASK_ID"))
+        t = ch08_rec(c, "projecttask", k)
+        if t is None and not isinstance(taches.get(k), dict):
+            return SG_TACHE_LECTURE
+        if t is not None and sg_tache_droit(ctx, t) == "lecture":
+            return SG_TACHE_LECTURE
+    if v is None and str(old.get("PROJECTTASK_ID")) in taches and taches[str(old.get("PROJECTTASK_ID"))] is None:
+        return None
+    if any(str(x.get("OWNER") or "") != ctx["userid"] for x in (old, v) if x is not None):
+        return "Notes d'une tâche : vous ne pouvez ajouter, modifier ou supprimer que vos notes, à votre nom."
+    return None
+
+
+def sg_tache_auteur(h, ctx, c, ops):
+    """Tâches : auteur établi par le serveur, quel que soit le profil. À la création : « Créé par » = le nom du compte, PROPRE = le compte s'il n'a pas la
+    main sur le projet (il n'a pu la créer que pour lui-même). Ensuite : « Créé par » ne change plus ; PROPRE ne vient que de la base et tombe si le
+    responsable ou le projet change. Base d'essai sans session : « Créé par » à la création reste celui de la page."""
+    u = (getattr(h, "ch08_user", None) or {}).get("user") or {}
+    for op in ops:
+        v = op.get("val")
+        if op.get("t") != "projecttask" or not isinstance(v, dict):
+            continue
+        old = ch08_rec(c, "projecttask", str(op.get("id")))
+        if old is None:
+            if u:
+                v["USERNAME"] = u.get("NAME") or u.get("USERID") or ""
+            p = _sg_s(v.get("PROJECT_ID"))
+            garde = u.get("ID") if ctx is not None and p in ctx["equipe"] and _sg_s(v.get("STAFF_ID")) in ctx["staffs"] and not sg_tache_libre(ctx, {p}) else None
+        else:
+            if old.get("USERNAME") != v.get("USERNAME"):
+                v["USERNAME"] = old.get("USERNAME")
+            garde = old.get("PROPRE") if all(_sg_s(old.get(k)) == _sg_s(v.get(k)) for k in ("STAFF_ID", "PROJECT_ID")) else None
+        if garde:
+            v["PROPRE"] = garde
+        else:
+            v.pop("PROPRE", None)
+
+
+def sg_tache_libre(ctx, ps):
+    """profil qui a la main sur les tâches de ces projets : modifiables, et jamais le collaborateur"""
+    return ctx["profil"] != "collab" and (ctx["modif"] is None or all(p in ctx["modif"] for p in ps))
+
+
 def sg_refus_ecriture(ctx, c, ops):
     """Règles d'écriture du profil (après celles de CH-08) : None = permis, sinon message du premier refus ; ValueError (400) : inscription d'heures
     sans vraie date (la période bloquée en dépend)."""
@@ -3819,6 +3929,13 @@ def sg_refus_ecriture(ctx, c, ops):
             if dans(modif, ps or {i}):
                 continue
             return "Ce projet n'est pas modifiable avec votre profil."
+        if t in ("projecttask", "projecttasknote") and (ctx["profil"] == "collab" or not (ps and dans(modif, ps))):
+            if v is not None and not isinstance(v, dict):
+                return "Tâche illisible."
+            m = sg_refus_tache(ctx, c, i, v) if t == "projecttask" else sg_refus_note_tache(ctx, c, i, v, ops)
+            if m:
+                return m
+            continue
         if ps:
             if dans(modif, ps):
                 continue
@@ -5187,7 +5304,7 @@ class H(BaseHTTPRequestHandler):
             m = sg_refus_ecriture(ctx, c, ops) or sg_refus_fige(c, ops) or sg_refus_valeurs(ops) or sg_refus_suppression(c, ops)   # profils d'accès ; indices émis ; adresses ; affaire avec contenu
             if m:
                 return self._send(403, js({"ok": False, "error": "droits", "msg": m}))
-            seq = commit(c, ops, who, completer=lambda o: sg_completer(ctx, c, o))   # champs personnels cachés : gardés
+            seq = commit(c, ops, who, completer=lambda o: (sg_completer(ctx, c, o), sg_tache_auteur(self, ctx, c, o)))   # champs personnels cachés : gardés ; auteur des tâches
             ch08_after_commit(c, ops)
             self._send(200, js({"ok": True, "seq": seq}))
         except SgRefus as e:

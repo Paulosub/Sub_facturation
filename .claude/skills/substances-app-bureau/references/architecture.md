@@ -175,7 +175,7 @@ d'ancrage a disparu (la source a changé), puis écrit le fichier généré à l
 - Serveur NAS (`serveur_deltasub.py`, section « Profils d'accès SUBGestion ») : `sg_contexte(h, c)` (None = administrateur, ou
   base d'essai du Mac sans mot de passe), `SG_IDX` (enregistrement → projet / collaborateur, tenu à jour dans `commit()`),
   `sg_garder` (filtre de `dump_json(…, garder=)`), `sg_refus_ecriture`, `sg_kv_lire` / `sg_kv_ecrire` (fusion hors
-  périmètre, `_validation`), `sg_valider`, `sg_couts` (administrateur seulement). Collections réservées : `SG_T_SALAIRES`, `SG_T_COUTS` (champs), `SG_T_BANQUE`, `SG_T_BANQUE_DOC`.
+  périmètre, `_validation`), `sg_valider`, `sg_couts` (administrateur seulement). Collections réservées : `SG_T_SALAIRES`, `SG_T_PLANIF` et `SG_T_OFFRES` (Concepteur seulement ; champs servis aux autres : `SG_PLANIF_LUS`), `SG_T_BANQUE`, `SG_T_BANQUE_DOC`.
 - Bloc 14 : contrats de travail (`sgCtrAll`, `sgCtrEnVigueur`, `sgOccAu`, `sgPreavis`, `sgDecompteSortie`, documents).
   Bloc 15 : domaine « Ressources humaines » (`SG_DOM` « rh », protégé par le code : « rh » dans `SG_ACC_DEF`, `rhVu`) —
   `sgEngagement`, `sgEngageAu`, `sgOccMois`, `sgRhEcheances`, `sgRhChiffres` (vue d'ensemble), `nx-occupation`.

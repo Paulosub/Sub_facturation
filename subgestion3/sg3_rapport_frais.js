@@ -38,7 +38,7 @@
     if(!L.length) cols=[];   /* aucune note de frais (ou aucun collaborateur) : message, rien à imprimer (relecture du 05.12.2026) */
     else if(K==='week'||K==='month'||K==='year'){
       cols=[{t:'Période'},{t:'Notes',r:1},{t:'Montant',r:1,m:1},{t:'Facturable',r:1,m:1},{t:'Remboursable',r:1,m:1},{t:'Ristourné',r:1,m:1}];
-      if(K==='year') for(let m=0;m<12;m++){ const x=totaux(L.filter(r=>+r.DATEMONTH===m)); rows.push(ligneT(MOISL[m]+' '+y,x,x.n?null:{_color:'#9a9a96'})); }
+      if(K==='year') for(let m=0;m<12;m++){ const x=totaux(L.filter(r=>+r.DATEMONTH===m)); rows.push(ligneT(MOISL[m]+' '+y,x,x.n?{_mois:m}:{_color:'#9a9a96'})); }
       else for(let d=new Date(a);d<=b;d.setDate(d.getDate()+1)){ const k=dayKey(d), x=totaux(L.filter(r=>dayKey(pcDate(r))===k)); rows.push(ligneT(dLongFr(d),x,d.getDay()%6&&x.n?null:{_color:'#9a9a96'})); }
       rows.push(ligneT('Total',T,{_bold:1,_line:1})); }
     else {
@@ -63,7 +63,7 @@
   const tete=M=>{ const s=RF.staff&&DS.get('staff',RF.staff), sl=typeof ch08bMyStaffs==='function'?ch08bMyStaffs():[], dt=x=>dfr(String(x).slice(0,10));
     const meta=[s&&s.JOININGDATE?'Au bureau depuis le '+dt(s.JOININGDATE):'',s&&s.QUITTINGDATE?'a quitté le bureau le '+dt(s.QUITTINGDATE):''].filter(Boolean).join(' · ');
     return '<div class="sgfh-tete"><div class="sgfh-id"><span class="sgfh-ini">'+nxE(s?sgtIni(s):'—')+'</span><div class="sgfh-nm"><div class="lb">Rapport des notes de frais · '+nxE(M.title)
-      +'</div><h2>'+nxE(s?staffName(s):'Aucun collaborateur')+(sl.length>1&&chgOk()?'<button class="sgfh-chg" data-rf="chg" title="Changer de collaborateur">'+nxSvg('fwd')+'</button>':'')
+      +'</div><h2>'+nxE(s?staffName(s):'Aucun collaborateur')+(false&&chgOk()?'<button class="sgfh-chg" data-rf="chg" title="Changer de collaborateur">'+nxSvg('fwd')+'</button>':'')
       +'</h2><div class="sgfh-meta">'+nxE(meta)+'</div></div></div><div class="sgfh-per"><span class="lbl">'+nxE(M.period)+'</span></div></div>'; };
   const chiffres=M=>{ const T=M.T, k=(l,v,u,ti)=>'<div class="nx-kpi"'+(ti?' title="'+nxE(ti)+'"':'')+'><div class="l">'+l+'</div><div class="v">'+v+'<small>'+u+'</small></div></div>', ch=v=>nxE(num(v,2));
     return '<div class="nx-kpis sgfh-kp">'+k('Notes de frais',String(T.n),'','Notes de frais de la période')+k('Montant',ch(T.tot),'CHF','Total des notes de frais de la période')
@@ -72,7 +72,7 @@
   const tableau=M=>{ if(!M.rows.length) return '<div class="nx-empty">Aucune note de frais pour cette période.</div>';
     const th=M.cols.map(c=>'<th'+(c.r?' class="r"':'')+'>'+nxE(c.t)+'</th>').join('');
     const tb=M.rows.map(r=>{ const cls=[r._bold?'tot':'',r._id?'sghr-ins':''].filter(Boolean).join(' '), st=r._color&&!r._bold?' style="color:'+nxE(r._color)+'"':'';
-      return '<tr'+(cls?' class="'+cls+'"':'')+(r._id?' data-rfid="'+nxE(r._id)+'" title="Double-clic : modifier la note de frais"':'')+st+'>'+M.cols.map((c,j)=>{ let x=nxE(fmt(c,r[j]));
+      return '<tr'+(cls?' class="'+cls+'"':'')+(r._id?' data-rfid="'+nxE(r._id)+'" title="Double-clic : modifier la note de frais"':'')+(r._mois!=null?' data-rfm="'+r._mois+'" title="Cliquer : le détail du mois" style="cursor:pointer"':'')+st+'>'+M.cols.map((c,j)=>{ let x=nxE(fmt(c,r[j]));
         if(r._italic) x='<i>'+x+'</i>'; return '<td'+(c.r?' class="r"':'')+'>'+x+'</td>'; }).join('')+'</tr>'; }).join('');
     return '<table class="nx-tbl sghr-t"><thead><tr>'+th+'</tr></thead><tbody>'+tb+'</tbody></table>'; };
   /* Imprimer : document au papier de l'app (bloc 56) ; CSV : montants sans séparateur de milliers */
@@ -100,6 +100,8 @@
       nav.innerHTML='<div class="sg-onglets">'+RF_ONG.map(([k,t])=>'<button data-rfk="'+k+'"'+(RF.kind===k?' class="on"':'')+' title="'+nxE(RF_TITRE[k])+'">'+nxE(t)+'</button>').join('')+'</div>';
       nav.addEventListener('click',e=>{ const b=e.target.closest('[data-rfk]'); if(!b||b.classList.contains('on')) return; RF.kind=b.dataset.rfk; nxLS.set('sg3_rf_kind',RF.kind); aller(); });
       const tl=document.getElementById('tools'); if(tl){ ou.append(tl); document.documentElement.classList.add('sgfh-on'); }
+      /* rapport annuel : un clic sur un mois = le détail du mois (journal mensuel de ce mois, 17.12.2026) */
+      tab.addEventListener('click',e=>{ const tr=e.target.closest('tr[data-rfm]'); if(!tr||RF.kind!=='year') return; RF.d=new Date(RF.d.getFullYear(),+tr.dataset.rfm,1); RF.kind='journal'; nxLS.set('sg3_rf_kind',RF.kind); aller(); });
       tab.addEventListener('dblclick',e=>{ const tr=e.target.closest('tr[data-rfid]'), r=tr&&DS.get('projectcost',tr.dataset.rfid); if(r&&typeof editCost==='function') editCost(r,{staff:RF.staff}); });
       haut.addEventListener('click',e=>{ const t=e.target.closest('[data-rf="chg"]'); if(!t||!chgOk()) return;
         popMenu(t,ch08bMyStaffs().map(s=>({t:staffName(s),chk:s.ID===RF.staff,fn:()=>{ RF.staff=s.ID; this.draw(); }}))); });
@@ -109,7 +111,9 @@
   VIEWS[ADM]=Object.create(V);
   if(typeof SG_VUE_DROIT==='object'&&SG_VUE_DROIT) SG_VUE_DROIT['frais-rapport-sg']=()=>typeof ch08bViewOk!=='function'||ch08bViewOk('frais');
   /* « Rapport mensuel … » de l'écran Notes de frais (sg3_feuille.js) : ce rapport, sur le mois et le collaborateur affichés */
-  window.sgRapportFrais=(sid,y,m)=>{ RF.kind='month'; RF.d=new Date(y,m,1);
+  /* en arrivant sur le rapport (depuis un autre écran), le rapport annuel est affiché (17.12.2026, Paulo) ; changer d'onglet ou de mois dans le rapport ne le remet pas */
+  { const g0=go; go=function(v,a){ try{ const dedans=typeof VIEW!=='undefined'&&VIEW&&(VIEW.id===ADM||VIEW.id==='frais-rapport-sg'); if(!dedans&&(v===ADM||v==='frais-rapport-sg')&&!RF.garde){ RF.kind='year'; if(!RF.d||isNaN(+RF.d)) RF.d=new Date(); } }catch(_){ } return g0.apply(this,arguments); }; }
+  window.sgRapportFrais=(sid,y,m)=>{ RF.kind='month'; RF.d=new Date(y,m,1); RF.garde=1; setTimeout(()=>{ RF.garde=0; },0);
     const adm=sid&&sid!==(ME.staff&&ME.staff.ID)&&typeof sgAdmin==='function'&&sgAdmin(); if(adm) RF.staff=sid; go(adm?ADM:'frais-rapport-sg'); };   /* aussi quand ME.staff manque (relecture) */
   window.SGRF={RF,modele,rang};
 } }

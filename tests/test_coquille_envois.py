@@ -475,16 +475,6 @@ class DatesTapeesAuClavier(Envois):
         self.assertEqual(self.devis()["remarques"][0]["texte"], "Ce devis correspond aux plans datés du 28 novembre 2026.")
         self.assertEqual(self.p.evaluer("document.activeElement.dataset.k"), "pourcentageSur")      # champ suivant
 
-    def test_periode_de_la_situation_des_heures(self):
-        self.p.ouvrir_par_le_menu("nx-situation")
-        self.p.cliquer("#main button", "Dates…")
-        self.p.geste("(await G.trouve('#sit-de')).focus();")
-        self.p.nav.frapper(*self.ordre("05", "02", "2026"), "Tab", "Tab")
-        self.assertIn("du 05.02.2026 au …", self.p.texte("05.02.2026", 5))
-        self.assertEqual(self.p.evaluer("document.activeElement.id"), "sit-a")
-        self.p.nav.frapper(*self.ordre("28", "11", "2026"), "Enter")
-        self.assertIn("du 05.02.2026 au 28.11.2026", self.p.texte("28.11.2026", 5))
-
 
 # ───────────────────────────── Réglages ▸ Profils et accès ─────────────────────────────
 class DroitsDesProfils(Envois):

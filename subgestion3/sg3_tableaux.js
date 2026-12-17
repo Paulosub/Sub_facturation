@@ -181,7 +181,9 @@ function sgtabTableauX(cle,rows,ctx,o){ o=o||{}; const cols=sgtabCols(cle), A=o.
   const TT=rows.length?(o.totaux||[]).map(t=>sgtabTotalK(cols,t.lignes||rows,ctx,t.lib,t.k)).filter(Boolean):[];
   const ligT=V=>'<tr class="tot">'+(A?(A.tot!=null?A.tot:'<td></td>'):'')+V.map((v,i)=>'<td'+sgtabCl(cols[i])+'>'+nxE(v)+'</td>').join('')+(B?(B.tot!=null?B.tot:'<td></td>'):'')+'</tr>';
   return '<table class="nx-tbl sgtab-t'+(o.cls?' '+o.cls:'')+'"'+(o.attr||'')+'><thead><tr>'+(A?A.th:'')+sgtabEntete(cols).replace(/^<tr>|<\/tr>$/g,'')+(B?B.th:'')+'</tr></thead><tbody>'
-    +rows.map(r=>'<tr'+(o.tr?o.tr(r):'')+'>'+(A?A.td(r):'')+sgtabCellules(cols,r,ctx)+(B?B.td(r):'')+'</tr>').join('')
+    +rows.map(r=>{ let h='<tr'+(o.tr?o.tr(r):'')+'>'+(A?A.td(r):'')+sgtabCellules(cols,r,ctx)+(B?B.td(r):'')+'</tr>';
+      const x=o.sous?o.sous(r):''; if(x) h+='<tr class="sgtab-sous"><td colspan="'+(cols.length+(A?1:0)+(B?1:0))+'">'+x+'</td></tr>';   /* ligne de remarque sous la ligne (17.12.2026) */
+      return h; }).join('')
     +(T?ligT(T):'')+TT.map(ligT).join('')+'</tbody></table>'; }
 function sgtabCopie(box){ const t=box&&box.querySelector('table.sgtab-t'); if(t) ctCopy(sgCtxTexteTableau(t),'Tableau copié (à coller dans un tableur).'); else toast('Rien à copier.',true); }
 /* colonnes communes des listes de documents (devis, contrôles des coûts, estimations) : projet, version, numéro, statut, note, modification */
@@ -228,16 +230,16 @@ if(typeof ACOL==='object'&&ACOL){ const C={}, m=(k,cat,o)=>{ if(ACOL[k]) C[k]=Ob
    date de naissance) ; vacances et remarque : administrateur ou droit « équipe : taux ». */
 { const pers=s=>DS.get('contact',s.PERSON_ID)||{}, tel=(c,n)=>{ try{ return phone(c,n)||''; }catch(_){ return ''; } }, app=c=>{ try{ return ownerName(relOf(c),true)||''; }catch(_){ return ''; } };
   const rh=()=>{ try{ return sgAdmin()||sgDroit('equipe','taux'); }catch(_){ return false; } };
-  sgtabDef('membres',{titre:'Membres de l’équipe',std:['ini','membre','rel','tel','mob','mail','debut','fin','gel'],cat:{
-    ini:{t:'Initiales',th:'',cat:'Membre',c:1,f:s=>'<span class="sgsv-ini">'+nxE(s.INITIALS||'—')+'</span>',v:s=>s.INITIALS||''},
-    membre:{t:'Membre',l:'Membre et fonction',cat:'Membre',w:170,f:s=>{ const fn=pers(s).COMPANYROLE||''; return '<b>'+nxE(staffName(s))+'</b>'+(fn?'<span class="sgsv-sous">'+nxE(fn)+'</span>':''); },v:s=>{ const fn=pers(s).COMPANYROLE||''; return staffName(s)+(fn?' · '+fn:''); }},
-    nom:{t:'Nom',l:'Nom du membre',cat:'Membre',v:s=>staffName(s)},
-    fn:{t:'Fonction',cat:'Membre',v:s=>pers(s).COMPANYROLE||''},
-    prof:{t:'Profession',cat:'Membre',v:s=>pers(s).PROFESSION||''},
-    rel:{t:'Appartient à',cat:'Membre',nw:1,v:s=>app(pers(s))},
-    actif:{t:'Actif',l:'Membre actuel',cat:'Membre',nw:1,v:s=>+s.ISACTIVE?'Oui':'Non'},
-    interne:{t:'Interne',l:'Collaborateur interne',cat:'Membre',nw:1,v:s=>+s.ISINTERNAL?'Oui':'Non'},
-    tri:{t:'Ordre',l:'Ordre dans les listes',cat:'Membre',r:1,v:s=>s.SORTORDER==null?'':String(s.SORTORDER)},
+  sgtabDef('membres',{titre:'Collaborateurs',std:['ini','membre','rel','tel','mob','mail','debut','fin','gel'],cat:{
+    ini:{t:'Initiales',th:'',cat:'Collaborateur',c:1,f:s=>'<span class="sgsv-ini">'+nxE(s.INITIALS||'—')+'</span>',v:s=>s.INITIALS||''},
+    membre:{t:'Collaborateur',l:'Collaborateur et fonction',cat:'Collaborateur',w:170,f:s=>{ const fn=pers(s).COMPANYROLE||''; return '<b>'+nxE(staffName(s))+'</b>'+(fn?'<span class="sgsv-sous">'+nxE(fn)+'</span>':''); },v:s=>{ const fn=pers(s).COMPANYROLE||''; return staffName(s)+(fn?' · '+fn:''); }},
+    nom:{t:'Nom',l:'Nom du collaborateur',cat:'Collaborateur',v:s=>staffName(s)},
+    fn:{t:'Fonction',cat:'Collaborateur',v:s=>pers(s).COMPANYROLE||''},
+    prof:{t:'Profession',cat:'Collaborateur',v:s=>pers(s).PROFESSION||''},
+    rel:{t:'Appartient à',cat:'Collaborateur',nw:1,v:s=>app(pers(s))},
+    actif:{t:'Actif',l:'Collaborateur actuel',cat:'Collaborateur',nw:1,v:s=>+s.ISACTIVE?'Oui':'Non'},
+    interne:{t:'Interne',l:'Collaborateur interne',cat:'Collaborateur',nw:1,v:s=>+s.ISINTERNAL?'Oui':'Non'},
+    tri:{t:'Ordre',l:'Ordre dans les listes',cat:'Collaborateur',r:1,v:s=>s.SORTORDER==null?'':String(s.SORTORDER)},
     tel:{t:'Téléphone',cat:'Communication',nw:1,v:s=>tel(pers(s),1)},mob:{t:'Mobile',l:'Téléphone mobile',cat:'Communication',nw:1,v:s=>tel(pers(s),2)},
     mail:{t:'Courriel',cat:'Communication',v:s=>pers(s).EMAIL1||''},
     debut:{t:'Engagement',l:'Date d’engagement',cat:'Engagement',nw:1,v:s=>dfrT(s.JOININGDATE)},fin:{t:'Départ',l:'Date de départ',cat:'Engagement',nw:1,v:s=>dfrT(s.QUITTINGDATE)},

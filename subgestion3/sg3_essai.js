@@ -102,7 +102,7 @@
     document.documentElement.classList.add('sg-essai-on');
     b.innerHTML='<span class="t">Essai</span><span>Vous voyez l’app comme</span>'
       +'<select data-e="p">'+profilsOk().map(([k,t])=>'<option value="'+k+'"'+(k===ESS.p?' selected':'')+'>'+e(t)+'</option>').join('')+'</select>'
-      +'<select data-e="s" title="Membre : définit « ses projets » et la feuille d’heures">'+membres().map(s=>'<option value="'+nxE(s.ID)+'"'+(s.ID===ESS.sid?' selected':'')+'>'+e(staffName(s))+'</option>').join('')+'</select>'
+      +'<select data-e="s" title="Collaborateur : définit « ses projets » et la feuille d’heures">'+membres().map(s=>'<option value="'+nxE(s.ID)+'"'+(s.ID===ESS.sid?' selected':'')+'>'+e(staffName(s))+'</option>').join('')+'</select>'
       +'<span class="i">rien n’est enregistré</span><button data-e="reg">Régler les accès</button><button data-e="q" class="q">Quitter l’essai</button>';
     b.querySelector('[data-e="p"]').onchange=ev=>appliquer(ev.target.value,ev.target.value===ESS.p?ESS.sid:membreDe(ev.target.value)&&membreDe(ev.target.value).ID);
     b.querySelector('[data-e="s"]').onchange=ev=>appliquer(ESS.p,+ev.target.value);
@@ -125,7 +125,7 @@
       const ref=m.querySelector('.nx-card'); if(!ref) return; const L=membres();
       const card=document.createElement('div'); card.className='nx-card c12 sg-essai-c'; card.style.marginBottom='24px';
       card.innerHTML='<h4>Tester l’app comme…</h4><div class="b">'+profilsOk().map(([k,t])=>{ const d=membreDe(k);
-          return '<div class="pf"><b>'+e(t)+'</b><p>'+e(AIDE[k])+'</p><select class="inp" data-es="'+k+'" title="Membre : définit « ses projets »">'
+          return '<div class="pf"><b>'+e(t)+'</b><p>'+e(AIDE[k])+'</p><select class="inp" data-es="'+k+'" title="Collaborateur : définit « ses projets »">'
             +L.map(s=>'<option value="'+nxE(s.ID)+'"'+(d&&d.ID===s.ID?' selected':'')+'>'+e(staffName(s))+'</option>').join('')+'</select>'
             +'<button class="btn" data-eg="'+k+'">Voir l’app comme '+e(t.toLowerCase())+'</button></div>'; }).join('')
         +'</div><div class="b" style="display:block;color:var(--s-gris,#706F6F);font-size:12.5px;font-weight:300;padding-top:0">L’essai ne change rien : ni la base, ni les contrats, factures et PV de Facturation. Il montre le menu, les écrans et les projets que verrait la personne (sur ce poste toutes les données restent chargées ; sur le NAS, le serveur ne transmettrait que son périmètre). Un bandeau orange permet de changer de profil ou de quitter l’essai.</div>';

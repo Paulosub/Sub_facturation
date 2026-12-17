@@ -163,20 +163,17 @@ class PosteChangeDeMain(Base):
 
 
 class ChoixDesEcrans(Base):
-    CHOIX = ["sg3_apport_staff", "sg3_listep_q", "sg3_sit"]
+    CHOIX = ["sg3_apport_staff", "sg3_listep_q"]
 
     def choix_gardes(self):
         return sorted(k for k in self.p.cles_poste() if k in self.CHOIX)
 
     def choisir(self):
-        """Une recherche dans la liste des projets, un projet dans Situation des heures, un collaborateur dans Apports."""
+        """Une recherche dans la liste des projets, un collaborateur dans Apports."""
         self.p.connecter("admin")
         self.p.ouvrir_ecran("dom-projets")                          # décor : ouverte par le nom du chapitre, sans entrée à elle dans le menu
         self.p.cliquer("#main [data-go=nx-listeprojets]", "")
         self.p.geste("await G.saisir('#sg-listep-q','recherche fictive');")
-        self.p.ouvrir_par_le_menu("nx-situation")
-        self.p.geste("const s=await G.attendre(()=>[...document.querySelectorAll('#main select')].find(x=>G.visible(x)&&[...x.options].some(o=>/88ESS/.test(o.textContent))));"
-                     " s.value=[...s.options].find(o=>/88ESS/.test(o.textContent)).value; s.dispatchEvent(new Event('change',{bubbles:true}));")
         self.p.ouvrir_par_le_menu("nx-apports")
         self.p.cliquer("#main [data-fn=s_%d]" % outillage.STAFF_FH, "")
         self.assertEqual(self.choix_gardes(), self.CHOIX)           # l'app les a bien gardés pendant la séance

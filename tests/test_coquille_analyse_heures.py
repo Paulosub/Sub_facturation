@@ -123,7 +123,7 @@ class ChefDeProjetControleurEtUnProjetNonModifiable(AnalyseDeLAffaire):
 
 
 class ControleDesHeuresDuBureau(unittest.TestCase):
-    """Administration ▸ Contrôle des heures : les inscriptions d'une période bloquée n'y sont pas approuvées, comme dans l'Analyse des heures."""
+    """Administration ▸ Heures ▸ Collaborateurs ▸ contrôle d'un collaborateur : les inscriptions d'une période bloquée n'y sont pas approuvées."""
 
     @classmethod
     def setUpClass(cls):
@@ -138,15 +138,22 @@ class ControleDesHeuresDuBureau(unittest.TestCase):
     def etat(self, i):
         return self.p.adm.get("/api/snapshot?t=timelog").json["tables"]["timelog"][str(i)]["v"]["TIMELOGSTATECODE"]
 
+    def controle(self, collaborateur):
+        """Liste des collaborateurs, double-clic : son contrôle des heures."""
+        self.p.ouvrir_par_le_menu("adm-heures")
+        self.p.geste("const l='#main tr[data-a=open][data-s=\"%d\"]'; await G.trouve(l);"
+                     " for(const d of [1,2]) document.querySelector(l).dispatchEvent(new MouseEvent('click',{bubbles:true,detail:d}));"
+                     " await G.trouve('#main .sgah-cl','Contrôle');" % collaborateur)
+
     def test_tout_approuver_laisse_les_heures_bloquees(self):
-        self.p.ouvrir_par_le_menu("nx-controle")
-        permis = self.p.geste("await G.trouve('#main button','Approuver'); return [%d,%d].map(s=>!document.querySelector('#main [data-fn=app][data-s=\"'+s+'\"]').disabled);"
-                              % (outillage.STAFF_FH, outillage.COLLEGUE_FH))
-        self.assertEqual(permis, [True, False])
-        self.p.cliquer("#tools button, #tools .ib", "Fonctions")
-        self.p.cliquer(".menu div", "Tout approuver")
+        self.controle(outillage.STAFF_FH)
+        self.p.cliquer("#main .sgah-cl .i", "Approuver la semaine")
         self.assertTrue(self.p.dialogue("Approuver 1 inscription", "Approuver"))
         self.assertEqual(outillage.attendre_que(lambda: self.etat(outillage.HEURE_FH), lambda v: v == 3, 10), 3)
+        self.controle(outillage.COLLEGUE_FH)
+        self.assertIn("bloqu", self.p.texte("bloqu", 5))            # son inscription est affichée, bloquée
+        self.p.cliquer("#main .sgah-cl .i", "Approuver la semaine")
+        self.assertFalse(self.p.dialogue("Approuver", "Approuver"))
         self.assertEqual(self.etat(outillage.HEURE_COLLEGUE_FH), 0)
 
 

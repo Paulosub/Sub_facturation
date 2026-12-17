@@ -66,11 +66,6 @@ class IdentifiantsPieges(unittest.TestCase):
                 self.app.ouvrir_dans_le_projet("88ESS", "Suivi du projet", tuile)
                 self.controler(texte)
 
-    def test_situation_des_heures_d_un_projet_choisi(self):
-        self.app.ouvrir_par_le_menu("nx-situation")
-        self.app.geste("const s=await G.trouve('#sit-p'); s.value='9799'; s.dispatchEvent(new Event('change',{bubbles:true}));")
-        self.controler("88PIE<img")
-
     def test_tous_les_ecrans(self):
         """Balayage : aucun écran du menu n'exécute un identifiant ou une désignation piégés."""
         # décor : go(), l'unique porte de la navigation ; 300 ms d'observation par écran (une balise se voit aussitôt)

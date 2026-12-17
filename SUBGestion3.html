@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>SUBGestion — Substances Architectes</title>
-<!-- SUBGestion 3 — générée le 14.12.2026 14:13 par subgestion3/construire.py : moteur de gestion + app Facturation (cadre)
+<!-- SUBGestion 3 — générée le 17.12.2026 17:26 par subgestion3/construire.py : moteur de gestion + app Facturation (cadre)
      + coquille et charte Substances. NE PAS MODIFIER À LA MAIN : modifier les sources puis reconstruire. -->
 <script type="text/plain" data-vendor="licences-tierces" id="licences-tierces">
 Module QR-facture : bibliothèques libres dont il suit le fonctionnement.
@@ -1998,6 +1998,28 @@ html[data-vep] #main .pp-fix tr.mgl1 td:first-child{background:var(--s-nuit3)!im
 .sgpt-vide{margin:6px 0 0 28px;font-size:12px;color:var(--s-gris)}
 .sgpt-outils.sgpt-rediger{margin:6px 0 0;flex-wrap:wrap;gap:10px}
 .sgpt-red{font-size:12.5px;padding:6px 12px}
+
+/* Administration ▸ Heures : ligne de collaborateur choisie (clic = sélectionner, double-clic = fiche) */
+.sgsv-tb tr[data-a="open"].sgadmh-sel>td{background:var(--s-jaune2,#FEF6B0)}
+.sgadmh-sel, .sgsv-tb tr[data-a="open"]{user-select:none;cursor:pointer}
+
+/* remarque d'une note de frais sous sa ligne (contrôle des frais d'un collaborateur) */
+table.sgtab-t tr.sgtab-sous>td{padding:0 12px 9px 12px;border-top:0;font-size:12.5px;color:var(--s-gris,#706F6F)}
+table.sgtab-t tr.sgtab-sous:hover>td{background:transparent}
+table.sgtab-t tr:has(+tr.sgtab-sous)>td{border-bottom:0}
+.sgah-rem{font-style:italic}
+
+/* Administration ▸ Affaires : listes de critères au-dessus du tableau (17.12.2026, sg3_ecrans.js) */
+html[data-vep] #main>.sgaf-crit{flex:none;margin:0 24px;container-type:inline-size}
+html[data-vep] #main>.sgaf-crit .sgah-crit{margin:6px 0 4px}
+.sgaf-crit .sgaf-q{height:26px;width:100%;box-sizing:border-box;margin:6px 0 4px;font-size:12px}
+.sgaf-crit .sgah-cl .l{height:158px}
+.sgaf-crit .sgaf-aff .l{height:122px}
+html[data-vep] #main>.sgaf-crit+.cols{padding-top:0!important}
+html[data-vep] #main>.sgaf-crit+.cols>.col,html[data-vep] #main>.sgaf-crit+.cols .cols>.col{border-top:0!important}
+html[data-vep] #main>.sgaf-crit+.cols .cols{padding:0!important}
+html[data-vep] #main>.sgaf-crit+.cols .ph2>div:empty{display:none}
+html[data-vep] #main>.sgaf-crit+.cols .ph2>.ib:nth-child(1 of .ib:not(.sgmv-x)){margin-left:auto}
 </style><style id="sg3-visuel">
 /* ══ SUBGestion 3 — jetons des visuels de l'app À L'ESSAI (21.10.2026) ═══════════════════════════════════════════════════════════════
    Injectés dans la coquille ET dans le cadre Facturation. Une seule liste de jetons --p-* par visuel, lue par les bases visuels.css et
@@ -27023,7 +27045,7 @@ const SG_DOM=[
      l'Analyse des heures) : même principe que Heures — la saisie, puis l'analyse (liste des affaires → page de l'affaire → tuiles, module affiché dessous ;
      sg3_analyse_heures.js). dom:'temps' : droits, code d'accès et visuel du chapitre Heures (visuel épuré de la saisie des notes de frais, sg3_temps.js) */
   {k:'ndf',t:'Notes de frais',ico:'receipt',d:'Saisie et contrôle des notes de frais.',items:[
-    {v:'frais',t:'Notes de frais',dom:'temps',ico:'receipt',hero:1,d:'Notes de frais par membre et par projet.'},   /* venu d'Archives ▸ Heures le 25.11.2026 */
+    {v:'frais',t:'Notes de frais',dom:'temps',ico:'receipt',hero:1,d:'Notes de frais par collaborateur et par projet.'},   /* venu d'Archives ▸ Heures le 25.11.2026 */
     /* Rapport des notes de frais (05.12.2026, Paulo : « rapport des notes de frais avec le même fonctionnement et classement que les heures ») : sg3_rapport_frais.js */
     {v:'frais-rapport-sg',t:'Rapport des notes de frais',dom:'temps',ico:'analyse',d:'Notes de frais par semaine, mois, année ; journal mensuel et annuel.'},
     {v:'nx-af',t:'Analyse des frais',dom:'temps',ico:'analyse',d:'Frais des affaires : chiffres de la période, affaires actives et accès aux deux modules.'},
@@ -27042,7 +27064,7 @@ const SG_DOM=[
     {v:'soum',t:'Appels d’offres',ico:'mail',d:'Soumissions aux entreprises, offres et comparatifs.'},
     {v:'coco',t:'Contrôle des coûts',ico:'coins',d:'Budget, adjudications, avenants, factures et coût final prévisible.'},
     {v:'fx-pv-chantier',t:'PV de chantier',ico:'pv',d:'Procès-verbaux des séances de chantier : annotation, envoi, PDF.'}]},
-  {k:'equipe',t:'Équipe',menu:0,ico:'users',d:'Les membres du bureau et le temps de l’équipe.',items:[]},   /* retiré du menu le 25.10.2026 : ses écrans sont dans Administration (sous-menu, dom:'equipe') */
+  {k:'equipe',t:'Équipe',menu:0,ico:'users',d:'Les collaborateurs du bureau et le temps de l’équipe.',items:[]},   /* retiré du menu le 25.10.2026 : ses écrans sont dans Administration (sous-menu, dom:'equipe') */
   /* Ressources humaines (07.10.2026) : gestion du personnel, réservée à l'administrateur (droits « équipe : taux » et « réglages ») */
   {k:'rh',t:'Ressources humaines',menu:0,ico:'rh',d:'Gestion du personnel : contrats de travail, occupation et effectif, heures dues et vacances, bouclement annuel, coût de revient et planification.',items:[]},   /* retiré du menu le 25.10.2026 : ses écrans sont dans Administration (sous-menu, dom:'rh') */
   {k:'facturation',t:'Facturation',menu:0,ico:'receipt',d:'Contrats d’honoraires SIA, factures et acomptes, documents PDF du bureau et cockpit.',items:[]},   /* retiré du menu le 25.10.2026 : ses écrans sont dans Administration (sous-menu, dom:'facturation') */
@@ -27050,7 +27072,7 @@ const SG_DOM=[
   {k:'biblio',t:'Bibliothèque',ico:'library',d:'Modèles de documents, de projets, d’adresses et ressources graphiques.',items:[
     {v:'tpl-documents',t:'Documents types',ico:'doc',hero:1,d:'Modèles de lettres, factures et documents.'},
     {v:'tpl-projectTemplates',t:'Projets types',ico:'folder',d:'Modèles pour créer des projets.'},
-    {v:'tpl-staffTemplates',t:'Profils d’équipe',ico:'person',d:'Modèles de membres.'},
+    {v:'tpl-staffTemplates',t:'Profils d’équipe',ico:'person',d:'Modèles de collaborateurs.'},
     {v:'tpl-timeTemplates',t:'Horaires types',ico:'clock',d:'Horaires et temps de travail.'},
     {v:'tpl-expensesTemplates',t:'Notes de frais types',ico:'receipt',d:'Types de frais.'},
     {v:'tpl-managementTemplates',t:'Gestion types',ico:'gear',d:'Modèles de management.'},
@@ -27074,10 +27096,10 @@ const SG_DOM=[
     {v:'nx-situation',t:'Situation des heures',ico:'analyse',d:'Heures par projet, par collaborateur, par phase ou par mois ; export.'},
     /* Équipe, Ressources humaines, Facturation et Finances regroupés ici en sous-menus (25.10.2026, demandes de Paulo « glisser … dans admin ») :
        dom = chapitre d'origine (droits, code d'accès, visuel) ; les chapitres d'origine restent dans SG_DOM, hors menu (menu:0, items vides) */
-    {v:'collab-actuels',grp:'Ressources humaines',dom:'equipe',t:'Membres',ico:'users',d:'L’équipe actuelle du bureau.'},
-    {v:'collab-tous',grp:'Ressources humaines',dom:'equipe',t:'Tous les membres',ico:'group',d:'Membres actuels et anciens.'},
-    {v:'collab-anciens',grp:'Ressources humaines',dom:'equipe',t:'Anciens membres',ico:'list',d:'Membres ayant quitté le bureau.'},
-    {v:'mg-heures',grp:'Ressources humaines',dom:'equipe',t:'Temps de l’équipe',ico:'clock',d:'Heures de tous les membres par projet.'},
+    {v:'collab-actuels',grp:'Ressources humaines',dom:'equipe',t:'Collaborateurs',ico:'users',d:'L’équipe actuelle du bureau.'},
+    {v:'collab-tous',hide:1,parent:'collab-actuels',grp:'Ressources humaines',dom:'equipe',t:'Tous les collaborateurs',ico:'group',d:'Collaborateurs actuels et anciens.'},
+    {v:'collab-anciens',hide:1,parent:'collab-actuels',grp:'Ressources humaines',dom:'equipe',t:'Anciens collaborateurs',ico:'list',d:'Collaborateurs ayant quitté le bureau.'},
+    {v:'mg-heures',grp:'Ressources humaines',dom:'equipe',t:'Temps de l’équipe',ico:'clock',d:'Heures de tous les collaborateurs par projet.'},
     {v:'nx-occupation',grp:'Ressources humaines',dom:'rh',t:'Occupation et effectif',ico:'gauge',d:'Taux d’occupation de chacun mois par mois, effectif et ETP, charge de travail du mois et échéances RH (temps d’essai, préavis, fins de contrat).'},
     {v:'nx-contrats-travail',grp:'Ressources humaines',dom:'rh',t:'Contrats de travail',ico:'contrat',d:'Engagements, avenants annuels, fins de contrat et décomptes de sortie, selon la CCT vaudoise.'},
     {v:'nx-cct',grp:'Ressources humaines',dom:'rh',t:'Heures dues et vacances',ico:'cal',d:'Heures dues et droit aux vacances selon la CCT vaudoise, jours fériés vaudois.'},
@@ -27158,15 +27180,14 @@ const SG_DOM=[
     {v:'mq-conditions-2',grp:'Maquettes',dom:'reglages',t:'Conditions générales · propositions 6 à 10',ico:'pdf',d:'Propositions 6 à 10 de mise en page des conditions générales d’un appel d’offres (22.11.2026), gardées pour plus tard : maquette avec des données d’exemple.'},
     /* sous-menu « Heures » (Configuration → Archives le 24.10.2026, demande de Paulo) : dom:'temps' garde leurs droits, leur code d'accès et leur
        visuel — les collaborateurs ont toujours accès à leurs notes de frais et rapports de temps */
-    {v:'h-journal',t:'Journal des heures',grp:'Heures',dom:'temps',ico:'list',d:'Les saisies de la semaine, jour par jour, pour l’information du collaborateur (venu du chapitre Heures le 24.11.2026).'},
+    {v:'h-journal',t:'Journal des heures',hide:1,grp:'Heures',dom:'temps',ico:'list',d:'Les saisies de la semaine, jour par jour, pour l’information du collaborateur (venu du chapitre Heures le 24.11.2026).'},
     /* « Rapports de temps » (h-rapport) remis dans le chapitre Heures le 04.12.2026 sous le nom « Rapport des heures » */
-    {v:'h-dispo',t:'Disponibilités',grp:'Heures',dom:'temps',ico:'cal',d:'Disponibilité des membres de l’équipe.'},
+    {v:'h-dispo',t:'Disponibilités',grp:'Heures',dom:'temps',ico:'cal',d:'Disponibilité des collaborateurs.'},
     /* « Notes de frais » (frais) : chapitre Notes de frais depuis le 25.11.2026 */
     {v:'frais-rapport',t:'Rapport des notes de frais',grp:'Heures',dom:'temps',ico:'analyse',d:'Rapport des notes de frais.'},
     /* venus de Configuration le 24.10.2026 (demande de Paulo) : dom:'reglages' garde leurs droits (droit « Configuration »), leur code d'accès et
        leur visuel ; « Archives · » retiré des libellés */
     {v:'fx-carnet',dom:'reglages',t:'Carnet des PV',ico:'pv',reg:1,d:'Ancien carnet d’adresses de Facturation (remplacé par l’Annuaire).'},
-    {v:'fx-feuille-heures',dom:'reglages',t:'Feuille d’heures',ico:'timer',reg:1,d:'Ancienne saisie d’heures de Facturation (remplacée par la Feuille d’heures).'},
     {v:'fx-rapport',dom:'reglages',t:'Rapport d’heures',ico:'analyse',reg:1,d:'Anciens rapports d’heures de Facturation.'},
     {v:'fx-devis',dom:'reglages',t:'Devis',ico:'doc',reg:1,d:'Anciens devis de Facturation (remplacés par Descriptifs & devis).'},
     {v:'fx-controle-cout',dom:'reglages',t:'Contrôle du coût',ico:'coins',reg:1,d:'Ancien contrôle du coût de Facturation (remplacé par Contrôle des coûts).'},
@@ -27181,7 +27202,7 @@ const SG_D={}, NX_VIEW={};
 SG_DOM.forEach(d=>{ SG_D[d.k]=d; if(d.k!=='accueil') NX_VIEW['dom-'+d.k]={d,t:'Vue d’ensemble'}; d.items.forEach(it=>{ if(!NX_VIEW[it.v]) NX_VIEW[it.v]={d,t:it.t,it}; }); });
 /* domaine d'un écran pour les droits, le code d'accès et le visuel : celui de son chapitre, sauf écran rangé ailleurs dans le menu (it.dom) */
 const nxDomVue=v=>{ const x=NX_VIEW[v]; return x?(x.it&&x.it.dom)||(x.d&&(x.d.k||x.d))||'':''; };
-NX_VIEW['nx-projet']={d:SG_D.projets,t:'Fiche projet',fiche:1}; NX_VIEW['nx-pdom']={d:SG_D.projets,t:'Projet',fiche:1}; NX_VIEW['nx-contact']={d:SG_D.contacts,t:'Fiche contact',fiche:1}; NX_VIEW['nx-collab']={d:SG_D.equipe,t:'Fiche membre',fiche:1};
+NX_VIEW['nx-projet']={d:SG_D.projets,t:'Fiche projet',fiche:1}; NX_VIEW['nx-pdom']={d:SG_D.projets,t:'Projet',fiche:1}; NX_VIEW['nx-contact']={d:SG_D.contacts,t:'Fiche contact',fiche:1}; NX_VIEW['nx-collab']={d:SG_D.equipe,t:'Fiche collaborateur',fiche:1};
 const NX_KW={'nx-mesprojets':'mes projets liste affaires','affd-mes':'mes affaires','affd-toutes':'affaires','affd-gestion':'affaires gestion','affd-controlling':'controlling affaires','aff-mes':'affaires','aff-toutes':'affaires','aff-controlling':'controlling','aff-gestion':'affaires gestion','coplan':'estimations coûts éléments','devis':'cfc','soum':'soumissions','coco':'budget',
   'adr-entites':'adresses entités','h-saisie':'heures','h-journal':'heures journal semaine','h-rapport-adm':'rapport heures collaborateurs vacances heures supplementaires','frais-rapport-sg':'rapport notes de frais depenses journal','frais-rapport-sg-adm':'rapport notes de frais collaborateurs depenses','nx-ah':'controlling analyse heures affaires','nx-af':'controlling analyse frais notes affaires','nx-ah-ctlh':'controlling contrôle heures affaire approuver','nx-ah-anah':'controlling analyse heures affaire critères rapport','nx-ah-ctlf':'controlling contrôle frais affaire approuver','nx-ah-anaf':'controlling analyse frais affaire critères rapport','h-rapport':'heures','frais':'notes de frais','collab-actuels':'collaborateurs','mg-heures':'heures','mg-collab':'collaborateurs','mg-contrats':'honoraires',
   'mg-factures':'encaissements qr','mg-mo':'maître d’ouvrage','mg-reporting':'reporting','tpl-documents':'modèles','nx-data':'export import base','config':'administrateur paramètres',
@@ -27247,19 +27268,21 @@ function sgTachesCompte(){ const me=ME.staff; if(!me||typeof ptModuleRows!=='fun
 /* pastille (18.10.2026) : rouge = tâches urgentes, verte = tâches en cours */
 const sgPastille=(n,cl,t)=>n?'<i class="sg-pt '+cl+'" title="'+nxE(t)+'">'+n+'</i>':'';
 /* modules d'un domaine dans le menu ; les modules d'un même groupe (it.grp) forment un sous-menu dépliable (18.10.2026) */
+/* sous-menu qui a sa propre page (17.12.2026, Paulo : « si je clique dans Heures, afficher les deux modules ») : clic sur le nom = la page, flèche = déplier / replier */
+const SG_GRPV={};   /* « <domaine>:<sous-menu> » → écran */
 function sgSideItems(d,its,c){ const sub=nxLS.get('nx_sub3',{}), tk=its.some(x=>x.grp==='Tâches')?sgTachesCompte():{u:0,p:0};
   const pt=it=>it.v==='taches-urgent'?sgPastille(tk.u,'r',tk.u+' tâche(s) urgente(s)'):it.v==='taches-encours'?sgPastille(tk.p,'v',tk.p+' tâche(s) en cours'):'';
   const one=(it,lb)=>'<div class="nx-it'+(c.id===it.v||(c.m&&c.m.it&&c.m.it.parent===it.v)?' on':'')+(it.reg?' reg':'')+'" data-go="'+it.v+'" title="'+nxE(it.t)+'">'+nxE(lb)+pt(it)+(it.reg?'<i>F</i>':'')+'</div>';
   let s=''; for(let i=0;i<its.length;i++){ const it=its[i];
     if(!it.grp){ s+=one(it,it.reg?it.t.replace(/\s*·\s*Facturation$/,''):it.t); continue; }
     const g=it.grp, L=[]; while(i<its.length&&its[i].grp===g) L.push(its[i++]); i--;
-    const k=d.k+':'+g, cur=L.some(x=>x.v===c.id), op=sub[k]!=null?sub[k]:cur;
+    const k=d.k+':'+g, cur=L.some(x=>x.v===c.id||(c.m&&c.m.it&&c.m.it.parent===x.v)), op=sub[k]!=null?sub[k]:cur||L.some(x=>x.ouv);   /* écran rangé sous une entrée (parent) : son sous-menu aussi ; ouv = ouvert d'office */
     const pg=g==='Tâches'?(tk.u?sgPastille(tk.u,'r',tk.u+' tâche(s) urgente(s)'):sgPastille(tk.p,'v',tk.p+' tâche(s) en cours')):'';
-    s+='<div class="nx-sg'+(op?' open':'')+(cur?' cur':'')+'"><div class="nx-it nx-sgt" data-sg="'+nxE(k)+'"><span>'+nxE(g)+pg+'</span>'+nxSvg('fwd','ch')+'</div><div class="nx-sgi">'+L.map(x=>one(x,x.st||x.t)).join('')+'</div></div>'; }
+    s+='<div class="nx-sg'+(op?' open':'')+(cur?' cur':'')+'"><div class="nx-it nx-sgt'+(SG_GRPV[k]&&SG_GRPV[k]===c.id?' on':'')+'" data-sg="'+nxE(k)+'"><span>'+nxE(g)+pg+'</span>'+nxSvg('fwd','ch')+'</div><div class="nx-sgi">'+L.map(x=>one(x,x.st||x.t)).join('')+'</div></div>'; }
   return s; }
 function sgSideClick(e){ const g=e.target.closest('[data-go]'), tg=e.target.closest('[data-tg]'), pin=e.target.closest('[data-ref]'), sg=e.target.closest('[data-sg]');
   if(g){ go(g.dataset.go); return; }
-  if(sg){ const el=sg.parentNode, o=nxLS.get('nx_sub3',{}); el.classList.toggle('open'); o[sg.dataset.sg]=el.classList.contains('open'); nxLS.set('nx_sub3',o); return; }
+  if(sg){ const el=sg.parentNode, o=nxLS.get('nx_sub3',{}), gv=SG_GRPV[sg.dataset.sg]; if(gv&&!e.target.closest('.ch')){ o[sg.dataset.sg]=true; nxLS.set('nx_sub3',o); el.classList.add('open'); go(gv); return; } el.classList.toggle('open'); o[sg.dataset.sg]=el.classList.contains('open'); nxLS.set('nx_sub3',o); return; }
   if(pin){ nxOpenRef(pin.dataset.ref); return; }
   if(tg){ const k=tg.dataset.tg; if(document.getElementById('app').classList.contains('nx-mini')){ go('dom-'+k); return; }
     const el=tg.parentNode, o=nxLS.get('nx_open3',{});
@@ -27286,7 +27309,7 @@ function sgDomGo(k){ const d=SG_D[k]; if(!d) return; go(k==='accueil'?'nx-home':
 function nxRef(r){ if(!r) return null;
   if(r.k==='p'){ const p=DS.get('project',r.id); return p&&{k:'p',id:r.id,t:p.TITLE||p.NUMBER,tag:p.NUMBER,ico:'folder',sub:projState(p)}; }
   if(r.k==='c'){ const o=DS.get('contactowner',r.id); return o&&{k:'c',id:r.id,t:ownerName(o),ico:o.TYPECODE===1?'person':'building',sub:OWNER_T[o.TYPECODE]||''}; }
-  if(r.k==='s'){ const s=DS.get('staff',r.id); return s&&{k:'s',id:r.id,t:staffName(s),tag:s.INITIALS,ico:'users',sub:'Membre de l’équipe'}; }
+  if(r.k==='s'){ const s=DS.get('staff',r.id); return s&&{k:'s',id:r.id,t:staffName(s),tag:s.INITIALS,ico:'users',sub:'Collaborateur'}; }
   return null; }
 function nxOpenRef(ref){ const [k,id]=String(ref).split(':'); go(k==='p'?'nx-projet':k==='c'?'nx-contact':'nx-collab',id); }
 function nxRecent(k,id){ const a=nxLS.get('nx_recent3',[]).filter(x=>!(x.k===k&&String(x.id)===String(id))); a.unshift({k,id:String(id)}); nxLS.set('nx_recent3',a.slice(0,10)); }
@@ -27381,7 +27404,7 @@ function sgAlert(m){ return dialog({title:'Information',body:h('div',{style:{whi
 function sgLigneRef(tr){ if(!tr||!tr.dataset.k) return null; const k=tr.dataset.k, txt=nxNorm(tr.textContent);
   const p=DS.get('project',k); if(p&&p.NUMBER&&txt.includes(nxNorm(p.NUMBER))) return {ref:'p:'+p.ID,t:'Fiche projet '+p.NUMBER};
   const o=DS.get('contactowner',k); if(o&&o.NAME1&&txt.includes(nxNorm(o.NAME1))) return {ref:'c:'+o.ID,t:'Fiche contact'};
-  const st=DS.get('staff',k); if(st&&((st.INITIALS&&txt.includes(nxNorm(st.INITIALS)))||txt.includes(nxNorm(staffName(st)).split(' ')[0]))) return {ref:'s:'+st.ID,t:'Fiche membre'};
+  const st=DS.get('staff',k); if(st&&((st.INITIALS&&txt.includes(nxNorm(st.INITIALS)))||txt.includes(nxNorm(staffName(st)).split(' ')[0]))) return {ref:'s:'+st.ID,t:'Fiche collaborateur'};
   return null; }
 function sgCtxSync(){ const box=document.getElementById('sg-ctx'); if(!box) return;
   const main=document.getElementById('main'), trs=main?[...main.querySelectorAll('table.g tr.on[data-k]')]:[];
@@ -27527,7 +27550,7 @@ VIEWS['nx-home']={
       +(argent&&D_('factures','lecture')&&(typeof sgAdmin!=='function'||sgAdmin())?nxCard('c5','Factures à suivre','<div class="b flush" id="sg-home-fx"><div class="nx-empty">Chargement de la facturation…</div></div>','<span class="a" data-go="fx-factures">Factures</span>'):'')   /* Factures à suivre : administrateur seulement (05.12.2026, Paulo, essai « Chef de projet » : « supprimer pour chef de projet et collaborateur ») */
       +(adm?nxCard('c7',equipe?(adm?'Temps de l’équipe — 12 semaines':'Temps sur mes projets — 12 semaines'):'Mon temps — 12 semaines','<div class="b">'+nxBars(weeks,{la:'facturable',lb:'non facturable'})+nxLegend()+'</div>','<span class="a" data-go="h-rapport">Rapports</span>'):'')   /* carte des 12 semaines : administrateur seulement — retirée pour le chef de projet (05.12.2026, Paulo : « supprimer chez chef de projet »), puis pour le collaborateur (même jour, « supprimer pour collaborateur ») */
       +(equipe?nxCard('c5',adm?'Équipe cette semaine':'Sur mes projets cette semaine','<div class="b flush">'+(team.length?team.map(x=>'<div class="nx-person" data-ref="s:'+nxE(x.s.ID)+'"><div class="nx-av">'+nxE(nxIni(staffName(x.s)))+'</div><div class="t"><b>'+nxE(staffName(x.s))+'</b><span>'+nxE(x.s.INITIALS||'')+'</span></div>'+nxMiniBar(x.h,tWeek)+'<span class="m" style="min-width:48px;text-align:right">'+nxH(x.h)+' h</span></div>').join(''):'<div class="nx-empty">Aucune saisie cette semaine.</div>')+'</div>'):'')
-      +((typeof SG_ACC==='undefined'||SG_ACC.profil!=='collab')?nxCard('c5','Favoris',pins.length?'<div class="b flush">'+pins.map(r=>'<div class="nx-row" data-ref="'+r.k+':'+nxE(r.id)+'">'+nxSvg(r.ico)+'<div class="t"><b>'+nxE(r.t)+'</b><span>'+nxE(r.tag||r.sub||'')+'</span></div></div>').join('')+'</div>':'<div class="nx-empty">Épinglez un projet, un contact ou un membre depuis sa fiche pour le retrouver ici.</div>'):'')   /* Favoris : pas pour le collaborateur (05.12.2026, Paulo : « supprimer pour collaborateur ») */
+      +((typeof SG_ACC==='undefined'||SG_ACC.profil!=='collab')?nxCard('c5','Favoris',pins.length?'<div class="b flush">'+pins.map(r=>'<div class="nx-row" data-ref="'+r.k+':'+nxE(r.id)+'">'+nxSvg(r.ico)+'<div class="t"><b>'+nxE(r.t)+'</b><span>'+nxE(r.tag||r.sub||'')+'</span></div></div>').join('')+'</div>':'<div class="nx-empty">Épinglez un projet, un contact ou un collaborateur depuis sa fiche pour le retrouver ici.</div>'):'')   /* Favoris : pas pour le collaborateur (05.12.2026, Paulo : « supprimer pour collaborateur ») */
       +'</div>';
     const pg=nxPage(m,'<div class="sg-split">'+sgIntro('',nxE(greet)+(fn?' <br>'+nxE(fn):''),nxE(nxCap(nxDay(now)))+' · semaine '+isoWeek(now)[1],acts)+'<div>'+right+'</div></div>');
     pg._fn.np=()=>editProject(); pg._fn.pal=()=>nxPal(); pg._fn.tache=()=>sgTacheCockpit();
@@ -27564,7 +27587,7 @@ async function sgFigs(k){ const n=t=>DS.all(t).length, f=(v,t)=>({v,t});
     return [f(nxH(L.reduce((t,r)=>t+(+r.TIMEPERIOD||0),0))+' h','heures du bureau ce mois'),f(L.filter(r=>SGC_ETAT(r)==='ctl').length,'inscriptions à contrôler ce mois'),f(c(1),'refusées ce mois')]; }
   if(k==='admin'){ const U=typeof sgComptes==='function'?sgComptes():[], on=U.filter(u=>+u.ISENABLED), a=typeof sgAcces==='function'?sgAcces():{};
     return [f(on.length,'comptes activés'),f(typeof sgProfilDe==='function'?on.filter(u=>sgProfilDe(u)==='admin').length:'—','administrateurs'),f(a.hash?'Défini':'Aucun','code d’accès sur ce poste')]; }
-  if(k==='equipe'){ const st=DS.all('staff'); return [f(st.filter(s=>+s.ISACTIVE).length,'membres actifs'),f(st.filter(s=>!+s.ISACTIVE).length,'anciens membres')]; }
+  if(k==='equipe'){ const st=DS.all('staff'); return [f(st.filter(s=>+s.ISACTIVE).length,'collaborateurs actuels'),f(st.filter(s=>!+s.ISACTIVE).length,'anciens collaborateurs')]; }
   if(k==='rh'&&typeof sgRhChiffres==='function') return sgRhChiffres(f);
   if(k==='facturation'){ await fxEnsure(); const D=fxData(); if(!D) return []; const y=String(new Date().getFullYear()), op=D.f.filter(fxUnpaid);
     return [f(D.c.filter(c=>!c.annule).length,'contrats'),f(D.c.filter(c=>c.signe).length,'signés'),f(D.f.filter(x=>String(x.date||'').startsWith(y)).length,'factures '+y),f(op.length,'factures ouvertes'),
@@ -27604,7 +27627,7 @@ VIEWS['nx-projet']={
       +(+p.ISINTERNAL?'<span class="nx-tag">Interne</span>':'')+'</div></div><div class="nx-acts"><button class="nx-btn'+(pin?' on':'')+'" data-fn="pin">'+nxSvg('pin')+(pin?'Favori':'Favori')+'</button>'
       +'<button class="nx-btn" data-fn="mem">'+nxSvg('users')+'Intervenants</button><button class="nx-btn" data-fn="ph">'+nxSvg('list')+'Phases</button><button class="nx-btn" data-fn="more">'+nxSvg('more')+'</button><button class="nx-btn pri" data-fn="edit">'+nxSvg('edit')+'Modifier</button></div></div>'
       +'<div class="nx-kpis">'+nxKpi('clock','Temps total',nxH(tot)+'<small>h</small>',nxH(h30)+' h ces 30 derniers jours',null,null,1)+nxKpi('trend','Part facturable',(tot?Math.round(chg/tot*100):0)+'<small>%</small>',nxH(chg)+' h facturables',tot?chg/tot*100:0)
-      +nxKpi('coins','Coût de revient',nxCHF(cost)+'<small>CHF</small>','au taux de chaque membre')+nxKpi('receipt','Notes de frais',nxCHF(costs)+'<small>CHF</small>','frais saisis sur le projet')
+      +nxKpi('coins','Coût de revient',nxCHF(cost)+'<small>CHF</small>','au taux de chaque collaborateur')+nxKpi('receipt','Notes de frais',nxCHF(costs)+'<small>CHF</small>','frais saisis sur le projet')
       +nxKpi('wallet','Contrats',nxCHF(contr)+'<small>CHF</small>',contr&&cost?'temps consommé : '+Math.round(cost/contr*100)+' % du contrat':'montant des contrats',contr?cost/contr*100:null)+'</div>'
       +'<div class="nx-grid">'+nxCard('c8','Temps par mois','<div class="b">'+nxBars(months,{every:months.length>14?2:1})+'</div>')
       +nxCard('c4','Équipe','<div class="b flush">'+(team.length?team.slice(0,9).map(x=>'<div class="nx-person" data-ref="s:'+nxE(x.s.ID)+'"><div class="nx-av">'+nxE(nxIni(staffName(x.s)))+'</div><div class="t"><b>'+nxE(staffName(x.s))+'</b><span>'+Math.round(x.v/tot*100)+' % du temps</span></div><span class="m">'+nxH(x.v)+' h</span></div>').join(''):'<div class="nx-empty">Aucune saisie de temps.</div>')+'</div>')
@@ -27612,7 +27635,7 @@ VIEWS['nx-projet']={
           return '<div class="nx-person"'+(o?' data-ref="c:'+nxE(o.ID)+'"':'')+'><div class="nx-av ext">'+nxE(nxIni(contactName(c)))+'</div><div class="t"><b>'+nxE(contactName(c)||'—')+'</b><span>'+nxE(teamRole(x.TEAMROLECODE))+(x.BKP?' · CFC '+nxE(x.BKP):'')+'</span></div>'+(c&&c.PHONENUMBER1?'<span class="m">'+nxE([c.PHONEAREA1,c.PHONENUMBER1].filter(Boolean).join(' '))+'</span>':'')+'</div>'; }).join(''):'<div class="nx-empty">Aucun intervenant.</div>')+'</div>','<span class="n">'+mem.length+'</span><span class="a" data-fn="mem">Gérer</span>')
       +nxCard('c6','Phases',phases.length?'<div class="b flush"><table class="nx-tbl"><tr><th>Phase</th><th class="r">Temps</th><th class="r">Budget</th><th></th></tr>'+phases.map(f=>{ const v=byPh[f.ID]||0, b=+f.TIMEBUDGET||0;
           return '<tr><td>'+nxE((f.NUMBER!=null?f.NUMBER+' · ':'')+nm(f))+'</td><td class="r">'+nxH(v)+' h</td><td class="r">'+(b?nxH(b)+' h':'—')+'</td><td style="width:100px">'+(b?nxMiniBar(v,b):'')+'</td></tr>'; }).join('')+'</table></div>':'<div class="nx-empty">Aucune phase configurée.</div>','<span class="a" data-fn="ph">Configurer</span>')
-      +nxCard('c7','Dernières saisies',last.length?'<div class="b flush"><table class="nx-tbl"><tr><th>Date</th><th>Membre</th><th>Activité</th><th class="r">Durée</th></tr>'+last.map(r=>{ const s=DS.get('staff',r.STAFF_ID), a=DS.get('projectactivity',r.ACTIVITY_ID)||DS.get('activity',r.ACTIVITY_ID);
+      +nxCard('c7','Dernières saisies',last.length?'<div class="b flush"><table class="nx-tbl"><tr><th>Date</th><th>Collaborateur</th><th>Activité</th><th class="r">Durée</th></tr>'+last.map(r=>{ const s=DS.get('staff',r.STAFF_ID), a=DS.get('projectactivity',r.ACTIVITY_ID)||DS.get('activity',r.ACTIVITY_ID);
           return '<tr><td>'+dfr(diso(tlDate(r)))+'</td><td>'+nxE(s?s.INITIALS||staffName(s):'')+'</td><td style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+nxE([nm(a),r.DESCRIPTION].filter(Boolean).join(' — '))+'</td><td class="r">'+nxH(r.TIMEPERIOD)+' h</td></tr>'; }).join('')+'</table></div>':'<div class="nx-empty">Aucune saisie.</div>','<span class="a" data-go="aff-controlling">Suivi & écarts</span>')
       +nxCard('c5','Notes & tâches','<div class="b flush">'+(notes.length||tasks.length?tasks.map(t=>'<div class="nx-row">'+nxSvg('task')+'<div class="t"><b>'+nxE(t.SUBJECT||'')+'</b><span>'+(t.DONEDATE?'Réglée le '+dfr(t.DONEDATE):t.DEADLINE?'Échéance '+dfr(t.DEADLINE):'')+'</span></div>'+(+t.ISURGENT&&!t.DONEDATE?'<span class="nx-tag urg">Urgent</span>':'')+'</div>').join('')
           +notes.map(n=>'<div class="nx-row" style="cursor:default">'+nxSvg('doc')+'<div class="t"><b>'+nxE(n.SUBJECT||'Note')+'</b><span>'+nxE([n.OWNER,dfrT(n.CHANGEDDATE),n.CONTENT].filter(Boolean).join(' · '))+'</span></div></div>').join(''):'<div class="nx-empty">Aucune note ni tâche.</div>')+'</div>')
@@ -27653,7 +27676,7 @@ VIEWS['nx-contact']={
         +(c.INTERNET?'<dt>Site</dt><dd><a href="'+nxE(/^https?:/i.test(c.INTERNET)?c.INTERNET:'https://'+c.INTERNET)+'" target="_blank" rel="noopener">'+nxE(c.INTERNET)+'</a></dd>':'')
         +(c.REMARK?'<dt>Remarque</dt><dd>'+nxE(c.REMARK)+'</dd>':'')+'</dl></div>'; }).join('');
     const html='<div class="nx-hero"><div class="ic">'+(o.TYPECODE===1?nxE(nxIni(name)):nxSvg('building'))+'</div><div class="tx"><h2>'+nxE(name)+'</h2><div class="meta"><span class="nx-tag">'+nxE(OWNER_T[o.TYPECODE]||'')+'</span>'
-      +(o.UID?'<span>IDE '+nxE(o.UID)+'</span>':'')+(o.CREATED?'<span>'+nxSvg('cal')+'Créé le '+dfr(o.CREATED)+'</span>':'')+(st?'<span class="nx-tag num" data-ref="s:'+nxE(st.ID)+'" style="cursor:pointer">Membre de l’équipe</span>':'')+'</div></div>'
+      +(o.UID?'<span>IDE '+nxE(o.UID)+'</span>':'')+(o.CREATED?'<span>'+nxSvg('cal')+'Créé le '+dfr(o.CREATED)+'</span>':'')+(st?'<span class="nx-tag num" data-ref="s:'+nxE(st.ID)+'" style="cursor:pointer">Collaborateur</span>':'')+'</div></div>'
       +'<div class="nx-acts"><button class="nx-btn'+(pin?' on':'')+'" data-fn="pin">'+nxSvg('pin')+'Favori</button><button class="nx-btn" data-fn="adr">'+nxSvg('plus')+'Adresse</button><button class="nx-btn" data-go="adr-entites">'+nxSvg('contacts')+'Annuaire</button><button class="nx-btn pri" data-fn="edit">'+nxSvg('edit')+'Modifier</button></div></div>'
       +'<div class="nx-grid">'+nxCard('c5','Coordonnées','<div class="b flush">'+(adr||'<div class="nx-empty">Aucune adresse.</div>')+'</div>','<span class="n">'+cs.length+'</span>')
       +nxCard('c7','Projets',plist.length?'<div class="b flush">'+plist.map(x=>'<div class="nx-row" data-ref="p:'+nxE(x.p.ID)+'"><span class="nx-tag num">'+nxE(x.p.NUMBER)+'</span><div class="t"><b>'+nxE(x.p.TITLE)+'</b><span>'+nxE([...x.r].join(', '))+'</span></div>'+nxStateTag(x.p)+'</div>').join('')+'</div>':'<div class="nx-empty">Intervenant d’aucun projet.</div>','<span class="n">'+plist.length+'</span>')
@@ -27668,7 +27691,7 @@ VIEWS['nx-contact']={
 
 /* ═══ Fiche membre ═══ */
 VIEWS['nx-collab']={
-  render(m,arg){ const s=DS.get('staff',arg); if(!s){ nxPage(m,'<div class="nx-empty">Membre introuvable.</div>'); return; }
+  render(m,arg){ const s=DS.get('staff',arg); if(!s){ nxPage(m,'<div class="nx-empty">Collaborateur introuvable.</div>'); return; }
     const name=staffName(s); VIEW.nxTitle=name; nxRecent('s',s.ID);
     const now=new Date(), y=now.getFullYear(), mo=now.getMonth(), logs=DS.by('timelog','STAFF_ID',s.ID);
     const months=MOIS.map((l,i)=>({l:MOISL[i]+' '+y,s:l.replace('.',''),a:0,b:0,t:nxTarget(s.ID,y,i)})), prj={};
@@ -27680,11 +27703,11 @@ VIEWS['nx-collab']={
     const soi=!!(ME.staff&&String(ME.staff.ID)===String(s.ID)), rh=sgAdmin()||sgDroit('equipe','taux'), detail=rh||soi;
     const c=DS.get('contact',s.PERSON_ID), o=c&&DS.get('contactowner',c.CONTACTOWNER_ID), rate=sgSalairesVisibles()?nxRate(s.ID,now):null, pin=nxPinned('s',s.ID);
     const html='<div class="nx-hero"><div class="ic">'+nxE(nxIni(name))+'</div><div class="tx"><h2>'+nxE(name)+'</h2><div class="meta">'+(s.INITIALS?'<span class="nx-tag num">'+nxE(s.INITIALS)+'</span>':'')
-      +'<span class="nx-tag '+(+s.ISACTIVE?'s2':'s5')+'">'+(+s.ISACTIVE?'Actif':'Ancien membre')+'</span>'+(s.JOININGDATE?'<span>'+nxSvg('cal')+'Depuis le '+dfr(s.JOININGDATE)+(s.QUITTINGDATE?' · jusqu’au '+dfr(s.QUITTINGDATE):'')+'</span>':'')
+      +'<span class="nx-tag '+(+s.ISACTIVE?'s2':'s5')+'">'+(+s.ISACTIVE?'Actif':'Ancien collaborateur')+'</span>'+(s.JOININGDATE?'<span>'+nxSvg('cal')+'Depuis le '+dfr(s.JOININGDATE)+(s.QUITTINGDATE?' · jusqu’au '+dfr(s.QUITTINGDATE):'')+'</span>':'')
       +(c&&c.EMAIL1?'<span>'+nxSvg('mail')+'<a href="mailto:'+nxE(c.EMAIL1)+'" style="color:inherit">'+nxE(c.EMAIL1)+'</a></span>':'')+'</div></div>'
       +'<div class="nx-acts"><button class="nx-btn'+(pin?' on':'')+'" data-fn="pin">'+nxSvg('pin')+'Favori</button>'+(o?'<button class="nx-btn" data-ref="c:'+nxE(o.ID)+'">'+nxSvg('contacts')+'Coordonnées</button>':'')
       +(soi||sgAdmin()?'<button class="nx-btn" data-go="h-rapport">'+nxSvg('analyse')+'Rapports</button><button class="nx-btn pri" data-go="h-saisie">'+nxSvg('timer')+'Feuille d’heures</button>':'')+'</div></div>'
-      +(!detail?'<div class="nx-empty">Fiche d’un membre de l’équipe : ses heures, ses vacances et ses projets ne sont visibles que par lui-même et par l’administrateur.</div>':'<div class="nx-kpis">'+nxKpi('clock','Temps ce mois',nxH(mth)+'<small>/ '+nxH(tM)+' h</small>',MOISL[mo],tM?mth/tM*100:0,null,1)+nxKpi('cal','Temps '+y,nxH(yr)+'<small>/ '+nxH(tY)+' h</small>','objectif à fin '+MOISL[mo].toLowerCase(),tY?yr/tY*100:0)
+      +(!detail?'<div class="nx-empty">Fiche d’un collaborateur : ses heures, ses vacances et ses projets ne sont visibles que par lui-même et par l’administrateur.</div>':'<div class="nx-kpis">'+nxKpi('clock','Temps ce mois',nxH(mth)+'<small>/ '+nxH(tM)+' h</small>',MOISL[mo],tM?mth/tM*100:0,null,1)+nxKpi('cal','Temps '+y,nxH(yr)+'<small>/ '+nxH(tY)+' h</small>','objectif à fin '+MOISL[mo].toLowerCase(),tY?yr/tY*100:0)
       +nxKpi('trend','Part facturable '+y,(yr?Math.round(yrC/yr*100):0)+'<small>%</small>',nxH(yrC)+' h facturables',yr?yrC/yr*100:0)
       +(s.HOLIDAYBALANCE!=null?nxKpi('cal','Solde de vacances',nxH(s.HOLIDAYBALANCE)+'<small>h</small>',s.HOLIDAYBALANCECHANGEDDATE?'au '+dfr(s.HOLIDAYBALANCECHANGEDDATE):''):'')
       +(rate?nxKpi('coins','Taux horaire',num(rate,0)+'<small>CHF/h</small>','taux interne en vigueur'):'')+'</div>'
@@ -27699,7 +27722,7 @@ VIEWS['nx-collab']={
 VIEWS['nx-data']={
   render(m){ const li=DS.linfo||{}, n=t=>DS.all(t).length, cmds=nxMenuCmds();
     const html='<div class="sg-split">'+sgTete('Configuration','Données &amp; sauvegarde','Toutes les données sont dans ce navigateur (sans serveur). Exportez-les régulièrement : base de gestion ci-contre, facturation dans « Sauvegarde Facturation ».')
-      +'<div><div class="nx-kpis">'+nxKpi('folder','Projets',String(n('project')),null,null,null,1)+nxKpi('contacts','Contacts',String(n('contactowner')),n('contact')+' adresses')+nxKpi('clock','Saisies de temps',num(n('timelog'),0))+nxKpi('users','Membres',String(n('staff')))+'</div>'
+      +'<div><div class="nx-kpis">'+nxKpi('folder','Projets',String(n('project')),null,null,null,1)+nxKpi('contacts','Contacts',String(n('contactowner')),n('contact')+' adresses')+nxKpi('clock','Saisies de temps',num(n('timelog'),0))+nxKpi('users','Collaborateurs',String(n('staff')))+'</div>'
       +'<div class="nx-grid">'+nxCard('c6','Base de gestion','<div class="b"><p style="margin:0 0 14px;font-weight:300">L’export télécharge toute la base (projets, contacts, temps, chantier, finances, bibliothèque) dans un fichier <b>.json.gz</b>. L’import <b>remplace</b> la base de ce navigateur.</p>'
         +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="nx-btn pri" data-fn="exp">'+nxSvg('export')+'Exporter</button><button class="nx-btn" data-fn="imp">'+nxSvg('import')+'Importer</button></div></div>')
       +nxCard('c6','Facturation','<div class="b"><p style="margin:0 0 14px;font-weight:300">Contrats, factures et registres de l’app Facturation : export, import et sauvegarde automatique sur le disque.</p><button class="nx-btn" data-go="fx-backup">'+nxSvg('save')+'Sauvegarde Facturation</button></div>')
@@ -28932,7 +28955,7 @@ async function sgRapatrier(){ await DS.need(['depotfichier']); const shas=[...ne
 function sgDerniere(sid,pid){ return DS.by('timelog','STAFF_ID',sid).filter(r=>!+r.ISHOLIDAY&&(pid==null||String(r.PROJECT_ID)===String(pid))).sort((a,b)=>tlKey(b)-tlKey(a)||cmp(b.TIMEHOUR2,a.TIMEHOUR2))[0]; }
 /* heure arrondie au quart d'heure (début : vers le bas, fin : vers le haut, au plus 23:59) */
 function sgQuart(d,haut){ let m=d.getHours()*60+d.getMinutes(); m=Math.min(1439,(haut?Math.ceil:Math.floor)(m/15)*15); return hm(Math.floor(m/60),m%60); }
-function sgSaisieRapide(pre){ pre=pre||{}; const me=nxMe(); if(!me){ toast('Aucun membre de l’équipe n’est lié à cet utilisateur.',true); return; }
+function sgSaisieRapide(pre){ pre=pre||{}; const me=nxMe(); if(!me){ toast('Aucun collaborateur n’est lié à cet utilisateur.',true); return; }
   const staffs=ch08bMyStaffs(), sel=(opts,v)=>opts.map(([k,t])=>'<option value="'+nxE(k)+'"'+(String(k)===String(v)?' selected':'')+'>'+nxE(t)+'</option>').join('');
   const S=h('select',{class:'inp'}), P=h('select',{class:'inp'}), A=h('select',{class:'inp'}), F=h('select',{class:'inp'}), Dt=h('input',{class:'inp',type:'date'}), T1=h('input',{class:'inp',type:'time',step:900}),
     Du=h('input',{class:'inp',type:'number',step:'0.25',min:'0.25',placeholder:'h'}), T2=h('input',{class:'inp',type:'time',step:900}), De=h('input',{class:'inp',placeholder:'Ce qui a été fait (facultatif sauf exigence du projet)'});
@@ -28958,7 +28981,7 @@ function sgSaisieRapide(pre){ pre=pre||{}; const me=nxMe(); if(!me){ toast('Aucu
   S.onchange=()=>{ P.value=''; remplirP(); }; P.onchange=remplirA; Dt.onchange=remplirA; T1.addEventListener('input',()=>T1.dataset.fixe=1);
   remplirP(); if(pre.fin){ T2.value=sgQuart(new Date(pre.fin),true); fromT(); }
   const L=(t,el)=>[h('label',{},t),el];
-  const body=h('div',{class:'form',style:{gridTemplateColumns:'max-content 1fr',minWidth:'520px'}},...L('Membre',S),...L('Projet',P),...L('Activité',A),...L('Phase',F),...L('Jour',Dt),
+  const body=h('div',{class:'form',style:{gridTemplateColumns:'max-content 1fr',minWidth:'520px'}},...L('Collaborateur',S),...L('Projet',P),...L('Activité',A),...L('Phase',F),...L('Jour',Dt),
     ...L('Heure',h('div',{style:{display:'flex',gap:'8px',alignItems:'center'}},T1,'–',T2,h('span',{style:{color:'var(--s-gris)'}},'soit'),Du,'h')),...L('Commentaire',De));
   /* enregistrement resté sans réponse : le nouvel essai garde le même identifiant — arrivé au serveur la première fois, ce n'est pas une seconde inscription (11.12.2026) */
   let essai=null;
@@ -28977,7 +29000,7 @@ function sgSaisieRapide(pre){ pre=pre||{}; const me=nxMe(); if(!me){ toast('Aucu
   setTimeout(()=>{ (P.value?(Du.value?De:Du):P).focus(); },40); return D; }
 /* minuteur : démarré sur une affaire, affiché dans l'en-tête ; à l'arrêt, la saisie rapide s'ouvre pré-remplie */
 const sgChrono=()=>nxLS.get('sg3_minuteur',null);
-function sgMinuteurMenu(el){ if(sgEssaiRefus('lancer le minuteur')) return; const me=nxMe(); if(!me){ toast('Aucun membre lié à cet utilisateur.',true); return; }
+function sgMinuteurMenu(el){ if(sgEssaiRefus('lancer le minuteur')) return; const me=nxMe(); if(!me){ toast('Aucun collaborateur lié à cet utilisateur.',true); return; }
   const rec={}; DS.by('timelog','STAFF_ID',me.ID).forEach(r=>{ const k=tlKey(r); if(!rec[r.PROJECT_ID]||k>rec[r.PROJECT_ID]) rec[r.PROJECT_ID]=k; });
   const L=staffProjects(me).filter(p=>+p.PROJECTSTATECODE===2).sort((a,b)=>(rec[b.ID]||0)-(rec[a.ID]||0)).slice(0,10);
   popMenu(el,(L.length?L:DS.all('project').filter(p=>+p.PROJECTSTATECODE===2).slice(0,10)).map(p=>({t:projLabel(p),fn:()=>sgMinuteurStart(p.ID)}))); }
@@ -29585,7 +29608,7 @@ const SG_DROITS_LIB=[
   ['pv','PV de chantier','',{aucun:'Aucun accès',lecture:'Lecture',saisie:'Saisie (ses ajouts sont à valider)',validation:'Saisie, validation et envoi'}],
   ['documents','Documents','Fichiers joints des projets.',{lecture:'Lecture',depot:'Lecture et dépôt'}],
   ['contacts','Contacts','Coordonnées bancaires : jamais au collaborateur.',{lecture:'Lecture',ecriture:'Lecture et modification'}],
-  ['equipe','Équipe','Taux internes, salaires et contrats de travail : administrateur seulement.',{liste:'Liste des membres',taux:'Avec les données du personnel (heures dues, vacances, adresses privées)'}],
+  ['equipe','Équipe','Taux internes, salaires et contrats de travail : administrateur seulement.',{liste:'Liste des collaborateurs',taux:'Avec les données du personnel (heures dues, vacances, adresses privées)'}],
   ['contrats','Contrats d’honoraires','Sur les projets visibles.',{aucun:'Aucun accès',lecture:'Lecture',validation:'Édition, à valider par l’administrateur',edition:'Édition libre (et validation)'}],
   ['factures','Factures','Sur les projets visibles.',{aucune:'Aucun accès',lecture:'Lecture',validation:'Édition, à valider par l’administrateur',edition:'Édition libre (et validation)'}],
   ['finances','Finances','Honoraires, facturé et encaissé. Coût de revient, marge et taux internes : administrateur seulement.',{aucune:'Aucun accès',projets:'Celles de ses projets',toutes:'Celles de tous les projets visibles'}],
@@ -29940,7 +29963,7 @@ function sgSitDef(g,ctx){ const T=ctx.tot, L=ctx.L, pc=(a,b)=>b?Math.round(a/b*1
       conso:{t:'Consommé',l:'Heures saisies depuis le début en % des heures prévues',cat:'Contrat',r:1,nw:1,v:x=>{ const v=hp(x); return v?Math.round(ht(x)/v*100)+' %':''; },cl:x=>{ const v=hp(x); return v&&ht(x)>v?'sgtab-rouge':''; }}}); delete C.pj; }
   if(g==='collab'||X){ const sf=x=>x.r0?DS.get('staff',x.r0.STAFF_ID):null, pers=x=>{ const t=sf(x); return t?DS.get('contact',t.PERSON_ID)||{}:{}; };
     Object.assign(C,{ini:{t:'Initiales',cat:'Collaborateur',nw:1,v:x=>(sf(x)||{}).INITIALS||''},fn:{t:'Fonction',cat:'Collaborateur',v:x=>pers(x).COMPANYROLE||''},
-      actif:{t:'Actif',l:'Membre actuel',cat:'Collaborateur',nw:1,v:x=>{ const t=sf(x); return t?(+t.ISACTIVE?'Oui':'Non'):''; }},
+      actif:{t:'Actif',l:'Collaborateur actuel',cat:'Collaborateur',nw:1,v:x=>{ const t=sf(x); return t?(+t.ISACTIVE?'Oui':'Non'):''; }},
       eng:{t:'Engagement',l:'Date d’engagement',cat:'Collaborateur',nw:1,v:x=>{ const t=sf(x); return t&&t.JOININGDATE?dfrT(t.JOININGDATE):''; }},
       dep:{t:'Départ',l:'Date de départ',cat:'Collaborateur',nw:1,v:x=>{ const t=sf(x); return t&&t.QUITTINGDATE?dfrT(t.QUITTINGDATE):''; }}}); }
   if(g==='phase'){ const f=x=>x.r0&&x.r0.PHASE_ID!=null?DS.get('projectphase',x.r0.PHASE_ID):null, sp=x=>x.r0&&x.r0.SUBPHASE_ID!=null?DS.get('projectsubphase',x.r0.SUBPHASE_ID):null;
@@ -31140,7 +31163,7 @@ function sgCtxRef(ref){ const [k,id]=String(ref).split(':'), L=[];
     if(typeof sgAdmin!=='function'||sgAdmin()||sgVueOk('aff-gestion')) L.push({t:'Modifier le projet …',fn:()=>editProject(p)});
     L.push({t:'Saisir des heures …',fn:()=>sgSaisieRapide({projet:p.ID})},{t:'Domaines du projet',fn:()=>go('nx-pdom',String(p.ID))}); }
   else if(k==='c'){ const o=DS.get('contactowner',id); if(!o) return L; L.push({t:'Fiche contact',fn:()=>nxOpenRef(ref)},{t:'Modifier …',fn:()=>editOwner(o)}); }
-  else if(k==='s'&&DS.get('staff',id)) L.push({t:'Fiche membre',fn:()=>nxOpenRef(ref)});
+  else if(k==='s'&&DS.get('staff',id)) L.push({t:'Fiche collaborateur',fn:()=>nxOpenRef(ref)});
   return L; }
 const sgCtxSaisie=t=>!!t.closest('input,textarea,select,[contenteditable=""],[contenteditable="true"]');
 function sgCtxSelection(t,doc){ try{ const s=doc.getSelection(); if(!s||s.isCollapsed||!String(s).trim()) return false; return s.getRangeAt(0).intersectsNode(t); }catch(_){ return false; } }
@@ -31288,7 +31311,7 @@ VIEWS['nx-mesprojets']={
           gauche:[...(sgAdmin()?[{t:'Présentation',i:'list',fn:'pres',dd:1,ti:'Colonnes du tableau : Standard, présentations enregistrées, Personnalisé …'}]:[]),{t:'Imprimer',i:'print',fn:'imp',ti:'Liste affichée (PDF)'}],   /* Présentation : administrateur seulement (05.12.2026, Paulo, essai « Collaborateur » : « supprimer pour chef de projet et collaborateur ») */
           droite:[{t:'Fonctions',i:'gear',fn:'fonctions',dd:1}]}))
       +'<div>'+(L.length?'<table class="nx-tbl sgtab-t"><thead>'+sgtabEntete(cols)+'</thead><tbody>'+L.map(row).join('')+'</tbody></table>'
-        :'<div class="nx-empty">'+(me?'Vous ne faites partie de l’équipe d’aucun projet'+(tous?'':' en cours')+' (Intervenants du projet).':'Votre compte n’est relié à aucun membre de l’équipe.')+(collab?'':' <a href="#" data-go="nx-listeprojets" data-arg="tous">Liste des projets</a>')+'</div>')+'</div></div>';
+        :'<div class="nx-empty">'+(me?'Vous ne faites partie de l’équipe d’aucun projet'+(tous?'':' en cours')+' (Intervenants du projet).':'Votre compte n’est relié à aucun collaborateur.')+(collab?'':' <a href="#" data-go="nx-listeprojets" data-arg="tous">Liste des projets</a>')+'</div>')+'</div></div>';
     const pg=nxPage(m,html), inp=pg.querySelector('#sg-mesp-q'), nb=pg.querySelector('.sg-nn');
     pg._fn.encours=()=>{ if(tous){ nxLS.set('sg3_mesp_tous',false); go('nx-mesprojets'); } }; pg._fn.tous=()=>{ if(!tous){ nxLS.set('sg3_mesp_tous',true); go('nx-mesprojets'); } };
     const filt=()=>{ const v=inp.value.trim().toLowerCase(); nxLS.set('sg3_mesp_q',inp.value); let n=0;
@@ -33088,7 +33111,7 @@ const sgaBtn=(fn,ico,t,ti,data)=>'<button data-fn="'+fn+'"'+(data||'')+(ti?' tit
 function sgaEntete(ix,o,c0,prj){ const cs=ix.byO.get(String(o.ID))||[], ids=new Set(cs.map(c=>String(c.ID))), st=DS.all('staff').find(s=>ids.has(String(s.PERSON_ID)));
   const rel=c0&&c0.CONTACTRELATION_ID!=null&&String(c0.CONTACTRELATION_ID)!==String(o.ID)?DS.get('contactowner',c0.CONTACTRELATION_ID):null;
   const R=sgaRoles(ix,o).filter(r=>!/collaborateur/i.test(r)), cfc=sgaCfc(ix,o), der=prj[0], tel=c0&&(sgaTelHref(c0,1)||sgaTelHref(c0,2)), mail=c0&&c0.EMAIL1, adr=c0&&(c0.STREET||c0.LOCATION);
-  const l2=[R.length?nxE(R.join(', ')):'',cfc.length?'<b>CFC '+cfc.map(nxE).join(', ')+'</b>':'',st?'<span class="nx-tag num sga-lien" data-ref="s:'+nxE(st.ID)+'">Membre de l’équipe</span>':'',der?'Dernier projet : <b>'+nxE(der.p.NUMBER||der.p.TITLE||'')+'</b>':''].filter(Boolean);
+  const l2=[R.length?nxE(R.join(', ')):'',cfc.length?'<b>CFC '+cfc.map(nxE).join(', ')+'</b>':'',st?'<span class="nx-tag num sga-lien" data-ref="s:'+nxE(st.ID)+'">Collaborateur du bureau</span>':'',der?'Dernier projet : <b>'+nxE(der.p.NUMBER||der.p.TITLE||'')+'</b>':''].filter(Boolean);
   return '<div class="nx-hero sga-hero"><div class="sg-pnum" title="'+nxE(OWNER_T[o.TYPECODE]||'Contact')+'">'+nxE(sgaMono(o))+'</div><div class="tx"><h2>'+nxE(sgaNom(o))+'</h2>'
     +'<div class="meta"><span class="nx-tag">'+nxE(OWNER_T[o.TYPECODE]||'Contact')+'</span>'+(+o.ISHIDDEN?'<span class="nx-tag urg">Masqué dans les listes</span>':'')
     +(c0&&c0.LOCATION?'<span>'+nxSvg('map')+nxE(c0.LOCATION)+'</span>':'')+(rel?'<span class="sga-lien" data-ref="c:'+nxE(rel.ID)+'" title="Ouvrir la fiche">'+nxSvg('building')+nxE(ownerName(rel))+'</span>':'')
@@ -34302,7 +34325,7 @@ function sgfhImprimer(D0,ids){ try{
     const meta=[s&&s.JOININGDATE?'Au bureau depuis le '+dt(s.JOININGDATE):'',s&&s.QUITTINGDATE?'a quitté le bureau le '+dt(s.QUITTINGDATE):'',
       s&&s.TIMELOGCOMPLETEDDATE?'heures complètes jusqu’au '+dt(s.TIMELOGCOMPLETEDDATE):''].filter(Boolean).join(' · ');
     return '<div class="sgfh-tete"><div class="sgfh-id"><span class="sgfh-ini">'+nxE(s?sgtIni(s):'—')+'</span><div class="sgfh-nm"><div class="lb">Rapport des heures · '+nxE(M.title||'')+'</div><h2>'+nxE(s?staffName(s):'Aucun collaborateur')
-        +(sl.length>1&&sghrChgOk()?'<button class="sgfh-chg" data-hr="chg" title="Changer de collaborateur">'+nxSvg('fwd')+'</button>':'')+'</h2><div class="sgfh-meta">'+nxE(meta)+'</div></div></div>'
+        +(false&&sghrChgOk()?'<button class="sgfh-chg" data-hr="chg" title="Changer de collaborateur">'+nxSvg('fwd')+'</button>':'')+'</h2><div class="sgfh-meta">'+nxE(meta)+'</div></div></div>'
       +'<div class="sgfh-per"><span class="lbl">'+nxE(M.period||'')+'</span></div></div>'; };
   const chiffres=M=>{ const k=(l,v,c,ti)=>'<div class="nx-kpi"'+(ti?' title="'+nxE(ti)+'"':'')+'><div class="l">'+l+'</div><div class="v'+(c?' '+c:'')+'">'+(v==null?'—':(()=>{ const n=nb(v); return n==null?nxE(v):(c&&n>0?'+':'')+nxH(n); })()+'<small>h</small>')+'</div></div>';
     const sg=v=>{ const n=nb(v); return n==null?'':n<-.25?'sgfh-neg':n>.25?'sgfh-pos':''; };
@@ -34329,6 +34352,9 @@ function sgfhImprimer(D0,ids){ try{
   /* Journal annuel : comme les heures supplémentaires, le moteur est dessiné en rapport annuel (année, ‹ ›) et le modèle est remplacé (jaModel, plus bas) —
      choix gardé dans sg3_hr_ja (jamais dans ds_hr du moteur, qui ne connaît pas ce rapport) */
   const JA_ON=()=>SGHR_M.ja;
+  /* en arrivant sur le Rapport des heures (depuis un autre écran), le rapport annuel est affiché (17.12.2026, Paulo) ; changer d'onglet dans le rapport ne le remet pas */
+  { const g0=go; go=function(v,a){ try{ const D=x=>x==='h-rapport'||x==='h-rapport-adm', dedans=typeof VIEW!=='undefined'&&VIEW&&D(VIEW.id);
+      if(!dedans&&D(v)){ SGHR_M.hs=false; SGHR_M.ja=false; nxLS.set('sg3_hr_hs',false); nxLS.set('sg3_hr_ja',false); HR.kind='year'; try{ hrKeep(); }catch(_){ } } }catch(_){ } return g0.apply(this,arguments); }; }
   /* barre : les menus Récapitulatif / Rapport / Aperçu des vacances (remplacés par les onglets) deviennent « Affichage ▾ » avec leurs options */
   { const T0=V.tools; V.tools=function(){ if(HR.kind==='quarter'||HR.kind==='half'){ HR.kind='month'; try{ hrKeep(); }catch(_){} }   /* go() appelle tools() avant render() */
       if(HS_ON()||JA_ON()) HR.kind='year'; const G=(T0.call(this)||[]).slice(), rec=['week','month','quarter','half','year'].includes(HR.kind), jr=HR.kind==='journal';
@@ -34347,7 +34373,7 @@ function sgfhImprimer(D0,ids){ try{
          les collaborateurs et chef de projet […] fonction visible uniquement pour admin ») — Heures et Administration */
       if(!(typeof sgAdmin==='function'&&sgAdmin())) for(let j=G.length-1;j>=0;j--){ const g=G[j];
         if(Array.isArray(g)&&g.some(x=>x&&x.i==='gear')){ const r=g.filter(x=>!(x&&x.i==='gear')); if(r.length) G[j]=r; else G.splice(j,1); } }
-      return G; }; }
+      window.SGHR_G=G; return G; }; }
   /* sélecteur de période en segments (05.12.2026, Paulo : « lorsque je clique sur le sélecteur d'année, semaines, etc. ça ouvre la liste des années disponibles
      dans les données ; si aucune donnée n'existe pour l'année 2023, par exemple, ne pas afficher l'année », puis « ne pas créer un menu déroulant comme
      celui-ci, mais lorsque annuel est sélectionné afficher l'année et cliquer sur l'année pour sélectionner une année avec un menu déroulant ; pour
@@ -34408,8 +34434,27 @@ function sgfhImprimer(D0,ids){ try{
      des collaborateurs (h-rapport-adm, fin de ce fichier), réservée à l'administrateur */
   const sghrChgOk=()=>typeof VIEW!=='undefined'&&!!VIEW&&VIEW.id==='h-rapport-adm'&&(typeof sgAdmin!=='function'||sgAdmin());
   const sghrFixe=()=>{ if(!sghrChgOk()&&ME.staff&&HR.staff!==ME.staff.ID){ HR.staff=ME.staff.ID; try{ hrKeep(); }catch(_){} } };
+  /* listes de filtre « Période » et « Rapport » au même principe que le contrôle des heures (17.12.2026, Paulo : « modifier la liste des filtres par le même principe ») :
+     remplacent la barre ‹ année › · Aujourd'hui · Imprimer · Fonctions, qui reste dessinée mais masquée (ses commandes sont appelées par la liste « Rapport ») */
+  let CR=new Map();
+  const sghrCrit=()=>{ try{ window.SGAH&&window.SGAH.css&&window.SGAH.css(); }catch(_){ }
+    const k=HS_ON()||JA_ON()?'year':HR.kind==='week'?'week':(HR.kind==='month'||HR.kind==='journal')?'month':'year', jeu=lu=>{ const t=new Date(lu); t.setDate(t.getDate()+3); return t; };
+    const D=(HR.staff?DS.by('timelog','STAFF_ID',HR.staff):[]).filter(r=>+r.TIMEYEAR).map(tlDate).filter(d=>d instanceof Date&&!isNaN(d)), M=new Map(), cur=hrRange()[0];
+    const add=(key,lab,date)=>{ if(!M.has(key)) M.set(key,{key,lab,date}); };
+    const dk=d=>k==='week'?['w'+(+mondayOf(d)),()=>{ const lu=mondayOf(d); return ['Semaine '+isoWeek(lu)[1]+' · '+jeu(lu).getFullYear(),lu]; }]
+      :k==='month'?['m'+(d.getFullYear()*100+d.getMonth()),()=>[MOISL[d.getMonth()]+' '+d.getFullYear(),new Date(d.getFullYear(),d.getMonth(),1)]]
+      :['y'+d.getFullYear(),()=>[String(d.getFullYear()),new Date(d.getFullYear(),HR.d.getMonth(),1)]];
+    [...D,new Date(cur)].forEach(d=>{ const [key,f]=dk(d); if(!M.has(key)){ const [lab,date]=f(); add(key,lab,date); } });
+    const kc=dk(new Date(cur))[0], L=[...M.values()].sort((a,b)=>b.key.slice(1)-a.key.slice(1)); CR=M;
+    const it=x=>'<div class="i'+(x.key===kc?' on':'')+'" data-hrp="'+nxE(x.key)+'"><span>'+nxE(x.lab)+'</span></div>', ba=(a,t,ic,ti)=>'<button type="button" class="sgah-b" data-hra="'+a+'" title="'+nxE(ti)+'">'+nxSvg(ic)+nxE(t)+'</button>';
+    const adm=typeof sgAdmin==='function'&&sgAdmin();
+    return '<div class="sgah-crit n3"><div class="sgah-cl sgah-per"><h4><span>Période</span><span class="tg"><button type="button" class="on">'+(k==='week'?'semaines':k==='month'?'mois':'années')+'</button></span></h4><div class="l">'+L.map(it).join('')+'</div></div></div>'
+      +'<div class="sgah-bar"><span class="sgah-dr">'+ba('today','Aujourd’hui','today','Revenir à la période en cours')+ba('print','Imprimer','print','Imprimer le rapport affiché')+(adm?ba('csv','CSV','export','Exporter le tableau dans un fichier CSV'):'')+'</span></div>'; };
+  const sghrAct=a=>{ const G=window.SGHR_G||[], X=[]; G.forEach(g=>Array.isArray(g)&&g.forEach(x=>x&&X.push(x)));
+    if(a==='today'){ const x=X.find(x=>x.i==='today'); if(x) x.fn(); } else if(a==='print'){ const x=X.find(x=>x.i==='print'); if(x) x.fn(); }
+    else if(a==='csv'){ const g=X.find(x=>x.i==='gear'&&typeof x.menu==='function'), e=g&&(g.menu()||[]).find(e=>e&&/^Exporter/.test(e.t||'')); if(e) e.fn(); } };
   V.render=function(m){ sghrFixe(); if(HR.kind==='quarter'||HR.kind==='half'){ HR.kind='month'; try{ hrKeep(); }catch(_){} } if(HS_ON()||JA_ON()) HR.kind='year'; R0.call(this,m); const cols=m.querySelector('.cols'); if(!cols) return; cols.classList.add('sghr-cols');   /* texte toujours en entier (même jour) : voir sg3.css */ const L=cols.firstElementChild; if(L) L.style.display='none';
-    const haut=h('div',{class:'sgnf-haut sghr-haut'}), info=h('div'), ou=h('div',{class:'sgfh-outils'}), nav=h('div',{class:'sg-nav sghr-nav'}); haut.append(info,ou,nav); m.insertBefore(haut,cols);
+    const haut=h('div',{class:'sgnf-haut sghr-haut'}), info=h('div'), critBox=h('div',{class:'sghr-crit'}), ou=h('div',{class:'sgfh-outils'}), nav=h('div',{class:'sg-nav sghr-nav'}); ou.style.display='none'; haut.append(info,critBox,ou,nav); m.insertBefore(haut,cols);
     /* les rapports en onglets, sous la barre (même jour, Paulo : « ajouter ici les différents rapports ») */
     nav.innerHTML='<div class="sg-onglets">'+SGHR_ONG.map(([k,t])=>'<button data-hrk="'+k+'"'+((HS_ON()?k==='hsup':JA_ON()?k==='jan':HR.kind===k)?' class="on"':'')+' title="'+nxE((typeof HR_TITLE==='object'&&HR_TITLE[k])||t)+'">'+nxE(t)+'</button>').join('')+'</div>';
     nav.addEventListener('click',e=>{ const b=e.target.closest('[data-hrk]'); if(!b||b.classList.contains('on')) return; const k=b.dataset.hrk;
@@ -34424,7 +34469,7 @@ function sgfhImprimer(D0,ids){ try{
       if(HS_ON()&&M){ const S=sghsCalc(DS.get('staff',HR.staff),hrRange()[1].getFullYear()); M=Object.assign({},M,{title:'Heures supplémentaires'});
         info.innerHTML=tete(M)+sghsChiffres(S); hsBox.innerHTML=sghsTableau(S); hsBox.style.display='';
         [...Rc.children].forEach(x=>{ if(x!==hsBox) x.style.display='none'; }); return; }
-      hsBox.style.display='none'; info.innerHTML=M?tete(M)+chiffres(M):''; tabBox.innerHTML=sghrTableau(M);
+      hsBox.style.display='none'; info.innerHTML=M?tete(M)+chiffres(M):''; critBox.innerHTML=M?sghrCrit():''; tabBox.innerHTML=sghrTableau(M);
       /* libellés sur une ligne (même jour, Paulo : « sur une ligne ») : un texte trop long prend les cellules vides à sa droite ; à la ligne seulement s'il ne tient toujours pas */
       /* grands tableaux (journal annuel : jusqu'à ~1'500 lignes) : passe sautée — chaque mesure refait la mise en page du tableau (7 s pour une année) ;
          leurs libellés (« Total du jour », « Total janvier 2026 ») tiennent dans la colonne Affaire */
@@ -34442,6 +34487,9 @@ function sgfhImprimer(D0,ids){ try{
          (chiffre « Vacances restantes », page de garde du document imprimé) ; l'avertissement « Aucune durée prévue … » reste */
       if(foot&&foot!==head&&['week','month','quarter','half','year'].includes(HR.kind)){ foot.querySelectorAll('.kv').forEach(x=>{ x.style.display='none'; }); if(!(M&&M.warn)) foot.style.display='none'; } };
     const d0=this.draw; this.draw=()=>{ d0(); maj(); }; maj();
+    haut.addEventListener('click',e=>{ const p=e.target.closest('[data-hrp]'), a=e.target.closest('[data-hra]');
+      if(p){ const x=CR.get(p.dataset.hrp); if(x&&!p.classList.contains('on')){ HR.d=x.date; try{ hrKeep(); }catch(_){ } go((VIEW&&VIEW.id)||'h-rapport'); } return; }
+      if(a){ sghrAct(a.dataset.hra); return; } });
     haut.addEventListener('click',e=>{ const t=e.target.closest('[data-hr="chg"]'); if(!t||!sghrChgOk()) return;
       popMenu(t,ch08bMyStaffs().map(s=>({t:staffName(s),chk:s.ID===HR.staff,fn:()=>{ HR.staff=s.ID; try{ hrKeep(); }catch(_){} this.draw(); }}))); }); };
   /* Imprimer : le rapport affiché au papier des documents de l'app */
@@ -48974,7 +49022,7 @@ const chHeures=()=>{ const st=MGH.st, p=MGH.pg.sel!=null?DS.get('project',MGH.pg
     kp('Facturable',cU(c&&c[4]),c?'selon les tarifs des activités':'')]); };
 const chSuiviRH=()=>{ const y=MGC.y, T=memo('mgc'+y,()=>{ const an=k=>{ const c=totalDe(mgcModel(k)); return c?+c[c.length-1]||0:null; }; let r={}; try{ r={hs:an('hs'),dp:an('dp'),sol:an('sol'),vac:an('vac')}; }catch(e){ console.error(e); } return r; });
   const nA=memo('mgc-n',()=>DS.all('staff').filter(s=>+s.ISACTIVE).length);
-  return kps([kp('Membres actuels',String(nA)),kp('Heures saisies '+y,hU(T.hs),'vacances comprises'),kp('Durée prévue '+y,hU(T.dp)),kp('Solde '+y,hU(T.sol),T.sol==null?'':'saisies moins prévues'),kp('Vacances saisies '+y,hU(T.vac))]); };
+  return kps([kp('Collaborateurs actuels',String(nA)),kp('Heures saisies '+y,hU(T.hs),'vacances comprises'),kp('Durée prévue '+y,hU(T.dp)),kp('Solde '+y,hU(T.sol),T.sol==null?'':'saisies moins prévues'),kp('Vacances saisies '+y,hU(T.vac))]); };
 const chClients=()=>{ const c=MGM.lg.sel!=null?DS.get('contact',MGM.lg.sel):null, n=memo('mgm-n',()=>new Set(DS.all('projectmember').filter(x=>x.TEAMROLECODE===8&&x.CONTACT_ID!=null&&DS.get('contact',x.CONTACT_ID)).map(x=>x.CONTACT_ID)).size);
   let M=null; if(c){ try{ M=memo('mgm|'+c.ID+'|'+MGM.st,()=>mgmModel(c)); }catch(e){ console.error(e); } }
   const T=M?M.rows.filter(r=>r.tot):[], un=T.length===1?T[0].c:null, qui=c?contactName(c):'choisir un maître de l’ouvrage', etat=MGM.st==null?'toutes':String(PSTATE[MGM.st]||'').toLowerCase();
@@ -49059,7 +49107,7 @@ try{ DS.on(()=>{ setTimeout(()=>{ try{ maj(); }catch(_){ } },0); }); }catch(_){ 
    de l'ouvrage ; Types de projets : genres) : la liste reste à gauche, comme les colonnes de l'app, avec une recherche (lignes masquées à l'écran, sélection inchangée) ;
    Temps de l'équipe : choix du tableau (Activités · Phases · Collaborateurs) en texte à la place de la liste déroulante, liste « Ouvrage » masquée quand l'affaire n'en a
    pas. Rien n'est écrit dans la base ; tout est refait après chaque dessin du moteur (observateur de #main, sans effet hors de ces écrans). ── */
-const CATS=new Set(['mg-collab','mg-controlling','mg-contrats','mg-factures','fact-controle','mg-reporting','mg-planning','config']);
+const CATS=new Set(['mg-collab','mg-contrats','mg-factures','fact-controle','mg-reporting','mg-planning','config']);
 const sansAcc=t=>String(t==null?'':t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const QC={};   /* recherche de la colonne de choix, par écran, gardée pendant la séance */
 const filtrerCol=(pane,q)=>{ const x=sansAcc(q).trim(); pane.querySelectorAll(':scope>table.g>tbody>tr').forEach(tr=>{ tr.style.display=!x||sansAcc(tr.textContent).includes(x)?'':'none'; }); };
@@ -49088,6 +49136,62 @@ const onglets=(m,cols)=>{ const pr=cols.previousElementSibling; if(pr&&pr.classL
    la feuille de style leur donne le graphisme de l'app (titre bleu nuit souligné, total sur trame bleu nuit pâle) à la place des bandes grises */
 const marquer=m=>{ m.querySelectorAll('table.g tbody tr.mgb:not([data-sgm])').forEach(tr=>{ const c=[...tr.children], t0=(c[0]?c[0].textContent:'').replace(/\s+/g,' ').trim(), seul=t0!==''&&c.slice(1).every(td=>!td.textContent.trim());
     tr.dataset.sgm=/^Total\b|\bTotal$/i.test(t0)?'t':seul?'g':'b'; }); };
+/* Administration ▸ Affaires (mg-controlling) : listes de critères comme dans les pages Heures (classes sgah-*) à la place des onglets (17.12.2026, Paulo : « tableau de filtre
+   identique aux heures ») — Affichage (les six catégories), Période, Affaire, Statut, et pour les rapports Groupe d'activités / Activité ou Phase / Phase partielle.
+   L'écran du moteur reste le même (état MGT, calculs, rapports) : ses listes de gauche, son choix d'année et son bouton Filtre sont masqués, un choix écrit le même état puis
+   redessine ; « autres critères… » ouvre la fenêtre de filtre du moteur. Rien n'est écrit dans la base. */
+const AFC={per:'an',q:''};
+const afDessin=()=>{ try{ VIEWS['mg-controlling'].draw(); }catch(e){ console.error(e); } setTimeout(()=>{ try{ sgCtxSync(); }catch(_){ } },0); };   /* bouton « Fiche projet » : l'affaire choisie */
+const afCat=()=>{ let c=null; try{ c=localStorage.getItem('ds_mg_controlling'); }catch(_){ } return MGT_CATS.some(x=>x[0]===c)?c:MGT_CATS[0][0]; };
+const afMois=memoAf=>{ const A=new Set(), M=new Set(); DS.all('timelog').forEach(t=>{ if(t.PROJECT_ID==null||t.STAFF_ID==null||!t.TIMEYEAR) return; A.add(+t.TIMEYEAR); M.add(t.TIMEYEAR*12+(+t.TIMEMONTH||0)); }); return {A:[...A].sort((a,b)=>b-a),M:[...M].sort((a,b)=>b-a)}; };
+const afListe=(cl,titre,lignes,droite,tete)=>'<div class="sgah-cl '+cl+'"><h4><span>'+nxE(titre)+'</span>'+(droite||'')+'</h4>'+(tete||'')+'<div class="l">'+lignes.map(x=>'<div class="i'+(x.on?' on':'')+'" role="button" tabindex="0" aria-pressed="'+(!!x.on)+'" data-af="'+x.a+'" data-k="'+nxE(String(x.k))+'"><span title="'+nxE(x.t)+'">'+nxE(x.t)+'</span></div>').join('')+'</div></div>';
+const afHtml=()=>{ const c=afCat(), L=[], P=memo('afMois',afMois);
+  L.push(afListe('','Affichage',MGT_CATS.map(([k,t])=>({a:'cat',k,t,on:k===c}))));
+  if(c==='sp') L.push(afListe('','Période',P.A.map(y=>({a:'an',k:y,t:String(y),on:y===+MGT.y}))));
+  else if(c==='ps'){ const F=MGT.rf, deb=P.A.length?P.A[P.A.length-1]:0, fin=P.A[0]||0, tout=!F.on||(F.y1<=deb&&F.m1===0&&F.y2>=fin&&F.m2===11&&deb!==fin), an=!tout&&F.y1===F.y2&&F.m1===0&&F.m2===11, mo=!tout&&F.y1===F.y2&&F.m1===F.m2, mois=AFC.per==='mois';
+    const tg=['an','mois'].map(k=>'<button type="button" data-af="vper" data-k="'+k+'"'+(AFC.per===k?' class="on"':'')+'>'+(k==='an'?'années':'mois')+'</button>').join('');
+    L.push(afListe('sgah-per','Période',[{a:'rper',k:'tout',t:'Toutes les années',on:tout},...(!tout&&!an&&!mo?[{a:'autres',k:'rf',t:mgRFper(F),on:true}]:[]),...(mois?P.M.map(m=>({a:'rper',k:'m'+m,t:MOIS_L[m%12]+' '+Math.floor(m/12),on:mo&&F.y1*12+F.m1===m})):P.A.map(y=>({a:'rper',k:'a'+y,t:String(y),on:an&&F.y1===y})))],'<span class="tg">'+tg+'</span>'));
+    L.push(afListe('','Statut',[{a:'rst',k:'1',t:'Affaires en cours',on:F.on&&F.st},{a:'rst',k:'0',t:'Toutes les affaires',on:!(F.on&&F.st)}],'<button type="button" data-af="autres" data-k="rf" title="Période libre, facturable, facturé">autres critères…</button>'));
+    L.push(afListe('','Facturé',[{a:'rfd',k:'0',t:'Non',on:F.on&&F.chd===0}])); }
+  else { const rp=c==='rph'||c==='rac', F=rp?MGT.pp.pf:MGT.pf, g=rp?MGT.pp.pg:MGT.pg, S=rp?new Set(g.sel!=null?[String(g.sel)]:[]):new Set([...(g.selSet||[])].map(String)), st=F.on?F.st:null;
+    const eff=S.size?'<button type="button" data-af="aeff" title="Annuler la sélection">✕ effacer</button>':'';
+    L.push(afListe('sgaf-aff','Affaire'+(S.size>1?' · '+S.size:''),mgPFlist(F).map(p=>({a:'aff',k:p.ID,t:[p.NUMBER,p.TITLE].filter(Boolean).join(' '),on:S.has(String(p.ID))})),eff,'<input class="inp sgaf-q" type="search" placeholder="Rechercher une affaire" aria-label="Rechercher une affaire" value="'+nxE(AFC.q)+'">'));
+    L.push(afListe('','Statut',[...Object.entries(PSTATE).map(([k,t])=>({a:'pst',k,t,on:st!=null&&String(st)===k})),{a:'pst',k:'',t:'Tous',on:st==null}],'<button type="button" data-af="autres" data-k="pf" title="Type, groupe et genre d’affaires">autres critères…</button>'));
+    if(rp&&g.sel!=null){ const x=MGT.pp, ph=c==='rac', n1=o=>(ph&&o.NUMBER!=null?o.NUMBER+' ':'')+nm(o), tri=A=>A.sort((a,b)=>ph?cmp(a.NUMBER,b.NUMBER):cmp(a.SORTORDER,b.SORTORDER));
+      const G1=tri(DS.by(ph?'projectphase':'projectactivitygroup','PROJECT_ID',+g.sel)), G2=x.g1.sel?tri(DS.by(ph?'projectsubphase':'projectactivity',ph?'PROJECTPHASE_ID':'PROJECTACTIVITYGROUP_ID',+x.g1.sel)):[];
+      if(G1.length) L.push(afListe('',ph?'Phase':'Groupe d’activités',[{a:'g1',k:'',t:ph?'Toutes':'Tous',on:!x.g1.sel},...G1.map(o=>({a:'g1',k:o.ID,t:n1(o),on:String(x.g1.sel)===String(o.ID)}))]));
+      if(G2.length) L.push(afListe('',ph?'Phase partielle':'Activité',[{a:'g2',k:'',t:'Toutes',on:!x.g2.sel},...G2.map(o=>({a:'g2',k:o.ID,t:n1(o),on:String(x.g2.sel)===String(o.ID)}))])); } }
+  return '<div class="sgah-crit n'+Math.max(3,Math.min(5,L.length))+'">'+L.join('')+'</div>'; };
+const afFiltrer=b=>{ const x=sansAcc(AFC.q).trim(); b.querySelectorAll('.sgaf-aff .i').forEach(i=>{ i.style.display=!x||sansAcc(i.textContent).includes(x)?'':'none'; }); };
+const afChoix=(t,e)=>{ const a=t.dataset.af, k=t.dataset.k||'', F=MGT.rf, x=MGT.pp, c=afCat(), rp=c==='rph'||c==='rac';
+  const rf=o=>{ const P=memo('afMois',afMois); if(!F.on) Object.assign(F,{on:true,st:false,chg:null,chd:null,y1:P.A[P.A.length-1],m1:0,y2:P.A[0],m2:11}); Object.assign(F,o); };
+  if(a==='cat'){ if(k===c) return; try{ localStorage.setItem('ds_mg_controlling',k); }catch(_){ } go('mg-controlling'); return; }
+  if(a==='an') MGT.y=+k;
+  else if(a==='vper'){ AFC.per=k; affaires(); return; }
+  else if(a==='rper'){ const P=memo('afMois',afMois), v=+k.slice(1); if(k==='tout') rf({y1:P.A[P.A.length-1],m1:0,y2:P.A[0],m2:11}); else if(k[0]==='a'){ rf({y1:v,m1:0,y2:v,m2:11}); MGT.y=v; } else { const y=Math.floor(v/12); rf({y1:y,m1:v%12,y2:y,m2:v%12}); MGT.y=y; } }
+  else if(a==='rst') rf({st:k==='1'});
+  else if(a==='rfd') rf({chd:F.on&&F.chd===0?null:0});
+  else if(a==='autres'){ if(k==='rf') mgRFdialog(F,afDessin); else mgPFdialog(rp?x.pf:MGT.pf,()=>{ if(rp) x.g1.sel=x.g2.sel=null; afDessin(); }); return; }
+  else if(a==='pst'){ const f=rp?x.pf:MGT.pf; f.on=true; f.st=k===''?null:+k; if(rp&&x.pg.sel!=null&&!mgPFlist(f).some(p=>String(p.ID)===String(x.pg.sel))) x.pg.sel=x.g1.sel=x.g2.sel=null; }
+  else if(a==='aff'){ if(rp){ if(String(x.pg.sel)===k) return; x.pg.sel=k; x.g1.sel=x.g2.sel=null; }
+    else { const g=MGT.pg, S=new Set([...(g.selSet||[])].map(String)), plus=!!(e&&(e.metaKey||e.ctrlKey||e.shiftKey)); if(plus){ if(S.has(k)) S.delete(k); else S.add(k); g.selSet=S; } else g.selSet=S.size===1&&S.has(k)?new Set():new Set([k]); g.sel=[...g.selSet].pop()??null; } }
+  else if(a==='aeff'){ if(rp) x.pg.sel=x.g1.sel=x.g2.sel=null; else { MGT.pg.selSet=new Set(); MGT.pg.sel=null; } }
+  else if(a==='g1'){ x.g1.sel=k||null; x.g2.sel=null; }
+  else if(a==='g2') x.g2.sel=k||null;
+  else return;
+  afDessin(); };
+const affaires=()=>{ const m=document.getElementById('main'), cols=m&&m.querySelector(':scope>.cols'); if(!cols||!cols.firstElementChild) return; try{ window.SGAH&&SGAH.css&&SGAH.css(); }catch(_){ }
+  const cache=x=>{ if(x&&!x.classList.contains('sgmv-x')) x.classList.add('sgmv-x'); };
+  cache(cols.firstElementChild); const c=afCat(), R=cols.lastElementChild, inner=R.querySelector(':scope>.cols'); if(inner) cache(inner.firstElementChild);
+  const ph=R.querySelector(':scope>.ph2'); if(ph&&!inner){ const K=[...ph.children], i=K.findIndex(b=>/^Rapports/.test((b.textContent||'').trim())); if(c==='sp') K.slice(0,Math.max(0,i)).forEach(cache);
+    if(c==='ps'){ const j=K.findIndex(b=>b.getAttribute('title')==='Filtre'||/^Filtre/.test((b.textContent||'').trim())); if(j>1) [K[j-2],K[j-1],K[j]].forEach(cache); } }
+  let b=m.querySelector(':scope>.sgaf-crit'); if(!b){ b=document.createElement('div'); b.className='sgaf-crit'; m.insertBefore(b,cols);
+    b.addEventListener('click',e=>{ const t=e.target.closest('[data-af]'); if(t) afChoix(t,e); });
+    b.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.matches('.i[data-af]')){ e.preventDefault(); afChoix(e.target,e); } });
+    b.addEventListener('input',e=>{ if(e.target.matches('.sgaf-q')){ AFC.q=e.target.value; afFiltrer(b); } }); }
+  const t=afHtml(); if(b._t===t) return; b._t=t; const sc=b._sc||{}; b.querySelectorAll('.sgah-cl').forEach(x=>{ sc[x.querySelector('h4 span').textContent.replace(/ ·.*/,'')]=x.querySelector('.l').scrollTop; }); b._sc=sc; b.innerHTML=t;
+  b.querySelectorAll('.sgah-cl').forEach(x=>{ const l=x.querySelector('.l'), s=sc[x.querySelector('h4 span').textContent.replace(/ ·.*/,'')]; if(s!=null) l.scrollTop=s; const o=l.querySelector('.i.on'); if(o){ const r=o.getBoundingClientRect(), q=l.getBoundingClientRect(); if(r.top<q.top||r.bottom>q.bottom) l.scrollTop+=r.top-q.top-40; } }); if(AFC.q) afFiltrer(b); };
+HAB['mg-controlling']=affaires;
 let enCours=false;
 const habiller=()=>{ if(enCours) return; const v=typeof VIEW!=='undefined'&&VIEW?VIEW.id:''; if(!LISTE.has(v)||!document.documentElement.hasAttribute('data-vep')) return;
   const m=document.getElementById('main'), cols=m&&m.querySelector(':scope>.cols'); if(!cols) return;
@@ -49123,7 +49227,7 @@ if(typeof domainView==='function'&&window.SGSV&&SGSV.outils){ const dv0=domainVi
    membres affichés, copie, CSV. Ordre du moteur (SORTORDER). DeltaSub.html seul garde l'écran d'origine. ── */
 if(window.SGSV&&SGSV.outils&&typeof VIEWS!=='undefined'&&VIEWS['collab-actuels']&&typeof editStaff==='function'){
   const {monter,tete,kpi,btn,menuSous,E,pl,trouve}=SGSV.outils;
-  const FIL={'collab-actuels':['Actuels','Membres',s=>!!+s.ISACTIVE],'collab-tous':['Tous','Tous les membres',()=>true],'collab-anciens':['Anciens','Anciens membres',s=>!+s.ISACTIVE]};
+  const FIL={'collab-actuels':['Actuels','Collaborateurs',s=>!!+s.ISACTIVE],'collab-tous':['Tous','Tous les collaborateurs',()=>true],'collab-anciens':['Anciens','Anciens collaborateurs',s=>!+s.ISACTIVE]};
   const BES=['staff','contact','contactowner','appuser_staff'];
   const pers=s=>DS.get('contact',s.PERSON_ID)||{};
   const peutEq=k=>{ try{ return (sgAdmin()||sgDroit('equipe','taux'))&&(typeof ch08aCan!=='function'||ch08aCan(k)); }catch(_){ return false; } };
@@ -49136,16 +49240,16 @@ if(window.SGSV&&SGSV.outils&&typeof VIEWS!=='undefined'&&VIEWS['collab-actuels']
       const base=A.filter(f[2]).sort((a,b)=>cmp(+a.SORTORDER||0,+b.SORTORDER||0)||cmp(staffName(a),staffName(b)));
       const L=base.filter(s=>{ const c=pers(s); return trouve(u.q,staffName(s),s.INITIALS,c.COMPANYROLE,c.EMAIL1,tel(c,1),tel(c,2),app(c)); }); I.R=L;
       const nA=A.filter(s=>+s.ISACTIVE).length, an=x=>isoJ(x).slice(0,4)===y, dep=v!=='collab-actuels'||L.some(s=>s.QUITTINGDATE), VV=Object.keys(FIL).filter(vueOk);
-      const acts=(peutEq('staffNew')?btn('new','Nouveau membre','plus',1):'')+btn('pres','Présentation ▾','list',0,'Colonnes du tableau : Standard, présentations enregistrées, Personnalisé …')+btn('imp','Imprimer','print',0,'Liste affichée (PDF)')
+      const acts=(peutEq('staffNew')?btn('new','Nouveau collaborateur','plus',1):'')+btn('pres','Présentation ▾','list',0,'Colonnes du tableau : Standard, présentations enregistrées, Personnalisé …')+btn('imp','Imprimer','print',0,'Liste affichée (PDF)')
         +'<button class="nx-btn" data-a="menu" title="Courriel, copier, exporter" aria-label="Courriel, copier, exporter">⋯</button>';
-      const cols=sgtabCols('membres');   /* colonnes de la présentation (bloc 57, catalogue « membres », 15.11.2026) */
-      return '<div class="sgsv">'+tete('ÉQ','Équipe',f[1],pl(base.length,'membre'),acts)
-        +'<div class="nx-kpis sgsv-kp">'+kpi('Membres actuels',String(nA),'')+kpi('Anciens membres',String(A.length-nA),'')+kpi('Arrivées '+y,String(A.filter(s=>an(s.JOININGDATE)).length),'')+kpi('Départs '+y,String(A.filter(s=>an(s.QUITTINGDATE)).length),'')+'</div>'
+      const cols=sgtabCols('membres');   /* colonnes de la présentation (bloc 57, catalogue « collaborateurs », 15.11.2026) */
+      return '<div class="sgsv">'+tete('ÉQ','Équipe',f[1],pl(base.length,'collaborateur'),acts)
+        +'<div class="nx-kpis sgsv-kp">'+kpi('Collaborateurs actuels',String(nA),'')+kpi('Anciens collaborateurs',String(A.length-nA),'')+kpi('Arrivées '+y,String(A.filter(s=>an(s.JOININGDATE)).length),'')+kpi('Départs '+y,String(A.filter(s=>an(s.QUITTINGDATE)).length),'')+'</div>'
         +'<div class="sgsv-fil">'+(VV.length>1?VV.map(k=>'<button data-a="vue" data-v="'+k+'" class="'+(k===v?'on':'')+'" aria-pressed="'+(k===v)+'">'+E(FIL[k][0])+'</button>').join(''):'')   /* une seule liste permise (collaborateur, chef de projet) : pas de choix */
-        +'<span class="dr"><input class="inp" data-q type="search" style="width:240px" placeholder="Rechercher un membre" aria-label="Rechercher un membre" value="'+E(u.q||'')+'"></span></div>'
+        +'<span class="dr"><input class="inp" data-q type="search" style="width:240px" placeholder="Rechercher un collaborateur" aria-label="Rechercher un collaborateur" value="'+E(u.q||'')+'"></span></div>'
         +(L.length?'<table class="nx-tbl sgsv-tb sgmv-eq sgtab-t"><thead>'+sgtabEntete(cols)+'</thead><tbody>'
           +L.map(s=>'<tr data-a="open" data-s="'+E(s.ID)+'"'+(+s.ISACTIVE?'':' class="anc"')+'>'+sgtabCellules(cols,s)+'</tr>').join('')+'</tbody></table>'
-          :'<p class="sgsv-rien">'+(u.q?'Aucun membre trouvé.':'Aucun membre dans cette liste.')+'</p>')+'</div>'; },
+          :'<p class="sgsv-rien">'+(u.q?'Aucun collaborateur trouvé.':'Aucun collaborateur dans cette liste.')+'</p>')+'</div>'; },
     action(I,a,tg,e){ const s=tg.dataset.s?DS.get('staff',tg.dataset.s):null;
       if(a==='open'){ if(s&&!(e&&e.detail>1)) go('nx-collab',s.ID); }
       else if(a==='new'){ if(peutEq('staffNew')) editStaff(); }
@@ -49153,12 +49257,12 @@ if(window.SGSV&&SGSV.outils&&typeof VIEWS!=='undefined'&&VIEWS['collab-actuels']
       else if(a==='pres'){ sgtabMenu('membres',tg,()=>I.dessiner()); }
       else if(a==='imp'){ const v=I.p.VUE, f=FIL[v]||FIL['collab-actuels'], q=I.u.q||''; sgtabImprimer('membres',I.R||[],null,{titre:f[1],lb:'Équipe · Documents',type:'Équipe',sous:q?'« '+q+' »':'',meta:[['Liste',f[1]],['Recherche',q?'« '+q+' »':'']]}); }
       else if(a==='menu'){ const L=I.R||[], t=I.box.querySelector('table.sgtab-t');
-        menuSous(tg,[{t:'Courriel aux membres affichés …',dis:!L.length,fn:()=>mailList(L.map(pers).filter(c=>c&&c.ID!=null))},'-',{t:'Copier le tableau',dis:!t,fn:()=>ctCopy(sgCtxTexteTableau(t),'Tableau copié (à coller dans un tableur).')},{t:'Exporter le tableau dans un fichier CSV …',dis:!L.length,fn:()=>sgtabCsv('membres',L,null,'membres')}]); } },
+        menuSous(tg,[{t:'Courriel aux collaborateurs affichés …',dis:!L.length,fn:()=>mailList(L.map(pers).filter(c=>c&&c.ID!=null))},'-',{t:'Copier le tableau',dis:!t,fn:()=>ctCopy(sgCtxTexteTableau(t),'Tableau copié (à coller dans un tableur).')},{t:'Exporter le tableau dans un fichier CSV …',dis:!L.length,fn:()=>sgtabCsv('membres',L,null,'collaborateurs')}]); } },
     ctx(I,tg,e){ if(tg.dataset.a!=='open') return false; const s=DS.get('staff',tg.dataset.s); if(!s) return false; const ed=peutEq('staffEdit'), c=pers(s);
-      sgMenuAt(e.clientX,e.clientY,[{t:'Fiche du membre',fn:()=>go('nx-collab',s.ID)},
-        ...(ed?[{t:'Modifier le membre …',fn:()=>editStaff(s)},'-',{t:'Coût de revient …',fn:()=>staffRates(s)},{t:'Durée prévue …',fn:()=>staffTargets(s)},{t:'Vacances …',fn:()=>staffHolidays(s)},{t:'Disponibilité …',fn:()=>staffProjectTimes(s)},{t:'Verrouillage des heures …',fn:()=>staffFreeze([s])}]:[]),
+      sgMenuAt(e.clientX,e.clientY,[{t:'Fiche du collaborateur',fn:()=>go('nx-collab',s.ID)},
+        ...(ed?[{t:'Modifier le collaborateur …',fn:()=>editStaff(s)},'-',{t:'Coût de revient …',fn:()=>staffRates(s)},{t:'Durée prévue …',fn:()=>staffTargets(s)},{t:'Vacances …',fn:()=>staffHolidays(s)},{t:'Disponibilité …',fn:()=>staffProjectTimes(s)},{t:'Verrouillage des heures …',fn:()=>staffFreeze([s])}]:[]),
         '-',{t:'Courriel …',dis:!c.EMAIL1,fn:()=>mailList([c])},
-        ...(peutEq('staffDelete')?['-',{t:'Supprimer le membre …',danger:true,fn:()=>delStaff(s)}]:[])]); return true; } };
+        ...(peutEq('staffDelete')?['-',{t:'Supprimer le collaborateur …',danger:true,fn:()=>delStaff(s)}]:[])]); return true; } };
   Object.keys(FIL).forEach(v=>{ VIEWS[v]={render(m){ monter(m,{ID:'equipe',GLOBAL:1,VUE:v,NUMBER:'',TITLE:''},'equipe',BES,EQUIPE); },refresh(){ }}; });
   window.SGMV_EQ=EQUIPE; }
 /* ── Bibliothèque ▸ modèles d'impression (lot 3, huitième étape, 15.11.2026) : Projets types, Profils d'équipe, Horaires types, Notes de frais types, Gestion types,
@@ -49249,6 +49353,99 @@ if(typeof TPL_CATS!=='undefined'&&typeof tplPageHTML==='function'&&typeof tplMod
       refresh(ts){ if(hit(ts,'modele','modelegroupe','setting','arriereplan','image')&&this._d) this._d(); } };
     LISTE.delete(id); });
 }
+/* ── Administration ▸ Heures (17.12.2026, Paulo : « ajouter un menu Heures : la liste des collaborateurs, actuels ou tous, et au-dessus les modules encadrés ;
+   permettre d'archiver les collaborateurs très anciens ») : une entrée en tête d'Administration ; sa page = les cinq modules des heures en tuiles (Contrôle des heures,
+   Contrôle des heures collaborateurs, Rapport des heures des collaborateurs, Rapport des notes de frais des collaborateurs, Situation des heures — retirés du menu de
+   gauche, `hide:1` + `parent`, comme l'Analyse des heures), puis la liste des collaborateurs : Actuels · Tous · Archivés. « Archiver » (collaborateur parti seulement)
+   range un ancien collaborateur hors des listes Actuels et Tous ; « Désarchiver » le remet. Collection propre `sgarchive` {ID = ID du collaborateur, STAFF_ID, ARCHIVE 0|1,
+   DATE, PAR}, jamais effacée (un identifiant supprimé ne se recrée pas sur le NAS) ; rien n'est modifié dans `staff` : les autres écrans (Membres, feuille d'heures…) ne
+   changent pas. Administrateur seulement (domaine Administration). ── */
+if(window.SGSV&&SGSV.outils&&typeof VIEWS!=='undefined'&&typeof SG_D!=='undefined'&&SG_D.administration&&typeof staffName==='function'&&!VIEWS['adm-heures']){
+  const {monter,tete,kpi,E,pl,trouve}=SGSV.outils, T=SG_D.administration;
+  /* « Contrôle des heures » (nx-controle) retiré le 17.12.2026 (Paulo : « supprimer le module et la page en lien ») : plus au menu ni en tuile, go() renvoie ici ; le contrôle se fait par collaborateur (nx-ahc) */
+  { const i=T.items.findIndex(x=>x.v==='nx-controle'); if(i>=0) T.items.splice(i,1); const g0=go; go=function(v,a){ return g0.call(this,v==='nx-controle'?'adm-heures':v,v==='nx-controle'?undefined:a); }; }
+  const MODS=['nx-ahc','h-rapport-adm','frais-rapport-sg-adm'];
+  T.items.forEach(it=>{ if(MODS.includes(it.v)){ it.hide=1; it.parent='adm-heures'; delete it.hero; } });
+  /* surbrillance du menu : le rapport des frais relève de « Notes de frais » ; le contrôle d'un collaborateur (nx-ahc) relève de « Notes de frais » quand c'est son contrôle des frais (17.12.2026) */
+  T.items.forEach(it=>{ if(it.v==='frais-rapport-sg-adm') it.parent='adm-frais';
+    if(it.v==='nx-ahc') Object.defineProperty(it,'parent',{configurable:true,enumerable:true,get(){ try{ return window.SGAH&&window.SGAH.ST.amod==='ctlf'?'adm-frais':'adm-heures'; }catch(_){ return 'adm-heures'; } },set(){ }}); });
+  const it0={v:'adm-heures',grp:'Heures',ouv:1,t:'Collaborateurs',ico:'users',d:'Liste des collaborateurs, actuels ou tous, avec archivage des anciens ; contrôle et rapport de leurs heures.'}   /* « Heures » renommé « Collaborateurs » le 17.12.2026 (Paulo) */;
+  T.items.unshift(it0); NX_VIEW['adm-heures']={d:T,t:it0.t,it:it0};
+  SG_VUE_DROIT['adm-heures']=()=>sgAdmin();
+  const arch=s=>{ const a=DS.get('sgarchive',s.ID); return !!(a&&+a.ARCHIVE); };
+  const MODES={act:['Actuels',s=>!!+s.ISACTIVE&&!arch(s)],tous:['Tous',s=>!arch(s)],arch:['Archivés',s=>arch(s)]};
+  const pers=s=>DS.get('contact',s.PERSON_ID)||{};
+  const dfr1=v=>{ try{ return dfrT(v)||''; }catch(_){ return String(v||''); } };
+  const ARCH_N=s=>{ const a=DS.get('sgarchive',s.ID); return a&&+a.ARCHIVE?dfr1(a.DATE):''; };
+  const archiver=async(s,oui)=>{ if(!sgAdmin()) return;
+    if(oui&&+s.ISACTIVE){ toast('Seul un collaborateur parti peut être archivé.'); return; }
+    const nom=staffName(s);
+    if(!await confirmDlg(oui?'Archiver « '+nom+' » ? Il disparaît des listes Actuels et Tous ; ses heures, ses frais et sa fiche restent intacts. Vous le retrouvez dans « Archivés ».':'Remettre « '+nom+' » dans les listes Actuels et Tous ?',oui?'Archiver':'Désarchiver')) return;
+    const a=DS.get('sgarchive',s.ID), v=Object.assign({},a||{},{ID:s.ID,STAFF_ID:s.ID,ARCHIVE:oui?1:0,DATE:isoJ(Date.now()),PAR:(typeof ME!=='undefined'&&ME&&ME.id)||''});
+    try{ await DS.commit([{t:'sgarchive',id:s.ID,val:v,bseq:a?((DS.S.sgarchive||{})[String(s.ID)]||0):0}]); toast(oui?nom+' est archivé.':nom+' est remis dans la liste.'); }catch(e){ console.error(e); toast('Enregistrement impossible : '+(e&&e.message||e)); } };
+  const fabM=cfg=>({
+    rendre(I){ const u=I.u, m=u.mode&&MODES[u.mode]?u.mode:'act', A=DS.all('staff'), cmpN=(a,b)=>String(staffName(a)).localeCompare(String(staffName(b)),'fr');
+      const base=A.filter(MODES[m][1]).sort((a,b)=>(+b.ISACTIVE||0)-(+a.ISACTIVE||0)||cmpN(a,b));
+      const L=base.filter(s=>{ const c=pers(s); return trouve(u.q,staffName(s),s.INITIALS,c.COMPANYROLE); }); I.R=L;
+      const nAct=A.filter(MODES.act[1]).length, nTous=A.filter(MODES.tous[1]).length, nArch=A.filter(MODES.arch[1]).length;
+      const tuiles=cfg.tuiles.filter(v=>{ try{ return nxCan(v); }catch(_){ return true; } }).map(v=>{ const x=NX_VIEW[v]&&NX_VIEW[v].it; if(!x) return '';
+        return '<div class="sg-tile" data-a="go" data-v="'+v+'"><div class="ti">'+nxSvg(x.ico)+'<h3>'+E(x.t)+'</h3></div><p>'+E(x.d||'')+'</p><div class="ft">'+nxSvg('arrow','go')+'</div></div>'; }).join('');
+      const cols='<th>Collaborateur</th><th>Abréviation</th><th>Statut</th><th>Engagement</th><th>Départ</th><th>Heures complètes jusqu’au</th><th>Saisie bloquée jusqu’au</th><th></th>';
+      const ligne=s=>{ const c=pers(s), act=!!+s.ISACTIVE, ar=arch(s), u=I.u;
+        return '<tr data-a="open" data-s="'+E(s.ID)+'" class="'+(act?'':'anc ')+(String(u.sel)===String(s.ID)?'sgadmh-sel':'')+'" title="Double-clic : contrôle des heures du collaborateur"><td><b>'+E(staffName(s))+'</b>'+(c.COMPANYROLE?'<br><span class="sgsv-sub">'+E(c.COMPANYROLE)+'</span>':'')+'</td><td>'+E(s.INITIALS||'')+'</td>'
+          +'<td>'+(ar?'Archivé le '+E(ARCH_N(s)):act?'Actuel':'Ancien')+'</td><td>'+E(dfr1(s.JOININGDATE))+'</td><td>'+E(dfr1(s.QUITTINGDATE))+'</td><td>'+E(dfr1(s.TIMELOGCOMPLETEDDATE))+'</td>'
+          +'<td>'+(+s.ISTIMELOGFROZEN||s.TIMELOGFREEZINGDATE?E(dfr1(s.TIMELOGFREEZINGDATE)):'')+'</td>'
+          +'<td style="text-align:right">'+(ar?'<button class="nx-btn" data-a="desarch" data-s="'+E(s.ID)+'">Désarchiver</button>':act?'':'<button class="nx-btn" data-a="arch" data-s="'+E(s.ID)+'" title="Ranger ce collaborateur parti hors des listes">Archiver</button>')+'</td></tr>'; };
+      return '<div class="sgsv">'+tete(cfg.sigle,cfg.lbl||'Administration',cfg.titre,cfg.texte,'')
+        +'<div class="nx-kpis sgsv-kp">'+kpi('Collaborateurs actuels',String(nAct),'')+kpi('Tous (hors archivés)',String(nTous),'')+kpi('Archivés',String(nArch),'')+'</div>'
+        +(tuiles?'<div class="sg-tiles sgadmh-t" style="margin-top:6px">'+tuiles+'</div>':'')
+        +'<div class="sg-gt" style="margin-top:22px">Collaborateurs</div>'
+        +'<div class="sgsv-fil">'+Object.keys(MODES).map(k=>'<button data-a="mode" data-v="'+k+'" class="'+(k===m?'on':'')+'" aria-pressed="'+(k===m)+'">'+E(MODES[k][0])+'</button>').join('')
+        +'<span class="dr"><input class="inp" data-q type="search" style="width:240px" placeholder="Rechercher un collaborateur" aria-label="Rechercher un collaborateur" value="'+E(u.q||'')+'"></span></div>'
+        +(L.length?'<table class="nx-tbl sgsv-tb"><thead><tr>'+cols+'</tr></thead><tbody>'+L.map(ligne).join('')+'</tbody></table>'
+          :'<p class="sgsv-rien">'+(u.q?'Aucun collaborateur trouvé.':m==='arch'?'Aucun collaborateur archivé.':'Aucun collaborateur dans cette liste.')+'</p>')+'</div>'; },
+    action(I,a,tg,e){ const s=tg.dataset.s?DS.get('staff',tg.dataset.s):null;
+      if(a==='go'){ const v=tg.dataset.v; if(!v) return;
+        /* les modules s'appliquent au collaborateur choisi dans la liste */
+        const sel=I.u.sel&&DS.get('staff',I.u.sel);
+        if(!sel&&(cfg.libres||[]).includes(v)){ go(v); return; }
+        if(!sel){ toast('Vous devez d’abord sélectionner un collaborateur.'); return; }
+        if(v==='nx-ahc'){ go(v,sel.ID+'|ctlh'); return; }
+        try{ if(v==='h-rapport-adm'&&typeof HR!=='undefined'){ HR.staff=sel.ID; try{ hrKeep(); }catch(_){} }
+          else if(v==='frais-rapport-sg-adm'&&window.SGRF) window.SGRF.RF.staff=sel.ID; }catch(_){ }
+        go(v); }
+      else if(a==='mode'){ const v=tg.dataset.v; if(MODES[v]){ I.u.mode=v; I.dessiner(); } }
+      else if(a==='open'){ if(!s||(e&&e.target.closest('button'))) return;
+        /* un clic = sélectionner la ligne ; double-clic = contrôle des heures du collaborateur */
+        if(e&&e.detail>1){ cfg.dbl(s); return; }
+        I.u.sel=String(s.ID); I.box.querySelectorAll('tr.sgadmh-sel').forEach(r=>r.classList.remove('sgadmh-sel')); tg.classList.add('sgadmh-sel'); }
+      else if(a==='arch'){ if(s) archiver(s,true); }
+      else if(a==='desarch'){ if(s) archiver(s,false); } } });
+  const vue=(id,M)=>({render(m){ try{ const k=SGSV.ETAT[id+':'+id]; if(k) delete k.sel; }catch(_){ } monter(m,{ID:id,GLOBAL:1,NUMBER:'',TITLE:''},id,['staff','contact','sgarchive'],M); },refresh(){ }});
+  VIEWS['adm-heures']=vue('adm-heures',fabM({sigle:'CO',lbl:'Administration · Heures',titre:'Collaborateurs',texte:'Contrôle et rapport des heures de chaque collaborateur.',
+    tuiles:[],dbl:s=>go('nx-ahc',s.ID+'|ctlh')}));
+  /* Administration ▸ Notes de frais (17.12.2026, Paulo : « dupliquer en renommant notes de frais, avec les mêmes éléments mais pour les notes de frais ») : même page, même liste
+     de collaborateurs (archivage commun) ; tuiles = Rapport des notes de frais des collaborateurs (pour le collaborateur choisi) et Analyse des frais ; double-clic = ses notes de frais. */
+  const it1={v:'adm-frais',t:'Notes de frais',ico:'receipt',d:'Rapport et analyse des notes de frais ; liste des collaborateurs, actuels ou tous.'};
+  T.items.splice(1,0,it1);
+  /* « Situation des heures » (nx-situation) supprimée du menu le 17.12.2026 (Paulo : « supprimer » ; mêmes heures que la page Affaires) : go() mène à Affaires (session, récents, favoris) */
+  { const j=T.items.findIndex(x=>x.v==='nx-situation'); if(j>=0) T.items.splice(j,1); delete NX_VIEW['nx-situation'];
+    const g1=go; go=function(v,a){ return v==='nx-situation'?g1.call(this,'mg-controlling'):g1.apply(this,arguments); }; }
+  NX_VIEW['adm-frais']={d:T,t:it1.t,it:it1}; SG_VUE_DROIT['adm-frais']=()=>sgAdmin();
+  VIEWS['adm-frais']=vue('adm-frais',fabM({sigle:'NF',titre:'Notes de frais',texte:'Rapport et analyse des notes de frais ; collaborateurs.',
+    tuiles:['frais-rapport-sg-adm','nx-af'],libres:['nx-af'],dbl:s=>go('nx-ahc',s.ID+'|ctlf')}));
+
+  /* Administration ▸ Affaires (17.12.2026, Paulo : « reprendre le principe de Controlling ») : l'écran Controlling du moteur (Collaborateurs - Affaires, Affaires - Collaborateurs,
+     Affaires - Phases, Affaires - Activités, Rapport des heures - Phases / Activités) quitte Finances et prend sa place ici, sous le nom « Affaires » ; identifiant, droits et
+     bandeau inchangés (`mg-controlling`). */
+  { let F=null, x=null; Object.keys(SG_D).forEach(k=>{ const i=(SG_D[k].items||[]).findIndex(y=>y.v==='mg-controlling'); if(i>=0&&!x){ F=SG_D[k]; x=F.items.splice(i,1)[0]; } });
+    if(x){ x.grp='Heures'; delete x.hide; delete x.parent; x.t='Affaires'; x.d='Heures par collaborateur, affaire, phase et activité ; rapports des heures par phase et par activité.'; T.items.splice(1,0,x);   /* sous-menu « Heures » = Collaborateurs, Affaires (17.12.2026, Paulo), avant Notes de frais */
+      if(NX_VIEW['mg-controlling']){ NX_VIEW['mg-controlling'].d=T; NX_VIEW['mg-controlling'].t=x.t; NX_VIEW['mg-controlling'].it=x; } } }
+  /* page du sous-menu Heures : ses modules en tuiles, présentation des vues d'ensemble */
+  { const it={v:'adm-grp-heures',t:'Heures',ico:'clock',hide:1,parent:'adm-grp-heures',d:'Heures du bureau, par collaborateur et par affaire.'}; T.items.push(it); NX_VIEW[it.v]={d:T,t:it.t,it}; SG_VUE_DROIT[it.v]=()=>sgAdmin(); SG_GRPV['administration:Heures']=it.v;
+    VIEWS[it.v]={render(m){ const L=T.items.filter(x=>x.grp==='Heures'&&!x.hide&&nxCan(x.v));
+      nxPage(m,'<div class="sg-split">'+sgIntro('Administration','Heures',nxE(it.d),'')+'<div class="sg-tiles">'+L.map(x=>'<div class="sg-tile" data-go="'+x.v+'"><div class="ti">'+nxSvg(x.ico)+'<h3>'+nxE(x.t)+'</h3></div><p>'+nxE(x.d||'')+'</p><div class="ft">'+nxSvg('arrow','go')+'</div></div>').join('')+'</div></div>'); },refresh(){ }}; }
+  window.SGADMH={MODES,archiver}; }
 window.SGMV={LISTE,maj,DOMS,CATS,habiller,CHIFFRES};
 })();
 
@@ -49601,7 +49798,10 @@ const catAh=()=>{ if(SGTAB.def.ahh) return; const ouiT=v=>v?'Oui':'Non';
     phase:{t:'Phase',cat:'Phase',v:r=>spL(r.SUBPHASE_ID)||phL(r.PHASE_ID)},ouv:{t:'Ouvrage',cat:'Phase',v:r=>suL(r.SUBPROJECT_ID)},
     fact:{t:'Fact.',l:'Facturable',cat:'Facturation',c:1,f:r=>oui(r.ISCHARGEABLE),v:r=>ouiT(r.ISCHARGEABLE)},facture:{t:'Facturé',cat:'Facturation',c:1,f:r=>oui(r.ISCHARGED),v:r=>ouiT(r.ISCHARGED)},
     remb:{t:'Remb.',l:'Remboursable au collaborateur',cat:'Remboursement',c:1,f:r=>oui(r.ISREFUNDABLE),v:r=>ouiT(r.ISREFUNDABLE)},rembo:{t:'Remboursé',cat:'Remboursement',c:1,f:r=>oui(r.ISREFUNDED),v:r=>ouiT(r.ISREFUNDED)},
-    etat:{t:'État',cat:'Contrôle',nw:1,f:r=>{ const e=etC(r); return pill(e)+' <span style="font-size:11.5px;color:var(--s-gris)">'+E(TSTATE[e]||'')+'</span>'; },v:r=>TSTATE[etC(r)]||''}}}); };
+    etat:{t:'État',cat:'Contrôle',nw:1,f:r=>{ const e=etC(r); return pill(e)+' <span style="font-size:11.5px;color:var(--s-gris)">'+E(TSTATE[e]||'')+'</span>'; },v:r=>TSTATE[etC(r)]||''}}});
+  /* notes de frais d'un collaborateur : colonne « Affaire » (17.12.2026), sans la colonne Collaborateur */
+  sgtabDef('ahfc',{titre:'Notes de frais d’un collaborateur',std:['date','aff','affd','genre','qte','montant','fact','facture','remb','etat'],cat:Object.assign({aff:{t:'N° affaire',cat:'Note de frais',nw:1,f:r=>{ const p=Pj(r.PROJECT_ID); return p?'<b>'+E(p.NUMBER||'')+'</b>':''; },v:r=>{ const p=Pj(r.PROJECT_ID); return p?(p.NUMBER||''):''; }},
+    affd:{t:'Affaire',cat:'Note de frais',v:r=>{ const p=Pj(r.PROJECT_ID); return p?(p.TITLE||''):''; }}},SGTAB.def.ahf.cat)}); };
 const tabHeures=(L,o)=>{ o=o||{}; catAh(); const n=L.length, V=L.slice().sort((a,b)=>tlKey(b)-tlKey(a)||tlT1(b)-tlT1(a)).slice(0,MAXL), ec=ecrit('h'); if(!n) return '<div class="sgah-vide">'+E(o.vide||'Aucune inscription.')+'</div>';
   return '<div class="sgah-x">'+sgtabTableauX(o.cle||'ahh',V,null,{cls:'sgah-tb',attr:' data-dom="h"',tot:{lib:'Total'},totLignes:L,
       tr:r=>{ const id=String(r.ID); return ' data-id="'+E(id)+'" class="'+(ST.sel.has(id)?'on':'')+'" '+(ecritContenu('h',r)?' title="Double-clic : modifier l’inscription"':''); },
@@ -49609,7 +49809,7 @@ const tabHeures=(L,o)=>{ o=o||{}; catAh(); const n=L.length, V=L.slice().sort((a
       apres:o.act?{th:'<th></th>',tot:'<td></td>',td:r=>{ const e=etT(r), bl=bloquee(r); return '<td class="r">'+acts('h',r,e,!ec||bl,bl?'Période bloquée pour ce collaborateur : l’état n’est plus modifiable':'')+'</td>'; }}:null})+'</div>'
     +(n>MAXL?'<div class="sgah-note">'+num(MAXL,0)+' inscriptions affichées sur '+num(n,0)+' (les plus récentes) ; les documents, la copie et le CSV les contiennent toutes.</div>':''); };
 const tabFrais=(L,o)=>{ o=o||{}; catAh(); const n=L.length, V=L.slice().sort((a,b)=>kC(b)-kC(a)).slice(0,MAXL), ec=ecrit('f'); if(!n) return '<div class="sgah-vide">'+E(o.vide||'Aucune note de frais.')+'</div>';
-  return '<div class="sgah-x">'+sgtabTableauX('ahf',V,null,{cls:'sgah-tb',attr:' data-dom="f"',tot:{lib:'Total'},totLignes:L,
+  return '<div class="sgah-x">'+sgtabTableauX(CUR.mod==='centree'?'ahfc':'ahf',V,null,{cls:'sgah-tb',attr:' data-dom="f"',sous:CUR.mod==='centree'?(r=>r.DESCRIPTION?'<span class="sgah-rem">&gt; '+E(r.DESCRIPTION)+'</span>':''):null,tot:{lib:'Total'},totLignes:L,
       tr:r=>{ const id=String(r.ID); return ' data-id="'+E(id)+'" class="'+(ST.sel.has(id)?'on':'')+'" '+(ecritContenu('f',r)?' title="Double-clic : modifier la note de frais"':''); },
       avant:o.ck?{th:'<th class="ck"></th>',tot:'<td></td>',td:r=>{ const id=String(r.ID); return '<td class="ck"><input type="checkbox" data-ck="'+E(id)+'"'+(ST.sel.has(id)?' checked':'')+' aria-label="Choisir"></td>'; }}:null,
       apres:o.act?{th:'<th></th>',tot:'<td></td>',td:r=>'<td class="r">'+acts('f',r,etC(r),!ec)+'</td>'}:null})+'</div>'
@@ -49713,7 +49913,7 @@ const choisir=pid=>{ const p=Pj(pid); ST.pid=p?p.ID:null; razSel(); ST.col=null;
    pour les en-têtes des documents et rapports du moteur (« Collaborateur : <nom> ») */
 const SK=()=>CUR.mod==='centree'?(ST.sid!=null?'c:'+ST.sid:null):ST.pid;
 const SP=()=>{ if(CUR.mod!=='centree') return Pj(ST.pid); const s=ST.sid!=null?DS.get('staff',ST.sid):null; return s?{ID:null,NUMBER:'',TITLE:'Collaborateur : '+staffName(s),_sid:s.ID}:null; };
-const choisirC=sid=>{ ST.sid=sid; razSel(); ST.col=null; ST.jour=null; ST.crit={h:{},f:{}}; ST.fd={h:null,f:null}; ST.sem=sid!=null?derSem('c:'+sid):null; };
+const choisirC=sid=>{ ST.sid=sid; razSel(); ST.col=null; ST.jour=null; ST.crit={h:{},f:{}}; ST.fd={h:null,f:null}; ST.sem=sid!=null?derSem('c:'+sid):null; ST.fm=sid!=null?derFm('c:'+sid):null; };
 const nomF=p=>p?(p.NUMBER||(p._sid!=null?sI(p._sid):p.ID)):'';
 /* le paramètre de l'écran suit l'affaire choisie (reprise de session, historique) sans repasser par go */
 const majArg=()=>{ try{ if(typeof VIEW==='undefined'||!VIEW||!IDS[VIEW.id]) return; const pe=VIEW.id===VE||VIEW.id===VF||VIEW.id===VC, e0=CUR.mod==='entree'||CUR.mod==='fentree'||CUR.mod==='centree'; if(pe&&!e0&&CUR.mod!=='affaire'&&CUR.mod!=='faffaire') return; const sj=CUR.mod==='centree'?ST.sid:ST.pid; const a=pe?(e0?(sj!=null||ST.amod?(sj!=null?String(sj):'')+(ST.amod?'|'+ST.amod:''):null):String(ST.aff)+(ST.amod?'|'+ST.amod:'')):ST.pid==null?null:String(ST.pid); VIEW.arg=a; nxLS.set('sg3_vue_arg',{id:VIEW.id,arg:a}); const t=NX.hist[NX.pos]; if(t&&t.id===VIEW.id) t.arg=a==null?undefined:a; }catch(_){ } };
@@ -49816,7 +50016,9 @@ const libC=k=>{ k=String(k); return k[0]==='a'?'Substances · '+(acL(nId(k.slice
 /* tableau des affaires ou de Substances : semaine (lun : un jour par colonne) ou période (inscriptions, dernière saisie) ; total, état, Approuver par ligne */
 const tabC=(L,lun,bur)=>{ const ec=ecrit('h'), J=lun?[...Array(7)].map((_,i)=>jplus(lun,i)):null, ka=K(auj()), M=new Map();
   L.forEach(r=>{ const k=cleC(r); let x=M.get(k); if(!x) M.set(k,x={k,j:new Map(),h:0,L:[],der:0,ch:bur?(agL(r.ACTIVITYGROUP_ID)||'(sans chapitre)'):''}); const t=tlKey(r); if(!x.j.has(t)) x.j.set(t,[]); x.j.get(t).push(r); x.h+=hh(r); x.L.push(r); if(t>x.der) x.der=t; });
-  const nomA=x=>acL(nId(x.k.slice(1)))||'(sans activité)', X=[...M.values()].sort(bur?(a,b)=>cmpN(a.ch,b.ch)||cmpN(nomA(a),nomA(b)):(a,b)=>cmpN((Pj(nId(a.k))||{}).NUMBER||'',(Pj(nId(b.k))||{}).NUMBER||''));
+  const nomA=x=>acL(nId(x.k.slice(1)))||'(sans activité)', X=[...M.values()].filter(x=>!x.L.every(r=>etT(r)===3)).sort(bur?(a,b)=>cmpN(a.ch,b.ch)||cmpN(nomA(a),nomA(b)):(a,b)=>cmpN((Pj(nId(a.k))||{}).NUMBER||'',(Pj(nId(b.k))||{}).NUMBER||''));
+  /* heures contrôlées (toutes approuvées) : retirées de la liste, il ne reste que ce qui est à traiter (17.12.2026) */
+  if(!X.length) return '<div class="sgah-vide">Tout est approuvé'+(bur?' (Substances).':'.')+'</div>';
   const nc=lun?11:6, tj=lun?J.map(()=>0):null; let th=0, chap=null;
   const tete='<thead><tr><th>'+(bur?'Chapitre · activité':'Affaire')+'</th>'+(lun?J.map(d=>'<th class="'+(d.getDay()%6?'':'off')+(K(d)===ka?' auj':'')+'">'+JOURS[d.getDay()]+'<span class="n">'+d.getDate()+'</span></th>').join(''):'<th>Inscriptions</th><th>Dernière saisie</th>')+'<th>Total</th><th>État</th><th></th></tr></thead>';
   const corps=X.map(x=>{ const on=String(ST.col)===x.k, aAp=x.L.some(r=>aC(etT(r))&&!bloquee(r)), p=bur?null:(Pj(nId(x.k))||{}); th+=x.h;
@@ -49845,18 +50047,20 @@ const corpsCtlhC=emb=>{ if(ST.crit.h.pr) delete ST.crit.h.pr;   /* liste « Affa
   const sk=SK(), sem=ST.csem, lun=semDe(), Pr=periode(), L=sem?rowsSem(sk,lun):filtrer('h',sk), c=cptH(L), ec=ecrit('h'), pa=aCtlH(sk).length, nP=new Set(L.map(r=>String(r.PROJECT_ID))).size; CTX.hs=L;
   if(ST.col!=null&&!L.some(r=>cleC(r)===String(ST.col))){ ST.col=null; ST.jour=null; }
   if(!sem) ST.jour=null;
-  const Ld=L.filter(r=>(ST.col==null||cleC(r)===String(ST.col))&&(ST.jour==null||tlKey(r)===ST.jour)); CTX.h=Ld; garderSel(Ld);
+  /* inscriptions approuvées : retirées de la liste (17.12.2026), il ne reste que ce qui est à traiter */
+  const Ld=L.filter(r=>etT(r)!==3&&(ST.col==null||cleC(r)===String(ST.col))&&(ST.jour==null||tlKey(r)===ST.jour)); CTX.h=Ld; garderSel(Ld);
   const lib=sem?semLib(lun):Pr.lib.charAt(0).toUpperCase()+Pr.lib.slice(1), quand=sem?'de la semaine':'de la période';
   return ent(emb,SP(),'Contrôle des heures · '+lib,E((sem?semPer(lun):Pr.lib)+(pa?' · '+num(pa,0)+' inscription'+(pa>1?'s':'')+' à contrôler pour ce collaborateur':' · tout est contrôlé pour ce collaborateur')))
     +kpis([kpi('Heures saisies',Hh(c.h)+'<small>h</small>',num(c.n,0)+' inscription'+(c.n>1?'s':'')),kpi('À contrôler',num(c.ctl,0),Hh(c.hctl)+' h'+(c.blo?' · '+c.blo+' en période bloquée':''),c.ctl?'':'pos'),kpi('Approuvées',num(c.ok,0),''),
       kpi('Refusées',num(c.ref,0),c.ref?'à corriger':'',c.ref?'neg':'','Inscriptions refusées : à corriger par le collaborateur'),kpi('Affaires',String(nP),'')])
     +lecture('h')
+    +'<div class="sgah-bar">'+bt('rapc','Rapport des heures','pdf',' title="Rapport des heures de ce collaborateur (semaine, mois, année, journal, vacances, heures supplémentaires)"')+'</div>'
     +'<div class="sgah-crit n3">'+listePer('h',sk,{sem:semLib(lun)})+listeCtlC(pa,c,ec,sem)+'</div>'
     /* « ‹ Semaine n › » (ou la période) retiré de la barre (27.11.2026, Paulo : « supprimer ») : la semaine se choisit dans la liste « Période » (semaines) */
     +'<div class="sgah-bar">'+DR(bt('pres','Présentation ▾','list',' data-dom="h" title="Colonnes du tableau des inscriptions"')+bt('impr','Imprimer','print',' data-dom="h" title="Document des inscriptions '+quand+'"'+(L.length?'':' disabled'))+bt('csv','CSV','export',' data-dom="h" title="Inscriptions '+quand+' dans un fichier CSV"'+(L.length?'':' disabled')))+'</div>'
     +tablesC(L,sem?lun:null)
     +titreSel(ST.col!=null?'Inscriptions · '+libC(ST.col)+(ST.jour?' · '+fK(ST.jour):''):'Inscriptions '+quand,'h','ctl',ec&&Ld.length)
-    +tabHeures(Ld,{ck:ec,act:ec,cle:'ahc',vide:L.length?'Aucune inscription pour ce choix.':sem?'Aucune inscription cette semaine pour ce collaborateur.':'Aucune inscription sur la période pour ce collaborateur.'}); };
+    +tabHeures(Ld,{ck:ec,act:ec,cle:'ahc',vide:L.length?(L.every(r=>etT(r)===3)?'Toutes les inscriptions sont approuvées.':'Aucune inscription pour ce choix.'):sem?'Aucune inscription cette semaine pour ce collaborateur.':'Aucune inscription sur la période pour ce collaborateur.'}); };
 
 /* ── Critères d'analyse des heures / des frais ── */
 const TRI=[['','tous'],['1','oui'],['0','non']];
@@ -49886,19 +50090,30 @@ const corpsAna=(dom,emb)=>{ const sk=SK(), p=SP(), Pr=periode(), tl=dom==='h', L
 const pageAna=dom=>deux(dom==='h'?'anah':'anaf',()=>corpsAna(dom,false));
 
 /* ── Contrôle des frais ── */
-const corpsCtlf=emb=>{ const p=Pj(ST.pid), f=fmDe(), L0=rowsFm(ST.pid,f), S=[...new Set(L0.map(r=>r.STAFF_ID))].sort((a,b)=>cmpN(sN(a),sN(b))), c=cptF(L0), ec=ecrit('f'), pa=aCtlF(ST.pid).length;
+/* contrôle des frais d'un collaborateur : même modèle de filtre que les heures (listes « Période » années / mois et « Contrôle », 17.12.2026, Paulo : « ajouter ce modèle de filtre pour les notes de frais ») */
+const critF=(L0,L,pa,ec)=>{ const an=fmAn(), f=fmDe(), R=base('f',SK()), M=new Map(); R.forEach(r=>{ const c=an?+r.DATEYEAR:moisCle(r); M.set(c,(M.get(c)||0)+pcAmount(r)); }); const cur=an?f.y:f.y*100+f.m; if(!M.has(cur)) M.set(cur,0);
+  const K2=[...M.keys()].sort((a,b)=>b-a), tg=(k,t)=>'<button type="button" data-fn="fmo" data-k="'+k+'"'+((k==='annee')===an?' class="on"':'')+' title="'+(k==='annee'?'Lister les années':'Lister les mois')+'">'+t+'</button>';
+  const it=k=>'<div class="i'+(k===cur?' on':'')+(M.get(k)?'':' z')+'" data-fn="fper" data-k="'+k+'"><span>'+E(an?String(k):MOISL[k%100]+' '+Math.floor(k/100))+'</span></div>';
+  const ci=(fn,t,ti,ok,x)=>'<div class="i'+(ok?'':' z')+'"'+(ok?' data-fn="'+fn+'"'+(x||''):' style="cursor:default"')+' title="'+E(ti)+'"><span>'+E(t)+'</span></div>';
+  return '<div class="sgah-crit n3"><div class="sgah-cl sgah-per"><h4><span>Période</span><span class="tg">'+tg('annee','années')+tg('mois','mois')+'</span></h4><div class="l">'+K2.map(it).join('')+'</div></div>'
+    +'<div class="sgah-cl"><h4><span>Contrôle</span></h4><div class="l">'+ci('fder','Dernière note','Période de la dernière note de frais du collaborateur',true)
+    +ci('fctl','À contrôler',pa?'Période précédente qui a des notes de frais à contrôler':'Aucune note de frais à contrôler pour ce collaborateur',pa>0)
+    +(ec?ci('apTout',an?'Approuver l’année':'Approuver le mois',L.some(r=>aC(etC(r)))?'Approuver les notes de frais à contrôler affichées':'Aucune note de frais à contrôler sur la période',L.some(r=>aC(etC(r))),' data-dom="f"'):'')+'</div></div></div>'; };
+const corpsCtlf=emb=>{ const p=SP(), cC=CUR.mod==='centree', f=fmDe(), L0=rowsFm(SK(),f), S=[...new Set(L0.map(r=>r.STAFF_ID))].sort((a,b)=>cmpN(sN(a),sN(b))), c=cptF(L0), ec=ecrit('f'), pa=aCtlF(SK()).length;
   if(ST.col!=null&&!S.some(s=>String(s)===String(ST.col))) ST.col=null;
   const L=L0.filter(r=>ST.col==null||String(r.STAFF_ID)===String(ST.col)); CTX.f=L; garderSel(L);
-  return ent(emb,p,'Contrôle des frais · '+fmLib(f),E('Notes de frais de l’affaire, '+(fmAn()?'année par année':'mois par mois')+(pa?' · '+num(pa,0)+' note'+(pa>1?'s':'')+' à contrôler sur l’affaire':' · tout est contrôlé sur cette affaire')))
+  return ent(emb,p,'Contrôle des frais · '+fmLib(f),E('Notes de frais '+(cC?'du collaborateur':'de l’affaire')+', '+(fmAn()?'année par année':'mois par mois')+(pa?' · '+num(pa,0)+' note'+(pa>1?'s':'')+' à contrôler '+(cC?'pour ce collaborateur':'sur l’affaire'):' · tout est contrôlé '+(cC?'pour ce collaborateur':'sur cette affaire'))))
     +kpis([kpi(fmAn()?'Frais de l’année':'Frais du mois',F0(c.v)+'<small>CHF</small>',num(c.n,0)+' note'+(c.n>1?'s':'')),kpi('Facturables',F0(c.fa)+'<small>CHF</small>',''),kpi('Remboursables',F0(c.rb)+'<small>CHF</small>','aux collaborateurs'),kpi('À contrôler',num(c.ctl,0),'',c.ctl?'':'pos'),kpi('Refusées',num(c.ref,0),'',c.ref?'neg':'')])
     +lecture('f')
-    +'<div class="sgah-bar">'+txs('fmo',FMO,ST.fmo)+SEP+bt('fdec','','prev',' data-n="-1" title="'+(fmAn()?'Année précédente':'Mois précédent')+'"')+'<span class="sgah-lbl">'+E(fmLib(f))+'</span>'+bt('fdec','','next',' data-n="1" title="'+(fmAn()?'Année suivante':'Mois suivant')+'"')
+    +(cC?'<div class="sgah-bar">'+bt('lanf','Rapport des frais','pdf',' title="Rapport des notes de frais de ce collaborateur (semaine, mois, année, journal)"')+'</div>':'')
+    +(cC?critF(L0,L,pa,ec)+'<div class="sgah-bar">'+DR(bt('pres','Présentation ▾','list',' data-dom="f" title="Colonnes du tableau des notes de frais"')+bt('impr','Imprimer','print',' data-dom="f" title="Document des notes de frais affichées"'+(L.length?'':' disabled'))+bt('csv','CSV','export',' data-dom="f" title="Notes de frais affichées dans un fichier CSV"'+(L.length?'':' disabled')))+'</div>'
+      :'<div class="sgah-bar">'+txs('fmo',FMO,ST.fmo)+SEP+bt('fdec','','prev',' data-n="-1" title="'+(fmAn()?'Année précédente':'Mois précédent')+'"')+'<span class="sgah-lbl">'+E(fmLib(f))+'</span>'+bt('fdec','','next',' data-n="1" title="'+(fmAn()?'Année suivante':'Mois suivant')+'"')
       +bt('fder','Dernière note','today',' title="'+(fmAn()?'Année':'Mois')+' de la dernière note de frais de l’affaire"')+bt('fctl','À contrôler','urgent',' title="'+(fmAn()?'Année précédente':'Mois précédent')+' qui a des notes de frais à contrôler"'+(pa?'':' disabled'))
       +(S.length>1?SEP+'<span class="sgah-gl">Collaborateur</span>'+bt('col','tous','',' data-k=""',ST.col==null?'on':'')+S.map(s=>bt('col',sI(s),'',' data-k="'+E(s)+'" title="'+E(sN(s))+'"',String(ST.col)===String(s)?'on':'')).join(''):'')
       +(ec?SEP+bt('apTout',fmAn()?'Approuver l’année':'Approuver le mois','check',' data-dom="f" title="Approuver les notes de frais à contrôler affichées"'+(L.some(r=>aC(etC(r)))?'':' disabled')):'')
-      +DR(bt('pres','Présentation ▾','list',' data-dom="f" title="Colonnes du tableau des notes de frais"')+bt('impr','Imprimer','print',' data-dom="f" title="Document des notes de frais affichées"'+(L.length?'':' disabled'))+bt('csv','CSV','export',' data-dom="f" title="Notes de frais affichées dans un fichier CSV"'+(L.length?'':' disabled')))+'</div>'
+      +DR(bt('pres','Présentation ▾','list',' data-dom="f" title="Colonnes du tableau des notes de frais"')+bt('impr','Imprimer','print',' data-dom="f" title="Document des notes de frais affichées"'+(L.length?'':' disabled'))+bt('csv','CSV','export',' data-dom="f" title="Notes de frais affichées dans un fichier CSV"'+(L.length?'':' disabled')))+'</div>')
     +titreSel('Notes de frais · '+fmLib(f)+(ST.col!=null?' · '+sN(ST.col):''),'f','ctl',ec&&L.length)
-    +tabFrais(L,{ck:ec,act:ec,vide:fmAn()?'Aucune note de frais cette année pour cette affaire.':'Aucune note de frais ce mois-ci pour cette affaire.'}); };
+    +tabFrais(L,{ck:ec,act:ec,vide:cC?(fmAn()?'Aucune note de frais cette année pour ce collaborateur.':'Aucune note de frais ce mois-ci pour ce collaborateur.'):(fmAn()?'Aucune note de frais cette année pour cette affaire.':'Aucune note de frais ce mois-ci pour cette affaire.')}); };
 const pageCtlf=()=>deux('ctlf',()=>corpsCtlf(false));
 
 /* ── page d'entrée : chiffres de la période, les affaires actives (un clic = page de l'affaire, ci-dessous) ; k = 'h' (Analyse des heures) ou 'f' (Analyse des frais,
@@ -50009,20 +50224,21 @@ const parti=s=>+s.ISACTIVE===0||(!!s.QUITTINGDATE&&String(s.QUITTINGDATE).slice(
 const tabSt=S=>{ if(!S.length) return '<div class="sgah-vide">Aucun collaborateur avec des heures sur la période.</div>';
   return '<div class="sgah-x"><table class="nx-tbl sgah-tb"><thead><tr><th>Collaborateur</th><th>Statut</th><th>Dernière saisie</th></tr></thead><tbody>'
     +S.map(({sid,s,x})=>'<tr class="clic'+(String(sid)===String(ST.sid)?' on':'')+'" data-fn="colsel" data-dbl="1" data-sid="'+E(sid)+'" data-qc="1" data-q="'+E((staffName(s)+' '+(s.INITIALS||'')).toLowerCase())+'" title="Un clic choisit ce collaborateur ; double-clic : contrôle de ses heures"><td>'+ini(s.ID)+' <b>'+E(staffName(s))+'</b></td><td class="nw">'+(parti(s)?'<span style="color:var(--s-gris)">a quitté le bureau</span>':'au bureau')+'</td><td class="nw">'+(x.der?fK(x.der):'')+'</td></tr>').join('')+'</tbody></table></div>'; };
-const MOD_C={anah:['Critères d’analyse des heures','Les heures du collaborateur par affaire, ouvrage, phase et période ; statut Facturé, documents et rapports.','filter'],
+const MOD_C={ctlf:['Contrôle des frais du collaborateur','Les notes de frais du collaborateur, par mois ou par année : approuver, refuser, réinitialiser.','receipt'],
+  anah:['Critères d’analyse des heures','Les heures du collaborateur par affaire, ouvrage, phase et période ; statut Facturé, documents et rapports.','filter'],
   ctlh:['Contrôle des heures','La semaine du collaborateur, affaire par affaire : approuver, refuser, réinitialiser les inscriptions.','check']};
 const tuileC=(mod,ft)=>{ const t=MOD_C[mod], on=ST.amod===mod; return '<div class="sg-tile'+(on?' on':'')+'" data-fn="amod" data-k="'+mod+'" aria-expanded="'+on+'" title="'+(on?'Refermer':'Afficher')+' « '+E(t[0])+' » sous les tuiles"><div class="ti">'+nxSvg(t[2])+'<h3>'+E(t[0])+'</h3></div><p>'+E(t[1])+'</p><div class="ft">'+E(ft)+nxSvg('arrow','go')+'</div></div>'; };
-const CORPSC={anah:e=>corpsAna('h',e),ctlh:e=>corpsCtlhC(e)};
+const CORPSC={anah:e=>corpsAna('h',e),ctlh:e=>corpsCtlhC(e),ctlf:e=>corpsCtlf(e)};
 const selEntreeC=S=>{ if((ST.sid==null||!S.some(o=>String(o.sid)===String(ST.sid)))&&S.length) choisirC(S[0].s.ID); };
 const pageEntreeC=()=>{ const Pr=periode(), M=statsSt(Pr), S=[...M.entries()].map(([sid,x])=>({sid,x,s:DS.get('staff',nId(sid))})).filter(o=>o.s).sort((a,b)=>cmpN(staffName(a.s),staffName(b.s))); CTX.st=S;
-  const em=ST.amod&&MOD_C[ST.amod]?ST.amod:null; if(em) selEntreeC(S);
+  const em=ST.amod&&MOD_C[ST.amod]?ST.amod:null; if(em&&em!=='ctlf') selEntreeC(S);   /* frais : un collaborateur sans heure reste choisi */
   const sE=em&&ST.sid!=null?DS.get('staff',ST.sid):null, xE=sE?(M.get(String(sE.ID))||Object.assign({},VIDE,{A:new Set()})):null;
   const T=Object.assign({},VIDE); S.forEach(o=>{ for(const q in T) if(q!=='der'&&q!=='fder') T[q]+=o.x[q]||0; }); const U=xE||T;
   const gel=sE&&sE.ISTIMELOGFROZEN&&sE.TIMELOGFREEZINGDATE?String(sE.TIMELOGFREEZINGDATE).slice(0,10):'';
-  const figs=sE?'<div class="nx-kpis sg-tkp">'+kpi('Heures saisies',Hh(U.h)+'<small>h</small>',num(U.n,0)+' inscription'+(U.n>1?'s':''))+kpi('À contrôler',num(U.ctl,0),Hh(U.hctl)+' h'+(U.blo?' · '+num(U.blo,0)+' en période bloquée':''),U.ctl?'':'pos')
+  const figs=sE&&em!=='ctlf'?'<div class="nx-kpis sg-tkp">'+kpi('Heures saisies',Hh(U.h)+'<small>h</small>',num(U.n,0)+' inscription'+(U.n>1?'s':''))+kpi('À contrôler',num(U.ctl,0),Hh(U.hctl)+' h'+(U.blo?' · '+num(U.blo,0)+' en période bloquée':''),U.ctl?'':'pos')
       +kpi('Refusées',num(U.ref,0),U.ref?'à corriger':'',U.ref?'neg':'','Inscriptions refusées : à corriger par le collaborateur')+kpi('À facturer',Hh(U.af)+'<small>h</small>','facturables non facturées')+kpi('Affaires',String(xE.A.size),'avec des heures sur la période')+'</div>':'';
   const barE='<div class="sgah-bar sgah-bar2"><input class="inp" id="sgah-q" placeholder="Rechercher un collaborateur…" value="'+E(ST.q)+'" autocomplete="off">'+DR(bt('csvc','CSV','export',' title="Liste des collaborateurs dans un fichier CSV"'+(S.length?'':' disabled')))+'</div>';
-  return '<div class="sg-split">'+(sE?sgTete('Contrôle des heures collaborateurs · '+Pr.lib,E(staffName(sE)),[parti(sE)?'a quitté le bureau':(sE.JOININGDATE?'au bureau depuis le '+dfr(String(sE.JOININGDATE).slice(0,10)):''),xE.der?'dernière saisie le '+fK(xE.der):'',gel?'saisie bloquée jusqu’au '+dfr(gel):''].filter(Boolean).join(' · '),figs,sI(sE.ID))
+  return '<div class="sg-split">'+(sE?sgTete((em==='ctlf'?'Contrôle des frais collaborateurs · ':'Contrôle des heures collaborateurs · ')+Pr.lib,E(staffName(sE)),[parti(sE)?'a quitté le bureau':(sE.JOININGDATE?'au bureau depuis le '+dfr(String(sE.JOININGDATE).slice(0,10)):''),xE.der?'dernière saisie le '+fK(xE.der):'',gel?'saisie bloquée jusqu’au '+dfr(gel):''].filter(Boolean).join(' · '),figs,sI(sE.ID))
       :sgTete('Administration','Contrôle des heures collaborateurs','Contrôler et analyser les heures des collaborateurs, semaine par semaine et critère par critère. <b>'+E(Pr.lib)+'</b> · '+S.length+' collaborateur'+(S.length>1?'s':'')+' avec des saisies.','',Pr.court))
     /* tuiles « Critères d'analyse des heures » et « Contrôle des heures » retirées (27.11.2026, Paulo : « supprimer ») : le double-clic sur un collaborateur ouvre
        son contrôle des heures (ouvrirCtlC) ; tuileC et MOD_C restent (paramètre « <id>|anah » ou « <id>|ctlh » de l'écran) */
@@ -50071,7 +50287,7 @@ const nId=s=>s===''||s==null?null:(isNaN(+s)?s:+s);
 const moisCle=r=>(+r.DATEYEAR)*100+(+r.DATEMONTH);
 const ctxDoc=p=>{ try{ if(p&&p.ID!=null&&typeof ch11dCtlCtx==='function') ch11dCtlCtx(p); }catch(_){ } };
 const FN={
-  pres:b=>{ catAh(); sgtabMenu(b.dataset.dom==='f'?'ahf':CUR.mod==='centree'?'ahc':'ahh',b,redess); },
+  pres:b=>{ catAh(); sgtabMenu(b.dataset.dom==='f'?(CUR.mod==='centree'?'ahfc':'ahf'):CUR.mod==='centree'?'ahc':'ahh',b,redess); },
   colsel:b=>{ const s=nId(b.dataset.sid); if(String(s)===String(ST.sid)) return; choisirC(s); razSel(); majArg();
     if(b.dataset.dbl!=null){ const tb=b.closest('tbody'); if(tb) tb.querySelectorAll('tr.on').forEach(x=>x.classList.remove('on')); b.classList.add('on');
       const st=CUR.m&&CUR.m.querySelector('.sgah-tr small'), o=(CTX.st||[]).find(o=>String(o.sid)===String(s)); if(st&&o) st.textContent='collaborateur choisi : '+staffName(o.s)+' — double-clic : contrôle de ses heures'; return; } redess(); },
@@ -50092,6 +50308,9 @@ const FN={
       const sm=document.querySelector('#main .sgah-tr small'), p=Pj(b.dataset.id); if(sm&&p) sm.textContent='affaire choisie : '+(p.NUMBER||'')+' — ouvrez un module ci-dessus ; un double-clic ouvre ses critères d’analyse';
       return; } redess(); },
   /* retour du module à la liste des affaires (heures) */
+  /* rapport des heures du collaborateur dont on contrôle les heures (17.12.2026) */
+  lanf:()=>{ if(ST.sid==null) return; try{ if(window.SGRF) window.SGRF.RF.staff=+ST.sid||ST.sid; }catch(_){ } go('frais-rapport-sg-adm'); },
+  rapc:()=>{ if(ST.sid==null) return; try{ if(typeof HR!=='undefined'){ HR.staff=+ST.sid||ST.sid; try{ hrKeep(); }catch(_){} } }catch(_){ } go('h-rapport-adm'); },
   lista:()=>go(VE,ST.pid!=null?String(ST.pid):undefined),
   mod:b=>{ go(VM[b.dataset.k],b.dataset.id!=null&&b.dataset.id!==''?b.dataset.id:undefined); },
   affp:b=>go(CUR.mod==='fentree'?VF:VE,String(b.dataset.id)), entree:()=>go(CUR.mod==='faffaire'?VF:VE), retaff:()=>{ if(ST.pid!=null) go(DOM[CUR.mod]==='f'?VF:VE,String(ST.pid)+'|'+CUR.mod); },
@@ -50111,8 +50330,9 @@ const FN={
     const av=W.filter(k=>k<cur); ST.sem=dK(av.length?av[av.length-1]:W[W.length-1]); ST.col=null; ST.jour=null; razSel(); redess(); },
   fmo:b=>{ ST.fmo=b.dataset.k==='annee'?'annee':'mois'; garder(); razSel(); redess(); },
   fdec:b=>{ const f=fmDe(), d=fmAn()?new Date(f.y+(+b.dataset.n),f.m,1):new Date(f.y,f.m+(+b.dataset.n),1); ST.fm={y:d.getFullYear(),m:d.getMonth()}; razSel(); redess(); },
-  fder:()=>{ ST.fm=derFm(ST.pid); razSel(); redess(); },
-  fctl:()=>{ const f=fmDe(), an=fmAn(), cur=an?f.y:f.y*100+f.m, W=[...new Set(aCtlF(ST.pid).map(r=>an?+r.DATEYEAR:moisCle(r)))].sort((a,b)=>a-b); if(!W.length){ toast('Aucune note de frais à contrôler pour cette affaire.'); return; }
+  fper:b=>{ const k=+b.dataset.k, f=fmDe(); ST.fm=fmAn()?{y:k,m:f.m}:{y:Math.floor(k/100),m:k%100}; razSel(); redess(); },
+  fder:()=>{ ST.fm=derFm(SK()); razSel(); redess(); },
+  fctl:()=>{ const f=fmDe(), an=fmAn(), cur=an?f.y:f.y*100+f.m, W=[...new Set(aCtlF(SK()).map(r=>an?+r.DATEYEAR:moisCle(r)))].sort((a,b)=>a-b); if(!W.length){ toast('Aucune note de frais à contrôler pour cette affaire.'); return; }
     const av=W.filter(k=>k<cur), k=av.length?av[av.length-1]:W[W.length-1]; ST.fm=an?{y:k,m:(ST.fm||{m:0}).m}:{y:Math.floor(k/100),m:k%100}; razSel(); redess(); },
   cel:b=>{ const s=CUR.mod==='centree'?String(b.dataset.s):nId(b.dataset.s), k=+b.dataset.k; if(String(ST.col)===String(s)&&ST.jour===k){ ST.col=null; ST.jour=null; } else { ST.col=s; ST.jour=k; } razSel(); redess(); },
   col:b=>{ ST.col=nId(b.dataset.k); ST.jour=null; razSel(); redess(); },
@@ -50180,7 +50400,7 @@ const vue=mod0=>({ render(m,arg){ css(); CUR.m=m; let mod=mod0;
 VIEWS[VE]=vue('entree'); VIEWS[VF]=vue('fentree'); VIEWS[VC]=vue('centree'); Object.keys(VM).forEach(k=>{ VIEWS[VM[k]]=vue(k); });
 /* les quatre anciennes entrées d'Administration (session, historique, liens) mènent aux modules */
 { const g0=go; go=function(v,arg){ if(REDIR[v]){ v=REDIR[v]; arg=undefined; } return g0.call(this,v,arg); }; }
-window.SGAH={ST,CUR,CTX,VE,VF,VC,VM,REDIR,IDS,etat,approuverLot,filtrer,grouper,statsAff,periode,perim,peutVoir,ecrit,ecritLigne,bloquee,grille,choisir,redess,colL,presta:prestaL};
+window.SGAH={css,ST,CUR,CTX,VE,VF,VC,VM,REDIR,IDS,etat,approuverLot,filtrer,grouper,statsAff,periode,perim,peutVoir,ecrit,ecritLigne,bloquee,grille,choisir,redess,colL,presta:prestaL};
 })();
 
 /* ═══ 56. Documents des heures et des frais au graphisme des documents du devis général et du contrôle des coûts (15.11.2026) ═══
@@ -50690,7 +50910,9 @@ function sgtabTableauX(cle,rows,ctx,o){ o=o||{}; const cols=sgtabCols(cle), A=o.
   const TT=rows.length?(o.totaux||[]).map(t=>sgtabTotalK(cols,t.lignes||rows,ctx,t.lib,t.k)).filter(Boolean):[];
   const ligT=V=>'<tr class="tot">'+(A?(A.tot!=null?A.tot:'<td></td>'):'')+V.map((v,i)=>'<td'+sgtabCl(cols[i])+'>'+nxE(v)+'</td>').join('')+(B?(B.tot!=null?B.tot:'<td></td>'):'')+'</tr>';
   return '<table class="nx-tbl sgtab-t'+(o.cls?' '+o.cls:'')+'"'+(o.attr||'')+'><thead><tr>'+(A?A.th:'')+sgtabEntete(cols).replace(/^<tr>|<\/tr>$/g,'')+(B?B.th:'')+'</tr></thead><tbody>'
-    +rows.map(r=>'<tr'+(o.tr?o.tr(r):'')+'>'+(A?A.td(r):'')+sgtabCellules(cols,r,ctx)+(B?B.td(r):'')+'</tr>').join('')
+    +rows.map(r=>{ let h='<tr'+(o.tr?o.tr(r):'')+'>'+(A?A.td(r):'')+sgtabCellules(cols,r,ctx)+(B?B.td(r):'')+'</tr>';
+      const x=o.sous?o.sous(r):''; if(x) h+='<tr class="sgtab-sous"><td colspan="'+(cols.length+(A?1:0)+(B?1:0))+'">'+x+'</td></tr>';   /* ligne de remarque sous la ligne (17.12.2026) */
+      return h; }).join('')
     +(T?ligT(T):'')+TT.map(ligT).join('')+'</tbody></table>'; }
 function sgtabCopie(box){ const t=box&&box.querySelector('table.sgtab-t'); if(t) ctCopy(sgCtxTexteTableau(t),'Tableau copié (à coller dans un tableur).'); else toast('Rien à copier.',true); }
 /* colonnes communes des listes de documents (devis, contrôles des coûts, estimations) : projet, version, numéro, statut, note, modification */
@@ -50737,16 +50959,16 @@ if(typeof ACOL==='object'&&ACOL){ const C={}, m=(k,cat,o)=>{ if(ACOL[k]) C[k]=Ob
    date de naissance) ; vacances et remarque : administrateur ou droit « équipe : taux ». */
 { const pers=s=>DS.get('contact',s.PERSON_ID)||{}, tel=(c,n)=>{ try{ return phone(c,n)||''; }catch(_){ return ''; } }, app=c=>{ try{ return ownerName(relOf(c),true)||''; }catch(_){ return ''; } };
   const rh=()=>{ try{ return sgAdmin()||sgDroit('equipe','taux'); }catch(_){ return false; } };
-  sgtabDef('membres',{titre:'Membres de l’équipe',std:['ini','membre','rel','tel','mob','mail','debut','fin','gel'],cat:{
-    ini:{t:'Initiales',th:'',cat:'Membre',c:1,f:s=>'<span class="sgsv-ini">'+nxE(s.INITIALS||'—')+'</span>',v:s=>s.INITIALS||''},
-    membre:{t:'Membre',l:'Membre et fonction',cat:'Membre',w:170,f:s=>{ const fn=pers(s).COMPANYROLE||''; return '<b>'+nxE(staffName(s))+'</b>'+(fn?'<span class="sgsv-sous">'+nxE(fn)+'</span>':''); },v:s=>{ const fn=pers(s).COMPANYROLE||''; return staffName(s)+(fn?' · '+fn:''); }},
-    nom:{t:'Nom',l:'Nom du membre',cat:'Membre',v:s=>staffName(s)},
-    fn:{t:'Fonction',cat:'Membre',v:s=>pers(s).COMPANYROLE||''},
-    prof:{t:'Profession',cat:'Membre',v:s=>pers(s).PROFESSION||''},
-    rel:{t:'Appartient à',cat:'Membre',nw:1,v:s=>app(pers(s))},
-    actif:{t:'Actif',l:'Membre actuel',cat:'Membre',nw:1,v:s=>+s.ISACTIVE?'Oui':'Non'},
-    interne:{t:'Interne',l:'Collaborateur interne',cat:'Membre',nw:1,v:s=>+s.ISINTERNAL?'Oui':'Non'},
-    tri:{t:'Ordre',l:'Ordre dans les listes',cat:'Membre',r:1,v:s=>s.SORTORDER==null?'':String(s.SORTORDER)},
+  sgtabDef('membres',{titre:'Collaborateurs',std:['ini','membre','rel','tel','mob','mail','debut','fin','gel'],cat:{
+    ini:{t:'Initiales',th:'',cat:'Collaborateur',c:1,f:s=>'<span class="sgsv-ini">'+nxE(s.INITIALS||'—')+'</span>',v:s=>s.INITIALS||''},
+    membre:{t:'Collaborateur',l:'Collaborateur et fonction',cat:'Collaborateur',w:170,f:s=>{ const fn=pers(s).COMPANYROLE||''; return '<b>'+nxE(staffName(s))+'</b>'+(fn?'<span class="sgsv-sous">'+nxE(fn)+'</span>':''); },v:s=>{ const fn=pers(s).COMPANYROLE||''; return staffName(s)+(fn?' · '+fn:''); }},
+    nom:{t:'Nom',l:'Nom du collaborateur',cat:'Collaborateur',v:s=>staffName(s)},
+    fn:{t:'Fonction',cat:'Collaborateur',v:s=>pers(s).COMPANYROLE||''},
+    prof:{t:'Profession',cat:'Collaborateur',v:s=>pers(s).PROFESSION||''},
+    rel:{t:'Appartient à',cat:'Collaborateur',nw:1,v:s=>app(pers(s))},
+    actif:{t:'Actif',l:'Collaborateur actuel',cat:'Collaborateur',nw:1,v:s=>+s.ISACTIVE?'Oui':'Non'},
+    interne:{t:'Interne',l:'Collaborateur interne',cat:'Collaborateur',nw:1,v:s=>+s.ISINTERNAL?'Oui':'Non'},
+    tri:{t:'Ordre',l:'Ordre dans les listes',cat:'Collaborateur',r:1,v:s=>s.SORTORDER==null?'':String(s.SORTORDER)},
     tel:{t:'Téléphone',cat:'Communication',nw:1,v:s=>tel(pers(s),1)},mob:{t:'Mobile',l:'Téléphone mobile',cat:'Communication',nw:1,v:s=>tel(pers(s),2)},
     mail:{t:'Courriel',cat:'Communication',v:s=>pers(s).EMAIL1||''},
     debut:{t:'Engagement',l:'Date d’engagement',cat:'Engagement',nw:1,v:s=>dfrT(s.JOININGDATE)},fin:{t:'Départ',l:'Date de départ',cat:'Engagement',nw:1,v:s=>dfrT(s.QUITTINGDATE)},
@@ -53517,7 +53739,7 @@ VIEWS['mq-conditions-2']={ render(m){ montrer(m,'Conditions générales · propo
     document.documentElement.classList.add('sg-essai-on');
     b.innerHTML='<span class="t">Essai</span><span>Vous voyez l’app comme</span>'
       +'<select data-e="p">'+profilsOk().map(([k,t])=>'<option value="'+k+'"'+(k===ESS.p?' selected':'')+'>'+e(t)+'</option>').join('')+'</select>'
-      +'<select data-e="s" title="Membre : définit « ses projets » et la feuille d’heures">'+membres().map(s=>'<option value="'+nxE(s.ID)+'"'+(s.ID===ESS.sid?' selected':'')+'>'+e(staffName(s))+'</option>').join('')+'</select>'
+      +'<select data-e="s" title="Collaborateur : définit « ses projets » et la feuille d’heures">'+membres().map(s=>'<option value="'+nxE(s.ID)+'"'+(s.ID===ESS.sid?' selected':'')+'>'+e(staffName(s))+'</option>').join('')+'</select>'
       +'<span class="i">rien n’est enregistré</span><button data-e="reg">Régler les accès</button><button data-e="q" class="q">Quitter l’essai</button>';
     b.querySelector('[data-e="p"]').onchange=ev=>appliquer(ev.target.value,ev.target.value===ESS.p?ESS.sid:membreDe(ev.target.value)&&membreDe(ev.target.value).ID);
     b.querySelector('[data-e="s"]').onchange=ev=>appliquer(ESS.p,+ev.target.value);
@@ -53540,7 +53762,7 @@ VIEWS['mq-conditions-2']={ render(m){ montrer(m,'Conditions générales · propo
       const ref=m.querySelector('.nx-card'); if(!ref) return; const L=membres();
       const card=document.createElement('div'); card.className='nx-card c12 sg-essai-c'; card.style.marginBottom='24px';
       card.innerHTML='<h4>Tester l’app comme…</h4><div class="b">'+profilsOk().map(([k,t])=>{ const d=membreDe(k);
-          return '<div class="pf"><b>'+e(t)+'</b><p>'+e(AIDE[k])+'</p><select class="inp" data-es="'+k+'" title="Membre : définit « ses projets »">'
+          return '<div class="pf"><b>'+e(t)+'</b><p>'+e(AIDE[k])+'</p><select class="inp" data-es="'+k+'" title="Collaborateur : définit « ses projets »">'
             +L.map(s=>'<option value="'+nxE(s.ID)+'"'+(d&&d.ID===s.ID?' selected':'')+'>'+e(staffName(s))+'</option>').join('')+'</select>'
             +'<button class="btn" data-eg="'+k+'">Voir l’app comme '+e(t.toLowerCase())+'</button></div>'; }).join('')
         +'</div><div class="b" style="display:block;color:var(--s-gris,#706F6F);font-size:12.5px;font-weight:300;padding-top:0">L’essai ne change rien : ni la base, ni les contrats, factures et PV de Facturation. Il montre le menu, les écrans et les projets que verrait la personne (sur ce poste toutes les données restent chargées ; sur le NAS, le serveur ne transmettrait que son périmètre). Un bandeau orange permet de changer de profil ou de quitter l’essai.</div>';
@@ -53592,7 +53814,7 @@ VIEWS['mq-conditions-2']={ render(m){ montrer(m,'Conditions générales · propo
     if(!L.length) cols=[];   /* aucune note de frais (ou aucun collaborateur) : message, rien à imprimer (relecture du 05.12.2026) */
     else if(K==='week'||K==='month'||K==='year'){
       cols=[{t:'Période'},{t:'Notes',r:1},{t:'Montant',r:1,m:1},{t:'Facturable',r:1,m:1},{t:'Remboursable',r:1,m:1},{t:'Ristourné',r:1,m:1}];
-      if(K==='year') for(let m=0;m<12;m++){ const x=totaux(L.filter(r=>+r.DATEMONTH===m)); rows.push(ligneT(MOISL[m]+' '+y,x,x.n?null:{_color:'#9a9a96'})); }
+      if(K==='year') for(let m=0;m<12;m++){ const x=totaux(L.filter(r=>+r.DATEMONTH===m)); rows.push(ligneT(MOISL[m]+' '+y,x,x.n?{_mois:m}:{_color:'#9a9a96'})); }
       else for(let d=new Date(a);d<=b;d.setDate(d.getDate()+1)){ const k=dayKey(d), x=totaux(L.filter(r=>dayKey(pcDate(r))===k)); rows.push(ligneT(dLongFr(d),x,d.getDay()%6&&x.n?null:{_color:'#9a9a96'})); }
       rows.push(ligneT('Total',T,{_bold:1,_line:1})); }
     else {
@@ -53617,7 +53839,7 @@ VIEWS['mq-conditions-2']={ render(m){ montrer(m,'Conditions générales · propo
   const tete=M=>{ const s=RF.staff&&DS.get('staff',RF.staff), sl=typeof ch08bMyStaffs==='function'?ch08bMyStaffs():[], dt=x=>dfr(String(x).slice(0,10));
     const meta=[s&&s.JOININGDATE?'Au bureau depuis le '+dt(s.JOININGDATE):'',s&&s.QUITTINGDATE?'a quitté le bureau le '+dt(s.QUITTINGDATE):''].filter(Boolean).join(' · ');
     return '<div class="sgfh-tete"><div class="sgfh-id"><span class="sgfh-ini">'+nxE(s?sgtIni(s):'—')+'</span><div class="sgfh-nm"><div class="lb">Rapport des notes de frais · '+nxE(M.title)
-      +'</div><h2>'+nxE(s?staffName(s):'Aucun collaborateur')+(sl.length>1&&chgOk()?'<button class="sgfh-chg" data-rf="chg" title="Changer de collaborateur">'+nxSvg('fwd')+'</button>':'')
+      +'</div><h2>'+nxE(s?staffName(s):'Aucun collaborateur')+(false&&chgOk()?'<button class="sgfh-chg" data-rf="chg" title="Changer de collaborateur">'+nxSvg('fwd')+'</button>':'')
       +'</h2><div class="sgfh-meta">'+nxE(meta)+'</div></div></div><div class="sgfh-per"><span class="lbl">'+nxE(M.period)+'</span></div></div>'; };
   const chiffres=M=>{ const T=M.T, k=(l,v,u,ti)=>'<div class="nx-kpi"'+(ti?' title="'+nxE(ti)+'"':'')+'><div class="l">'+l+'</div><div class="v">'+v+'<small>'+u+'</small></div></div>', ch=v=>nxE(num(v,2));
     return '<div class="nx-kpis sgfh-kp">'+k('Notes de frais',String(T.n),'','Notes de frais de la période')+k('Montant',ch(T.tot),'CHF','Total des notes de frais de la période')
@@ -53626,7 +53848,7 @@ VIEWS['mq-conditions-2']={ render(m){ montrer(m,'Conditions générales · propo
   const tableau=M=>{ if(!M.rows.length) return '<div class="nx-empty">Aucune note de frais pour cette période.</div>';
     const th=M.cols.map(c=>'<th'+(c.r?' class="r"':'')+'>'+nxE(c.t)+'</th>').join('');
     const tb=M.rows.map(r=>{ const cls=[r._bold?'tot':'',r._id?'sghr-ins':''].filter(Boolean).join(' '), st=r._color&&!r._bold?' style="color:'+nxE(r._color)+'"':'';
-      return '<tr'+(cls?' class="'+cls+'"':'')+(r._id?' data-rfid="'+nxE(r._id)+'" title="Double-clic : modifier la note de frais"':'')+st+'>'+M.cols.map((c,j)=>{ let x=nxE(fmt(c,r[j]));
+      return '<tr'+(cls?' class="'+cls+'"':'')+(r._id?' data-rfid="'+nxE(r._id)+'" title="Double-clic : modifier la note de frais"':'')+(r._mois!=null?' data-rfm="'+r._mois+'" title="Cliquer : le détail du mois" style="cursor:pointer"':'')+st+'>'+M.cols.map((c,j)=>{ let x=nxE(fmt(c,r[j]));
         if(r._italic) x='<i>'+x+'</i>'; return '<td'+(c.r?' class="r"':'')+'>'+x+'</td>'; }).join('')+'</tr>'; }).join('');
     return '<table class="nx-tbl sghr-t"><thead><tr>'+th+'</tr></thead><tbody>'+tb+'</tbody></table>'; };
   /* Imprimer : document au papier de l'app (bloc 56) ; CSV : montants sans séparateur de milliers */
@@ -53654,6 +53876,8 @@ VIEWS['mq-conditions-2']={ render(m){ montrer(m,'Conditions générales · propo
       nav.innerHTML='<div class="sg-onglets">'+RF_ONG.map(([k,t])=>'<button data-rfk="'+k+'"'+(RF.kind===k?' class="on"':'')+' title="'+nxE(RF_TITRE[k])+'">'+nxE(t)+'</button>').join('')+'</div>';
       nav.addEventListener('click',e=>{ const b=e.target.closest('[data-rfk]'); if(!b||b.classList.contains('on')) return; RF.kind=b.dataset.rfk; nxLS.set('sg3_rf_kind',RF.kind); aller(); });
       const tl=document.getElementById('tools'); if(tl){ ou.append(tl); document.documentElement.classList.add('sgfh-on'); }
+      /* rapport annuel : un clic sur un mois = le détail du mois (journal mensuel de ce mois, 17.12.2026) */
+      tab.addEventListener('click',e=>{ const tr=e.target.closest('tr[data-rfm]'); if(!tr||RF.kind!=='year') return; RF.d=new Date(RF.d.getFullYear(),+tr.dataset.rfm,1); RF.kind='journal'; nxLS.set('sg3_rf_kind',RF.kind); aller(); });
       tab.addEventListener('dblclick',e=>{ const tr=e.target.closest('tr[data-rfid]'), r=tr&&DS.get('projectcost',tr.dataset.rfid); if(r&&typeof editCost==='function') editCost(r,{staff:RF.staff}); });
       haut.addEventListener('click',e=>{ const t=e.target.closest('[data-rf="chg"]'); if(!t||!chgOk()) return;
         popMenu(t,ch08bMyStaffs().map(s=>({t:staffName(s),chk:s.ID===RF.staff,fn:()=>{ RF.staff=s.ID; this.draw(); }}))); });
@@ -53663,7 +53887,9 @@ VIEWS['mq-conditions-2']={ render(m){ montrer(m,'Conditions générales · propo
   VIEWS[ADM]=Object.create(V);
   if(typeof SG_VUE_DROIT==='object'&&SG_VUE_DROIT) SG_VUE_DROIT['frais-rapport-sg']=()=>typeof ch08bViewOk!=='function'||ch08bViewOk('frais');
   /* « Rapport mensuel … » de l'écran Notes de frais (sg3_feuille.js) : ce rapport, sur le mois et le collaborateur affichés */
-  window.sgRapportFrais=(sid,y,m)=>{ RF.kind='month'; RF.d=new Date(y,m,1);
+  /* en arrivant sur le rapport (depuis un autre écran), le rapport annuel est affiché (17.12.2026, Paulo) ; changer d'onglet ou de mois dans le rapport ne le remet pas */
+  { const g0=go; go=function(v,a){ try{ const dedans=typeof VIEW!=='undefined'&&VIEW&&(VIEW.id===ADM||VIEW.id==='frais-rapport-sg'); if(!dedans&&(v===ADM||v==='frais-rapport-sg')&&!RF.garde){ RF.kind='year'; if(!RF.d||isNaN(+RF.d)) RF.d=new Date(); } }catch(_){ } return g0.apply(this,arguments); }; }
+  window.sgRapportFrais=(sid,y,m)=>{ RF.kind='month'; RF.d=new Date(y,m,1); RF.garde=1; setTimeout(()=>{ RF.garde=0; },0);
     const adm=sid&&sid!==(ME.staff&&ME.staff.ID)&&typeof sgAdmin==='function'&&sgAdmin(); if(adm) RF.staff=sid; go(adm?ADM:'frais-rapport-sg'); };   /* aussi quand ME.staff manque (relecture) */
   window.SGRF={RF,modele,rang};
 } }

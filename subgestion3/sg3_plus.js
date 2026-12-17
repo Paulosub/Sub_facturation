@@ -1143,7 +1143,7 @@ async function sgRapatrier(){ await DS.need(['depotfichier']); const shas=[...ne
 function sgDerniere(sid,pid){ return DS.by('timelog','STAFF_ID',sid).filter(r=>!+r.ISHOLIDAY&&(pid==null||String(r.PROJECT_ID)===String(pid))).sort((a,b)=>tlKey(b)-tlKey(a)||cmp(b.TIMEHOUR2,a.TIMEHOUR2))[0]; }
 /* heure arrondie au quart d'heure (début : vers le bas, fin : vers le haut, au plus 23:59) */
 function sgQuart(d,haut){ let m=d.getHours()*60+d.getMinutes(); m=Math.min(1439,(haut?Math.ceil:Math.floor)(m/15)*15); return hm(Math.floor(m/60),m%60); }
-function sgSaisieRapide(pre){ pre=pre||{}; const me=nxMe(); if(!me){ toast('Aucun membre de l’équipe n’est lié à cet utilisateur.',true); return; }
+function sgSaisieRapide(pre){ pre=pre||{}; const me=nxMe(); if(!me){ toast('Aucun collaborateur n’est lié à cet utilisateur.',true); return; }
   const staffs=ch08bMyStaffs(), sel=(opts,v)=>opts.map(([k,t])=>'<option value="'+nxE(k)+'"'+(String(k)===String(v)?' selected':'')+'>'+nxE(t)+'</option>').join('');
   const S=h('select',{class:'inp'}), P=h('select',{class:'inp'}), A=h('select',{class:'inp'}), F=h('select',{class:'inp'}), Dt=h('input',{class:'inp',type:'date'}), T1=h('input',{class:'inp',type:'time',step:900}),
     Du=h('input',{class:'inp',type:'number',step:'0.25',min:'0.25',placeholder:'h'}), T2=h('input',{class:'inp',type:'time',step:900}), De=h('input',{class:'inp',placeholder:'Ce qui a été fait (facultatif sauf exigence du projet)'});
@@ -1169,7 +1169,7 @@ function sgSaisieRapide(pre){ pre=pre||{}; const me=nxMe(); if(!me){ toast('Aucu
   S.onchange=()=>{ P.value=''; remplirP(); }; P.onchange=remplirA; Dt.onchange=remplirA; T1.addEventListener('input',()=>T1.dataset.fixe=1);
   remplirP(); if(pre.fin){ T2.value=sgQuart(new Date(pre.fin),true); fromT(); }
   const L=(t,el)=>[h('label',{},t),el];
-  const body=h('div',{class:'form',style:{gridTemplateColumns:'max-content 1fr',minWidth:'520px'}},...L('Membre',S),...L('Projet',P),...L('Activité',A),...L('Phase',F),...L('Jour',Dt),
+  const body=h('div',{class:'form',style:{gridTemplateColumns:'max-content 1fr',minWidth:'520px'}},...L('Collaborateur',S),...L('Projet',P),...L('Activité',A),...L('Phase',F),...L('Jour',Dt),
     ...L('Heure',h('div',{style:{display:'flex',gap:'8px',alignItems:'center'}},T1,'–',T2,h('span',{style:{color:'var(--s-gris)'}},'soit'),Du,'h')),...L('Commentaire',De));
   /* enregistrement resté sans réponse : le nouvel essai garde le même identifiant — arrivé au serveur la première fois, ce n'est pas une seconde inscription (11.12.2026) */
   let essai=null;
@@ -1188,7 +1188,7 @@ function sgSaisieRapide(pre){ pre=pre||{}; const me=nxMe(); if(!me){ toast('Aucu
   setTimeout(()=>{ (P.value?(Du.value?De:Du):P).focus(); },40); return D; }
 /* minuteur : démarré sur une affaire, affiché dans l'en-tête ; à l'arrêt, la saisie rapide s'ouvre pré-remplie */
 const sgChrono=()=>nxLS.get('sg3_minuteur',null);
-function sgMinuteurMenu(el){ if(sgEssaiRefus('lancer le minuteur')) return; const me=nxMe(); if(!me){ toast('Aucun membre lié à cet utilisateur.',true); return; }
+function sgMinuteurMenu(el){ if(sgEssaiRefus('lancer le minuteur')) return; const me=nxMe(); if(!me){ toast('Aucun collaborateur lié à cet utilisateur.',true); return; }
   const rec={}; DS.by('timelog','STAFF_ID',me.ID).forEach(r=>{ const k=tlKey(r); if(!rec[r.PROJECT_ID]||k>rec[r.PROJECT_ID]) rec[r.PROJECT_ID]=k; });
   const L=staffProjects(me).filter(p=>+p.PROJECTSTATECODE===2).sort((a,b)=>(rec[b.ID]||0)-(rec[a.ID]||0)).slice(0,10);
   popMenu(el,(L.length?L:DS.all('project').filter(p=>+p.PROJECTSTATECODE===2).slice(0,10)).map(p=>({t:projLabel(p),fn:()=>sgMinuteurStart(p.ID)}))); }
@@ -1796,7 +1796,7 @@ const SG_DROITS_LIB=[
   ['pv','PV de chantier','',{aucun:'Aucun accès',lecture:'Lecture',saisie:'Saisie (ses ajouts sont à valider)',validation:'Saisie, validation et envoi'}],
   ['documents','Documents','Fichiers joints des projets.',{lecture:'Lecture',depot:'Lecture et dépôt'}],
   ['contacts','Contacts','Coordonnées bancaires : jamais au collaborateur.',{lecture:'Lecture',ecriture:'Lecture et modification'}],
-  ['equipe','Équipe','Taux internes, salaires et contrats de travail : administrateur seulement.',{liste:'Liste des membres',taux:'Avec les données du personnel (heures dues, vacances, adresses privées)'}],
+  ['equipe','Équipe','Taux internes, salaires et contrats de travail : administrateur seulement.',{liste:'Liste des collaborateurs',taux:'Avec les données du personnel (heures dues, vacances, adresses privées)'}],
   ['contrats','Contrats d’honoraires','Sur les projets visibles.',{aucun:'Aucun accès',lecture:'Lecture',validation:'Édition, à valider par l’administrateur',edition:'Édition libre (et validation)'}],
   ['factures','Factures','Sur les projets visibles.',{aucune:'Aucun accès',lecture:'Lecture',validation:'Édition, à valider par l’administrateur',edition:'Édition libre (et validation)'}],
   ['finances','Finances','Honoraires, facturé et encaissé. Coût de revient, marge et taux internes : administrateur seulement.',{aucune:'Aucun accès',projets:'Celles de ses projets',toutes:'Celles de tous les projets visibles'}],
@@ -2151,7 +2151,7 @@ function sgSitDef(g,ctx){ const T=ctx.tot, L=ctx.L, pc=(a,b)=>b?Math.round(a/b*1
       conso:{t:'Consommé',l:'Heures saisies depuis le début en % des heures prévues',cat:'Contrat',r:1,nw:1,v:x=>{ const v=hp(x); return v?Math.round(ht(x)/v*100)+' %':''; },cl:x=>{ const v=hp(x); return v&&ht(x)>v?'sgtab-rouge':''; }}}); delete C.pj; }
   if(g==='collab'||X){ const sf=x=>x.r0?DS.get('staff',x.r0.STAFF_ID):null, pers=x=>{ const t=sf(x); return t?DS.get('contact',t.PERSON_ID)||{}:{}; };
     Object.assign(C,{ini:{t:'Initiales',cat:'Collaborateur',nw:1,v:x=>(sf(x)||{}).INITIALS||''},fn:{t:'Fonction',cat:'Collaborateur',v:x=>pers(x).COMPANYROLE||''},
-      actif:{t:'Actif',l:'Membre actuel',cat:'Collaborateur',nw:1,v:x=>{ const t=sf(x); return t?(+t.ISACTIVE?'Oui':'Non'):''; }},
+      actif:{t:'Actif',l:'Collaborateur actuel',cat:'Collaborateur',nw:1,v:x=>{ const t=sf(x); return t?(+t.ISACTIVE?'Oui':'Non'):''; }},
       eng:{t:'Engagement',l:'Date d’engagement',cat:'Collaborateur',nw:1,v:x=>{ const t=sf(x); return t&&t.JOININGDATE?dfrT(t.JOININGDATE):''; }},
       dep:{t:'Départ',l:'Date de départ',cat:'Collaborateur',nw:1,v:x=>{ const t=sf(x); return t&&t.QUITTINGDATE?dfrT(t.QUITTINGDATE):''; }}}); }
   if(g==='phase'){ const f=x=>x.r0&&x.r0.PHASE_ID!=null?DS.get('projectphase',x.r0.PHASE_ID):null, sp=x=>x.r0&&x.r0.SUBPHASE_ID!=null?DS.get('projectsubphase',x.r0.SUBPHASE_ID):null;
@@ -3351,7 +3351,7 @@ function sgCtxRef(ref){ const [k,id]=String(ref).split(':'), L=[];
     if(typeof sgAdmin!=='function'||sgAdmin()||sgVueOk('aff-gestion')) L.push({t:'Modifier le projet …',fn:()=>editProject(p)});
     L.push({t:'Saisir des heures …',fn:()=>sgSaisieRapide({projet:p.ID})},{t:'Domaines du projet',fn:()=>go('nx-pdom',String(p.ID))}); }
   else if(k==='c'){ const o=DS.get('contactowner',id); if(!o) return L; L.push({t:'Fiche contact',fn:()=>nxOpenRef(ref)},{t:'Modifier …',fn:()=>editOwner(o)}); }
-  else if(k==='s'&&DS.get('staff',id)) L.push({t:'Fiche membre',fn:()=>nxOpenRef(ref)});
+  else if(k==='s'&&DS.get('staff',id)) L.push({t:'Fiche collaborateur',fn:()=>nxOpenRef(ref)});
   return L; }
 const sgCtxSaisie=t=>!!t.closest('input,textarea,select,[contenteditable=""],[contenteditable="true"]');
 function sgCtxSelection(t,doc){ try{ const s=doc.getSelection(); if(!s||s.isCollapsed||!String(s).trim()) return false; return s.getRangeAt(0).intersectsNode(t); }catch(_){ return false; } }
@@ -3499,7 +3499,7 @@ VIEWS['nx-mesprojets']={
           gauche:[...(sgAdmin()?[{t:'Présentation',i:'list',fn:'pres',dd:1,ti:'Colonnes du tableau : Standard, présentations enregistrées, Personnalisé …'}]:[]),{t:'Imprimer',i:'print',fn:'imp',ti:'Liste affichée (PDF)'}],   /* Présentation : administrateur seulement (05.12.2026, Paulo, essai « Collaborateur » : « supprimer pour chef de projet et collaborateur ») */
           droite:[{t:'Fonctions',i:'gear',fn:'fonctions',dd:1}]}))
       +'<div>'+(L.length?'<table class="nx-tbl sgtab-t"><thead>'+sgtabEntete(cols)+'</thead><tbody>'+L.map(row).join('')+'</tbody></table>'
-        :'<div class="nx-empty">'+(me?'Vous ne faites partie de l’équipe d’aucun projet'+(tous?'':' en cours')+' (Intervenants du projet).':'Votre compte n’est relié à aucun membre de l’équipe.')+(collab?'':' <a href="#" data-go="nx-listeprojets" data-arg="tous">Liste des projets</a>')+'</div>')+'</div></div>';
+        :'<div class="nx-empty">'+(me?'Vous ne faites partie de l’équipe d’aucun projet'+(tous?'':' en cours')+' (Intervenants du projet).':'Votre compte n’est relié à aucun collaborateur.')+(collab?'':' <a href="#" data-go="nx-listeprojets" data-arg="tous">Liste des projets</a>')+'</div>')+'</div></div>';
     const pg=nxPage(m,html), inp=pg.querySelector('#sg-mesp-q'), nb=pg.querySelector('.sg-nn');
     pg._fn.encours=()=>{ if(tous){ nxLS.set('sg3_mesp_tous',false); go('nx-mesprojets'); } }; pg._fn.tous=()=>{ if(!tous){ nxLS.set('sg3_mesp_tous',true); go('nx-mesprojets'); } };
     const filt=()=>{ const v=inp.value.trim().toLowerCase(); nxLS.set('sg3_mesp_q',inp.value); let n=0;

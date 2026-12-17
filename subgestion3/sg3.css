@@ -1958,3 +1958,25 @@ html[data-vep] #main .pp-fix tr.mgl1 td:first-child{background:var(--s-nuit3)!im
 .sgpt-vide{margin:6px 0 0 28px;font-size:12px;color:var(--s-gris)}
 .sgpt-outils.sgpt-rediger{margin:6px 0 0;flex-wrap:wrap;gap:10px}
 .sgpt-red{font-size:12.5px;padding:6px 12px}
+
+/* Administration ▸ Heures : ligne de collaborateur choisie (clic = sélectionner, double-clic = fiche) */
+.sgsv-tb tr[data-a="open"].sgadmh-sel>td{background:var(--s-jaune2,#FEF6B0)}
+.sgadmh-sel, .sgsv-tb tr[data-a="open"]{user-select:none;cursor:pointer}
+
+/* remarque d'une note de frais sous sa ligne (contrôle des frais d'un collaborateur) */
+table.sgtab-t tr.sgtab-sous>td{padding:0 12px 9px 12px;border-top:0;font-size:12.5px;color:var(--s-gris,#706F6F)}
+table.sgtab-t tr.sgtab-sous:hover>td{background:transparent}
+table.sgtab-t tr:has(+tr.sgtab-sous)>td{border-bottom:0}
+.sgah-rem{font-style:italic}
+
+/* Administration ▸ Affaires : listes de critères au-dessus du tableau (17.12.2026, sg3_ecrans.js) */
+html[data-vep] #main>.sgaf-crit{flex:none;margin:0 24px;container-type:inline-size}
+html[data-vep] #main>.sgaf-crit .sgah-crit{margin:6px 0 4px}
+.sgaf-crit .sgaf-q{height:26px;width:100%;box-sizing:border-box;margin:6px 0 4px;font-size:12px}
+.sgaf-crit .sgah-cl .l{height:158px}
+.sgaf-crit .sgaf-aff .l{height:122px}
+html[data-vep] #main>.sgaf-crit+.cols{padding-top:0!important}
+html[data-vep] #main>.sgaf-crit+.cols>.col,html[data-vep] #main>.sgaf-crit+.cols .cols>.col{border-top:0!important}
+html[data-vep] #main>.sgaf-crit+.cols .cols{padding:0!important}
+html[data-vep] #main>.sgaf-crit+.cols .ph2>div:empty{display:none}
+html[data-vep] #main>.sgaf-crit+.cols .ph2>.ib:nth-child(1 of .ib:not(.sgmv-x)){margin-left:auto}

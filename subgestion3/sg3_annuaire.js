@@ -61,7 +61,7 @@ const sgaBtn=(fn,ico,t,ti,data)=>'<button data-fn="'+fn+'"'+(data||'')+(ti?' tit
 function sgaEntete(ix,o,c0,prj){ const cs=ix.byO.get(String(o.ID))||[], ids=new Set(cs.map(c=>String(c.ID))), st=DS.all('staff').find(s=>ids.has(String(s.PERSON_ID)));
   const rel=c0&&c0.CONTACTRELATION_ID!=null&&String(c0.CONTACTRELATION_ID)!==String(o.ID)?DS.get('contactowner',c0.CONTACTRELATION_ID):null;
   const R=sgaRoles(ix,o).filter(r=>!/collaborateur/i.test(r)), cfc=sgaCfc(ix,o), der=prj[0], tel=c0&&(sgaTelHref(c0,1)||sgaTelHref(c0,2)), mail=c0&&c0.EMAIL1, adr=c0&&(c0.STREET||c0.LOCATION);
-  const l2=[R.length?nxE(R.join(', ')):'',cfc.length?'<b>CFC '+cfc.map(nxE).join(', ')+'</b>':'',st?'<span class="nx-tag num sga-lien" data-ref="s:'+nxE(st.ID)+'">Membre de l’équipe</span>':'',der?'Dernier projet : <b>'+nxE(der.p.NUMBER||der.p.TITLE||'')+'</b>':''].filter(Boolean);
+  const l2=[R.length?nxE(R.join(', ')):'',cfc.length?'<b>CFC '+cfc.map(nxE).join(', ')+'</b>':'',st?'<span class="nx-tag num sga-lien" data-ref="s:'+nxE(st.ID)+'">Collaborateur du bureau</span>':'',der?'Dernier projet : <b>'+nxE(der.p.NUMBER||der.p.TITLE||'')+'</b>':''].filter(Boolean);
   return '<div class="nx-hero sga-hero"><div class="sg-pnum" title="'+nxE(OWNER_T[o.TYPECODE]||'Contact')+'">'+nxE(sgaMono(o))+'</div><div class="tx"><h2>'+nxE(sgaNom(o))+'</h2>'
     +'<div class="meta"><span class="nx-tag">'+nxE(OWNER_T[o.TYPECODE]||'Contact')+'</span>'+(+o.ISHIDDEN?'<span class="nx-tag urg">Masqué dans les listes</span>':'')
     +(c0&&c0.LOCATION?'<span>'+nxSvg('map')+nxE(c0.LOCATION)+'</span>':'')+(rel?'<span class="sga-lien" data-ref="c:'+nxE(rel.ID)+'" title="Ouvrir la fiche">'+nxSvg('building')+nxE(ownerName(rel))+'</span>':'')

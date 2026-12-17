@@ -347,7 +347,10 @@ const catAh=()=>{ if(SGTAB.def.ahh) return; const ouiT=v=>v?'Oui':'Non';
     phase:{t:'Phase',cat:'Phase',v:r=>spL(r.SUBPHASE_ID)||phL(r.PHASE_ID)},ouv:{t:'Ouvrage',cat:'Phase',v:r=>suL(r.SUBPROJECT_ID)},
     fact:{t:'Fact.',l:'Facturable',cat:'Facturation',c:1,f:r=>oui(r.ISCHARGEABLE),v:r=>ouiT(r.ISCHARGEABLE)},facture:{t:'Facturé',cat:'Facturation',c:1,f:r=>oui(r.ISCHARGED),v:r=>ouiT(r.ISCHARGED)},
     remb:{t:'Remb.',l:'Remboursable au collaborateur',cat:'Remboursement',c:1,f:r=>oui(r.ISREFUNDABLE),v:r=>ouiT(r.ISREFUNDABLE)},rembo:{t:'Remboursé',cat:'Remboursement',c:1,f:r=>oui(r.ISREFUNDED),v:r=>ouiT(r.ISREFUNDED)},
-    etat:{t:'État',cat:'Contrôle',nw:1,f:r=>{ const e=etC(r); return pill(e)+' <span style="font-size:11.5px;color:var(--s-gris)">'+E(TSTATE[e]||'')+'</span>'; },v:r=>TSTATE[etC(r)]||''}}}); };
+    etat:{t:'État',cat:'Contrôle',nw:1,f:r=>{ const e=etC(r); return pill(e)+' <span style="font-size:11.5px;color:var(--s-gris)">'+E(TSTATE[e]||'')+'</span>'; },v:r=>TSTATE[etC(r)]||''}}});
+  /* notes de frais d'un collaborateur : colonne « Affaire » (17.12.2026), sans la colonne Collaborateur */
+  sgtabDef('ahfc',{titre:'Notes de frais d’un collaborateur',std:['date','aff','affd','genre','qte','montant','fact','facture','remb','etat'],cat:Object.assign({aff:{t:'N° affaire',cat:'Note de frais',nw:1,f:r=>{ const p=Pj(r.PROJECT_ID); return p?'<b>'+E(p.NUMBER||'')+'</b>':''; },v:r=>{ const p=Pj(r.PROJECT_ID); return p?(p.NUMBER||''):''; }},
+    affd:{t:'Affaire',cat:'Note de frais',v:r=>{ const p=Pj(r.PROJECT_ID); return p?(p.TITLE||''):''; }}},SGTAB.def.ahf.cat)}); };
 const tabHeures=(L,o)=>{ o=o||{}; catAh(); const n=L.length, V=L.slice().sort((a,b)=>tlKey(b)-tlKey(a)||tlT1(b)-tlT1(a)).slice(0,MAXL), ec=ecrit('h'); if(!n) return '<div class="sgah-vide">'+E(o.vide||'Aucune inscription.')+'</div>';
   return '<div class="sgah-x">'+sgtabTableauX(o.cle||'ahh',V,null,{cls:'sgah-tb',attr:' data-dom="h"',tot:{lib:'Total'},totLignes:L,
       tr:r=>{ const id=String(r.ID); return ' data-id="'+E(id)+'" class="'+(ST.sel.has(id)?'on':'')+'" '+(ecritContenu('h',r)?' title="Double-clic : modifier l’inscription"':''); },
@@ -355,7 +358,7 @@ const tabHeures=(L,o)=>{ o=o||{}; catAh(); const n=L.length, V=L.slice().sort((a
       apres:o.act?{th:'<th></th>',tot:'<td></td>',td:r=>{ const e=etT(r), bl=bloquee(r); return '<td class="r">'+acts('h',r,e,!ec||bl,bl?'Période bloquée pour ce collaborateur : l’état n’est plus modifiable':'')+'</td>'; }}:null})+'</div>'
     +(n>MAXL?'<div class="sgah-note">'+num(MAXL,0)+' inscriptions affichées sur '+num(n,0)+' (les plus récentes) ; les documents, la copie et le CSV les contiennent toutes.</div>':''); };
 const tabFrais=(L,o)=>{ o=o||{}; catAh(); const n=L.length, V=L.slice().sort((a,b)=>kC(b)-kC(a)).slice(0,MAXL), ec=ecrit('f'); if(!n) return '<div class="sgah-vide">'+E(o.vide||'Aucune note de frais.')+'</div>';
-  return '<div class="sgah-x">'+sgtabTableauX('ahf',V,null,{cls:'sgah-tb',attr:' data-dom="f"',tot:{lib:'Total'},totLignes:L,
+  return '<div class="sgah-x">'+sgtabTableauX(CUR.mod==='centree'?'ahfc':'ahf',V,null,{cls:'sgah-tb',attr:' data-dom="f"',sous:CUR.mod==='centree'?(r=>r.DESCRIPTION?'<span class="sgah-rem">&gt; '+E(r.DESCRIPTION)+'</span>':''):null,tot:{lib:'Total'},totLignes:L,
       tr:r=>{ const id=String(r.ID); return ' data-id="'+E(id)+'" class="'+(ST.sel.has(id)?'on':'')+'" '+(ecritContenu('f',r)?' title="Double-clic : modifier la note de frais"':''); },
       avant:o.ck?{th:'<th class="ck"></th>',tot:'<td></td>',td:r=>{ const id=String(r.ID); return '<td class="ck"><input type="checkbox" data-ck="'+E(id)+'"'+(ST.sel.has(id)?' checked':'')+' aria-label="Choisir"></td>'; }}:null,
       apres:o.act?{th:'<th></th>',tot:'<td></td>',td:r=>'<td class="r">'+acts('f',r,etC(r),!ec)+'</td>'}:null})+'</div>'
@@ -459,7 +462,7 @@ const choisir=pid=>{ const p=Pj(pid); ST.pid=p?p.ID:null; razSel(); ST.col=null;
    pour les en-têtes des documents et rapports du moteur (« Collaborateur : <nom> ») */
 const SK=()=>CUR.mod==='centree'?(ST.sid!=null?'c:'+ST.sid:null):ST.pid;
 const SP=()=>{ if(CUR.mod!=='centree') return Pj(ST.pid); const s=ST.sid!=null?DS.get('staff',ST.sid):null; return s?{ID:null,NUMBER:'',TITLE:'Collaborateur : '+staffName(s),_sid:s.ID}:null; };
-const choisirC=sid=>{ ST.sid=sid; razSel(); ST.col=null; ST.jour=null; ST.crit={h:{},f:{}}; ST.fd={h:null,f:null}; ST.sem=sid!=null?derSem('c:'+sid):null; };
+const choisirC=sid=>{ ST.sid=sid; razSel(); ST.col=null; ST.jour=null; ST.crit={h:{},f:{}}; ST.fd={h:null,f:null}; ST.sem=sid!=null?derSem('c:'+sid):null; ST.fm=sid!=null?derFm('c:'+sid):null; };
 const nomF=p=>p?(p.NUMBER||(p._sid!=null?sI(p._sid):p.ID)):'';
 /* le paramètre de l'écran suit l'affaire choisie (reprise de session, historique) sans repasser par go */
 const majArg=()=>{ try{ if(typeof VIEW==='undefined'||!VIEW||!IDS[VIEW.id]) return; const pe=VIEW.id===VE||VIEW.id===VF||VIEW.id===VC, e0=CUR.mod==='entree'||CUR.mod==='fentree'||CUR.mod==='centree'; if(pe&&!e0&&CUR.mod!=='affaire'&&CUR.mod!=='faffaire') return; const sj=CUR.mod==='centree'?ST.sid:ST.pid; const a=pe?(e0?(sj!=null||ST.amod?(sj!=null?String(sj):'')+(ST.amod?'|'+ST.amod:''):null):String(ST.aff)+(ST.amod?'|'+ST.amod:'')):ST.pid==null?null:String(ST.pid); VIEW.arg=a; nxLS.set('sg3_vue_arg',{id:VIEW.id,arg:a}); const t=NX.hist[NX.pos]; if(t&&t.id===VIEW.id) t.arg=a==null?undefined:a; }catch(_){ } };
@@ -562,7 +565,9 @@ const libC=k=>{ k=String(k); return k[0]==='a'?'Substances · '+(acL(nId(k.slice
 /* tableau des affaires ou de Substances : semaine (lun : un jour par colonne) ou période (inscriptions, dernière saisie) ; total, état, Approuver par ligne */
 const tabC=(L,lun,bur)=>{ const ec=ecrit('h'), J=lun?[...Array(7)].map((_,i)=>jplus(lun,i)):null, ka=K(auj()), M=new Map();
   L.forEach(r=>{ const k=cleC(r); let x=M.get(k); if(!x) M.set(k,x={k,j:new Map(),h:0,L:[],der:0,ch:bur?(agL(r.ACTIVITYGROUP_ID)||'(sans chapitre)'):''}); const t=tlKey(r); if(!x.j.has(t)) x.j.set(t,[]); x.j.get(t).push(r); x.h+=hh(r); x.L.push(r); if(t>x.der) x.der=t; });
-  const nomA=x=>acL(nId(x.k.slice(1)))||'(sans activité)', X=[...M.values()].sort(bur?(a,b)=>cmpN(a.ch,b.ch)||cmpN(nomA(a),nomA(b)):(a,b)=>cmpN((Pj(nId(a.k))||{}).NUMBER||'',(Pj(nId(b.k))||{}).NUMBER||''));
+  const nomA=x=>acL(nId(x.k.slice(1)))||'(sans activité)', X=[...M.values()].filter(x=>!x.L.every(r=>etT(r)===3)).sort(bur?(a,b)=>cmpN(a.ch,b.ch)||cmpN(nomA(a),nomA(b)):(a,b)=>cmpN((Pj(nId(a.k))||{}).NUMBER||'',(Pj(nId(b.k))||{}).NUMBER||''));
+  /* heures contrôlées (toutes approuvées) : retirées de la liste, il ne reste que ce qui est à traiter (17.12.2026) */
+  if(!X.length) return '<div class="sgah-vide">Tout est approuvé'+(bur?' (Substances).':'.')+'</div>';
   const nc=lun?11:6, tj=lun?J.map(()=>0):null; let th=0, chap=null;
   const tete='<thead><tr><th>'+(bur?'Chapitre · activité':'Affaire')+'</th>'+(lun?J.map(d=>'<th class="'+(d.getDay()%6?'':'off')+(K(d)===ka?' auj':'')+'">'+JOURS[d.getDay()]+'<span class="n">'+d.getDate()+'</span></th>').join(''):'<th>Inscriptions</th><th>Dernière saisie</th>')+'<th>Total</th><th>État</th><th></th></tr></thead>';
   const corps=X.map(x=>{ const on=String(ST.col)===x.k, aAp=x.L.some(r=>aC(etT(r))&&!bloquee(r)), p=bur?null:(Pj(nId(x.k))||{}); th+=x.h;
@@ -591,18 +596,20 @@ const corpsCtlhC=emb=>{ if(ST.crit.h.pr) delete ST.crit.h.pr;   /* liste « Affa
   const sk=SK(), sem=ST.csem, lun=semDe(), Pr=periode(), L=sem?rowsSem(sk,lun):filtrer('h',sk), c=cptH(L), ec=ecrit('h'), pa=aCtlH(sk).length, nP=new Set(L.map(r=>String(r.PROJECT_ID))).size; CTX.hs=L;
   if(ST.col!=null&&!L.some(r=>cleC(r)===String(ST.col))){ ST.col=null; ST.jour=null; }
   if(!sem) ST.jour=null;
-  const Ld=L.filter(r=>(ST.col==null||cleC(r)===String(ST.col))&&(ST.jour==null||tlKey(r)===ST.jour)); CTX.h=Ld; garderSel(Ld);
+  /* inscriptions approuvées : retirées de la liste (17.12.2026), il ne reste que ce qui est à traiter */
+  const Ld=L.filter(r=>etT(r)!==3&&(ST.col==null||cleC(r)===String(ST.col))&&(ST.jour==null||tlKey(r)===ST.jour)); CTX.h=Ld; garderSel(Ld);
   const lib=sem?semLib(lun):Pr.lib.charAt(0).toUpperCase()+Pr.lib.slice(1), quand=sem?'de la semaine':'de la période';
   return ent(emb,SP(),'Contrôle des heures · '+lib,E((sem?semPer(lun):Pr.lib)+(pa?' · '+num(pa,0)+' inscription'+(pa>1?'s':'')+' à contrôler pour ce collaborateur':' · tout est contrôlé pour ce collaborateur')))
     +kpis([kpi('Heures saisies',Hh(c.h)+'<small>h</small>',num(c.n,0)+' inscription'+(c.n>1?'s':'')),kpi('À contrôler',num(c.ctl,0),Hh(c.hctl)+' h'+(c.blo?' · '+c.blo+' en période bloquée':''),c.ctl?'':'pos'),kpi('Approuvées',num(c.ok,0),''),
       kpi('Refusées',num(c.ref,0),c.ref?'à corriger':'',c.ref?'neg':'','Inscriptions refusées : à corriger par le collaborateur'),kpi('Affaires',String(nP),'')])
     +lecture('h')
+    +'<div class="sgah-bar">'+bt('rapc','Rapport des heures','pdf',' title="Rapport des heures de ce collaborateur (semaine, mois, année, journal, vacances, heures supplémentaires)"')+'</div>'
     +'<div class="sgah-crit n3">'+listePer('h',sk,{sem:semLib(lun)})+listeCtlC(pa,c,ec,sem)+'</div>'
     /* « ‹ Semaine n › » (ou la période) retiré de la barre (27.11.2026, Paulo : « supprimer ») : la semaine se choisit dans la liste « Période » (semaines) */
     +'<div class="sgah-bar">'+DR(bt('pres','Présentation ▾','list',' data-dom="h" title="Colonnes du tableau des inscriptions"')+bt('impr','Imprimer','print',' data-dom="h" title="Document des inscriptions '+quand+'"'+(L.length?'':' disabled'))+bt('csv','CSV','export',' data-dom="h" title="Inscriptions '+quand+' dans un fichier CSV"'+(L.length?'':' disabled')))+'</div>'
     +tablesC(L,sem?lun:null)
     +titreSel(ST.col!=null?'Inscriptions · '+libC(ST.col)+(ST.jour?' · '+fK(ST.jour):''):'Inscriptions '+quand,'h','ctl',ec&&Ld.length)
-    +tabHeures(Ld,{ck:ec,act:ec,cle:'ahc',vide:L.length?'Aucune inscription pour ce choix.':sem?'Aucune inscription cette semaine pour ce collaborateur.':'Aucune inscription sur la période pour ce collaborateur.'}); };
+    +tabHeures(Ld,{ck:ec,act:ec,cle:'ahc',vide:L.length?(L.every(r=>etT(r)===3)?'Toutes les inscriptions sont approuvées.':'Aucune inscription pour ce choix.'):sem?'Aucune inscription cette semaine pour ce collaborateur.':'Aucune inscription sur la période pour ce collaborateur.'}); };
 
 /* ── Critères d'analyse des heures / des frais ── */
 const TRI=[['','tous'],['1','oui'],['0','non']];
@@ -632,19 +639,30 @@ const corpsAna=(dom,emb)=>{ const sk=SK(), p=SP(), Pr=periode(), tl=dom==='h', L
 const pageAna=dom=>deux(dom==='h'?'anah':'anaf',()=>corpsAna(dom,false));
 
 /* ── Contrôle des frais ── */
-const corpsCtlf=emb=>{ const p=Pj(ST.pid), f=fmDe(), L0=rowsFm(ST.pid,f), S=[...new Set(L0.map(r=>r.STAFF_ID))].sort((a,b)=>cmpN(sN(a),sN(b))), c=cptF(L0), ec=ecrit('f'), pa=aCtlF(ST.pid).length;
+/* contrôle des frais d'un collaborateur : même modèle de filtre que les heures (listes « Période » années / mois et « Contrôle », 17.12.2026, Paulo : « ajouter ce modèle de filtre pour les notes de frais ») */
+const critF=(L0,L,pa,ec)=>{ const an=fmAn(), f=fmDe(), R=base('f',SK()), M=new Map(); R.forEach(r=>{ const c=an?+r.DATEYEAR:moisCle(r); M.set(c,(M.get(c)||0)+pcAmount(r)); }); const cur=an?f.y:f.y*100+f.m; if(!M.has(cur)) M.set(cur,0);
+  const K2=[...M.keys()].sort((a,b)=>b-a), tg=(k,t)=>'<button type="button" data-fn="fmo" data-k="'+k+'"'+((k==='annee')===an?' class="on"':'')+' title="'+(k==='annee'?'Lister les années':'Lister les mois')+'">'+t+'</button>';
+  const it=k=>'<div class="i'+(k===cur?' on':'')+(M.get(k)?'':' z')+'" data-fn="fper" data-k="'+k+'"><span>'+E(an?String(k):MOISL[k%100]+' '+Math.floor(k/100))+'</span></div>';
+  const ci=(fn,t,ti,ok,x)=>'<div class="i'+(ok?'':' z')+'"'+(ok?' data-fn="'+fn+'"'+(x||''):' style="cursor:default"')+' title="'+E(ti)+'"><span>'+E(t)+'</span></div>';
+  return '<div class="sgah-crit n3"><div class="sgah-cl sgah-per"><h4><span>Période</span><span class="tg">'+tg('annee','années')+tg('mois','mois')+'</span></h4><div class="l">'+K2.map(it).join('')+'</div></div>'
+    +'<div class="sgah-cl"><h4><span>Contrôle</span></h4><div class="l">'+ci('fder','Dernière note','Période de la dernière note de frais du collaborateur',true)
+    +ci('fctl','À contrôler',pa?'Période précédente qui a des notes de frais à contrôler':'Aucune note de frais à contrôler pour ce collaborateur',pa>0)
+    +(ec?ci('apTout',an?'Approuver l’année':'Approuver le mois',L.some(r=>aC(etC(r)))?'Approuver les notes de frais à contrôler affichées':'Aucune note de frais à contrôler sur la période',L.some(r=>aC(etC(r))),' data-dom="f"'):'')+'</div></div></div>'; };
+const corpsCtlf=emb=>{ const p=SP(), cC=CUR.mod==='centree', f=fmDe(), L0=rowsFm(SK(),f), S=[...new Set(L0.map(r=>r.STAFF_ID))].sort((a,b)=>cmpN(sN(a),sN(b))), c=cptF(L0), ec=ecrit('f'), pa=aCtlF(SK()).length;
   if(ST.col!=null&&!S.some(s=>String(s)===String(ST.col))) ST.col=null;
   const L=L0.filter(r=>ST.col==null||String(r.STAFF_ID)===String(ST.col)); CTX.f=L; garderSel(L);
-  return ent(emb,p,'Contrôle des frais · '+fmLib(f),E('Notes de frais de l’affaire, '+(fmAn()?'année par année':'mois par mois')+(pa?' · '+num(pa,0)+' note'+(pa>1?'s':'')+' à contrôler sur l’affaire':' · tout est contrôlé sur cette affaire')))
+  return ent(emb,p,'Contrôle des frais · '+fmLib(f),E('Notes de frais '+(cC?'du collaborateur':'de l’affaire')+', '+(fmAn()?'année par année':'mois par mois')+(pa?' · '+num(pa,0)+' note'+(pa>1?'s':'')+' à contrôler '+(cC?'pour ce collaborateur':'sur l’affaire'):' · tout est contrôlé '+(cC?'pour ce collaborateur':'sur cette affaire'))))
     +kpis([kpi(fmAn()?'Frais de l’année':'Frais du mois',F0(c.v)+'<small>CHF</small>',num(c.n,0)+' note'+(c.n>1?'s':'')),kpi('Facturables',F0(c.fa)+'<small>CHF</small>',''),kpi('Remboursables',F0(c.rb)+'<small>CHF</small>','aux collaborateurs'),kpi('À contrôler',num(c.ctl,0),'',c.ctl?'':'pos'),kpi('Refusées',num(c.ref,0),'',c.ref?'neg':'')])
     +lecture('f')
-    +'<div class="sgah-bar">'+txs('fmo',FMO,ST.fmo)+SEP+bt('fdec','','prev',' data-n="-1" title="'+(fmAn()?'Année précédente':'Mois précédent')+'"')+'<span class="sgah-lbl">'+E(fmLib(f))+'</span>'+bt('fdec','','next',' data-n="1" title="'+(fmAn()?'Année suivante':'Mois suivant')+'"')
+    +(cC?'<div class="sgah-bar">'+bt('lanf','Rapport des frais','pdf',' title="Rapport des notes de frais de ce collaborateur (semaine, mois, année, journal)"')+'</div>':'')
+    +(cC?critF(L0,L,pa,ec)+'<div class="sgah-bar">'+DR(bt('pres','Présentation ▾','list',' data-dom="f" title="Colonnes du tableau des notes de frais"')+bt('impr','Imprimer','print',' data-dom="f" title="Document des notes de frais affichées"'+(L.length?'':' disabled'))+bt('csv','CSV','export',' data-dom="f" title="Notes de frais affichées dans un fichier CSV"'+(L.length?'':' disabled')))+'</div>'
+      :'<div class="sgah-bar">'+txs('fmo',FMO,ST.fmo)+SEP+bt('fdec','','prev',' data-n="-1" title="'+(fmAn()?'Année précédente':'Mois précédent')+'"')+'<span class="sgah-lbl">'+E(fmLib(f))+'</span>'+bt('fdec','','next',' data-n="1" title="'+(fmAn()?'Année suivante':'Mois suivant')+'"')
       +bt('fder','Dernière note','today',' title="'+(fmAn()?'Année':'Mois')+' de la dernière note de frais de l’affaire"')+bt('fctl','À contrôler','urgent',' title="'+(fmAn()?'Année précédente':'Mois précédent')+' qui a des notes de frais à contrôler"'+(pa?'':' disabled'))
       +(S.length>1?SEP+'<span class="sgah-gl">Collaborateur</span>'+bt('col','tous','',' data-k=""',ST.col==null?'on':'')+S.map(s=>bt('col',sI(s),'',' data-k="'+E(s)+'" title="'+E(sN(s))+'"',String(ST.col)===String(s)?'on':'')).join(''):'')
       +(ec?SEP+bt('apTout',fmAn()?'Approuver l’année':'Approuver le mois','check',' data-dom="f" title="Approuver les notes de frais à contrôler affichées"'+(L.some(r=>aC(etC(r)))?'':' disabled')):'')
-      +DR(bt('pres','Présentation ▾','list',' data-dom="f" title="Colonnes du tableau des notes de frais"')+bt('impr','Imprimer','print',' data-dom="f" title="Document des notes de frais affichées"'+(L.length?'':' disabled'))+bt('csv','CSV','export',' data-dom="f" title="Notes de frais affichées dans un fichier CSV"'+(L.length?'':' disabled')))+'</div>'
+      +DR(bt('pres','Présentation ▾','list',' data-dom="f" title="Colonnes du tableau des notes de frais"')+bt('impr','Imprimer','print',' data-dom="f" title="Document des notes de frais affichées"'+(L.length?'':' disabled'))+bt('csv','CSV','export',' data-dom="f" title="Notes de frais affichées dans un fichier CSV"'+(L.length?'':' disabled')))+'</div>')
     +titreSel('Notes de frais · '+fmLib(f)+(ST.col!=null?' · '+sN(ST.col):''),'f','ctl',ec&&L.length)
-    +tabFrais(L,{ck:ec,act:ec,vide:fmAn()?'Aucune note de frais cette année pour cette affaire.':'Aucune note de frais ce mois-ci pour cette affaire.'}); };
+    +tabFrais(L,{ck:ec,act:ec,vide:cC?(fmAn()?'Aucune note de frais cette année pour ce collaborateur.':'Aucune note de frais ce mois-ci pour ce collaborateur.'):(fmAn()?'Aucune note de frais cette année pour cette affaire.':'Aucune note de frais ce mois-ci pour cette affaire.')}); };
 const pageCtlf=()=>deux('ctlf',()=>corpsCtlf(false));
 
 /* ── page d'entrée : chiffres de la période, les affaires actives (un clic = page de l'affaire, ci-dessous) ; k = 'h' (Analyse des heures) ou 'f' (Analyse des frais,
@@ -755,20 +773,21 @@ const parti=s=>+s.ISACTIVE===0||(!!s.QUITTINGDATE&&String(s.QUITTINGDATE).slice(
 const tabSt=S=>{ if(!S.length) return '<div class="sgah-vide">Aucun collaborateur avec des heures sur la période.</div>';
   return '<div class="sgah-x"><table class="nx-tbl sgah-tb"><thead><tr><th>Collaborateur</th><th>Statut</th><th>Dernière saisie</th></tr></thead><tbody>'
     +S.map(({sid,s,x})=>'<tr class="clic'+(String(sid)===String(ST.sid)?' on':'')+'" data-fn="colsel" data-dbl="1" data-sid="'+E(sid)+'" data-qc="1" data-q="'+E((staffName(s)+' '+(s.INITIALS||'')).toLowerCase())+'" title="Un clic choisit ce collaborateur ; double-clic : contrôle de ses heures"><td>'+ini(s.ID)+' <b>'+E(staffName(s))+'</b></td><td class="nw">'+(parti(s)?'<span style="color:var(--s-gris)">a quitté le bureau</span>':'au bureau')+'</td><td class="nw">'+(x.der?fK(x.der):'')+'</td></tr>').join('')+'</tbody></table></div>'; };
-const MOD_C={anah:['Critères d’analyse des heures','Les heures du collaborateur par affaire, ouvrage, phase et période ; statut Facturé, documents et rapports.','filter'],
+const MOD_C={ctlf:['Contrôle des frais du collaborateur','Les notes de frais du collaborateur, par mois ou par année : approuver, refuser, réinitialiser.','receipt'],
+  anah:['Critères d’analyse des heures','Les heures du collaborateur par affaire, ouvrage, phase et période ; statut Facturé, documents et rapports.','filter'],
   ctlh:['Contrôle des heures','La semaine du collaborateur, affaire par affaire : approuver, refuser, réinitialiser les inscriptions.','check']};
 const tuileC=(mod,ft)=>{ const t=MOD_C[mod], on=ST.amod===mod; return '<div class="sg-tile'+(on?' on':'')+'" data-fn="amod" data-k="'+mod+'" aria-expanded="'+on+'" title="'+(on?'Refermer':'Afficher')+' « '+E(t[0])+' » sous les tuiles"><div class="ti">'+nxSvg(t[2])+'<h3>'+E(t[0])+'</h3></div><p>'+E(t[1])+'</p><div class="ft">'+E(ft)+nxSvg('arrow','go')+'</div></div>'; };
-const CORPSC={anah:e=>corpsAna('h',e),ctlh:e=>corpsCtlhC(e)};
+const CORPSC={anah:e=>corpsAna('h',e),ctlh:e=>corpsCtlhC(e),ctlf:e=>corpsCtlf(e)};
 const selEntreeC=S=>{ if((ST.sid==null||!S.some(o=>String(o.sid)===String(ST.sid)))&&S.length) choisirC(S[0].s.ID); };
 const pageEntreeC=()=>{ const Pr=periode(), M=statsSt(Pr), S=[...M.entries()].map(([sid,x])=>({sid,x,s:DS.get('staff',nId(sid))})).filter(o=>o.s).sort((a,b)=>cmpN(staffName(a.s),staffName(b.s))); CTX.st=S;
-  const em=ST.amod&&MOD_C[ST.amod]?ST.amod:null; if(em) selEntreeC(S);
+  const em=ST.amod&&MOD_C[ST.amod]?ST.amod:null; if(em&&em!=='ctlf') selEntreeC(S);   /* frais : un collaborateur sans heure reste choisi */
   const sE=em&&ST.sid!=null?DS.get('staff',ST.sid):null, xE=sE?(M.get(String(sE.ID))||Object.assign({},VIDE,{A:new Set()})):null;
   const T=Object.assign({},VIDE); S.forEach(o=>{ for(const q in T) if(q!=='der'&&q!=='fder') T[q]+=o.x[q]||0; }); const U=xE||T;
   const gel=sE&&sE.ISTIMELOGFROZEN&&sE.TIMELOGFREEZINGDATE?String(sE.TIMELOGFREEZINGDATE).slice(0,10):'';
-  const figs=sE?'<div class="nx-kpis sg-tkp">'+kpi('Heures saisies',Hh(U.h)+'<small>h</small>',num(U.n,0)+' inscription'+(U.n>1?'s':''))+kpi('À contrôler',num(U.ctl,0),Hh(U.hctl)+' h'+(U.blo?' · '+num(U.blo,0)+' en période bloquée':''),U.ctl?'':'pos')
+  const figs=sE&&em!=='ctlf'?'<div class="nx-kpis sg-tkp">'+kpi('Heures saisies',Hh(U.h)+'<small>h</small>',num(U.n,0)+' inscription'+(U.n>1?'s':''))+kpi('À contrôler',num(U.ctl,0),Hh(U.hctl)+' h'+(U.blo?' · '+num(U.blo,0)+' en période bloquée':''),U.ctl?'':'pos')
       +kpi('Refusées',num(U.ref,0),U.ref?'à corriger':'',U.ref?'neg':'','Inscriptions refusées : à corriger par le collaborateur')+kpi('À facturer',Hh(U.af)+'<small>h</small>','facturables non facturées')+kpi('Affaires',String(xE.A.size),'avec des heures sur la période')+'</div>':'';
   const barE='<div class="sgah-bar sgah-bar2"><input class="inp" id="sgah-q" placeholder="Rechercher un collaborateur…" value="'+E(ST.q)+'" autocomplete="off">'+DR(bt('csvc','CSV','export',' title="Liste des collaborateurs dans un fichier CSV"'+(S.length?'':' disabled')))+'</div>';
-  return '<div class="sg-split">'+(sE?sgTete('Contrôle des heures collaborateurs · '+Pr.lib,E(staffName(sE)),[parti(sE)?'a quitté le bureau':(sE.JOININGDATE?'au bureau depuis le '+dfr(String(sE.JOININGDATE).slice(0,10)):''),xE.der?'dernière saisie le '+fK(xE.der):'',gel?'saisie bloquée jusqu’au '+dfr(gel):''].filter(Boolean).join(' · '),figs,sI(sE.ID))
+  return '<div class="sg-split">'+(sE?sgTete((em==='ctlf'?'Contrôle des frais collaborateurs · ':'Contrôle des heures collaborateurs · ')+Pr.lib,E(staffName(sE)),[parti(sE)?'a quitté le bureau':(sE.JOININGDATE?'au bureau depuis le '+dfr(String(sE.JOININGDATE).slice(0,10)):''),xE.der?'dernière saisie le '+fK(xE.der):'',gel?'saisie bloquée jusqu’au '+dfr(gel):''].filter(Boolean).join(' · '),figs,sI(sE.ID))
       :sgTete('Administration','Contrôle des heures collaborateurs','Contrôler et analyser les heures des collaborateurs, semaine par semaine et critère par critère. <b>'+E(Pr.lib)+'</b> · '+S.length+' collaborateur'+(S.length>1?'s':'')+' avec des saisies.','',Pr.court))
     /* tuiles « Critères d'analyse des heures » et « Contrôle des heures » retirées (27.11.2026, Paulo : « supprimer ») : le double-clic sur un collaborateur ouvre
        son contrôle des heures (ouvrirCtlC) ; tuileC et MOD_C restent (paramètre « <id>|anah » ou « <id>|ctlh » de l'écran) */
@@ -817,7 +836,7 @@ const nId=s=>s===''||s==null?null:(isNaN(+s)?s:+s);
 const moisCle=r=>(+r.DATEYEAR)*100+(+r.DATEMONTH);
 const ctxDoc=p=>{ try{ if(p&&p.ID!=null&&typeof ch11dCtlCtx==='function') ch11dCtlCtx(p); }catch(_){ } };
 const FN={
-  pres:b=>{ catAh(); sgtabMenu(b.dataset.dom==='f'?'ahf':CUR.mod==='centree'?'ahc':'ahh',b,redess); },
+  pres:b=>{ catAh(); sgtabMenu(b.dataset.dom==='f'?(CUR.mod==='centree'?'ahfc':'ahf'):CUR.mod==='centree'?'ahc':'ahh',b,redess); },
   colsel:b=>{ const s=nId(b.dataset.sid); if(String(s)===String(ST.sid)) return; choisirC(s); razSel(); majArg();
     if(b.dataset.dbl!=null){ const tb=b.closest('tbody'); if(tb) tb.querySelectorAll('tr.on').forEach(x=>x.classList.remove('on')); b.classList.add('on');
       const st=CUR.m&&CUR.m.querySelector('.sgah-tr small'), o=(CTX.st||[]).find(o=>String(o.sid)===String(s)); if(st&&o) st.textContent='collaborateur choisi : '+staffName(o.s)+' — double-clic : contrôle de ses heures'; return; } redess(); },
@@ -838,6 +857,9 @@ const FN={
       const sm=document.querySelector('#main .sgah-tr small'), p=Pj(b.dataset.id); if(sm&&p) sm.textContent='affaire choisie : '+(p.NUMBER||'')+' — ouvrez un module ci-dessus ; un double-clic ouvre ses critères d’analyse';
       return; } redess(); },
   /* retour du module à la liste des affaires (heures) */
+  /* rapport des heures du collaborateur dont on contrôle les heures (17.12.2026) */
+  lanf:()=>{ if(ST.sid==null) return; try{ if(window.SGRF) window.SGRF.RF.staff=+ST.sid||ST.sid; }catch(_){ } go('frais-rapport-sg-adm'); },
+  rapc:()=>{ if(ST.sid==null) return; try{ if(typeof HR!=='undefined'){ HR.staff=+ST.sid||ST.sid; try{ hrKeep(); }catch(_){} } }catch(_){ } go('h-rapport-adm'); },
   lista:()=>go(VE,ST.pid!=null?String(ST.pid):undefined),
   mod:b=>{ go(VM[b.dataset.k],b.dataset.id!=null&&b.dataset.id!==''?b.dataset.id:undefined); },
   affp:b=>go(CUR.mod==='fentree'?VF:VE,String(b.dataset.id)), entree:()=>go(CUR.mod==='faffaire'?VF:VE), retaff:()=>{ if(ST.pid!=null) go(DOM[CUR.mod]==='f'?VF:VE,String(ST.pid)+'|'+CUR.mod); },
@@ -857,8 +879,9 @@ const FN={
     const av=W.filter(k=>k<cur); ST.sem=dK(av.length?av[av.length-1]:W[W.length-1]); ST.col=null; ST.jour=null; razSel(); redess(); },
   fmo:b=>{ ST.fmo=b.dataset.k==='annee'?'annee':'mois'; garder(); razSel(); redess(); },
   fdec:b=>{ const f=fmDe(), d=fmAn()?new Date(f.y+(+b.dataset.n),f.m,1):new Date(f.y,f.m+(+b.dataset.n),1); ST.fm={y:d.getFullYear(),m:d.getMonth()}; razSel(); redess(); },
-  fder:()=>{ ST.fm=derFm(ST.pid); razSel(); redess(); },
-  fctl:()=>{ const f=fmDe(), an=fmAn(), cur=an?f.y:f.y*100+f.m, W=[...new Set(aCtlF(ST.pid).map(r=>an?+r.DATEYEAR:moisCle(r)))].sort((a,b)=>a-b); if(!W.length){ toast('Aucune note de frais à contrôler pour cette affaire.'); return; }
+  fper:b=>{ const k=+b.dataset.k, f=fmDe(); ST.fm=fmAn()?{y:k,m:f.m}:{y:Math.floor(k/100),m:k%100}; razSel(); redess(); },
+  fder:()=>{ ST.fm=derFm(SK()); razSel(); redess(); },
+  fctl:()=>{ const f=fmDe(), an=fmAn(), cur=an?f.y:f.y*100+f.m, W=[...new Set(aCtlF(SK()).map(r=>an?+r.DATEYEAR:moisCle(r)))].sort((a,b)=>a-b); if(!W.length){ toast('Aucune note de frais à contrôler pour cette affaire.'); return; }
     const av=W.filter(k=>k<cur), k=av.length?av[av.length-1]:W[W.length-1]; ST.fm=an?{y:k,m:(ST.fm||{m:0}).m}:{y:Math.floor(k/100),m:k%100}; razSel(); redess(); },
   cel:b=>{ const s=CUR.mod==='centree'?String(b.dataset.s):nId(b.dataset.s), k=+b.dataset.k; if(String(ST.col)===String(s)&&ST.jour===k){ ST.col=null; ST.jour=null; } else { ST.col=s; ST.jour=k; } razSel(); redess(); },
   col:b=>{ ST.col=nId(b.dataset.k); ST.jour=null; razSel(); redess(); },
@@ -926,5 +949,5 @@ const vue=mod0=>({ render(m,arg){ css(); CUR.m=m; let mod=mod0;
 VIEWS[VE]=vue('entree'); VIEWS[VF]=vue('fentree'); VIEWS[VC]=vue('centree'); Object.keys(VM).forEach(k=>{ VIEWS[VM[k]]=vue(k); });
 /* les quatre anciennes entrées d'Administration (session, historique, liens) mènent aux modules */
 { const g0=go; go=function(v,arg){ if(REDIR[v]){ v=REDIR[v]; arg=undefined; } return g0.call(this,v,arg); }; }
-window.SGAH={ST,CUR,CTX,VE,VF,VC,VM,REDIR,IDS,etat,approuverLot,filtrer,grouper,statsAff,periode,perim,peutVoir,ecrit,ecritLigne,bloquee,grille,choisir,redess,colL,presta:prestaL};
+window.SGAH={css,ST,CUR,CTX,VE,VF,VC,VM,REDIR,IDS,etat,approuverLot,filtrer,grouper,statsAff,periode,perim,peutVoir,ecrit,ecritLigne,bloquee,grille,choisir,redess,colL,presta:prestaL};
 })();

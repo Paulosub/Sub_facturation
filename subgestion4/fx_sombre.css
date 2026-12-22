@@ -1,0 +1,29 @@
+/* SUBGestion 4, version sombre dans Facturation. Les documents (.offre-page, aperçus PDF) ne sont pas touchés : papier blanc, encre noire. */
+@media screen{
+html[data-visuel="planche"][data-encre="sombre"]{
+  --pl-f:1px solid var(--p-fil); --p-hach:linear-gradient(var(--a-piste) 0 0); --pl-ch:var(--p-bl);
+  --pl-e2:color-mix(in srgb,#fff 48%,var(--c-nuit2)); --pl-e3:var(--c-nuit2);
+  & body,& body .panel,& body .home-wrap{background:var(--a-page)}
+  & body .card{background:var(--p-papier);border-color:transparent;padding-left:18px;padding-right:18px}
+  & body .card .card{padding-left:0;padding-right:0}
+  & body .card-hd{font-weight:700}
+  & body #tbody-contrats td>span[onclick][style*="#e8eaf5"],& body #tbody-contrats td>span[onclick][style*="#e8eaf5"] *{color:var(--p-papier)!important}   /* drapeau « terminé » */
+  & body .adm-sec{color:var(--p-bk)}
+  & body :is(.adm-mini,.btn.btn-red):not(#x){background-color:var(--p-bl)!important}
+  & body :is([style*="background:#fff"],[style*="background: rgb(255, 255, 255)"],[style*="background:#fafafa"],[style*="background: rgb(250, 250, 250)"]):not(.offre-page,.offre-page *,.doc-page,.doc-page *){background-color:var(--p-papier)!important}
+  & body .bk-table tbody tr :is(td,th){background-color:transparent}
+  & body :is([style*="color:#555"],[style*="color: rgb(85, 85, 85)"],[style*="color:#777"],[style*="color:#888"],[style*="color:#1a1a1a"],[style*="color: rgb(26, 26, 26)"]):not(.offre-page,.offre-page *,.doc-page,.doc-page *){color:var(--p-g3)!important}
+  & body :is(td,div)>a:not(.btn):not(.offre-page *){color:var(--p-enct)!important}
+  & body :is([style*="#c0392b"],[style*="rgb(192, 57, 43)"],[style*="color:#b00"],[style*="rgb(187, 0, 0)"]):not(.offre-page *,[style*="background:#"]){color:var(--p-rdt)!important}
+  & body :is(#analyse-globale,#heures-occupation) div>span[style*="background"]{color:var(--c-noir)!important}
+  & body #adr_ents .rw{background:transparent!important}
+  /* cockpits : chiffres en cases séparées, analyses dans une grande case */
+  & body :is(.ck-kpi-row,.ck2-kpis){gap:14px;margin:0 0 14px}
+  & body :is(.ck-kpi-card,.ck2-kpi){border:0!important;margin:0;background:var(--p-papier)!important}
+  & body :is(.ck-kpi-card.c-red,.ck2-kpi.teal){background:var(--p-enc)!important}
+  & body :is(.ck-kpi-card .kpi-lbl,.ck2-kpi .k-lbl){text-transform:uppercase;letter-spacing:.05em;font-size:11px}
+  & body :is(.ck-kpi-card .kpi-val,.ck2-kpi .k-val){font-weight:700;letter-spacing:-.03em;font-size:clamp(26px,15.5cqi,56px)}
+  & body :is(.ck-kpi-card:not(.c-red) .kpi-val,.ck2-kpi:not(.teal) .k-val){color:var(--p-enct)!important}
+  & body :is(.ck-card,[class*="ck2-card"]){background:var(--p-papier)!important}
+}
+}

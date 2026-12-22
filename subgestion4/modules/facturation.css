@@ -1,0 +1,100 @@
+/* SUBGestion 4 « Planche » — autour de la Facturation : cadre (#fx-layer), bandeau posé au-dessus (#sg-mv .fx), offres / contrats / factures / PV posés dans
+   la page du projet (.sgof-*), À valider. Les styles de sg3_offres.js sont injectés après ceux-ci : préfixe « visuel + encre ». */
+html[data-visuel="planche"][data-encre]{
+  & #fx-layer,& #fx-layer iframe{background:var(--p-papier)}
+  & #fx-layer::before{color:var(--p-g3);font-weight:400}
+  & #sg-mv{background:transparent}
+
+  /* ═══ bandeau et chiffres au-dessus du cadre : aplat, puis cellules collées dessous ═══ */
+  & #sg-mv .sgmv.fx{padding:22px var(--pl-m) 0}
+  & #sg-mv .sgmv.fx .sg-tete{margin:0}
+  & #sg-mv .sgmv.fx .sg-tkp{margin:0 1px 0 0!important}
+  & #sg-mv .sgmv.fx .sgfh-tete{min-height:0;padding:14px 20px 13px}
+  & #sg-mv .sgmv.fx .sg-tkp .nx-kpi{padding:9px 14px 11px}
+  & #sg-mv .sgmv.fx .sg-tkp .nx-kpi .v{font-size:clamp(20px,15cqi,34px);margin-top:9px}
+  & #sg-mv .sgmv.fx .sg-tkp .nx-kpi .v.txt{font-size:clamp(17px,10cqi,22px)}
+  & #sg-mv .sgmv.fx .sg-tkp .nx-kpi .v small{font-size:11.5px;margin-left:5px}
+  & #sg-mv .sgmv.fx .nx-kpi .v.neg{color:var(--p-rdt)}
+  & #sg-mv .sgmv.fx .nx-kpi .v.posi{color:var(--p-enc)}
+  /* formulaires (saisie, calcul) : une ligne pour le numéro, une ligne de chiffres */
+  & #sg-mv .sgmv.fx.compact{padding-top:14px}
+  & #sg-mv .sgmv.fx.compact .sgfh-tete{padding:9px 18px 8px}
+  & #sg-mv .sgmv.fx.compact .sgfh-ini{--s-font:var(--p-fin);font-size:32px;font-weight:100;letter-spacing:-.045em}
+  & #sg-mv .sgmv.fx.compact .sgfh-nm h2{font-size:18px;font-weight:400;letter-spacing:-.01em}
+  & #sg-mv .sgmv.fx.compact .sg-tkp .nx-kpi{padding:7px 14px 9px}
+  & #sg-mv .sgmv.fx.compact .sg-tkp .nx-kpi::after{display:none}
+  & #sg-mv .sgmv.fx.compact .sg-tkp .nx-kpi .l{padding:0;font-size:12px;color:var(--p-g3)}
+  & #sg-mv .sgmv.fx.compact .sg-tkp .nx-kpi .v{--s-font:var(--p-font);font-size:clamp(16px,11.5cqi,22px);font-weight:300;margin:4px 0 0;letter-spacing:-.025em}
+  & #sg-mv .sgmv.fx.compact .sg-tkp .nx-kpi .v.txt{font-size:clamp(13px,8cqi,16px);line-height:23px;--s-font:var(--p-font);font-weight:400;letter-spacing:-.01em;white-space:nowrap}
+}
+html[data-visuel="planche"][data-encre]{
+  /* ═══ liste, calcul, facture ou PV posés dans la page du projet : bande d'encre, puis le cadre ═══ */
+  & body .sgof-emb-bar{background:var(--p-enc);color:var(--p-wh);border:0;min-height:64px;padding:8px var(--pl-m);gap:20px;--p-bk:var(--p-wh)}
+  & body .sgof-emb-bar .no{--s-font:var(--p-fin);font-weight:100;font-size:38px;letter-spacing:-.045em;line-height:1;color:var(--p-wh);border-right:1px solid var(--p-sep);padding:2px 18px 4px 0}
+  & body .sgof-emb-bar .lb{font-size:12px;color:var(--p-sb)}
+  & body .sgof-emb-bar .ti{font-size:17px;font-weight:400;letter-spacing:-.01em;color:var(--p-wh)}
+  & body .sgof-emb-bar .ac{gap:0}
+  & body .sgof-emb-bar .ac .nx-btn{border-color:var(--p-sb);color:var(--p-wh);background:transparent;margin-left:-1px}
+  & body .sgof-emb-bar .ac .nx-btn svg{color:var(--p-wh)}
+  & body .sgof-emb-bar .ac .nx-btn:hover{background:var(--p-wh);color:var(--p-enc)}
+  & body .sgof-emb-bar .ac .nx-btn:hover svg{color:var(--p-enc)}
+  & body .sgof-emb-bar .ac select.inp{height:34px;background-color:transparent;color:var(--p-wh);border:1px solid var(--p-sb);padding:0 26px 0 12px}
+  & body .sgof-emb-bar .ac select.inp option{color:#12151B}
+
+  /* ═══ factures de l'affaire ═══ */
+  & body .sgof-kp{margin:0 1px 26px 0}
+  & body .sgof-kp .nx-kpi{padding:11px 13px 13px}
+  & body .sgof-kp .nx-kpi .l{min-height:2.7em;line-height:1.3;align-items:flex-start}
+  & body .sgof-kp .nx-kpi .s b{font-weight:400;color:var(--p-bk);--s-font:var(--p-mono);letter-spacing:-.04em}
+  & body .sgof-kp .nx-kpi .s .sgof-neg{color:var(--p-rdt)}
+  & body .sgof-kp .nx-kpi .v{margin-top:12px}
+  & body .sgof-kp .nx-kpi.on{box-shadow:inset 0 -4px 0 var(--p-enc)}
+  & body .sgof-neg{color:var(--p-rdt)}
+  & body .sgof-pos{color:var(--p-enc)}
+  & body .sgof-verr{border-left:4px solid var(--p-enc);background:var(--p-g1)}
+  & body .sgof-sec{border-top:var(--pl-f)}
+  & body .sgof-sec+.sgof-sec{margin-top:34px}
+  & body .sgof-sech{padding:9px 0 8px;min-height:44px;box-sizing:border-box}
+  & body .sgof-sech h3{font-weight:400;font-size:15px}
+  & body .sgof-sech .n{--s-font:var(--p-mono);font-size:11.5px;color:var(--p-enc)}
+  & body .sgof-fil{gap:0 16px}
+  & body .sgof-fil button{font-size:12.5px;padding:4px 0 6px;--s-font:var(--p-mono);letter-spacing:-.03em;color:var(--p-g3)}
+  & body .sgof-fil button:first-child{--s-font:var(--p-font);letter-spacing:0}
+  & body .sgof-fil button.on{font-weight:400;color:var(--p-bk);box-shadow:inset 0 -3px 0 var(--p-enc)}
+  /* registre des factures : une ligne = une ligne ; numéros et montants en chasse fixe, actions à l'encre */
+  & body .sgof-box :is(.sgof-t,.sgtab-t) td{vertical-align:middle;height:38px;padding-top:0;padding-bottom:0}
+  & body .sgof-box .sgof-sit td{height:46px;padding-top:6px;padding-bottom:6px}
+  & body .sgof-box :is(.sgof-t,.sgtab-t) td b{font-weight:400}
+  & body .sgof-box :is(.sgof-t,.sgtab-t) td:first-child b{--s-font:var(--p-mono);font-size:12px;letter-spacing:-.04em;color:var(--p-enc)}
+  & body .sgof-box .sgof-sit td:first-child b{--s-font:var(--p-font);color:var(--p-bk)}
+  & body .sgof-box :is(.sgof-t,.sgtab-t) :is(tr.tot,tfoot tr) td{background:transparent;font-weight:700;border-top:var(--pl-f);border-bottom:0}
+  & body .sgof-box :is(.sgof-t,.sgtab-t) :is(tr.tot,tfoot tr) td b{font-weight:700;color:var(--p-bk)}
+  & body .sgof-box .nx-tag.s2{background:transparent;color:var(--p-enc)}
+  & body .sgof-box .sg-htls{gap:0;justify-content:flex-end;flex-wrap:nowrap}
+  & body .sgof-box .sg-htls button{flex-direction:row;align-items:center;justify-content:center;gap:5px;min-width:0;width:auto;height:28px;padding:0 8px;font-size:12px;color:var(--p-bk);border:0}
+  & body .sgof-box .sg-htls button svg{width:14px;height:14px;color:var(--p-enc)}
+  & body .sgof-box .sg-htls button:hover{background:var(--p-enc);color:var(--p-wh)}
+  & body .sgof-box .sg-htls button:hover svg{color:var(--p-wh)}
+  & body .sgof-info b{font-weight:400;--s-font:var(--p-mono);font-size:12px;letter-spacing:-.03em}
+  & body .sgof-t td.of .nat{border:var(--pl-f);color:var(--p-enc);font-weight:400}
+  & body .sgof-t tr.tot td{border-top:var(--pl-f)}
+  & body .sgof-g{height:9px;background:var(--p-hach);border-bottom:var(--pl-f);margin:3px 0 5px}
+  & body .sgof-g>i{background:var(--p-enc)}
+  & body .sgof-g.dp>i{background:var(--p-rd)}
+  & body .sgof-g>b{background:var(--p-bk);width:2px;top:-4px;bottom:-4px}
+  & body .sgof-sit .pp{--s-font:var(--p-mono);color:var(--p-enc)}
+  & body .sgof-leg{border-top:1px solid var(--p-g2);font-size:12px;max-width:none}
+}
+
+/* en-tête : « Mode chantier » des PV, à la hauteur du cartouche */
+html[data-visuel="planche"][data-encre]{
+  & #nx-head :is(#sg-chantier-btn,#sg-apercu-btn){align-self:center;margin:0 16px 0 0;height:36px}
+  & #app.sg-chantier #nx-head{height:60px}
+  /* À valider */
+  & .sgv-l{border-color:var(--p-enc)}
+}
+
+/* fenêtre étroite : un libellé de chiffre passe à la ligne au lieu d'être coupé */
+@media (max-width:1180px){ html[data-visuel="planche"][data-encre]{
+  & #sg-mv .sgmv.fx:not(.compact) .sg-tkp .nx-kpi .l{white-space:normal;line-height:1.25;min-height:2.5em;align-items:flex-start;overflow:visible}
+} }

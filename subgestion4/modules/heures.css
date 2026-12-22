@@ -1,0 +1,412 @@
+/* Famille « heures » : Heures, Notes de frais, Administration ▸ Heures (feuille d'heures, rapports, analyses, contrôles, frais).
+   Une planche : bandeau, chiffres, barre d'outils et agenda sont des cellules jointives d'un seul tenant. */
+html[data-visuel="planche"]{
+  /* matières des projets : une encre, du noir, des densités ; la couleur d'une saisie est celle de sa pastille dans la répartition */
+  --sh0:color-mix(in srgb,var(--p-bk) 13%,var(--p-papier)); --sh1:color-mix(in srgb,var(--p-enc) 24%,var(--p-papier)); --sh2:var(--p-enc); --sh3:color-mix(in srgb,var(--p-bk) 28%,var(--p-papier));
+  --sh4:color-mix(in srgb,var(--p-enc) 50%,var(--p-bk)); --sh5:color-mix(in srgb,var(--p-enc) 46%,var(--p-papier)); --sh6:color-mix(in srgb,var(--p-bk) 86%,var(--p-papier)); --sh7:color-mix(in srgb,var(--p-bk) 44%,var(--p-papier)); --sh8:color-mix(in srgb,var(--p-enc) 10%,var(--p-papier));
+  --pl-rangs:repeating-linear-gradient(to bottom,transparent 0 38px,var(--p-enc) 38px 39px);   /* barre passée à la ligne : un filet entre deux rangées de 38 px */
+  --pl-off:color-mix(in srgb,var(--p-enc) 5%,var(--p-papier));   /* week-ends, fériés */
+
+  /* même marge que les autres feuilles */
+  & body .sgfh{padding:28px var(--pl-m) 20px}
+  & body .sgnf-haut{padding:28px var(--pl-m) 0}
+  & body :is(.sgnf-zone,.sgrf-corps){padding:0 var(--pl-m) 28px}
+
+  /* ═══ barre d'outils : une rangée de cellules, accrochée aux chiffres ═══ */
+  & body :is(.sgfh,.sgnf-haut) .sgfh-kp{margin:0 1px 0 0}
+  & body :is(.sgfh,.sgnf-haut) .sgfh-kp .nx-kpi{padding:10px 14px 12px}
+  & body :is(.sgfh,.sgnf-haut) .sgfh-kp .nx-kpi .v{margin-top:14px}
+  & body .sgfh-outils{margin:0}
+  & body .sgfh-outils #tools{gap:1px 0;border:var(--pl-f);min-height:40px;align-items:stretch;background:var(--pl-rangs)}
+  & body .sgfh-outils #tools .grp{display:flex;align-items:center;gap:0;padding:0;margin:0;border:0;border-right:var(--pl-f)}
+  & body .sgfh-outils #tools .grp>div{align-self:stretch}
+  & body .sgfh-outils #tools .grp>:is(span,.lbl){align-self:center!important;font-size:13px;min-width:0!important;padding:0 6px;white-space:nowrap}
+  & body .sgfh-outils #tools .grp>.sghr-per{min-width:150px!important}
+  & body .sgfh-outils #tools .ib{height:auto;align-self:stretch;min-height:38px;padding:0 13px;font-size:13px;font-weight:400;border:0!important;border-radius:0!important;color:var(--p-bk)}
+  & body .sgfh-outils #tools .ib span{font-size:13px;font-weight:400}
+  & body .sgfh-outils #tools .ib svg{color:var(--p-enc)}
+  & body .sgfh-outils #tools .ib:hover{background:var(--p-g1)!important;color:var(--p-bk)}
+  & body .sgfh-outils #tools .ib.on{background:var(--p-enc)!important;color:var(--p-wh)!important}
+  & body .sgfh-outils #tools .ib .dd{font-size:0;width:8px;height:8px}
+
+  /* ═══ feuille d'heures : la semaine ═══ */
+  & body .sgfh-corps{gap:0;padding:0;grid-template-columns:minmax(0,1fr) 240px}
+  & body .sgfh-cal{border:var(--pl-f);border-top:0}
+  & body .sgfh-side{border:var(--pl-f);border-top:0;border-left:0;display:flex;flex-direction:column;overflow:hidden}
+  /* jours : grand chiffre fin, total en chasse fixe, jauge (hachure = prévu, aplat = fait) */
+  & body .sgfh-jours{border-bottom:var(--pl-f)}
+  & body .sgfh-jours>div{border-left:var(--pl-f);padding:9px 10px 10px;display:grid;grid-template-columns:auto 1fr;grid-template-rows:30px auto auto;column-gap:8px;align-content:start}
+  & body .sgfh-jours>div:first-child{border-left:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;padding-right:9px}
+  & body .sgfh-sem b{--s-font:var(--p-mono);font-weight:400;font-size:12.5px;color:var(--p-enc)}
+  & body .sgfh-sem span{--s-font:var(--p-mono);font-size:10.5px;letter-spacing:-.05em;color:var(--p-g3);white-space:nowrap;margin-top:3px}
+  & body .sgfh-jours .n{grid-column:1;grid-row:1;--s-font:var(--p-fin);font-weight:100;font-size:36px;letter-spacing:-.045em;line-height:.82;font-variant-numeric:proportional-nums}
+  & body .sgfh-jours .j{grid-column:2;grid-row:1;justify-self:end;align-self:start;font-size:12.5px;font-weight:400;color:var(--p-g3);flex-direction:row-reverse}
+  & body .sgfh-jours .h{grid-column:1/-1;--s-font:var(--p-mono);font-size:11.5px;letter-spacing:-.04em;margin-top:7px}
+  & body .sgfh-jours .h b{font-weight:400}
+  & body .sgfh-jours .h>span{color:var(--p-g3)}
+  & body .sgfh-jours .h .sgfh-neg{--s-font:var(--p-font);letter-spacing:0;color:var(--p-rdt)}
+  & body .sgfh-jours .sgfh-g{grid-column:1/-1}
+  & body .sgfh-jours .fer{grid-column:1/-1;font-size:11px}
+  & body .sgfh-jours .off{background:var(--pl-off)}
+  & body .sgfh-jours .sgfh-g:not(:has(i)){visibility:hidden}
+  & body .sgfh-jours .off .n{color:var(--p-g5)}
+  & body .sgfh-jours .auj{background:var(--p-enc);color:var(--p-wh);--p-g3:var(--p-sb)}
+  & body .sgfh-jours .auj :is(.n,b,.h .sgfh-neg){color:var(--p-wh)}
+  & body .sgfh-jours .auj .sgfh-g{background:repeating-linear-gradient(135deg,var(--p-sb) 0 1px,transparent 1px 5px);border-color:var(--p-sb)}
+  & body .sgfh-jours .auj .sgfh-g i{background:var(--p-wh)}
+  & body .sgfh-tag{border-radius:0;background:none;color:var(--p-enc)}
+  & body .sgfh-tag svg{width:12px;height:12px;stroke-width:2}
+  & body .auj .sgfh-tag{color:var(--p-wh)}
+  & body .sgfh-g{height:7px;background:var(--p-hach);border-bottom:var(--pl-f);margin-top:8px}
+  & body .sgfh-g i{background:var(--p-enc)}& body .sgfh-g i.dp{background:var(--p-rd)}
+  & body .nx-kpi .sgfh-g{margin-top:11px}
+  & body .sgfh-neg{color:var(--p-rdt)}& body .sgfh-pos{color:var(--p-enc)}
+  /* grille : une graduation par heure, un filet léger, la demi-heure à peine */
+  & body .pl-ag .pl-hr{border-right:var(--pl-f);margin-right:-1px;z-index:1;background:repeating-linear-gradient(to bottom,var(--p-enc) 0 1px,transparent 1px var(--px)) right 0 top calc(var(--px) - 1px)/6px 100% no-repeat}
+  & body .pl-ag .pl-hr>div{margin-top:9px;right:12px!important;color:var(--p-g3)!important;--s-font:var(--p-mono);font-size:10.5px;letter-spacing:-.04em}
+  & body .pl-ag .pl-j{border-left:var(--pl-f)!important;background-color:transparent!important;background-image:repeating-linear-gradient(to bottom,transparent 0 calc(var(--px) - 1px),var(--p-g2) calc(var(--px) - 1px) var(--px)),repeating-linear-gradient(to bottom,transparent 0 calc(var(--px)/2 - 1px),var(--p-l2) calc(var(--px)/2 - 1px) calc(var(--px)/2),transparent calc(var(--px)/2) var(--px))!important}
+  & body .pl-ag .pl-j.off{background-color:var(--pl-off)!important}
+  /* saisies */
+  & body .tlb.sgfh-b{border:0;padding:5px 5px 4px 6px;font-size:11.5px;line-height:15px;color:var(--p-bk)}
+  & body .tlb.sgfh-b:hover{box-shadow:0 0 0 1px var(--p-bk)}
+  & body .tlb.sgfh-b[data-sh="0"]{background:var(--sh0)!important}& body .tlb.sgfh-b[data-sh="1"]{background:var(--sh1)!important}& body .tlb.sgfh-b[data-sh="2"]{background:var(--sh2)!important}
+  & body .tlb.sgfh-b[data-sh="3"]{background:var(--sh3)!important}& body .tlb.sgfh-b[data-sh="4"]{background:var(--sh4)!important}& body .tlb.sgfh-b[data-sh="5"]{background:var(--sh5)!important}
+  & body .tlb.sgfh-b[data-sh="6"]{background:var(--sh6)!important}& body .tlb.sgfh-b[data-sh="7"]{background:var(--sh7)!important}& body .tlb.sgfh-b[data-sh="8"]{background:var(--sh8)!important;box-shadow:inset 0 0 0 1px var(--p-enc)}
+  & body .tlb.sgfh-b:is([data-sh="2"],[data-sh="4"],[data-sh="6"]){color:var(--p-wh);--p-enc:var(--p-wh)}
+  & body .tlb.sgfh-b.verr{opacity:1}
+  /* une ligne = 15 px : le texte s'arrête à une ligne entière, jamais au milieu d'une lettre */
+  & body .tlb.sgfh-b .sgfh-bc{line-height:15px;height:round(down,100%,15px);overflow:hidden}
+  & body .tlb.sgfh-vac .sgfh-bc{height:auto;max-height:round(down,100%,15px)}
+  & body .tlb.sgfh-b.mini .sgfh-bc{height:100%;line-height:1}
+  & body .tlb.sgfh-b .sgfh-bc .nom b{--s-font:var(--p-mono);font-weight:400;letter-spacing:-.04em}
+  & body .tlb.sgfh-b .t1{--s-font:var(--p-mono);font-size:10.5px;letter-spacing:-.07em;word-spacing:-.25em;column-gap:4px}
+  & body .tlb.sgfh-b .tx{color:inherit;opacity:.82}& body .tlb.sgfh-b:is([data-sh="5"],[data-sh="7"]) .tx{opacity:1}
+  & body .tlb.sgfh-b.mini{padding:0 6px}
+  & body .tlb[style*="2px solid"]{outline:2px solid var(--p-bk)!important;outline-offset:1px}
+  /* seule une saisie modifiable a sa poignée (bord inférieur) */
+  & body .tlb .tlrs::after{content:"";position:absolute;left:50%;bottom:2px;width:16px;margin-left:-8px;border-top:1px solid currentColor;opacity:.65}
+  & body .tlb.mini .tlrs::after{display:none}
+  & body .sgfh-vac{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--p-enc) 60%,var(--p-papier)) 0 1px,transparent 1px 6px),var(--p-papier)!important}
+  & body .tlb.sgfh-vac{box-shadow:inset 0 0 0 1px var(--p-enc)}
+  & body .tlb.sgfh-vac .sgfh-bc{width:max-content;max-width:100%;background:var(--p-papier);padding:0 5px;margin-left:-4px;box-sizing:border-box}
+  & body .tlb.sgfh-vac .sgfh-bc .nom b{--s-font:var(--p-font);letter-spacing:0}
+  & body .sgfh-dot.sgfh-vac{box-shadow:inset 0 0 0 1px var(--p-enc)}
+  /* états : approuvée = une coche ; refusée, corrigée = un carré plein */
+  & body .sgfh-st{border-radius:0;width:14px;height:14px;font-weight:400;font-size:10.5px;color:var(--p-wh)}
+  & body .sgfh-st.ok{background:none;color:var(--p-enc)}& body .sgfh-st.ok svg{width:12px;height:12px;stroke-width:2}
+  & body .sgfh-st.ref{background:var(--p-rd)}& body .sgfh-st.cor{background:var(--p-bk)}
+  & body .tlb:is([data-sh="2"],[data-sh="4"],[data-sh="6"]) .sgfh-st.cor{background:var(--p-wh);color:var(--p-bk)}
+  & body .tlb:is([data-sh="2"],[data-sh="4"],[data-sh="6"]) .sgfh-st.ref{box-shadow:0 0 0 1px var(--p-wh)}
+  /* maintenant : un trait et son drapeau */
+  & body .sgfh-now{border-top:1px solid var(--p-bk)}
+  & body .sgfh-now::before{content:attr(data-h);left:0;top:-8px;width:auto;height:15px;border-radius:0;background:var(--p-bk);color:var(--p-wh);font-family:var(--p-mono);font-size:10px;line-height:15px;padding:0 5px;letter-spacing:-.03em}
+  /* plage tracée à la souris, arrêt de travail */
+  & body .pl-j>div[style*="dashed"]{background:var(--p-hach),color-mix(in srgb,var(--p-enc) 14%,transparent)!important;border:1px solid var(--p-enc)!important}
+  & body :is(.tlbrk,.sgc-brk){left:0!important;right:0!important;background:none!important;color:var(--p-g3)!important;font-size:10.5px!important;display:grid;place-items:center}
+
+  /* répartition */
+  & body .sgfh-h4{font-size:12.5px;font-weight:400;margin:0;padding:11px 14px 10px;border-bottom:var(--pl-f)}
+  & body .sgfh-proj{gap:0;margin:0;flex:1 1 auto;min-height:90px;overflow-y:auto}
+  & body .sgfh-side .sgfh-leg{flex:none;border-top:var(--pl-f)!important}
+  & body .sgfh-proj .r{grid-template-columns:11px 1fr auto;gap:5px 9px;padding:9px 14px 10px;border-bottom:1px solid var(--p-l2);font-size:12px;align-items:start}
+  & body .sgfh-proj .r .t{line-height:1.3}
+  & body .sgfh-proj .r .t b{--s-font:var(--p-mono);font-weight:400;letter-spacing:-.04em}
+  & body .sgfh-proj .r>b{--s-font:var(--p-mono);font-weight:400;font-size:11.5px;letter-spacing:-.05em}
+  & body .sgfh-proj .r .bar{grid-column:2/4;height:7px;background:none;border-bottom:1px solid var(--p-g2)}
+  & body .sgfh-proj .nx-empty{padding:14px}
+  & body .sgfh-dot{width:11px;height:11px;margin-top:2px}
+  & body .sgfh-dot[style*="--sh8"],& body .sgfh-proj .bar i[style*="--sh8"]{box-shadow:inset 0 0 0 1px var(--p-enc)}
+  & body .sgfh-side .sgfh-leg{margin-top:auto;padding:12px 14px 14px;border-top:0;gap:5px 14px;font-size:11.5px}
+  & body .sgfh-side .sgfh-leg .g{border-top:1px solid var(--p-g2);padding-top:9px;margin-top:6px;line-height:1.45}
+
+  /* ═══ feuille d'heures : le mois ═══ */
+  & body .sgfh-cal>.ph2{border:0!important;border-bottom:var(--pl-f)!important;min-height:44px;padding:0 14px!important;font-size:12.5px;background:transparent}
+  & body .sgfh-cal>.ph2 b{font-weight:400;color:var(--p-bk)}
+  & body .sgfh-cal>.ph2 span b{--s-font:var(--p-mono);letter-spacing:-.04em;margin-left:4px}
+  & body .sgfh-cal>.ph2 b[style*="198, 40, 40"]{color:var(--p-rdt)!important}
+
+  & body #main #hs-month{border:0!important;background:transparent!important}
+  & body #main #hs-month tbody tr:has(td b) td{color:var(--p-g3);border-bottom:var(--pl-f)!important;height:27px}
+  & body #main #hs-month tbody tr:has(td b) td.r{color:var(--p-bk)}
+  & body #hs-month td b{font-weight:400}& body #hs-month td.r b{font-weight:700}
+  & body #hs-month td span[style*="color"]{color:inherit!important}& body #hs-month td span[style*="198, 40, 40"]{color:var(--p-rdt)!important}
+
+  /* ═══ registres du chapitre (grilles du moteur) ═══ */
+  &[data-vdom="temps"] body #main .cols{gap:0;background:transparent}
+  &[data-vdom="temps"] body #main .cols .pane,&[data-vdom="temps"] body #main .col{background:transparent!important}
+  & body #main :is(.cols,.col):has(.sghr-tab){background:transparent!important}   /* le même rapport ouvert par Administration */
+  &[data-vdom="temps"] body #main table.g thead th{background:var(--p-papier)!important;border-bottom:var(--pl-f)!important;font-size:11.5px;font-weight:400;color:var(--p-g3)!important}
+  &[data-vdom="temps"] body #main table.g tbody td{border-bottom:1px solid var(--p-l2)!important;font-variant-numeric:normal}
+  &[data-vdom="temps"] body #main table.g tbody tr:hover td{background:var(--p-g1)!important}
+  &[data-vdom="temps"] body #main table.g tbody tr.on td{background:var(--p-g1)!important;color:var(--p-bk)!important}
+
+  /* ═══ rapports des heures et des frais : période en calendrier, onglets, registre ═══ */
+  & body .sghr-crit{display:grid;grid-template-columns:minmax(0,1fr) auto;border:var(--pl-f)}
+  & body .sghr-crit .sgah-crit{display:block;margin:0}
+  & body .sghr-crit .sgah-cl{border:0;margin:0;display:grid;grid-template-columns:auto minmax(0,1fr)}
+  & body .sghr-crit .sgah-cl h4{display:flex;flex-direction:column;justify-content:center;gap:1px;min-height:42px;padding:0 16px 0 14px;border:0;border-right:var(--pl-f)}
+  & body .sghr-crit .sgah-cl .l{height:auto;min-height:0;max-height:85px;display:flex;flex-wrap:wrap;row-gap:1px;overflow-y:auto;scroll-snap-type:y mandatory;background:repeating-linear-gradient(to bottom,transparent 0 42px,var(--p-enc) 42px 43px) local}
+  & body .sghr-crit .sgah-cl .i{flex:none;height:auto;min-height:42px;box-sizing:border-box;scroll-snap-align:start;padding:0 14px;border:0;border-right:var(--pl-f);--s-font:var(--p-mono);letter-spacing:-.04em;font-size:12.5px}
+  & body .sghr-crit .sgah-cl .i:hover:not(.on){background:var(--p-g1)}
+  & body .sghr-crit .sgah-cl .i::before{display:none}
+  & body .sghr-crit:empty{display:none}
+  & body .sghr-crit .sgah-crit+.sgah-bar{margin:0;padding:0;min-height:0;align-items:stretch;border:0;border-left:var(--pl-f);background:none}
+  & body .sghr-crit .sgah-dr{align-items:stretch;gap:0;flex-wrap:nowrap}
+  & body .sghr-crit .sgah-dr .sgah-b{height:auto;padding:0 14px}
+  & body .sghr-crit .sgah-dr .sgah-b+.sgah-b{border-left:var(--pl-f)}
+  & body .sghr-nav{margin:20px 0 0;border-bottom:var(--pl-f)}
+  & body .sghr-nav .sg-onglets{border:0;margin:0}
+  & body #main .sghr-cols{padding:0 var(--pl-m) 14px}
+  & body #main .sghr-cols>.col.fill{border:0!important}
+  & body .sghr-tab{padding:0 0 24px}
+  & body .sghr-tab .nx-tbl th{position:sticky;top:0;z-index:1;padding-top:11px}
+  & body .sghr-tab .nx-tbl td.r{font-variant-numeric:normal}
+  & body .sghr-tab .nx-tbl td.sgfh-neg{color:var(--p-rdt)}& body .sghr-tab .nx-tbl td.sgfh-pos{color:var(--p-enc)}
+  & body .sghr-tab .nx-tbl tr.sghr-ins:hover td{background:var(--p-g1)}
+  & body .sghr-t tr.tot td{background:transparent;border-bottom:var(--pl-f)}
+  & body .sghr-t tr:has(+tr.tot) td{border-bottom-color:var(--p-enc)}
+  /* journal : une inscription en romain ; le total du jour referme le jour d'un trait d'encre */
+  & body .sghr-t tr.sghr-ins i{font-style:normal}
+  & body .sghr-t tr.sghr-ins td:first-child{--s-font:var(--p-mono);font-size:12px;letter-spacing:-.04em;white-space:nowrap}
+  & body .sghr-t tr.sghr-ins:has(+tr.tot) td{border-bottom-color:var(--p-l2)}
+  & body .sghr-t tr.sghr-ins+tr.tot td{border-top:0;color:var(--p-g3);font-weight:400;padding-top:5px;padding-bottom:6px}
+  & body .sghr-t tr.sghr-ins+tr.tot td.r{color:var(--p-bk);font-weight:700}
+  & body .sghr-t tr[style*="154, 154, 150"],& body .sghr-t tr[style*="9a9a96"]{color:var(--p-g5)!important}
+  & body .sghs{padding:16px 0 24px}
+  & body .sghs-t h4{font-size:15px;font-weight:400;margin:0 0 4px}
+  & body .sghs-t .nx-tbl tr:not(.tot) td b{font-weight:400}
+  & body .sghs-t td.sgfh-neg{color:var(--p-rdt)}
+  & body .sghs-t tr.sghs-att td{color:var(--p-g5)}
+  & body .sghs-n{color:var(--p-g3)}
+  & body .sgfh-kp:not(:has(>:nth-child(5))){grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+  & body .sghr-seg:hover{color:var(--p-enc)}
+
+  /* ═══ analyses et contrôles : modules, listes de critères, registres ═══ */
+  & body .sgah-t{font-size:15px;font-weight:400;margin:30px 0 0;padding:0 0 9px;border:0}
+  & body .sgah-t small{font-size:12px}
+  & body .sgah .sg-tete{margin-bottom:0}& body .sgah .sg-tete .nx-kpis{margin-bottom:0}
+  & body .sgfh-tete .sgah-b{color:var(--p-wh)}& body .sgfh-tete .sgah-b svg{color:inherit}& body .sgfh-tete .sgah-b:hover{background:var(--p-hv)}
+  & body .sgah-tuiles{margin:0 1px 0 0;grid-template-columns:repeat(2,minmax(0,1fr))}
+  & body .sgah-tuiles .sg-tile{min-height:0;padding:12px 16px 13px}
+  & body .sgah-tuiles .sg-tile.on{background:var(--p-enc);color:var(--p-wh)}
+  & body .sgah-tuiles .sg-tile.on :is(h3,p,.ft,.ft .go),& body .sgah-tuiles .sg-tile.on::after{color:var(--p-wh)}
+  & body .sgah-b{font-weight:400;font-size:13px;color:var(--p-bk)}
+  & body .sgah-b svg{color:var(--p-enc)}
+  & body .sgah-b:hover{background:var(--p-g1)}
+  & body .sgah-b:disabled{color:var(--p-g4)}& body .sgah-b:disabled svg{color:inherit}
+  & body .sgah-b.rg{color:var(--p-rdt)}& body .sgah-b.rg:disabled{color:var(--p-g4)}
+  & body .sgah-lbl{font-weight:400;font-size:13px}
+  & body .sgah-bar{margin-top:14px}
+  & body .sgah-emb{margin-top:26px}
+  & body .sgah-et{border:0;padding-bottom:10px}
+  & body .sgah-et b{font-size:19px;font-weight:300;letter-spacing:-.015em}
+  /* chiffres d'un module : cellules, un cran plus petites que celles de la page */
+  & body .sgah-kp{margin:0 1px 0 0}
+  & body .sgah-kp .nx-kpi{margin:0 -1px -1px 0;padding:9px 12px 11px}
+  & body .sgah-kp .nx-kpi .v{font-size:clamp(20px,15cqi,34px);margin-top:9px}
+  /* critères : des colonnes de registre jointives ; un critère choisi = une ligne en aplat */
+  & body .sgah-crit{gap:0;margin:0 1px 0 0}
+  & body .sgah-crit+.sgah-crit{margin-top:0}
+  & body .sgah-crit.n3{row-gap:0}
+  & body .sgah-crit.n3:not(:has(>:nth-child(3))){grid-template-columns:repeat(2,minmax(0,1fr))}
+  & body .sgah-crit:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}
+  & body .sgah-cl{border:var(--pl-f);margin:0 -1px -1px 0}
+  & body .sgah-cl h4{font-size:12.5px;font-weight:400;padding:9px 12px 8px;border-bottom:var(--pl-f);align-items:baseline}
+  & body .sgah-cl h4 button{color:var(--p-enc);font-size:11.5px}
+  & body .sgah-per h4 .tg button{color:var(--p-g3)}
+  & body .sgah-per h4 .tg button.on{color:var(--p-enc);font-weight:400}
+  & body .sgah-cl .l{height:auto;min-height:54px;max-height:136px}
+  & body .sgah-cl .i{padding:0 12px;min-height:27px;font-size:12.5px;border-bottom:1px solid var(--p-l2)}
+  & body .sgah-cl .i::before{content:"";flex:none;width:7px;height:7px;box-shadow:inset 0 0 0 1px var(--p-enc);margin-right:3px}
+  & body .sgah-cl .i:last-child:not(:first-child){border-bottom-color:transparent}
+  & body .sgah-cl .i:hover{background:var(--p-g1)}
+  & body .sgah-cl .i.on{background:var(--p-enc);color:var(--p-wh);font-weight:400}
+  & body .sgah-cl .i.on::before{background:var(--p-wh);box-shadow:none}
+  & body .sgah-cl .i.on em{color:var(--p-sb)}
+  & body .sgah-cl .i.z :is(span,em){color:var(--p-g4)}
+  & body .sgah-pp{background:var(--p-g1);padding:9px 12px}
+  /* la barre d'un module est accrochée à ses chiffres ou à ses critères, et le tableau de la semaine à la barre */
+  & body :is(.sgah-kp,.sgah-crit)+.sgah-bar{margin:0;padding:0;min-height:40px;border:var(--pl-f);align-items:stretch;gap:1px 0;background:var(--pl-rangs)}
+  & body :is(.sgah-kp,.sgah-crit)+.sgah-bar .sgah-b{height:auto;min-height:38px;padding:0 9px}
+  & body :is(.sgah-kp,.sgah-crit)+.sgah-bar .sgah-dr{align-items:stretch;gap:0}
+  & body :is(.sgah-kp,.sgah-crit)+.sgah-bar .sgah-lbl{align-self:center;min-width:92px;padding:0 4px}
+  & body :is(.sgah-kp,.sgah-crit)+.sgah-bar .sgah-b.on{box-shadow:none;background:var(--p-enc);color:var(--p-wh)}
+  & body :is(.sgah-kp,.sgah-crit)+.sgah-bar .sgah-gl{align-self:center}
+  & body :is(.sgah-kp,.sgah-crit)+.sgah-bar .sgah-sep{height:auto;align-self:stretch;background:var(--p-enc);margin:0}
+  & body :is(.sgah-kp,.sgah-crit)+.sgah-bar+.sgah-crit{margin-top:-1px}
+  & body :is(.sgah-kp,.sgah-crit)+.sgah-bar+.sgah-x>.sgah-sem{border-top:0}
+  & body .sgah-bar.sgah-sp{min-height:0;height:0;border:0;padding:0;margin:0}
+  /* pages à deux colonnes : la liste des affaires est un registre */
+  & body .sgah-col{border:var(--pl-f);border-top:var(--pl-f)}
+  & body .sgah-col .ct{padding:9px 12px 8px;border-bottom:var(--pl-f)}
+  & body .sgah-col .ct b{font-size:13px;font-weight:400}
+  & body .sgah-col .q{padding:8px 12px 7px}
+  & body .sgah-it{padding:6px 12px;border-bottom:1px solid var(--p-l2)}
+  & body .sgah-it:hover{background:var(--p-g1)}
+  & body .sgah-it.on{background:var(--p-enc);color:var(--p-wh);box-shadow:none}
+  & body .sgah-it.on :is(b,span,.v){color:var(--p-wh)}
+  & body .sgah-it .tx b{--s-font:var(--p-mono);font-weight:400;font-size:12px;letter-spacing:-.03em}
+  & body .sgah-it .tx span{color:var(--p-g3)}
+  & body .sgah-it .v{font-weight:400;font-size:11.5px;color:var(--p-g3)}
+  /* registres */
+  & body .sgah-tb{border-top:var(--pl-f)}
+  & body .sgah-tb th{font-size:11.5px;border-bottom:var(--pl-f)}
+  & body .sgah .nx-tbl.sgah-tb tr:not(.tot) td b{font-weight:400}
+  & body .sgah-tb tr:has(+tr.tot) td{border-bottom-color:var(--p-enc)}
+  & body .sgah-tb:not(.sgtab-t) td.nw:first-child b,& body .sgah-tb:not(.sgtab-t) td.nw:last-child{--s-font:var(--p-mono);font-size:12px;letter-spacing:-.03em}
+  & body .sgah .nx-tbl.sgah-tb tr.tot td{border-top:var(--pl-f);background:transparent}
+  & body .sgah-tb tr.on td{background:var(--p-g1)}
+  & body .sgah-tb td span[style*="185, 185, 182"]{color:var(--p-g4)!important}
+  & body .sgah-tb .blo{border-color:var(--p-g4);font-weight:400}
+  & body .sgah-xs{border-bottom:var(--pl-f)}& body .sgah-xs thead th{background:var(--p-papier)}
+  & body :is(.sgah-ini,.sgt-ini){background:none;border:var(--pl-f);color:var(--p-enc);--s-font:var(--p-mono);font-weight:400;font-size:11px;letter-spacing:-.02em;margin-right:4px}
+  & body :is(.sgah-tb,.sgah-sem,.sgnf-t) .sgfh-st{width:13px;height:13px}
+  /* saisie, à contrôler : un rond vide, comme une station pas encore passée (le carré est réservé aux cases à cocher) */
+  & body .sgfh-st:is(.sgah-st0,.sgc-st0){background:none!important;box-shadow:inset 0 0 0 1px var(--p-g3);border-radius:50%;width:9px;height:9px;margin:2px;vertical-align:-1px}
+  & body .sgah-tb input[type=checkbox]{appearance:none;width:14px;height:14px;border:1px solid var(--p-enc);background:transparent;display:inline-grid;place-content:center;cursor:pointer}
+  & body .sgah-tb input[type=checkbox]:checked{background:var(--p-enc)}
+  & body .sgah-tb input[type=checkbox]:checked::before{content:"";width:8px;height:4px;border:solid var(--p-sur,var(--p-wh));border-width:0 0 1.5px 1.5px;transform:translateY(-1px) rotate(-45deg)}
+  & body .sgah-a{border:var(--pl-f);background:none;color:var(--p-enc);width:25px;font-weight:400}
+  & body .sgah-act{gap:0}& body .sgah-act .sgah-a+.sgah-a{margin-left:-1px}
+  & body .sgah-a:hover{background:var(--p-g1)}
+  & body .sgah-a.ok.on{background:var(--p-enc);border-color:var(--p-enc);color:var(--p-wh)}
+  & body .sgah-a.ref.on{background:var(--p-rd);border-color:var(--p-rd);color:var(--p-wh)}
+  & body .sgah-a:disabled{border-color:var(--p-g2);color:var(--p-g4);background:none}
+  & body .sgah-jg{background:var(--p-hach);height:7px;border-bottom:var(--pl-f)}
+  & body .sgah-lect{background:var(--p-g1);border-left:3px solid var(--p-enc)}
+  /* la semaine d'une affaire ou d'un collaborateur : même tête que l'agenda */
+  & body .sgah-sem{border:var(--pl-f);border-collapse:separate;border-spacing:0;font-variant-numeric:normal}
+  & body .sgah-sem tr:has(+tr.tot) td,& body .sgah-sem tbody tr:last-child td{border-bottom:0}
+  & body .sgah-sem td.nom{display:table-cell;vertical-align:middle;min-height:0}
+  & body .sgah-sem td.nom>span{display:inline-block;vertical-align:middle;line-height:1.35}
+  & body .sgah-sem td.nom>.sgah-ini{display:inline-grid;margin-right:10px}
+  & body .sgah-sem th{font-size:12px;font-weight:400;padding:8px 10px 9px;border-bottom:var(--pl-f);vertical-align:bottom}
+  & body .sgah-sem th .n{--s-font:var(--p-fin);font-weight:100;font-size:30px;letter-spacing:-.045em;line-height:.9;margin-top:5px;color:var(--p-bk);font-variant-numeric:proportional-nums}
+  & body .sgah-sem :is(th:has(.n),td.j){border-left:var(--pl-f)}
+  & body .sgah-sem :is(th:has(.n),td.j)+:is(th,td):not(:has(.n)):not(.j){border-left:var(--pl-f)}
+  & body .sgah-sem td{padding:0 10px;height:42px;border-bottom:1px solid var(--p-l2)}
+  & body .sgah-sem td:not(.nom){--s-font:var(--p-mono);letter-spacing:-.04em;font-size:12px}
+  & body .sgah-sem td .sgah-b{--s-font:var(--p-font);letter-spacing:0}
+  & body .sgah-sem td b{font-weight:400}
+  & body .sgah-sem td .sgfh-st.sgah-st0{margin:0 0 0 7px}& body .sgah-sem td:not(.j)>.sgfh-st.sgah-st0:only-child{margin:0}
+  & body .sgah-sem td.nom small{color:var(--p-g3)}
+  & body .sgah-sem td.z{color:var(--p-g4)}
+  & body .sgah-sem .off{background:var(--pl-off)}& body .sgah-sem td.auj{background:var(--p-g1)}
+  & body .sgah-sem th.auj{background:var(--p-enc);color:var(--p-wh)}& body .sgah-sem th.auj .n{color:var(--p-wh)}
+  & body .sgah-sem td.j:hover{background:var(--p-g1)}
+  & body .sgah-sem td.j.on{background:var(--p-enc);color:var(--p-wh);box-shadow:none}
+  & body .sgah-sem tr.tot td{border-top:var(--pl-f);font-weight:700}
+  & body .sgah-sem tr.tot td:first-child{--s-font:var(--p-font);letter-spacing:0;font-size:12.5px;text-align:left}
+  & body .sgah-sem tr.ch td{--s-font:var(--p-font);letter-spacing:0;font-size:12.5px;font-weight:400;color:var(--p-enc);border-bottom:var(--pl-f)}
+
+  /* ═══ Administration ▸ Affaires (Controlling du moteur) : mêmes critères, même registre ═══ */
+  & body #main>.sgaf-crit{margin:0 var(--pl-m)}
+  & body #main>.sgaf-crit .sgah-crit{margin:0 1px 0 0}
+  &[data-vep] body:has(#main>.sgaf-crit) #sg-mv .nx-kpis{margin-bottom:0}
+  & body:has(#main>.sgaf-crit) #sg-mv .sg-tete{margin-bottom:0}& body:has(#main>.sgaf-crit) #sg-mv .nx-kpi .l{white-space:normal}
+  & body #main>.sgaf-crit{margin-top:-1px;position:relative}
+  & body .sgaf-crit .sgah-cl .l{height:auto;max-height:163px}
+  & body .sgaf-crit .sgaf-q{margin:0;border:0;border-bottom:1px solid var(--p-g2);height:30px;padding:0 12px}
+  & body #main>.sgaf-crit+.cols,& body #main>.sgaf-crit+.cols :is(.pane,.col,.ph2){background:transparent!important}
+  & body #main>.sgaf-crit+.cols .ph2{border:0!important;min-height:44px}
+  & body #main>.sgaf-crit+.cols .ph2 .ib{font-weight:400!important;color:var(--p-bk)!important}
+  & body #main>.sgaf-crit+.cols .ph2 .ib svg{color:var(--p-enc)}
+  & body #main>.sgaf-crit+.cols .ph2 .ib .dd{font-size:0}
+  & body #main>.sgaf-crit+.cols table.g thead th{background:var(--p-papier)!important;border-bottom:var(--pl-f)!important;border-top:var(--pl-f)!important;font-size:11.5px;font-weight:400}
+  & body #main>.sgaf-crit+.cols table.g tbody td{border-bottom:1px solid var(--p-l2)!important;font-variant-numeric:normal}
+  & body #main>.sgaf-crit+.cols table.g tr[data-sgm="g"] td{color:var(--p-enc);font-weight:400;font-size:14px;border-bottom:var(--pl-f)!important}
+  & body #main>.sgaf-crit+.cols table.g tr:is(.mgl1,[data-sgm="t"]) td{background:var(--p-g1)!important}
+
+  /* ═══ notes de frais ═══ */
+  & body .sgnf-bar{gap:1px 0;min-height:40px;padding:0;margin:0;border:var(--pl-f);background:var(--pl-rangs) var(--p-papier);align-items:stretch}
+  & body .sgnf-b{font-weight:400;font-size:12.5px;height:auto;min-height:38px;padding:0 8px;color:var(--p-bk)}
+  & body .sgnf-b.sgnf-per{min-width:112px;font-size:12.5px;padding:0 2px}
+  & body .sgnf-b.ic{padding:0 9px}
+  & body .sgnf-sep+.sgnf-b{padding-left:12px}& body .sgnf-b:has(+.sgnf-sep){padding-right:12px}
+  & body .sgnf-b svg{color:var(--p-enc)}
+  & body .sgnf-b:hover{background:var(--p-g1)}
+  & body .sgnf-b:disabled{color:var(--p-g4)}& body .sgnf-b:disabled svg{color:inherit}
+  & body .sgnf-b.rg{color:var(--p-rdt)}& body .sgnf-b.rg:disabled{color:var(--p-g4)}
+  & body .sgnf-b.pri{background:var(--p-enc);color:var(--p-wh)}& body .sgnf-b.pri svg{color:inherit}& body .sgnf-b.pri:hover{background:var(--p-hv)}
+  & body .sgnf-sep{height:auto;align-self:stretch;background:var(--p-enc);margin:0}
+  & body .sgnf-nb{align-self:center}
+  & body .sgnf-t{margin-top:6px}
+  & body .sgnf-t td small{font-size:12px;color:var(--p-g3)}
+  & body .sgnf-zone .nx-tbl.sgnf-t tbody td:not(.x) b{font-weight:400}
+  & body .sgnf-t td b.n{color:var(--p-enc);--s-font:var(--p-mono);letter-spacing:-.03em}
+  & body .sgnf-t tbody tr:hover td{background:var(--p-g1)}
+  & body .sgnf-t tbody tr.on td{background:var(--p-g1)}& body .sgnf-t tbody tr.on td:first-child{box-shadow:-10px 0 0 var(--p-g1),inset 3px 0 0 var(--p-enc)}
+  & body .sgnf-t tfoot tr.t td{border-top:var(--pl-f);font-weight:400;font-size:13px}& body .sgnf-t tfoot tr.t td.r{font-weight:700}
+  & body .sgnf-t tfoot tr.s td{border-top:0;font-weight:400}
+  & body .sgnf-ok{color:var(--p-enc)}& body .sgnf-ok svg{stroke-width:1.8}
+  & body .sgnf-non{color:var(--p-g4)}
+  & body .sgnf-st.s1{color:var(--p-rdt)}
+  & body .sgnf-vide{border-top:0;margin-top:0;padding-top:34px}
+  & body .sgnf-vide b{font-size:24px;font-weight:300;letter-spacing:-.02em}
+
+  /* ═══ fenêtre d'une saisie : bandeau = quand, quatre colonnes jointives (bloc 28 de SUBGestion 3) ═══ */
+  & body .dlg.sgsc-dlg>.bd{background:var(--p-papier)}
+  & body .sgsc-te{background:var(--p-enc);color:var(--p-sur,var(--p-wh));--s-noir:var(--p-sur,var(--p-wh));--s-gris:var(--p-sur,var(--p-wh));--s-nuit:var(--p-sur,var(--p-wh))}
+  & body .sgsc-te .l1,& body .sgsc-te .l3>span{opacity:.86}
+  & body .sgsc-te .du,& body .sgsc-te .du input{color:var(--p-chiffre)}
+  & body .sgsc-te .du input{font-weight:var(--p-gr,300);letter-spacing:-.02em}
+  & body .sgsc-te :is(.hh,.du) input{background:transparent!important;box-shadow:none!important}
+  & body .sgsc-te :is(.x,.jr button:not(:disabled)):hover,& body .sgsc-te .l3 button:not(.on):not(:disabled):hover{background:color-mix(in srgb,currentColor 16%,transparent)}
+  & body .sgsc-te .l3 button.on,& body .sgsc-te .l3 button.on:hover{background:var(--p-sur,var(--p-wh));color:var(--p-enc)}
+  & body .sgsc-te .l3 em{color:inherit;border-bottom:2px solid currentColor}
+  & body .sgsc-cc>section{border-right:var(--pl-f)}& body .sgsc-cc>section:last-child{border-right:0}
+  & body .sgsc-cc h4{font-weight:400;font-size:14px;border-bottom:var(--pl-f)}
+  & body .sgsc .sgsc-o{border-bottom-color:var(--p-g2)}
+  & body .sgsc .sgsc-o b{color:var(--p-enct,var(--p-enc))}
+  & body .sgsc .sgsc-o.on,& body .sgsc:not(.ro) .sgsc-o.on:hover{background:var(--p-enc);color:var(--p-sur,var(--p-wh));box-shadow:none;--s-gris:currentColor;--s-filet:color-mix(in srgb,currentColor 30%,transparent);--s-nuit:currentColor;--c:currentColor!important}
+  & body .sgsc .sgsc-o.on b{color:var(--p-chiffre)}
+  & body .sgsc:not(.ro) .sgsc-o:not(.dis):not(.on):hover{background:var(--p-g1)}
+  & body .dlg.sgsc-dlg>.ft{background:var(--p-papier)}
+  & body .sgsc-cc :is(.q input,textarea){background:var(--p-bl,#fff);color:var(--p-bk);border-color:var(--p-g4)}
+  & body .sgsc-cc :is(h4,h5) small,& body .sgsc-m b{color:var(--p-rdt)}
+  & body .dlg.sgsc-dlg .ft .btn.sgsc-no{opacity:1;background:transparent;border-color:var(--p-g4);color:var(--p-g4)}
+
+  /* ═══ fenêtre d'une note de frais ═══ */
+  & body .dlg.pl-ndf>.bd{background:var(--p-papier);padding:18px 22px}
+  & body .dlg.pl-ndf div[style*="1.5fr"]{gap:0!important;padding-right:1px}
+  & body .dlg.pl-ndf div[style*="height: 118px"]{border:var(--pl-f)!important;background:transparent!important;margin-right:-1px}
+  & body .dlg.pl-ndf table.g th{position:sticky;top:0;background:var(--p-papier)!important;font-size:11.5px;font-weight:400;border-bottom:var(--pl-f);padding:0 11px}
+  & body .dlg.pl-ndf table.g td{height:27px;padding:0 11px;font-size:12.5px;font-variant-numeric:normal}
+  & body .dlg.pl-ndf table.g tbody tr.on td{background:var(--p-enc);color:var(--p-wh);box-shadow:none}
+  & body .dlg.pl-ndf .form>label{font-weight:400;font-size:12.5px;color:var(--p-g3)}
+  & body .dlg.pl-ndf .form b{font-weight:400;--s-font:var(--p-mono);letter-spacing:-.03em}
+  & body .dlg.pl-ndf input:is([type=number],[type=date]){--s-font:var(--p-mono);letter-spacing:-.03em}
+  & body .dlg.pl-ndf input[type=checkbox]{accent-color:var(--p-enc)}
+  & body .dlg.pl-ndf a{color:var(--p-enc)}
+
+  /* ═══ Administration ▸ Heures, Notes de frais : les collaborateurs ═══ */
+  & body .pl-admh .sgsv{padding:28px var(--pl-m) 48px}
+  & body .pl-admh .sgsv-kp{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:0}
+  & body .pl-admh .sgadmh-t{margin:0 1px 0 0!important;grid-template-columns:repeat(2,minmax(0,1fr))}
+  & body .pl-admh .sgadmh-t .sg-tile{min-height:0}
+  & body .pl-admh .sg-gt{margin-top:26px!important;padding:0 0 4px}
+  & body .pl-admh .nx-tbl.sgsv-tb td:first-child,& body .pl-admh .nx-tbl.sgsv-tb td:first-child b{--s-font:var(--p-font);font-size:13.5px;letter-spacing:0;color:var(--p-bk);font-weight:400}
+  & body .pl-admh .nx-tbl.sgsv-tb td:first-child .sgsv-sub{font-size:12px;color:var(--p-g3)}
+  & body .pl-admh .sgsv-tb td:nth-child(n+4):nth-child(-n+7),& body .pl-admh .sgsv-tb td:nth-child(2){--s-font:var(--p-mono);font-size:12px;letter-spacing:-.03em}
+  & body .pl-admh .sgsv-tb tr.sgadmh-sel>td{background:var(--p-g1)}
+  & body .pl-admh .sgsv-tb tr.sgadmh-sel>td:first-child{box-shadow:inset 3px 0 0 var(--p-enc)}
+  & body .pl-admh .sgsv-tb tr.anc td:first-child b{color:var(--p-g3)}
+}
+/* encre bleu nuit, déjà presque noire : la 4e matière s'éclaircit au lieu de foncer */
+html[data-visuel="planche"][data-encre="nuit"]{--sh4:color-mix(in srgb,var(--p-enc) 70%,var(--p-papier))}
+/* fenêtre étroite : la répartition passe sous la semaine, en bande ; les jours gardent leur largeur */
+@media (max-width:1290px){ html[data-visuel="planche"]{
+  & body .sgfh-corps{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  & body .sgfh-side{border-left:var(--pl-f);display:grid;grid-template-columns:minmax(0,1fr) auto;max-height:86px}
+  & body .sgfh-side .sgfh-h4,& body .sgfh-side .sgfh-leg .g{display:none}
+  & body .sgfh-side .sgfh-proj{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));align-content:start;min-height:0}
+  & body .sgfh-side .sgfh-proj .r{padding:7px 12px;border-right:1px solid var(--p-l2)}
+  & body .sgfh-side .sgfh-proj .r .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  & body .sgfh-side .sgfh-proj .r .bar{height:4px}
+  & body .sgfh-side .sgfh-leg{margin:0;border-top:0!important;border-left:var(--pl-f);display:grid;grid-template-columns:auto auto;align-content:center;padding:8px 14px}
+  & body .sgfh-jours>div{padding-left:8px;padding-right:7px}
+  & body .sghr-nav .sg-onglets button{padding:0 11px}& body .sghr-nav .sg-onglets button:first-child{padding-left:0}
+  & body .sgnf-t :is(td,th){padding-left:5px;padding-right:5px}
+  & body .sgnf-t th{white-space:normal;vertical-align:bottom}
+  & body .sgnf-t th[style*="width"]{min-width:0!important}
+} }

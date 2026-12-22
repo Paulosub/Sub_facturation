@@ -1365,6 +1365,15 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   « à choisir » en rouge et « obligatoire » selon l'affaire choisie ; en-têtes des listes masqués ; Vacances : sections 2 et 3 grisées ; inscription
   verrouillée : lecture seule. ⚠ Ne pas employer les classes du moteur (`.ph`, `.pa`…) : sections `.sgie-qd|pa|ph|dt`. DeltaSub.html seul garde la
   fenêtre d'origine.
+  **Remplacée le 22.12.2026 par la fenêtre « en colonnes »** (Paulo : « proposition d'amélioration de la fenêtre heures », « 5 propositions », puis « valider par colonne » :
+  proposition 4 parmi 1 Reprendre, 2 Ma journée, 3 En une phrase, 4 Colonnes, 5 Feuille du jour ; maquettes : `subgestion3/_backup_20261222_maquette_saisie/`) — même fichier
+  `sg3_inscription.js` (`sgscHabiller`, classes `sgsc-*` de `sg3.css` ; les classes `sgie-*` n'existent plus). La fenêtre du moteur (`hsEdit`) reste dessous, masquée (`.sgsc-x`) :
+  chaque choix clique sa ligne ou remplit son champ, donc règles, droits, envoi et conflits = le moteur ; ne jamais y récrire l'enregistrement. Bandeau : jour, de – à
+  (8:45, 845, 8h45, 8.75 ; ↑ ↓ = 15 min), durée modifiable et durées usuelles ; colonnes Projet (recherche, derniers projets en tête), Activité (groupes en intertitres s'il y en a
+  plusieurs), Phase (partielles sous leur phase, heures saisies / prévues, sauf profil qui ne reçoit que ses heures : `sgHeuresPartielles`), Commentaire (obligatoire signalé, derniers
+  commentaires de la personne sur le projet) ; Ouvrage seulement si le projet en a. Un projet choisi reprend la dernière activité et la dernière phase de la personne sur lui ; nouvelle
+  saisie sans heure donnée = à la fin de la dernière du jour, une heure (au lieu de 8 h – 12 h). Pied : ce qui manque ; boutons Supprimer, Annuler, **Enregistrer** (ex-« OK ») ;
+  Entrée dans le commentaire = enregistrer. Titres : « Nouvelle saisie », « Modifier la saisie », « Saisie verrouillée, lecture seule ». Test : `test_coquille_saisie_heures`.
   **Menu Temps réduit (24.10.2026, demande de Paulo « déplacer dans le menu Réglages »)** : Temps = Feuille d'heures et Contrôle des heures ;
   Rapports de temps, Disponibilités, Situation des heures, Notes de frais et Rapport des notes de frais rangés dans Réglages, sous-menu dépliable
   « Temps » (avant les Archives ; items `grp:'Temps'`, `dom:'temps'`). `nxDomVue(v)` (sg3.js) = domaine d'origine d'un écran rangé ailleurs dans le
@@ -3937,6 +3946,16 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   « réponses » à droite), 10 À lire puis à retourner (pages à remplir et à signer regroupées à la fin, bande jaune et pointillé à détacher ; ordre des sections
   changé) — **choix de Paulo attendu**, à appliquer ensuite dans `contenuCahier` (sg3_docsub.js) et `creerCahier` (sg3_descriptif.js). Copie d'avant :
   `subgestion3/_backup_20261122_2337_avant_archives_conditions/`, `subgestion3/_backup_20261122_2348_avant_archives_conditions_6_10/`.
+
+## SUBGestion 4 — refonte visuelle À L'ESSAI (22.12.2026)
+
+**`SUBGestion4.html` est GÉNÉRÉ** : `python3 -I subgestion4/construire.py` (il relit les sources de SUBGestion 3 : reconstruire les deux après toute modification de `subgestion3/`,
+`DeltaSub.html` ou `Facturation.html`). Demandes de Paulo : « refonte de l'app … comme test, version locale modifiée visuellement, les outils ne changent pas ni leur
+fonctionnement », puis une référence de tableau de bord sombre (« version identique à cette référence »), puis « corriger en prenant en compte la charte graphique de Substances ».
+SUBGestion 3 reste la version de référence ; elle n'est pas modifiée par cet essai. Mêmes données (IndexedDB, `sa_*`) : ce qui est saisi dans l'une est dans l'autre ; réglages propres
+`sg4_view`, `sg4_visuel`, `sg4_encre`. Six versions aux seules couleurs des nuanciers de la charte (`data-encre` : `sombre` d'office, `nuit`, `noir`, `jaune`, `bleu`, `rouge`), Akkurat
+Light / Regular / Bold seulement ; choix : bouton du pied de menu ou Configuration ▸ Visuel de l'app. Règles, jetons et rôles des couleurs : `subgestion4/LISEZMOI.md`. Croquis des projets du
+Cockpit = dessins d'illustration, pas les bâtiments réels. PDF et impressions : inchangés. Pas déployée sur le NAS. **Choix de Paulo attendu** (garder SUBGestion 3 ou 4, et quelle version).
 
 ## Skills du projet (`.claude/skills/`, versionnés — exception dans `.gitignore`)
 

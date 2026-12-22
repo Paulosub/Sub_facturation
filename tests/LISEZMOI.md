@@ -55,6 +55,7 @@ Ajoutés les 10 et 11.12.2026 :
 | | `test_coquille_taches_collaborateur` | (app) « Nouvelle tâche » du collaborateur, projets proposés, lecture seule annoncée, notes des autres, tâche annulée, case d'autorisation |
 | | `test_serveur_regles` | état des heures, contenu et dépôt des fichiers, affaire cachée (notes, suppressions), version jointe à un conflit, indice émis du planning, connexion en clair, compte désactivé / renommé / supprimé puis rétabli, réglages du bureau, signatures, comptes bancaires, relais public refusé |
 | | `test_reprise_noms_internes`, `test_reprise_provenance` | fichiers préparés par les outils de reprise : rien d'interne servi ; saisies du bureau gardées à la reprise suivante |
+| (1)+(3) | `test_coquille_saisie_heures` | fenêtre d'une saisie d'heures, en colonnes (22.12.2026) : ce qui est choisi est ce que le serveur reçoit, suite de la dernière saisie, champ obligatoire, chevauchement, phase terminée, vacances |
 | (1)+(3) | `test_coquille_admin` | Données & sauvegarde, import, heures dues, bouclement, liens contrat ↔ projet |
 | | `test_coquille_validation` | À valider : décision sur ce qui est affiché, liste tenue à jour |
 | | `test_coquille_poste_partage` | poste partagé : rien du compte précédent, page de connexion comprise |

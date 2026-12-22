@@ -1,0 +1,44 @@
+/* SUBGestion 4 — jetons, d'après la charte officielle (« sub-ide_Charte graphique_OFFICIELLE » : typographie p. 22, nuanciers p. 23-24, logo p. 2-21).
+   Akkurat Light, Regular et Bold pour tout ; couleurs des deux nuanciers seulement (et leurs teintes) : aucune autre.
+   --p-enc aplat (« vous êtes ici », fait) · --p-sur texte posé dessus · --p-enct texte accentué · --p-fil filet · --p-bk texte · --p-wh papier
+   --p-g1 lavis · --p-sel sélection et survol · --p-g2 filet léger · --p-g3 texte secondaire · --p-g4 désactivé · --p-rd alerte · --p-bl champ actif
+   --p-hach hachure « prévu » à 45° · --lg-* logo (lettres, parties décryptées) */
+@font-face{font-family:'SUB Akkurat Fin';font-weight:100 400;font-style:normal;src:local('AkkuratLLTT-Light'),local('Akkurat LL TT Light'),local('Akkurat-Light'),local('Akkurat Light')}
+@font-face{font-family:'SUB Akkurat Fin';font-weight:500 900;font-style:normal;src:local('AkkuratLLTT-Bold'),local('Akkurat LL TT Bold'),local('Akkurat-Bold'),local('Akkurat Bold')}
+html[data-visuel="planche"]{
+  --c-noir:#1D1D1B; --c-gris:#706F6F; --c-gris2:#9D9D9C; --c-jaune:#FFF266; --c-jaune2:#FEF6B0; --c-nuit:#003346; --c-nuit2:#636E7E;
+  --p-enc:var(--c-nuit); --p-papier:#FFFFFF; --p-chiffre:var(--c-jaune);
+  --p-bk:var(--c-noir); --p-wh:var(--p-papier); --p-bl:#FFFFFF;
+  --p-g1:color-mix(in srgb,var(--p-enc) 8%,var(--p-papier)); --p-g2:color-mix(in srgb,var(--p-bk) 18%,var(--p-papier)); --p-l2:color-mix(in srgb,var(--p-bk) 11%,var(--p-papier));
+  --p-sel:var(--c-jaune2);
+  --p-g3:var(--c-gris); --p-g4:var(--c-gris2); --p-g5:var(--c-gris);
+  --p-rd:#BD1E42; --p-rdt:#BD1E42; --p-okt:var(--p-enc);
+  --p-sb:color-mix(in srgb,var(--p-papier) 78%,var(--p-enc)); --p-sep:color-mix(in srgb,var(--p-papier) 34%,var(--p-enc)); --p-hl:var(--p-sel);
+  --p-hv:color-mix(in srgb,var(--p-enc) 78%,var(--p-papier)); --p-hv2:var(--p-hv); --p-zb:transparent;
+  --p-ov:color-mix(in srgb,var(--c-noir) 34%,transparent); --p-sh1:none; --p-sh2:none; --p-sh3:none;
+  --p-page:var(--p-papier); --p-pill:0; --p-tt:none; --p-lsk:0;
+  --p-font:'SUB Akkurat','Akkurat','Akkurat LL TT','Helvetica Neue',Helvetica,Arial,sans-serif;
+  --p-fin:'SUB Akkurat Fin','SUB Akkurat','Helvetica Neue',Helvetica,Arial,sans-serif;
+  --p-mono:var(--p-font); --p-lblf:var(--p-font);
+  --p-hach:linear-gradient(135deg,var(--p-enc) 0 6%,transparent 6% 44%,var(--p-enc) 44% 56%,transparent 56% 94%,var(--p-enc) 94%) 0 0/6px 6px;
+  --p-hachn:linear-gradient(135deg,var(--p-bk) 0 6%,transparent 6% 44%,var(--p-bk) 44% 56%,transparent 56% 94%,var(--p-bk) 94%) 0 0/6px 6px;
+  --lg-l:var(--c-nuit); --lg-g:var(--c-jaune); --lg-o:1;                       /* p. 3 : lettres bleu nuit, parties décryptées jaunes */
+}
+/* versions claires (au choix du poste) */
+html[data-visuel="planche"][data-encre="noir"]{--p-enc:var(--c-noir); --lg-l:var(--c-noir); --lg-g:var(--c-noir); --lg-o:.5}
+html[data-visuel="planche"][data-encre="jaune"]{--p-papier:var(--c-jaune2); --p-sel:var(--c-jaune); --p-g3:color-mix(in srgb,var(--c-noir) 72%,var(--c-jaune2)); --lg-g:var(--c-nuit); --lg-o:.4}
+html[data-visuel="planche"][data-encre="bleu"]{--p-enc:#3F4193; --lg-l:var(--c-noir); --lg-g:var(--c-noir); --lg-o:.5}
+html[data-visuel="planche"][data-encre="rouge"]{--p-enc:#BD1E42; --p-rd:var(--c-noir); --p-rdt:var(--c-noir); --lg-l:var(--c-noir); --lg-g:var(--c-noir); --lg-o:.5}
+/* version sombre : page noire, cases bleu nuit, aplats et chiffres jaunes (cartes de visite p. 28, étiquettes de classeur p. 30, plaque p. 42) */
+html[data-visuel="planche"][data-encre="sombre"]{
+  --a-page:var(--c-noir); --p-papier:var(--c-nuit); --a-case2:color-mix(in srgb,var(--c-nuit2) 34%,var(--c-nuit)); --a-piste:color-mix(in srgb,var(--c-nuit2) 62%,var(--c-nuit));
+  --p-enc:var(--c-jaune); --p-sur:var(--c-nuit); --p-enct:var(--c-jaune); --p-chiffre:var(--c-nuit); --p-hv:var(--c-jaune2); --p-okt:var(--c-jaune);
+  --p-gr:700; --p-mx:#FFFFFF;
+  --p-bk:#FFFFFF; --p-bl:color-mix(in srgb,var(--c-noir) 62%,var(--c-nuit)); --p-fil:color-mix(in srgb,var(--c-nuit2) 66%,var(--c-nuit)); --pl-f:1px solid var(--p-fil); --sel-txt:var(--p-sur);
+  --p-g1:var(--a-case2); --p-sel:var(--a-case2); --p-g2:var(--p-fil); --p-l2:color-mix(in srgb,var(--c-nuit2) 44%,var(--c-nuit));
+  --p-g3:color-mix(in srgb,#FFFFFF 70%,var(--c-nuit)); --p-g4:color-mix(in srgb,#FFFFFF 46%,var(--c-nuit)); --p-g5:var(--p-g3);
+  --p-rd:#BD1E42; --p-sr:#FFFFFF; --p-rdt:color-mix(in srgb,#BE7C7F 62%,#FFFFFF);
+  --p-sb:color-mix(in srgb,var(--c-nuit) 84%,var(--c-jaune)); --p-sep:color-mix(in srgb,var(--c-nuit) 40%,var(--c-jaune));
+  --p-ov:color-mix(in srgb,var(--c-noir) 78%,transparent); --p-hach:linear-gradient(var(--a-piste) 0 0); --p-hachn:linear-gradient(var(--p-g4) 0 0);
+  --lg-l:#FFFFFF; --lg-g:#FFFFFF; --lg-o:.5; color-scheme:dark;                /* p. 5 : négatif sur noir */
+}

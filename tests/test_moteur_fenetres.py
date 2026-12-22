@@ -59,13 +59,13 @@ class RefusDuServeurExplique(unittest.TestCase):
     def test_la_raison_du_serveur_est_affichee(self):
         self.p.ouvrir_par_le_menu("h-saisie")
         self.p.geste("await G.double('#main .tlb[data-id=\"%d\"]','');" % outillage.HEURE_FH)
-        self.p.geste("await G.trouve('.dlg','Editer l’inscription');")
+        self.p.geste("await G.trouve('.dlg','Modifier la saisie');")
         self.p.evaluer("(DS._polling=true)")      # décor : relevé des autres postes suspendu, la page ne sait pas encore que la période est bloquée
         e = self.p.adm.get("/api/snapshot?t=staff").json["tables"]["staff"][str(outillage.STAFF_FH)]
         r = self.p.nas.commit(self.p.adm, [{"t": "staff", "id": outillage.STAFF_FH, "bseq": e["s"],
                                             "val": dict(e["v"], ISTIMELOGFROZEN=1, TIMELOGFREEZINGDATE="2099-12-31")}])
         self.assertEqual(r.statut, 200, r.texte)
-        self.assertTrue(self.p.dialogue("Editer l’inscription", "OK"))
+        self.assertTrue(self.p.dialogue("Modifier la saisie", "Enregistrer"))
         self.assertIn("bloquée", self.p.message("refusé"))
 
 

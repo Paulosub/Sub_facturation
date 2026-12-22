@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>SUBGestion — Substances Architectes</title>
-<!-- SUBGestion 3 — générée le 17.12.2026 17:26 par subgestion3/construire.py : moteur de gestion + app Facturation (cadre)
+<!-- SUBGestion 3 — générée le 22.12.2026 15:23 par subgestion3/construire.py : moteur de gestion + app Facturation (cadre)
      + coquille et charte Substances. NE PAS MODIFIER À LA MAIN : modifier les sources puis reconstruire. -->
 <script type="text/plain" data-vendor="licences-tierces" id="licences-tierces">
 Module QR-facture : bibliothèques libres dont il suit le fonctionnement.
@@ -1594,45 +1594,61 @@ html.sgfh-on #nx-sub{display:none!important}
 /* zone de travail étroite : chiffres sur deux lignes, panneau de droite sous la semaine */
 @container (max-width:1050px){.sgfh-kp{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:10px}}
 
-/* ═══ Temps ▸ fenêtre « Éditer l'inscription » (bloc 28, sg3_inscription.js, 24.10.2026) : en-tête et résumé, puis Quand, Projet et activité,
-   Phase, Détails ; mêmes champs, listes et boutons que la fenêtre du moteur ═══ */
-.dlg.sgie-dlg{width:min(980px,94vw);max-height:94vh}
-.dlg.sgie-dlg .bd{padding-top:6px;padding-bottom:12px}
-.sgie{display:flex;flex-direction:column;gap:9px}
-.sgie-ent{display:flex;align-items:center;gap:16px;background:var(--s-jaune2);border-top:2px solid var(--s-noir);padding:10px 16px}
-.sgie-ini{align-self:stretch;display:flex;align-items:center;font-size:26px;font-weight:700;color:var(--s-nuit);padding-right:16px;border-right:2px solid var(--s-noir);line-height:1}
-.sgie-qui{flex:1;min-width:0}
-.sgie-qui>b{font-size:16px}
-.sgie-res{font-size:13px;font-weight:700;margin-top:3px}
-.sgie-res2{font-size:12px;color:var(--s-gris);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sgie-type{flex:none}
-.sgie-s{border-top:1px solid var(--s-filet);padding-top:8px}
-.sgie-h{display:flex;align-items:center;gap:8px;margin-bottom:6px}
-.sgie-h .no{display:inline-grid;place-items:center;width:20px;height:20px;background:var(--s-nuit);color:#fff;font-size:11px;font-weight:700;flex:none}
-.sgie-h b{font-size:13px}
-.sgie-l{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 4px 28px}
-.sgie-l>label{font-size:12px;color:var(--s-gris)}
-.sgie-l>label:first-child{min-width:78px}
-.sgie-l .sep{width:14px}
-.sgie-l .u{font-size:12px;color:var(--s-gris)}
-.sgie-l input[type=time]{width:112px}.sgie-l input[type=number]{width:84px}
-.sgie-l>input.inp:not([type]){flex:1;min-width:280px}
-.sgie-jour{display:flex;align-items:center;gap:6px}
-.sgie-jour>span{min-width:240px!important;font-weight:700}
-.sgie-g3{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:12px;margin-left:28px}
-.sgie-li{min-width:0;display:flex;flex-direction:column}
-.sgie-lh{display:flex;align-items:baseline;gap:8px;font-size:11.5px;font-weight:700;color:var(--s-gris)}
-.sgie-lh .ob{font-weight:400;color:var(--s-rouge);font-size:11px}
-.sgie-lh .sgie-clr{margin-left:auto;font-size:11px;font-weight:400}
-.sgie-v{font-size:12.5px;font-weight:700;padding:2px 0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:21px;border-bottom:2px solid var(--s-noir);margin-bottom:4px}
-.sgie-v.manque{color:var(--s-rouge);font-weight:400;border-bottom-color:var(--s-rouge)}
-.sgie.vac .sgie-pa,.sgie.vac .sgie-ph{opacity:.35;pointer-events:none}
-.sgie-box table.g thead{display:none}
-.sgie-lh .sgie-clr{color:var(--s-gris);text-decoration:underline;text-underline-offset:2px}.sgie-lh .sgie-clr:hover{color:var(--s-noir)}
-.sgie-fact{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--s-noir)!important;min-width:0!important}
-.sgie-statut{font-size:12.5px}
-.dlg.sgie-dlg .ft .btn.sgie-sup{margin-right:auto;border-color:var(--s-rouge);color:var(--s-rouge)}
-.dlg.sgie-dlg .ft .btn.sgie-sup:hover{background:var(--s-rouge)!important;color:#fff!important}
+/* ═══ Heures ▸ fenêtre « Nouvelle saisie » / « Modifier la saisie », en colonnes (bloc 28, sg3_inscription.js, 22.12.2026) : bandeau jaune = quand,
+   quatre colonnes = projet, activité, phase, commentaire ; les éléments du moteur restent dans la fenêtre, masqués (.sgsc-x) ═══ */
+.ov:has(>.dlg.sgsc-dlg){padding-top:4vh}
+.dlg.sgsc-dlg{width:min(1080px,94vw);max-width:94vw;max-height:92vh}
+.dlg.sgsc-dlg>.tt,.sgsc-x{display:none!important}
+.dlg.sgsc-dlg>.bd{padding:0;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.dlg.sgsc-dlg>.bd>div,.sgsc{display:flex;flex-direction:column;flex:1;min-height:0}
+.sgsc,.sgsc *{font-variant-numeric:normal;box-sizing:border-box}
+.sgsc button{font:inherit;color:inherit;background:none;border:0;border-radius:0;margin:0;padding:0;cursor:pointer;text-align:left}
+.sgsc button:disabled{cursor:default}
+.sgsc button:focus-visible{outline:2px solid var(--s-nuit);outline-offset:-2px}
+.sgsc svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;display:block}
+.sgsc input,.sgsc textarea{font:inherit;color:inherit;border-radius:0;margin:0;min-width:0}
+.sgsc-te{background:var(--s-jaune2);padding:13px 24px 15px;flex:none}
+.sgsc-te .l1{display:flex;align-items:center;gap:16px;font-size:12px;color:var(--s-gris)}
+.sgsc-te .l1>span{flex:1;min-width:0}.sgsc-te .l1 b{color:var(--s-noir)}.sgsc-te .l1 em{font-style:normal}.sgsc-te .l1 em.rf{color:var(--s-rouge);font-weight:700}
+.sgsc-ty{display:flex;gap:16px;flex:none;white-space:nowrap}.sgsc-ty button{padding:2px 0;border-bottom:2px solid transparent}.sgsc-ty button.on{color:var(--s-noir);font-weight:700;border-color:var(--s-nuit)}
+.sgsc-te .x{width:28px;height:28px;display:grid;place-items:center;margin-right:-8px}.sgsc-te .x:hover,.sgsc-te .jr button:not(:disabled):hover{background:var(--s-jaune)}
+.sgsc-te .l2{display:flex;align-items:center;gap:26px;margin-top:7px;flex-wrap:wrap}
+.sgsc-te .jr{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:240px;margin-left:-8px;font-size:21px;font-weight:700;line-height:1.2}
+.sgsc-te .jr button{width:26px;height:30px;display:grid;place-items:center;flex:none}
+.sgsc-te .d{position:relative;cursor:pointer}.sgsc-te .d input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;padding:0;border:0}
+.sgsc-te .hh{display:flex;align-items:center;gap:8px;font-size:21px}
+.sgsc-te .hh input,.sgsc-te .du input{border:0;border-bottom:2px solid var(--s-noir);background:transparent;font-weight:700;padding:5px 4px;text-align:center;font-size:21px;width:84px}
+.sgsc-te .hh input:focus,.sgsc-te .du input:focus{background:#fff;outline:0;border-color:var(--s-nuit)}
+.sgsc-te .du{display:flex;align-items:baseline;color:var(--s-nuit)}.sgsc-te .du input{font-size:34px;line-height:1;width:112px;text-align:right;border-color:transparent;padding:0 3px;color:var(--s-nuit)}.sgsc-te .du input:hover:not(:disabled){border-color:var(--s-nuit)}.sgsc-te .du small{font-size:15px}
+.sgsc-te .l3{display:flex;align-items:center;margin-top:11px;font-size:12.5px;flex-wrap:wrap;min-height:27px}.sgsc-te .l3>span{color:var(--s-gris);margin-right:10px}
+.sgsc-te .l3 button{padding:4px 11px;border:1px solid var(--s-nuit);margin-right:-1px}.sgsc-te .l3 button:not(:disabled):hover{background:#fff}.sgsc-te .l3 button.on,.sgsc-te .l3 button.on:hover{background:var(--s-nuit);color:#fff}
+.sgsc-te .l3 em{margin-left:auto;font-style:normal;font-weight:700;color:var(--s-rouge)}
+.sgsc.ro .l3 button:not(.on){opacity:.35}
+.sgsc-cc{display:grid;grid-template-columns:1.25fr 1fr 1.15fr 1.1fr;height:clamp(220px,calc(92vh - 232px),420px);min-height:0}
+.sgsc-cc>section{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid var(--s-filet)}.sgsc-cc>section:last-child{border-right:0}
+.sgsc-cc h4{display:flex;align-items:baseline;gap:8px;margin:0;padding:12px 14px 9px;font-size:13.5px;font-weight:700;border-bottom:2px solid var(--s-noir);color:var(--s-noir)}.sgsc-cc h4 i{font-style:normal;font-weight:400;font-size:12px;color:var(--s-gris)}
+.sgsc-cc :is(h4,h5) small{margin-left:auto;font-size:12px;font-weight:400;color:var(--s-rouge)}
+.sgsc-cc .q{position:relative;padding:8px 10px;border-bottom:1px solid var(--s-filet)}.sgsc-cc .q svg{position:absolute;left:20px;top:50%;margin-top:-7px;color:var(--s-gris);pointer-events:none}
+.sgsc-cc .q input{width:100%;padding:7px 10px 7px 32px;border:1px solid var(--s-gris3);background:#fff;font-size:13px}
+.sgsc-cc textarea{width:100%;min-height:92px;padding:8px 11px;border:1px solid var(--s-gris3);background:#fff;font-size:13.5px;line-height:1.4;resize:vertical}
+.sgsc-cc :is(.q input,textarea):focus{outline:0;border-color:var(--s-nuit);box-shadow:inset 0 -2px 0 var(--s-nuit)}
+.sgsc-cc .l{flex:1;overflow:auto;padding-bottom:6px;position:relative}
+.sgsc-h{padding:10px 14px 4px;font-size:11.5px;font-weight:700;color:var(--s-gris)}
+.sgsc .sgsc-o{display:flex;align-items:baseline;gap:10px;width:100%;padding:7px 14px;font-size:13px;line-height:1.35;border-bottom:1px solid var(--s-filet)}
+.sgsc-o b{flex:none;min-width:62px;color:var(--s-nuit)}.sgsc-o>span:not(.hb){flex:1;min-width:0}.sgsc-o small{color:var(--s-gris);font-size:11.5px}
+.sgsc:not(.ro) .sgsc-o:not(.dis):hover{background:var(--s-jaune3)}.sgsc .sgsc-o.on,.sgsc:not(.ro) .sgsc-o.on:hover{background:var(--s-jaune2);box-shadow:inset 3px 0 0 var(--s-nuit)}
+.sgsc .sgsc-o.dis{color:var(--s-gris2);cursor:not-allowed}.sgsc.ro .sgsc-o{cursor:default}
+.sgsc-o .hb{flex:none;min-width:66px;white-space:nowrap;text-align:right;font-size:11.5px;line-height:1.2;color:var(--s-gris)}.sgsc-o .hb i{display:block;position:relative;height:3px;margin-top:4px;background:var(--s-filet)}.sgsc-o .hb i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--c,var(--s-nuit))}
+.sgsc-cc .dt{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:12px}
+.sgsc-cc .ou[hidden]{display:none}.sgsc-cc h5{display:flex;margin:0 0 6px;font-size:12px;font-weight:700;color:var(--s-gris)}
+.sgsc-cc .ch{display:flex;flex-wrap:wrap;gap:6px}.sgsc-cc .ch button{padding:5px 10px;font-size:12.5px;line-height:1.35;border:1px solid var(--s-gris3)}.sgsc-cc .ch button:hover{border-color:var(--s-nuit);background:var(--s-jaune3)}.sgsc-cc .ch button.on{background:var(--s-nuit);border-color:var(--s-nuit);color:#fff}
+.sgsc-cc .dc{display:flex;flex-direction:column;align-items:flex-start;gap:5px}.sgsc-cc .dc .sgsc-h{padding:0 0 1px}.sgsc-cc .dc button{font-size:12.5px;line-height:1.35;color:var(--s-gris);text-decoration:underline;text-decoration-color:var(--s-gris3);text-underline-offset:3px}.sgsc-cc .dc button:hover{color:var(--s-noir);text-decoration-color:var(--s-noir)}
+.sgsc.vac .sgsc-cc{grid-template-columns:1fr;height:auto}.sgsc.vac .sgsc-cc>section:not([data-col="com"]){display:none}
+.dlg.sgsc-dlg>.ft{align-items:center;background:#fff}
+.sgsc-m{flex:1;min-width:0;font-size:13px;color:var(--s-gris)}.sgsc-m b{color:var(--s-rouge)}
+.dlg.sgsc-dlg .ft .btn.sgsc-sup{border-color:var(--s-rouge);color:var(--s-rouge);margin-right:8px}.dlg.sgsc-dlg .ft .btn.sgsc-sup:hover{background:var(--s-rouge)!important;color:#fff!important}
+.dlg.sgsc-dlg .ft .btn.sgsc-no{opacity:.42}
+@media (max-width:820px){.sgsc-cc{grid-template-columns:1fr 1fr;height:auto;overflow:auto}.sgsc-cc>section{max-height:250px;border-bottom:1px solid var(--s-filet)}}
 /* Administration ▸ contrôles et analyses par affaire (24.10.2026) : liste des affaires, coche verte = tout contrôlé */
 
 /* ═══ Contacts ▸ Listes de diffusion et Catégories : le graphisme de l'app (bloc 29, sg3_contacts.js, 25.10.2026) — colonne épurée,
@@ -34617,67 +34633,138 @@ if(typeof hrPrint==='function'){ const P1=hrPrint; hrPrint=function(){ if(!((typ
   ['click','keydown'].forEach(t=>document.addEventListener(t,e=>{ if(ici()&&e.target&&e.target.closest&&e.target.closest('#main,#tools,.menu')){ SGHR_A=true; setTimeout(()=>{ SGHR_A=false; },0); } },true));
   const g0=go; go=function(v,...a){ return g0.call(this,v==='h-rapport'&&SGHR_A&&ici()?'h-rapport-adm':v,...a); }; } }
 
-/* ═══ 28. Temps ▸ fenêtre « Éditer l'inscription » redessinée (24.10.2026) ════════════════════════════════════════════════════════════════
-   Demande de Paulo : « revoir le graphisme de Éditer inscription, améliorer et rendre plus intuitif ». C'est la fenêtre du moteur (hsEdit) :
-   mêmes champs, mêmes listes, mêmes règles (affaire, groupe d'activités et activité obligatoires ; phase, ouvrage, commentaire selon l'affaire ;
-   chevauchements refusés ; période verrouillée ; phase partielle terminée ; dernière affaire reprise pour une nouvelle saisie), mêmes boutons
-   (Supprimer, Annuler, OK & continuer, OK & jour suivant, OK). Elle est seulement réorganisée dans l'ordre de la saisie : 1 Quand (jour ‹ ›, de –
-   à, durée), 2 Projet et activité, 3 Phase (phase, phase partielle, ouvrage), 4 Détails (commentaire, facturable, statut). En tête : le
-   collaborateur, Temps de travail | Vacances en boutons, et le résumé de la saisie, tenu à jour (jour, heures, durée, projet, activité, phase).
-   Au-dessus de chaque liste : le choix en cours (ou « à choisir ») et « obligatoire » selon l'affaire choisie. Les éléments du moteur sont
-   déplacés tels quels (leurs gestionnaires restent) ; DeltaSub.html seul garde la fenêtre d'origine.
-   Même jour, demandes de Paulo : « Facturable » retiré (« le collaborateur ne doit pas indiquer lui-même si elle est facturable ») — la case du
-   moteur reste cachée : une saisie existante garde sa valeur, une nouvelle est facturable (défaut du moteur) ; le contrôle la change dans
-   Critères d'analyse ▸ « Modifier le statut Facturable » — ; boutons « OK & continuer » et « OK & jour suivant » retirés. ═══ */
-function sgieHabiller(dlg){ const bd=dlg.querySelector('.bd'), body=bd&&bd.firstElementChild; if(!body||body.children.length<6||body.querySelector('.sgie')) return;
+/* ═══ 28. Heures ▸ fenêtre « Nouvelle saisie » / « Modifier la saisie », en colonnes (22.12.2026) ═══════════════════════════════════════════
+   Demande de Paulo : « proposition d'amélioration de la fenêtre heures », cinq propositions en maquette, puis « valider par colonne » : la
+   proposition 4 « Colonnes » (maquettes : subgestion3/_backup_20261222_maquette_saisie/). Remplace la présentation en quatre étapes du 24.10.2026.
+   C'est toujours la fenêtre du moteur (hsEdit) : ses listes, champs et boutons restent dans la fenêtre, masqués (.sgsc-x), et chaque choix fait
+   ici clique la ligne ou remplit le champ correspondant. Rien n'est donc récrit : projets proposés, activités attribuées, champs obligatoires,
+   chevauchements, période bloquée, phase terminée, facturable, état « Corrigé », envoi et conflits = le moteur. DeltaSub.html seul garde la
+   fenêtre d'origine.
+   · Bandeau : jour ‹ ›, de – à (8:45, 845, 8h45, 8.75 ; ↑ ↓ = 15 minutes), durée (modifiable), durées usuelles, chevauchement signalé.
+   · Colonnes : Projet (recherche ; derniers projets de la personne en tête), Activité (groupes en intertitres s'il y en a plusieurs), Phase
+     (phases partielles sous leur phase, heures saisies / prévues — sauf si le profil ne reçoit que ses propres heures), Commentaire (derniers
+     commentaires de la personne sur ce projet), Ouvrage seulement si le projet en a.
+   · Un projet choisi reprend la dernière activité et la dernière phase de la personne sur ce projet, si elles sont encore permises.
+   · Nouvelle saisie sans heure donnée (« Nouvelle saisie », Journal) : commence à la fin de la dernière saisie du jour, une heure.
+   · Le pied dit ce qui manque. « Facturable » n'est pas montré (Paulo, 24.10.2026). ═══ */
+const SGSC_DU=[15,30,45,60,90,120,180,240];
+const SGSC_I={g:'<svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg>',d:'<svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg>',x:'<svg viewBox="0 0 16 16"><path d="m3.5 3.5 9 9m0-9-9 9"/></svg>',q:'<svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>'};
+const sgscT=x=>sgfhTxt(x), sgscS=x=>sgscT(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(), sgscH=m=>m==null?'':hm(Math.floor(m/60),m%60);
+/* heure écrite librement → minutes, ou null : 8 · 8:45 · 8h45 · 845 · 8.75 (décimale) · 8.15 (minutes) */
+function sgscHeure(s){ s=String(s||'').trim().toLowerCase(); let m, v=null;
+  if((m=s.match(/^(\d{1,2})\s*[h:]\s*(\d{0,2})$/))) v=[+m[1],+m[2]||0];
+  else if((m=s.match(/^(\d{1,2})[.,](\d{1,2})$/))) v=[+m[1],/^(5|25|50|75)$/.test(m[2])?Math.round(+('0.'+m[2])*60):+m[2]];
+  else if((m=s.match(/^(\d{1,2})$/))) v=[+m[1],0]; else if((m=s.match(/^(\d{1,2})(\d{2})$/))) v=[+m[1],+m[2]];
+  return v&&v[1]<60&&v[0]*60+v[1]<=1440?v[0]*60+v[1]:null; }
+/* durée écrite librement → minutes, ou null : 2.25 · 2,25 · 2h15 · 2:15 */
+function sgscDuree(s){ s=String(s||'').trim().toLowerCase(); let m; if((m=s.match(/^(\d{1,2})\s*[h:]\s*(\d{1,2})$/))) return +m[1]*60+ +m[2]; m=s.match(/^(\d{1,2}(?:[.,]\d+)?|[.,]\d+)\s*h?$/); return m?Math.round(+m[1].replace(',','.')*60):null; }
+
+function sgscHabiller(dlg,r,pre){ const bd=dlg.querySelector('.bd'), body=bd&&bd.firstElementChild; if(!body||body.children.length<6||body.querySelector('.sgsc')) return;
   const [rowK,top,,form,,bottom]=body.children, radios=[...rowK.querySelectorAll('input[type=radio]')], work=radios[0], hol=radios[1];
   const g3=top.firstElementChild, b3=bottom.children[0], c3=bottom.children[1]; if(!work||!hol||!g3||!b3||!c3||!form.classList.contains('form')) return;
-  const [Lproj,Lag,Lact]=[...g3.children], [Lsub,Lph,Lsp]=[...b3.children], [cSub,cPh,cSp]=[...c3.children], fc=[...form.children];
+  const [Lproj,Lag,Lact]=[...g3.children], [Lsub,Lph,Lsp]=[...b3.children], [cSub,cPh]=[...c3.children], fc=[...form.children];
   const ctl=t=>{ const i=fc.findIndex(x=>x.tagName==='LABEL'&&x.textContent.trim()===t); return i>=0?fc[i+1]:null; };
-  const jour=ctl('Jour'), heure=ctl('Heure'), periode=ctl('Période'), desc=ctl('Commentaire'), fact=ctl(''), statut=ctl('Statut');
-  if(!jour||!heure||!periode||!desc||!fact||!statut) return;
-  const [t1,t2]=[...heure.querySelectorAll('input')], per=periode.querySelector('input'), dLbl=jour.querySelector('span'), ro=!!work.disabled;
-  const sid=(()=>{ const n=(rowK.querySelector('span')||{}).textContent||''; const s=DS.all('staff').find(x=>staffName(x)===n.trim()); return s?s.ID:HS.staff; })(), s=DS.get('staff',sid);
-  dlg.classList.add('sgie-dlg');
-  /* en-tête : collaborateur, type de temps, résumé */
-  const bT=h('button',{type:'button'},'Temps de travail'), bV=h('button',{type:'button'},'Vacances'), res=h('div',{class:'sgie-res'}), res2=h('div',{class:'sgie-res2'});
-  const pick=x=>{ if(ro) return; x.checked=true; x.dispatchEvent(new Event('change',{bubbles:true})); maj(); };
-  bT.onclick=()=>pick(work); bV.onclick=()=>pick(hol); if(ro){ bT.disabled=bV.disabled=true; }
-  const ent=h('div',{class:'sgie-ent'},h('span',{class:'sgie-ini'},s?sgtIni(s):'—'),h('div',{class:'sgie-qui'},h('b',{},s?staffName(s):''),res,res2),h('div',{class:'seg sgie-type'},bT,bV));
-  /* listes : titre, choix en cours, « obligatoire », bouton pour effacer */
-  const lst=(t,box,k,clr)=>{ box.classList.add('sgie-box'); box.style.height='108px'; if(clr){ clr.textContent='Effacer'; clr.classList.add('sgie-clr'); }
-    return h('div',{class:'sgie-li','data-k':k},h('div',{class:'sgie-lh'},h('span',{class:'t'},t),h('span',{class:'ob'}),clr||''),h('div',{class:'sgie-v'}),box); };
-  const sec=(n,t,cls,...k)=>h('section',{class:'sgie-s '+cls},h('div',{class:'sgie-h'},h('span',{class:'no'},n),h('b',{},t)),...k);
-  const row=(...k)=>h('div',{class:'sgie-l'},...k), lab=t=>h('label',{},t);
-  jour.classList.add('sgie-jour'); fact.classList.add('sgie-fact'); statut.classList.add('sgie-statut');
-  const nb=h('div',{class:'sgie'},ent,h('span',{style:{display:'none'}},...radios.map(x=>x.closest('label')||x),fact),
-    sec('1','Quand','sgie-qd',row(lab('Jour'),jour),row(lab('De'),t1,lab('à'),t2,h('span',{class:'sep'}),lab('Durée'),per,h('span',{class:'u'},'h'))),
-    sec('2','Projet et activité','sgie-pa',h('div',{class:'sgie-g3'},lst('Projet',Lproj,'proj'),lst('Groupe d’activités',Lag,'ag'),lst('Activité',Lact,'act'))),
-    sec('3','Phase','sgie-ph',h('div',{class:'sgie-g3'},lst('Phase',Lph,'ph',cPh),lst('Phase partielle',Lsp,'sp',cSp),lst('Ouvrage',Lsub,'sub',cSub))),
-    sec('4','Détails','sgie-dt',row(lab('Commentaire'),desc),row(lab('Statut'),statut)));
-  body.replaceChildren(nb); body.style.minWidth='0';
-  { const f=[...nb.querySelectorAll('input,select,textarea,button')].find(x=>!x.disabled&&x.getClientRects().length)||dlg; if(f===dlg) dlg.tabIndex=-1; f.focus({preventScroll:true}); }   /* le curseur était dans un champ déplacé : sans lui, Échap n'atteint plus la fenêtre */
-  const sup=[...dlg.querySelectorAll('.ft .btn')].find(b=>b.textContent.trim()==='Supprimer'); if(sup) sup.classList.add('sgie-sup');
-  dlg.querySelectorAll('.ft .btn').forEach(b=>{ if(/^OK & /.test(b.textContent.trim())) b.remove(); });   /* « OK & continuer », « OK & jour suivant » retirés */
-  /* choix en cours d'une liste (ligne sélectionnée) */
-  const choix=box=>{ const tr=box.querySelector('tbody tr.on'); return tr?[...tr.children].map(td=>td.textContent.trim()).filter(Boolean).join(' · '):''; };
-  const maj=()=>{ const vac=hol.checked; nb.classList.toggle('vac',vac); bT.classList.toggle('on',!vac); bV.classList.toggle('on',vac);
-    const pr=choix(Lproj), num=pr.split(' · ')[0], pj=num?DS.all('project').find(p=>String(p.NUMBER)===num):null;
-    const ob={proj:!vac,ag:!vac,act:!vac,ph:!vac&&!!(pj&&pj.ISTIMEPHASEMANDATORY),sp:!vac&&!!(pj&&pj.ISTIMEPHASEMANDATORY)&&Lsp.querySelectorAll('tbody tr').length>0,sub:!vac&&!!(pj&&pj.ISTIMESUBPROJECTMANDATORY)};
-    const boxes={proj:Lproj,ag:Lag,act:Lact,ph:Lph,sp:Lsp,sub:Lsub};
-    nb.querySelectorAll('.sgie-li').forEach(li=>{ const k=li.dataset.k, v=choix(boxes[k]); li.querySelector('.ob').textContent=ob[k]?'obligatoire':'';
-      const e=li.querySelector('.sgie-v'); e.textContent=v||(ob[k]?'à choisir':'—'); e.classList.toggle('manque',!v&&ob[k]); e.title=v; });
-    desc.placeholder=!vac&&pj&&pj.ISTIMEDESCMANDATORY?'Commentaire obligatoire pour ce projet':'Ce qui a été fait (facultatif)';
-    const tps=t1.value&&t2.value?t1.value+' – '+(t2.value==='23:59'?'24:00':t2.value):'', du=per.value?String(+(+per.value).toFixed(2))+' h':'';
-    res.textContent=[(dLbl?dLbl.textContent:'').replace(/\s*\(Semaine \d+\)/,''),tps,du].filter(Boolean).join(' · ');
-    res2.textContent=vac?'Vacances':[pr,choix(Lag),choix(Lact),[choix(Lph),choix(Lsp)].filter(Boolean).join(' · ')].filter(Boolean).join(' › ')||'Projet et activité à choisir'; };
-  nb.addEventListener('click',()=>setTimeout(maj,0)); nb.addEventListener('keyup',()=>setTimeout(maj,0)); nb.addEventListener('input',maj); nb.addEventListener('change',maj);
-  /* chaque liste montre son choix (défilement dans la liste seulement) ; la fenêtre s'ouvre en haut */
-  const voir=()=>{ [Lproj,Lag,Lact,Lph,Lsp,Lsub].forEach(b=>{ const tr=b.querySelector('tbody tr.on'); if(tr) b.scrollTop=Math.max(0,tr.offsetTop-b.clientHeight/2+tr.offsetHeight/2); }); bd.scrollTop=0; };
-  maj(); voir(); setTimeout(voir,0); }
+  const jour=ctl('Jour'), heure=ctl('Heure'), desc=ctl('Commentaire'), statut=ctl('Statut'), dIn=jour&&jour.querySelector('input[type=date]'), [t1,t2]=heure?[...heure.querySelectorAll('input')]:[];
+  if(!dIn||!t1||!t2||!desc||!statut) return;
+  const sid=r?r.STAFF_ID:HS.staff, st=DS.get('staff',sid), ro=!!work.disabled, neuf=!r, E=x=>esc(String(x==null?'':x));
+  /* ── lecture de l'état du moteur ── */
+  const lig=b=>[...b.querySelectorAll('tbody tr')], cle=b=>{ const t=b.querySelector('tbody tr.on'); return t?t.dataset.k:null; }, de=(L,k)=>k==null?null:L.find(x=>String(x.ID)===String(k))||null;
+  const pris=(b,k)=>{ if(ro||cle(b)===String(k)) return; const t=lig(b).find(x=>x.dataset.k===String(k)); if(t) t.click(); };
+  const projets=()=>lig(Lproj).map(t=>P0.get(t.dataset.k)).filter(Boolean), P0=new Map(DS.all('project').map(p=>[String(p.ID),p]));
+  const pj=()=>P0.get(cle(Lproj))||null, ordre=(a,b)=>cmp(a.SORTORDER,b.SORTORDER), num=(a,b)=>cmp(a.NUMBER,b.NUMBER);
+  const acts=()=>{ const p=pj(), R=[], cur=cle(Lact); if(!p) return R; DS.by('projectactivitygroup','PROJECT_ID',p.ID).sort(ordre).forEach(g=>{ const A=DS.by('projectactivity','PROJECTACTIVITYGROUP_ID',g.ID).sort(ordre), al=A.filter(a=>DS.get('projectactivity_staff',a.ID+'-'+sid));
+    (al.length?al.concat(A.filter(a=>String(a.ID)===cur&&!al.includes(a))):A).forEach(a=>R.push({g,a})); }); return R; };   /* activités attribuées : règle du moteur */
+  const phs=()=>{ const p=pj(), R=[]; if(p) DS.by('projectphase','PROJECT_ID',p.ID).sort(num).forEach(f=>{ const S=DS.by('projectsubphase','PROJECTPHASE_ID',f.ID).sort(num); if(S.length) S.forEach(s=>R.push({f,s})); else R.push({f,s:null}); }); return R; };
+  const ous=()=>{ const p=pj(); return p?DS.by('subproject','PROJECT_ID',p.ID).sort(ordre):[]; };
+  const hist=DS.by('timelog','STAFF_ID',sid).filter(x=>!x.ISHOLIDAY&&(!r||x.ID!==r.ID)).sort((a,b)=>tlKey(b)-tlKey(a)||tlT1(b)-tlT1(a));
+  const M={get a(){ return t1.value?+t1.value.slice(0,2)*60+ +t1.value.slice(3,5):null; },get b(){ return !t2.value?null:t2.value==='23:59'?1440:+t2.value.slice(0,2)*60+ +t2.value.slice(3,5); },get vac(){ return hol.checked; },get d(){ return new Date((dIn.value||diso(new Date()))+'T00:00'); }};
+  const pose=(a,b)=>{ if(ro) return; t1.value=sgscH(Math.min(a,1439)); t2.value=b>=1440?'23:59':sgscH(b); t1.dispatchEvent(new Event('input')); };
+  const autres=d=>{ const k=tlKey({TIMEYEAR:d.getFullYear(),TIMEMONTH:d.getMonth(),TIMEDAY:d.getDate()}); return DS.by('timelog','STAFF_ID',sid).filter(x=>tlKey(x)===k&&(!r||x.ID!==r.ID)); };
+  const heurt=()=>M.a==null||M.b==null?null:autres(M.d).find(x=>tlT1(x)<M.b&&M.a<tlT2(x));
+  const err=()=>{ if(ro) return ''; if(M.a==null||M.b==null) return 'Heure à indiquer'; if(M.b<=M.a) return 'La fin doit être après le début'; if(hsFrozen(M.d,sid)) return 'Saisie bloquée pour cette période'; const x=heurt(); return x?`Déjà saisi de ${sgscH(tlT1(x))} à ${sgscH(tlT2(x))}`:''; };
+  const oblig=()=>{ const p=pj()||{}, v=M.vac; return {p:!v,act:!v,ph:!v&&!!p.ISTIMEPHASEMANDATORY,ou:!v&&!!p.ISTIMESUBPROJECTMANDATORY,com:!v&&!!p.ISTIMEDESCMANDATORY}; };
+  const manque=()=>{ if(ro||M.vac) return []; if(!pj()) return ['p']; const o=oblig(), R=[]; if(!cle(Lact)) R.push('act'); if(o.ph&&(!cle(Lph)||(!cle(Lsp)&&lig(Lsp).length))) R.push('ph'); if(o.ou&&!cle(Lsub)) R.push('ou'); if(o.com&&!desc.value.trim()) R.push('com'); return R; };
+  const NOM={p:'le projet',act:'l’activité',ph:'la phase',ou:'l’ouvrage',com:'le commentaire'};
+  /* ── choix : une ligne d'ici = la ligne du moteur ── */
+  const choix={
+    p(k){ if(cle(Lproj)===k) return; pris(Lproj,k); const x=hist.find(y=>String(y.PROJECT_ID)===k); if(!x) return;   /* dernière activité et dernière phase de la personne sur ce projet */
+      const a=acts().find(y=>String(y.a.ID)===String(x.ACTIVITY_ID)); if(a) choix.act(a.a.ID); const f=phs().find(y=>String(y.f.ID)===String(x.PHASE_ID)&&String(y.s?y.s.ID:'')===String(x.SUBPHASE_ID||'')); if(f&&!(f.s&&f.s.ISTERMINATED)) choix.ph(f.f.ID+':'+(f.s?f.s.ID:'')); },
+    act(k){ const a=acts().find(y=>String(y.a.ID)===String(k)); if(a){ pris(Lag,a.g.ID); pris(Lact,a.a.ID); } },
+    ph(k){ const [f,s]=String(k).split(':'); if(cle(Lph)===f&&(cle(Lsp)||'')===s){ if(!oblig().ph) cPh.click(); return; } pris(Lph,f); if(s) pris(Lsp,s); },
+    ou(k){ if(cle(Lsub)===String(k)){ if(!oblig().ou) cSub.click(); } else pris(Lsub,k); } };
+  /* ── lignes des colonnes ── */
+  const ligne=(k,v,t,o={})=>`<button type="button" class="sgsc-o${o.on?' on':''}${o.dis?' dis':''}" data-c="${k}" data-v="${E(v)}"${o.dis?' aria-disabled="true" title="Phase terminée"':''}${o.on?' aria-current="true"':''}>${o.b?`<b>${E(o.b)}</b>`:''}<span>${E(t)}</span>${o.dis?'<small>terminée</small>':''}${o.x||''}</button>`, inter=t=>`<div class="sgsc-h">${E(t)}</div>`;
+  const nomPh=o=>sgscT(typeof sgPhNom==='function'?sgPhNom(o):nm(o)), partiel=typeof sgHeuresPartielles==='function'&&sgHeuresPartielles();
+  const jauge=(o,ch)=>{ if(partiel) return ''; const b=+o.TIMEBUDGET||0, s=DS.by('timelog',ch,o.ID).reduce((t,x)=>t+(+x.TIMEPERIOD||0),0); return b||s?`<span class="hb" title="Heures saisies${b?' / prévues':''} sur cette phase">${Math.round(s)}${b?' / '+Math.round(b):''} h${b?`<i style="--w:${Math.min(100,s/b*100)}%${s>b?';--c:var(--s-rouge)':''}"></i>`:''}</span>`:''; };
+  let Q='';
+  const COL={
+    p(){ const L=projets(), cur=cle(Lproj), q=sgscS(Q), l=p=>ligne('p',p.ID,sgscT(p.TITLE),{b:p.NUMBER,on:String(p.ID)===cur});
+      if(q) return L.filter(p=>q.split(' ').every(m=>sgscS(p.NUMBER+' '+p.TITLE).includes(m))).map(l).join('')||'<div class="sgsc-h">Aucun projet</div>';
+      const S=new Set(L.map(p=>String(p.ID))), rec=[]; for(const x of hist){ const k=String(x.PROJECT_ID); if(S.has(k)&&!rec.includes(k)){ rec.push(k); if(rec.length>=5) break; } }
+      return (rec.length&&L.length>8?inter('Derniers projets')+rec.map(k=>l(P0.get(k))).join('')+inter('Tous mes projets'):'')+(L.map(l).join('')||'<div class="sgsc-h">Aucun projet</div>'); },
+    act(){ const A=acts(), n=new Set(A.map(x=>x.g.ID)).size, cur=cle(Lact); let g=null; return A.map(x=>{ const t=n>1&&x.g.ID!==g?inter(sgscT(nm(x.g))):''; g=x.g.ID; return t+ligne('act',x.a.ID,sgscT(nm(x.a)),{on:String(x.a.ID)===cur}); }).join('')||(pj()?'<div class="sgsc-h">Aucune activité</div>':''); },
+    ph(){ const cf=cle(Lph), cs=cle(Lsp); let f=null; return phs().map(x=>{ const t=x.s&&x.f.ID!==f?inter(nomPh(x.f)):''; f=x.f.ID; const o=x.s||x.f, on=String(x.f.ID)===cf&&(x.s?String(x.s.ID)===cs:true), dis=!!(x.s&&x.s.ISTERMINATED);
+      return t+ligne('ph',x.f.ID+':'+(x.s?x.s.ID:''),nomPh(o),{on,dis,x:dis?'':jauge(o,x.s?'SUBPHASE_ID':'PHASE_ID')}); }).join('')||(pj()?'<div class="sgsc-h">Aucune phase</div>':''); },
+    ou(){ const cur=cle(Lsub); return ous().map(o=>`<button type="button" class="${String(o.ID)===cur?'on':''}" data-c="ou" data-v="${E(o.ID)}">${E(sgscT([o.CODE,o.DESCRIPTION].filter(Boolean).join(' ')))}</button>`).join(''); },
+    com(){ const p=pj(), V=new Set(), R=[]; if(!p||ro||M.vac) return ''; for(const x of hist){ const c=sgscT(x.DESCRIPTION), k=sgscS(c); if(String(x.PROJECT_ID)!==String(p.ID)||!c||c.length>70||V.has(k)) continue; V.add(k); R.push(c); if(R.length>=4) break; } return R.length?`<div class="sgsc-h">Derniers commentaires</div>${R.map(c=>`<button type="button" data-c="com" data-v="${E(c)}">${E(c)}</button>`).join('')}`:''; } };
+  /* ── fenêtre ── */
+  dlg.classList.add('sgsc-dlg'); dlg.setAttribute('role','dialog'); dlg.setAttribute('aria-label',ro?'Saisie en lecture seule':neuf?'Nouvelle saisie':'Modifier la saisie');
+  const etatT=neuf?'':sgscT(statut.textContent), dis=ro?' disabled':'';
+  const nb=h('div',{class:'sgsc'+(ro?' ro':''),html:`<header class="sgsc-te"><div class="l1"><span>${ro?'Saisie verrouillée, lecture seule':neuf?'Nouvelle saisie':'Modifier la saisie'} · <b>${E(st?staffName(st):'')}</b>${etatT?` · <em class="${/^refus/i.test(etatT)?'rf':''}">${E(etatT)}</em>`:''}</span>
+      <div class="sgsc-ty"><button type="button" data-f="vac0"${dis}>Temps de travail</button><button type="button" data-f="vac1"${dis}>Vacances</button></div><button type="button" class="x" data-f="x" title="Fermer (Échap)" aria-label="Fermer">${SGSC_I.x}</button></div>
+    <div class="l2"><div class="jr"><button type="button" data-f="j-" title="Jour précédent" aria-label="Jour précédent"${dis}>${SGSC_I.g}</button><label class="d" title="Choisir une date"><span data-jour></span><input type="date" data-i="d" tabindex="-1" aria-label="Date"${dis}></label><button type="button" data-f="j+" title="Jour suivant" aria-label="Jour suivant"${dis}>${SGSC_I.d}</button></div>
+      <div class="hh"><input data-i="a" aria-label="De" autocomplete="off"${dis}><span>–</span><input data-i="b" aria-label="À" autocomplete="off"${dis}></div><div class="du"><input data-i="du" aria-label="Durée en heures" title="Durée : 1.5 ou 1h30" autocomplete="off"${dis}><small>h</small></div></div>
+    <div class="l3"><span>Durée</span>${SGSC_DU.map(x=>`<button type="button" data-f="du" data-v="${x}"${dis}>${x/60}</button>`).join('')}<em data-err></em></div></header>
+    <div class="sgsc-cc"><section data-col="p"><h4>Projet<small></small></h4><div class="q">${SGSC_I.q}<input data-i="q" placeholder="Numéro ou nom" aria-label="Rechercher un projet" autocomplete="off"${dis}></div><div class="l"></div></section>
+      <section data-col="act"><h4>Activité<small></small></h4><div class="l"></div></section><section data-col="ph"><h4>Phase${partiel?'':' <i>saisies / prévues</i>'}<small></small></h4><div class="l"></div></section>
+      <section data-col="com"><h4>Commentaire<small></small></h4><div class="dt"><textarea data-i="com" rows="4"${ro?' readonly':''}></textarea><div class="ou"><h5>Ouvrage<small></small></h5><div class="ch"></div></div><div class="dc"></div></div></section></div>`});
+  const cache=h('div',{class:'sgsc-x','aria-hidden':'true'}); cache.append(...body.childNodes); body.append(nb,cache); body.style.minWidth='0'; cache.querySelectorAll('input,button,a,select').forEach(x=>x.tabIndex=-1);
+  const $n=s=>nb.querySelector(s), I=k=>$n(`[data-i="${k}"]`), ft=dlg.querySelector('.ft'), bt=t=>[...ft.querySelectorAll('.btn')].find(b=>b.textContent.trim()===t);
+  ['OK & continuer','OK & jour suivant'].forEach(t=>{ const b=bt(t); if(b) b.remove(); });   /* retirés le 24.10.2026 à la demande de Paulo */
+  const sup=bt('Supprimer'), ok=bt('OK'), pied=h('div',{class:'sgsc-m','aria-live':'polite'}); if(sup) sup.classList.add('sgsc-sup'); if(ok) ok.textContent='Enregistrer'; ft.insertBefore(pied,sup?sup.nextSibling:ft.firstChild);
+  { const x=(r||(pre&&pre.copy)||{}).DESCRIPTION; if(/\n/.test(x||'')) desc.value=x.replace(/\s*\n\s*/g,' ').trim(); }   /* un champ d'une ligne collait les mots de part et d'autre d'un retour */
+  I('com').value=desc.value;
+  /* ── mises à jour : chaque partie séparément, rien n'est remplacé sous le curseur ni entre l'appui et le relâchement d'un clic ── */
+  const majTete=()=>{ const d=M.d, j=JOURS_L[d.getDay()], f=document.activeElement, du=M.a!=null&&M.b!=null&&M.b>M.a?M.b-M.a:null; $n('[data-jour]').textContent=j.charAt(0).toUpperCase()+j.slice(1)+' '+d.getDate()+' '+MOIS_L[d.getMonth()]+(d.getFullYear()!==new Date().getFullYear()?' '+d.getFullYear():''); I('d').value=dIn.value;
+    [['a',sgscH(M.a)],['b',sgscH(M.b)],['du',du?(du/60).toFixed(2):'']].forEach(([k,v])=>{ const i=I(k); if(i!==f||i._sg) i.value=v; i._sg=0; }); nb.querySelectorAll('[data-f="du"]').forEach(b=>b.classList.toggle('on',+b.dataset.v===du)); $n('[data-f="vac0"]').classList.toggle('on',!M.vac); $n('[data-f="vac1"]').classList.toggle('on',M.vac); nb.classList.toggle('vac',M.vac); };
+  const majEtat=()=>{ const e=err(), m=manque(), o=oblig(); $n('[data-err]').textContent=e; pied.innerHTML=ro?'':e?`<b>${E(e)}</b>`:m.length?`Il manque <b>${m.map(k=>NOM[k]).join(', ')}</b>`:'Prêt à enregistrer'; if(ok) ok.classList.toggle('sgsc-no',!!(e||m.length));
+    ['p','act','ph'].forEach(k=>$n(`[data-col="${k}"]>h4>small`).textContent=m.includes(k)||(k==='act'&&m.includes('p'))?'à choisir':''); $n('[data-col="com"]>h4>small').textContent=m.includes('com')?'obligatoire':''; $n('.ou h5 small').textContent=m.includes('ou')?'à choisir':''; I('com').placeholder=o.com?'Ce qui a été fait (obligatoire pour ce projet)':'Ce qui a été fait'; };
+  const voir=b=>{ const t=b.querySelector('.on'); if(t) b.scrollTop=Math.max(0,t.offsetTop-b.clientHeight/2+t.offsetHeight/2); else b.scrollTop=0; };
+  const majCol=(k,centre)=>{ const b=$n(`[data-col="${k}"] .l`), y=b.scrollTop; b.innerHTML=COL[k](); if(centre) voir(b); else b.scrollTop=y; };
+  const majSuite=()=>{ $n('.ou').hidden=!ous().length||M.vac; $n('.ou .ch').innerHTML=COL.ou(); $n('.dc').innerHTML=COL.com(); };
+  const tout=centre=>{ majTete(); majCol('p',centre); majCol('act',true); majCol('ph',true); majSuite(); majEtat(); };
+  const jourA=d=>{ dIn.value=diso(d); dIn.dispatchEvent(new Event('change')); if(neuf&&heurt()&&M.b>M.a){ const f=Math.max(...autres(d).map(tlT2)), n=M.b-M.a; if(f<1440) pose(f,Math.min(1440,f+n)); } majTete(); majEtat(); };   /* nouvelle saisie : heures gardées si elles sont libres ce jour-là, sinon à la suite */
+  const heureA=(k,v)=>{ const n=Math.max(15,(M.b||0)-(M.a||0)); if(k==='a') pose(v,M.b!=null&&M.b>M.a?Math.min(1440,v+n):Math.min(1440,v+60)); else if(k==='b') pose(M.a==null?0:M.a,v); else pose(M.a==null?480:M.a,Math.min(1440,(M.a==null?480:M.a)+v)); };
+  const lire=i=>{ const k=i.dataset.i, v=k==='du'?sgscDuree(i.value):sgscHeure(i.value); if(v==null||(k==='du'&&v<=0)){ toast(k==='du'?'Durée non reconnue : 1.5 ou 1h30.':'Heure non reconnue : 8:45, 845, 8h45 ou 8.75.',true); } else heureA(k,v); i._sg=1; majTete(); majEtat(); };
+  const HI=['a','b','du'];
+  nb.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||!nb.contains(b)) return; const f=b.dataset.f, c=b.dataset.c;
+    if(f==='x'){ const a=bt('Annuler')||bt('Fermer'); if(a) a.click(); return; } if(ro||b.disabled) return;
+    if(f==='vac0'||f==='vac1'){ const x=f==='vac1'?hol:work; x.checked=true; x.dispatchEvent(new Event('change',{bubbles:true})); return tout(true); }
+    if(f==='j-'||f==='j+'){ const d=M.d; d.setDate(d.getDate()+(f==='j+'?1:-1)); return jourA(d); } if(f==='du'){ heureA('du',+b.dataset.v); majTete(); return majEtat(); }
+    if(!c||b.classList.contains('dis')) return; const v=b.dataset.v, clav=e.detail===0;
+    if(c==='com'){ desc.value=v; I('com').value=v; I('com').focus(); return majEtat(); }
+    choix[c](v); if(c==='p'){ if(Q){ Q=''; I('q').value=''; majCol('p',true); } else majCol('p'); majCol('act',true); majCol('ph',true); majSuite(); } else if(c==='ou') majSuite(); else majCol(c); majEtat();
+    const n=manque(); if(clav||!n.length||n[0]!=='com'){ const s=nb.querySelector(`[data-c="${c}"].on`); if(s) s.focus({preventScroll:true}); } else I('com').focus({preventScroll:true}); });   /* tout est choisi sauf le commentaire : le curseur y va */
+  nb.addEventListener('input',e=>{ const k=e.target.dataset.i; if(k==='com'){ desc.value=e.target.value.replace(/\s*\n\s*/g,' '); majEtat(); } else if(k==='q'){ Q=e.target.value; majCol('p',!Q); if(Q) $n('[data-col="p"] .l').scrollTop=0; } });
+  nb.addEventListener('change',e=>{ const k=e.target.dataset.i; if(HI.includes(k)) lire(e.target); else if(k==='d'&&e.target.value) jourA(new Date(e.target.value+'T00:00')); });
+  nb.addEventListener('focusin',e=>{ if(HI.includes(e.target.dataset.i)) e.target.select(); });
+  nb.addEventListener('mousedown',e=>{ const d=e.target.closest('.d'); if(d&&!ro) try{ I('d').showPicker(); e.preventDefault(); }catch(_){} });
+  dlg.addEventListener('keydown',e=>{ const t=e.target, k=t.dataset&&t.dataset.i, fl=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;
+    if(e.key==='Enter'&&(e.metaKey||e.ctrlKey||k==='com')){ e.preventDefault(); e.stopPropagation(); if(ok&&!e.repeat) ok.click(); return; }
+    if(HI.includes(k)){ if(e.key==='Enter'){ e.preventDefault(); lire(t); t.select(); } else if(fl){ e.preventDefault(); if(k==='a'&&M.a!=null) heureA('a',Math.max(0,Math.min(1425,M.a-fl*15))); else if(k==='b'&&M.b!=null) heureA('b',Math.max((M.a||0)+15,Math.min(1440,M.b-fl*15))); else if(k==='du'&&M.b>M.a) heureA('du',Math.max(15,M.b-M.a-fl*15)); t._sg=1; majTete(); majEtat(); t.select(); } return; }
+    if(k==='q'){ const L=[...nb.querySelectorAll('[data-col="p"] .sgsc-o')]; if(e.key==='Escape'&&Q){ e.preventDefault(); e.stopPropagation(); Q=''; t.value=''; majCol('p',true); } else if(e.key==='Enter'){ e.preventDefault(); if(Q&&L[0]) L[0].click(); } else if(fl>0&&L[0]){ e.preventDefault(); L[0].focus(); } return; }
+    const o=t.closest&&t.closest('.sgsc-o'); if(!o) return; const l=o.closest('.l'), L=[...l.querySelectorAll('.sgsc-o:not(.dis)')], i=L.indexOf(o);
+    if(fl){ e.preventDefault(); if(fl<0&&i===0&&o.dataset.c==='p') I('q').focus(); else (L[i+fl]||o).focus(); } else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ e.preventDefault(); const C=['p','act','ph'], n=C[C.indexOf(o.dataset.c)+(e.key==='ArrowRight'?1:-1)]; const z=n?nb.querySelector(`[data-col="${n}"] .sgsc-o.on`)||nb.querySelector(`[data-col="${n}"] .sgsc-o:not(.dis)`):e.key==='ArrowRight'?I('com'):null; if(z) z.focus(); } });
+  /* bouton « Enregistrer » avec un champ manquant : le curseur va au premier ; le moteur garde le dernier mot et son message */
+  if(ok) ok.addEventListener('click',()=>{ const m=manque(); if(!m.length||err()) return; const z=m[0]==='com'?I('com'):m[0]==='p'?I('q'):m[0]==='ou'?$n('.ou .ch button'):$n(`[data-col="${m[0]}"] .sgsc-o:not(.dis)`); if(z) setTimeout(()=>z.focus(),0); });
+  tout(true); bd.scrollTop=0; const m=manque(), f0=ro?dlg.querySelector('.ft .btn'):m.includes('p')?I('q'):I('com'); if(f0){ f0.focus({preventScroll:true}); if(f0===I('com')) f0.select(); }
+  setTimeout(()=>['p','act','ph'].forEach(k=>voir($n(`[data-col="${k}"] .l`))),0); }
 { const hsEdit0=hsEdit;
-  hsEdit=function(){ const n0=document.querySelectorAll('.dlg').length, res=hsEdit0.apply(this,arguments), L=document.querySelectorAll('.dlg');
-    if(L.length>n0) try{ sgieHabiller(L[L.length-1]); }catch(e){ console.error(e); }
+  hsEdit=function(r,pre){ const sid=HS.staff;
+    if(!r&&sid&&!(pre&&(pre.copy||pre.h1!=null))){ const d=(pre&&pre.date)||new Date(), k=tlKey({TIMEYEAR:d.getFullYear(),TIMEMONTH:d.getMonth(),TIMEDAY:d.getDate()}), L=DS.by('timelog','STAFF_ID',sid).filter(x=>tlKey(x)===k), f=L.length?Math.max(...L.map(tlT2)):480, z=Math.min(1440,f+60);
+      if(f<1440) pre={...pre,date:d,h1:Math.floor(f/60),m1:f%60,h2:Math.floor(z/60),m2:z%60}; }
+    const n0=document.querySelectorAll('.dlg').length, res=hsEdit0.call(this,r,pre), L=document.querySelectorAll('.dlg');
+    if(L.length>n0) try{ sgscHabiller(L[L.length-1],r,pre); }catch(e){ console.error(e); }
     return res; }; }
 
 /* ═══ Contacts ▸ Listes de diffusion et Catégories : le graphisme de l'app (bloc 29, sg3_contacts.js, 25.10.2026) ═══

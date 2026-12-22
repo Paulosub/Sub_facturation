@@ -1554,45 +1554,61 @@ html.sgfh-on #nx-sub{display:none!important}
 /* zone de travail étroite : chiffres sur deux lignes, panneau de droite sous la semaine */
 @container (max-width:1050px){.sgfh-kp{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:10px}}
 
-/* ═══ Temps ▸ fenêtre « Éditer l'inscription » (bloc 28, sg3_inscription.js, 24.10.2026) : en-tête et résumé, puis Quand, Projet et activité,
-   Phase, Détails ; mêmes champs, listes et boutons que la fenêtre du moteur ═══ */
-.dlg.sgie-dlg{width:min(980px,94vw);max-height:94vh}
-.dlg.sgie-dlg .bd{padding-top:6px;padding-bottom:12px}
-.sgie{display:flex;flex-direction:column;gap:9px}
-.sgie-ent{display:flex;align-items:center;gap:16px;background:var(--s-jaune2);border-top:2px solid var(--s-noir);padding:10px 16px}
-.sgie-ini{align-self:stretch;display:flex;align-items:center;font-size:26px;font-weight:700;color:var(--s-nuit);padding-right:16px;border-right:2px solid var(--s-noir);line-height:1}
-.sgie-qui{flex:1;min-width:0}
-.sgie-qui>b{font-size:16px}
-.sgie-res{font-size:13px;font-weight:700;margin-top:3px}
-.sgie-res2{font-size:12px;color:var(--s-gris);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sgie-type{flex:none}
-.sgie-s{border-top:1px solid var(--s-filet);padding-top:8px}
-.sgie-h{display:flex;align-items:center;gap:8px;margin-bottom:6px}
-.sgie-h .no{display:inline-grid;place-items:center;width:20px;height:20px;background:var(--s-nuit);color:#fff;font-size:11px;font-weight:700;flex:none}
-.sgie-h b{font-size:13px}
-.sgie-l{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 4px 28px}
-.sgie-l>label{font-size:12px;color:var(--s-gris)}
-.sgie-l>label:first-child{min-width:78px}
-.sgie-l .sep{width:14px}
-.sgie-l .u{font-size:12px;color:var(--s-gris)}
-.sgie-l input[type=time]{width:112px}.sgie-l input[type=number]{width:84px}
-.sgie-l>input.inp:not([type]){flex:1;min-width:280px}
-.sgie-jour{display:flex;align-items:center;gap:6px}
-.sgie-jour>span{min-width:240px!important;font-weight:700}
-.sgie-g3{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:12px;margin-left:28px}
-.sgie-li{min-width:0;display:flex;flex-direction:column}
-.sgie-lh{display:flex;align-items:baseline;gap:8px;font-size:11.5px;font-weight:700;color:var(--s-gris)}
-.sgie-lh .ob{font-weight:400;color:var(--s-rouge);font-size:11px}
-.sgie-lh .sgie-clr{margin-left:auto;font-size:11px;font-weight:400}
-.sgie-v{font-size:12.5px;font-weight:700;padding:2px 0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:21px;border-bottom:2px solid var(--s-noir);margin-bottom:4px}
-.sgie-v.manque{color:var(--s-rouge);font-weight:400;border-bottom-color:var(--s-rouge)}
-.sgie.vac .sgie-pa,.sgie.vac .sgie-ph{opacity:.35;pointer-events:none}
-.sgie-box table.g thead{display:none}
-.sgie-lh .sgie-clr{color:var(--s-gris);text-decoration:underline;text-underline-offset:2px}.sgie-lh .sgie-clr:hover{color:var(--s-noir)}
-.sgie-fact{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--s-noir)!important;min-width:0!important}
-.sgie-statut{font-size:12.5px}
-.dlg.sgie-dlg .ft .btn.sgie-sup{margin-right:auto;border-color:var(--s-rouge);color:var(--s-rouge)}
-.dlg.sgie-dlg .ft .btn.sgie-sup:hover{background:var(--s-rouge)!important;color:#fff!important}
+/* ═══ Heures ▸ fenêtre « Nouvelle saisie » / « Modifier la saisie », en colonnes (bloc 28, sg3_inscription.js, 22.12.2026) : bandeau jaune = quand,
+   quatre colonnes = projet, activité, phase, commentaire ; les éléments du moteur restent dans la fenêtre, masqués (.sgsc-x) ═══ */
+.ov:has(>.dlg.sgsc-dlg){padding-top:4vh}
+.dlg.sgsc-dlg{width:min(1080px,94vw);max-width:94vw;max-height:92vh}
+.dlg.sgsc-dlg>.tt,.sgsc-x{display:none!important}
+.dlg.sgsc-dlg>.bd{padding:0;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.dlg.sgsc-dlg>.bd>div,.sgsc{display:flex;flex-direction:column;flex:1;min-height:0}
+.sgsc,.sgsc *{font-variant-numeric:normal;box-sizing:border-box}
+.sgsc button{font:inherit;color:inherit;background:none;border:0;border-radius:0;margin:0;padding:0;cursor:pointer;text-align:left}
+.sgsc button:disabled{cursor:default}
+.sgsc button:focus-visible{outline:2px solid var(--s-nuit);outline-offset:-2px}
+.sgsc svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;display:block}
+.sgsc input,.sgsc textarea{font:inherit;color:inherit;border-radius:0;margin:0;min-width:0}
+.sgsc-te{background:var(--s-jaune2);padding:13px 24px 15px;flex:none}
+.sgsc-te .l1{display:flex;align-items:center;gap:16px;font-size:12px;color:var(--s-gris)}
+.sgsc-te .l1>span{flex:1;min-width:0}.sgsc-te .l1 b{color:var(--s-noir)}.sgsc-te .l1 em{font-style:normal}.sgsc-te .l1 em.rf{color:var(--s-rouge);font-weight:700}
+.sgsc-ty{display:flex;gap:16px;flex:none;white-space:nowrap}.sgsc-ty button{padding:2px 0;border-bottom:2px solid transparent}.sgsc-ty button.on{color:var(--s-noir);font-weight:700;border-color:var(--s-nuit)}
+.sgsc-te .x{width:28px;height:28px;display:grid;place-items:center;margin-right:-8px}.sgsc-te .x:hover,.sgsc-te .jr button:not(:disabled):hover{background:var(--s-jaune)}
+.sgsc-te .l2{display:flex;align-items:center;gap:26px;margin-top:7px;flex-wrap:wrap}
+.sgsc-te .jr{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:240px;margin-left:-8px;font-size:21px;font-weight:700;line-height:1.2}
+.sgsc-te .jr button{width:26px;height:30px;display:grid;place-items:center;flex:none}
+.sgsc-te .d{position:relative;cursor:pointer}.sgsc-te .d input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;padding:0;border:0}
+.sgsc-te .hh{display:flex;align-items:center;gap:8px;font-size:21px}
+.sgsc-te .hh input,.sgsc-te .du input{border:0;border-bottom:2px solid var(--s-noir);background:transparent;font-weight:700;padding:5px 4px;text-align:center;font-size:21px;width:84px}
+.sgsc-te .hh input:focus,.sgsc-te .du input:focus{background:#fff;outline:0;border-color:var(--s-nuit)}
+.sgsc-te .du{display:flex;align-items:baseline;color:var(--s-nuit)}.sgsc-te .du input{font-size:34px;line-height:1;width:112px;text-align:right;border-color:transparent;padding:0 3px;color:var(--s-nuit)}.sgsc-te .du input:hover:not(:disabled){border-color:var(--s-nuit)}.sgsc-te .du small{font-size:15px}
+.sgsc-te .l3{display:flex;align-items:center;margin-top:11px;font-size:12.5px;flex-wrap:wrap;min-height:27px}.sgsc-te .l3>span{color:var(--s-gris);margin-right:10px}
+.sgsc-te .l3 button{padding:4px 11px;border:1px solid var(--s-nuit);margin-right:-1px}.sgsc-te .l3 button:not(:disabled):hover{background:#fff}.sgsc-te .l3 button.on,.sgsc-te .l3 button.on:hover{background:var(--s-nuit);color:#fff}
+.sgsc-te .l3 em{margin-left:auto;font-style:normal;font-weight:700;color:var(--s-rouge)}
+.sgsc.ro .l3 button:not(.on){opacity:.35}
+.sgsc-cc{display:grid;grid-template-columns:1.25fr 1fr 1.15fr 1.1fr;height:clamp(220px,calc(92vh - 232px),420px);min-height:0}
+.sgsc-cc>section{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid var(--s-filet)}.sgsc-cc>section:last-child{border-right:0}
+.sgsc-cc h4{display:flex;align-items:baseline;gap:8px;margin:0;padding:12px 14px 9px;font-size:13.5px;font-weight:700;border-bottom:2px solid var(--s-noir);color:var(--s-noir)}.sgsc-cc h4 i{font-style:normal;font-weight:400;font-size:12px;color:var(--s-gris)}
+.sgsc-cc :is(h4,h5) small{margin-left:auto;font-size:12px;font-weight:400;color:var(--s-rouge)}
+.sgsc-cc .q{position:relative;padding:8px 10px;border-bottom:1px solid var(--s-filet)}.sgsc-cc .q svg{position:absolute;left:20px;top:50%;margin-top:-7px;color:var(--s-gris);pointer-events:none}
+.sgsc-cc .q input{width:100%;padding:7px 10px 7px 32px;border:1px solid var(--s-gris3);background:#fff;font-size:13px}
+.sgsc-cc textarea{width:100%;min-height:92px;padding:8px 11px;border:1px solid var(--s-gris3);background:#fff;font-size:13.5px;line-height:1.4;resize:vertical}
+.sgsc-cc :is(.q input,textarea):focus{outline:0;border-color:var(--s-nuit);box-shadow:inset 0 -2px 0 var(--s-nuit)}
+.sgsc-cc .l{flex:1;overflow:auto;padding-bottom:6px;position:relative}
+.sgsc-h{padding:10px 14px 4px;font-size:11.5px;font-weight:700;color:var(--s-gris)}
+.sgsc .sgsc-o{display:flex;align-items:baseline;gap:10px;width:100%;padding:7px 14px;font-size:13px;line-height:1.35;border-bottom:1px solid var(--s-filet)}
+.sgsc-o b{flex:none;min-width:62px;color:var(--s-nuit)}.sgsc-o>span:not(.hb){flex:1;min-width:0}.sgsc-o small{color:var(--s-gris);font-size:11.5px}
+.sgsc:not(.ro) .sgsc-o:not(.dis):hover{background:var(--s-jaune3)}.sgsc .sgsc-o.on,.sgsc:not(.ro) .sgsc-o.on:hover{background:var(--s-jaune2);box-shadow:inset 3px 0 0 var(--s-nuit)}
+.sgsc .sgsc-o.dis{color:var(--s-gris2);cursor:not-allowed}.sgsc.ro .sgsc-o{cursor:default}
+.sgsc-o .hb{flex:none;min-width:66px;white-space:nowrap;text-align:right;font-size:11.5px;line-height:1.2;color:var(--s-gris)}.sgsc-o .hb i{display:block;position:relative;height:3px;margin-top:4px;background:var(--s-filet)}.sgsc-o .hb i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--c,var(--s-nuit))}
+.sgsc-cc .dt{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:12px}
+.sgsc-cc .ou[hidden]{display:none}.sgsc-cc h5{display:flex;margin:0 0 6px;font-size:12px;font-weight:700;color:var(--s-gris)}
+.sgsc-cc .ch{display:flex;flex-wrap:wrap;gap:6px}.sgsc-cc .ch button{padding:5px 10px;font-size:12.5px;line-height:1.35;border:1px solid var(--s-gris3)}.sgsc-cc .ch button:hover{border-color:var(--s-nuit);background:var(--s-jaune3)}.sgsc-cc .ch button.on{background:var(--s-nuit);border-color:var(--s-nuit);color:#fff}
+.sgsc-cc .dc{display:flex;flex-direction:column;align-items:flex-start;gap:5px}.sgsc-cc .dc .sgsc-h{padding:0 0 1px}.sgsc-cc .dc button{font-size:12.5px;line-height:1.35;color:var(--s-gris);text-decoration:underline;text-decoration-color:var(--s-gris3);text-underline-offset:3px}.sgsc-cc .dc button:hover{color:var(--s-noir);text-decoration-color:var(--s-noir)}
+.sgsc.vac .sgsc-cc{grid-template-columns:1fr;height:auto}.sgsc.vac .sgsc-cc>section:not([data-col="com"]){display:none}
+.dlg.sgsc-dlg>.ft{align-items:center;background:#fff}
+.sgsc-m{flex:1;min-width:0;font-size:13px;color:var(--s-gris)}.sgsc-m b{color:var(--s-rouge)}
+.dlg.sgsc-dlg .ft .btn.sgsc-sup{border-color:var(--s-rouge);color:var(--s-rouge);margin-right:8px}.dlg.sgsc-dlg .ft .btn.sgsc-sup:hover{background:var(--s-rouge)!important;color:#fff!important}
+.dlg.sgsc-dlg .ft .btn.sgsc-no{opacity:.42}
+@media (max-width:820px){.sgsc-cc{grid-template-columns:1fr 1fr;height:auto;overflow:auto}.sgsc-cc>section{max-height:250px;border-bottom:1px solid var(--s-filet)}}
 /* Administration ▸ contrôles et analyses par affaire (24.10.2026) : liste des affaires, coche verte = tout contrôlé */
 
 /* ═══ Contacts ▸ Listes de diffusion et Catégories : le graphisme de l'app (bloc 29, sg3_contacts.js, 25.10.2026) — colonne épurée,

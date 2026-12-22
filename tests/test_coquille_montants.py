@@ -60,6 +60,7 @@ class FraisEtHonoraires(unittest.TestCase):
 
     def test_fiche_de_l_affaire(self):
         self.p.ouvrir_par_le_menu("affd-gestion")
+        self.assertIn("108'100 40 % facturé", self.texte("40 % facturé"))          # colonne Honoraires TTC, remplie dès que Facturation est lue
         self.p.cliquer("#main td", "88ESS")
         t = self.texte("Honoraires facturés")
         self.assertIn("43'240 TTC · 40 %", t)

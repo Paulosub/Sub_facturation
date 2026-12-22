@@ -78,7 +78,7 @@ html[data-visuel="planche"][data-encre="sombre"]{
   & .nx-tag.num{color:var(--p-enct)}
   & :is(.nx-tag.urg,.sg-pt.r){color:#fff}
   & .nx-tag:is(.s2){background:var(--p-enc);border-color:var(--p-enc);color:var(--p-sur)}
-  & .nx-person .nx-av,& .sg-eq .nx-av{border:0;border-radius:50%;background:var(--a-piste);color:var(--p-bk)}
+  & .nx-person .nx-av{border:0;border-radius:50%;background:var(--a-piste);color:var(--p-bk)}
   & .sg-tiles,& .sg-pv-kpis{gap:14px;margin-right:0}
   & .sg-tile,& .sg-pv-k{border:0;margin:0;background:var(--p-papier)}
   & .sg-tile h3,& .sg-gt,& .sg-pv-t{font-size:12.5px;font-weight:700;letter-spacing:.09em}
@@ -142,8 +142,6 @@ html[data-visuel="planche"][data-encre="sombre"]{
   & .sgcv-p2 .sgcv-map .sgcv-img{filter:grayscale(1) invert(1) contrast(1.1);mix-blend-mode:multiply}
 
   /* graphiques : barres en bleu nuit clair, l'actuelle en jaune */
-  & .sg-mg .sg-mc i,& .sg-mg .sg-mc i::after{background:var(--c-nuit2);border-color:var(--c-nuit2)}
-  & .sg-mg .sg-mc.cur i,& .sg-mg .sg-mc.cur i::after{background:var(--p-enc);border-color:var(--p-enc)}
   & .pl-ligne{border:0;background:var(--p-papier)}
 
   /* Cockpit : la grille remplace la présentation, la semaine et les quatre chiffres (mêmes données) */

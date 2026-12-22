@@ -111,7 +111,8 @@ function sgtabImprimer(cle,lignes,ctx,o){ o=o||{}; const D=SGTAB.def[cle]; if(!D
   SGDH.ouvrir({cle:o.cle||('Liste · '+D.titre),titre:o.titre||D.titre,p:o.p||null,lb:o.lb||'Documents',type:o.type||'',sous:o.sous||'',
     meta:meta.concat([['Présentation',sgtabNom(cle)]]),cols:cols.map(c=>({t:c.t,r:c.r?1:0})),rows:lignes.map(r=>({c:sgtabTexte(cols,r,ctx),g:''}))
       .concat((()=>{ const T=o.total?sgtabTotal(cols,lignes,ctx,o.total.lib):null; return T?[{c:T,g:'t'}]:[]; })())}); }
-function sgtabCsv(cle,lignes,ctx,nom){ const D=SGTAB.def[cle]; if(!D) return; const cols=sgtabCols(cle), t=h('table'), tr=a=>{ const r=h('tr'); a.forEach(v=>r.append(h('td',{},v==null?'':String(v)))); t.append(r); };
+/* colonne qui réunit plusieurs valeurs à l'écran (c.csv = [[titre, valeur(ligne, ctx)]…]) : une colonne par valeur dans le fichier, pour pouvoir calculer */
+function sgtabCsv(cle,lignes,ctx,nom){ const D=SGTAB.def[cle]; if(!D) return; const cols=sgtabCols(cle).flatMap(c=>c.csv?c.csv.map(([l,v])=>({t:l,v})):[c]), t=h('table'), tr=a=>{ const r=h('tr'); a.forEach(v=>r.append(h('td',{},v==null?'':String(v)))); t.append(r); };
   tr(cols.map(c=>c.l||c.t)); (lignes||[]).forEach(r=>tr(sgtabTexte(cols,r,ctx))); sgCsvTable(t,(nom||D.titre.toLowerCase().replace(/[^a-z0-9]+/gi,'_'))+'_'+diso(new Date())+'.csv'); }
 
 /* ── 4. Catalogues de colonnes ──
@@ -121,7 +122,12 @@ function sgtabCsv(cle,lignes,ctx,nom){ const D=SGTAB.def[cle]; if(!D) return; co
   const memb=(p,role)=>[...new Set(DS.by('projectmember','PROJECT_ID',p.ID).filter(m=>+m.TEAMROLECODE===role).map(m=>{ const o=m.RESPCONTACT_ID!=null&&DS.get('contactowner',m.RESPCONTACT_ID);
     return o?ownerName(o,true):contactName(DS.get('contact',m.CONTACT_ID))||''; }).filter(Boolean))].join(', ');
   const nb=(v,d)=>v||v===0?num(+v,d||0):'';
-  sgtabDef('affaires',{titre:'Liste des affaires',std:['num','titre','mo','statut','cat','phase','der','h30','act'],cat:{
+  /* Standard de la Liste des affaires depuis le 22.12.2026 (tableau dépliant choisi par Paulo) : projet et maître de l'ouvrage réunis, heures avec leur barre, honoraires, équipe */
+  sgtabDef('affaires',{titre:'Liste des affaires',std:['num','projmo','phase','heures','honor','equipe','der'],cat:{
+    projmo:{t:'Projet',l:'Projet et maître de l’ouvrage',cat:'Affaire',w:200,f:(p,x)=>{ const m=x.mo(p); return '<b>'+nxE(p.TITLE||'')+'</b>'+(m?'<small>'+nxE(m)+'</small>':''); },v:(p,x)=>{ const m=x.mo(p); return (p.TITLE||'')+(m?' · '+m:''); },csv:[['Projet',p=>p.TITLE||''],['Maître de l’ouvrage',(p,x)=>x.mo(p)]]},
+    heures:{t:'Heures',l:'Heures saisies et prévues, avec leur barre',cat:'Suivi',w:112,f:(p,x)=>{ const a=x.ix(p).tot, b=sgHeuresPartielles()?0:x.hp(p); return a||b?'<span class="nw">'+nxH(a)+' h</span>'+(b?'<small>sur '+nxH(b)+'</small>'+sgldBarre(a,b):''):''; },v:(p,x)=>{ const a=x.ix(p).tot, b=sgHeuresPartielles()?0:x.hp(p); return a||b?nxH(a)+(b?' / '+nxH(b):'')+' h':''; },csv:[['Heures saisies',(p,x)=>x.ix(p).tot?nxH(x.ix(p).tot):''],['Heures prévues',(p,x)=>{ const b=sgHeuresPartielles()?0:x.hp(p); return b?nxH(b):''; }]]},
+    honor:{t:'Honoraires TTC',l:'Honoraires des contrats TTC, part facturée',cat:'Suivi',r:1,ok:()=>!sgFinVerrou(),f:(p,x)=>{ const c=x.ct(p); return c&&c.ttc?nxCHF(c.ttc)+'<small>'+Math.round(c.fac/c.ttc*100)+' % facturé</small>':''; },v:(p,x)=>{ const c=x.ct(p); return c&&c.ttc?nxCHF(c.ttc)+' ('+Math.round(c.fac/c.ttc*100)+' % facturé)':''; },csv:[['Honoraires TTC',(p,x)=>{ const c=x.ct(p); return c&&c.ttc?nxCHF(c.ttc):''; }],['Honoraires facturés TTC',(p,x)=>{ const c=x.ct(p); return c&&c.ttc?nxCHF(c.fac):''; }]]},
+    equipe:{t:'Équipe',l:'Équipe : collaborateurs actuels de l’affaire',cat:'Suivi',nw:1,f:(p,x)=>{ const L=sgEquipeAffaire(p,x.ix(p).st).filter(e=>!e.parti); return L.slice(0,4).map(e=>sgldPastille(e.s)).join('')+(L.length>4?'<small class="n">+'+(L.length-4)+'</small>':''); },v:(p,x)=>sgEquipeAffaire(p,x.ix(p).st).filter(e=>!e.parti).map(e=>staffName(e.s)).join(', ')},
     num:{t:'Numéro',l:'Numéro de l’affaire',cat:'Affaire',nw:1,v:p=>p.NUMBER||''},
     titre:{t:'Projet',l:'Désignation du projet',cat:'Affaire',w:220,f:p=>'<b>'+nxE(p.TITLE||'')+'</b>',v:p=>p.TITLE||''},
     desc:{t:'Complément',l:'Complément de la désignation',cat:'Affaire',w:180,v:p=>p.DESCRIPTION||''},
@@ -131,7 +137,7 @@ function sgtabCsv(cle,lignes,ctx,nom){ const D=SGTAB.def[cle]; if(!D) return; co
     ext:{t:'N° externe',l:'Numéro d’affaire externe',cat:'Affaire',v:p=>p.EXTERNALNUMBER||''},
     tri:{t:'Tri',l:'Tri',cat:'Affaire',v:p=>p.SORTLABEL||''},
     monnaie:{t:'Monnaie',l:'Monnaie',cat:'Affaire',v:p=>p.CURRENCY||''},
-    phase:{t:'Phase actuelle',l:'Phase actuelle (d’après la feuille d’heures)',cat:'Suivi',w:110,v:(p,x)=>x.phL(p)},
+    phase:{t:'Phase actuelle',l:'Phase actuelle (d’après la feuille d’heures)',cat:'Suivi',w:110,f:(p,x)=>nxE(x.phL(p))+(x.tous&&+p.PROJECTSTATECODE!==2?'<small>'+nxStateTag(p)+'</small>':''),v:(p,x)=>x.phL(p)},
     phen:{t:'Phase en cours',l:'Phase en cours (fiche de l’affaire)',cat:'Suivi',v:p=>{ const f=p.CURRENTPROJECTPHASE_ID!=null&&DS.get('projectphase',p.CURRENTPROJECTPHASE_ID); return f?nm(f):''; }},
     der:{t:'Dernière saisie',l:'Date de la dernière heure saisie',cat:'Suivi',nw:1,v:(p,x)=>{ const d=x.ix(p).derD; return d?dfrT(diso(d)):''; }},
     h30:{t:'Heures 30 j',l:'Heures saisies ces 30 derniers jours',cat:'Suivi',r:1,v:(p,x)=>x.ix(p).h30?nxH(x.ix(p).h30):''},
@@ -201,9 +207,13 @@ const sgtabMoteur=(c,cat,o)=>Object.assign({t:c.t,cat,f:r=>c.f?c.f(r):nxE(r[c.k]
 /* contexte commun des listes de projets : heures par projet (total, 30 jours, dernière saisie, par collaborateur), phase actuelle, catégorie, heures prévues */
 function sgtabCtxProjets(){ const lim=dayKey(new Date(Date.now()-30*864e5)), I={}, PA={}, HP={}, Z={der:0,derD:null,h30:0,tot:0,st:{}};
   DS.all('timelog').forEach(r=>{ const v=+r.TIMEPERIOD||0, k=tlKey(r), x=I[r.PROJECT_ID]||(I[r.PROJECT_ID]={der:0,derD:null,h30:0,tot:0,st:{}}); x.tot+=v; x.st[r.STAFF_ID]=(x.st[r.STAFF_ID]||0)+v; if(k>x.der){ x.der=k; x.derD=tlDate(r); } if(k>=lim) x.h30+=v; });
+  let CT=null; const contrats=()=>{ if(CT) return CT; const D=typeof fxData==='function'?fxData():null; if(!D) return null; const F={}; D.f.forEach(f=>{ if(!/annul/i.test(f.statut||'')) F[f.contrat_id]=(F[f.contrat_id]||0)+sgFactHon(f); });
+    CT={}; D.c.forEach(c=>{ if(c.annule) return; const q=sgProjetDuContrat(c); if(!q) return; const x=CT[q.ID]||(CT[q.ID]={cs:[],ttc:0,fac:0}), t=+c.httc||(+c.hht||0)*(1+sgTauxTva(c)/100); x.cs.push(c); if(t){ x.ttc+=t; x.fac+=F[c.id]||0; } }); return CT; };
   const ix=p=>I[p.ID]||Z, phase=p=>PA[p.ID]!==undefined?PA[p.ID]:(PA[p.ID]=sgPhaseActuelle(p));
   return {ix,phase,phL:p=>sgTermine(p)?'Terminé':(sgPhaseLib(phase(p),true)||''),catL:p=>{ const c=sgCatOuInterne(p); return c==='interne'?'Autres':c==='architecture'?'':(SG_CAT_L[c]||''); },
-    hp:p=>HP[p.ID]!==undefined?HP[p.ID]:(HP[p.ID]=DS.by('projectphase','PROJECT_ID',p.ID).reduce((t,f)=>t+(+f.TIMEBUDGET||0),0))}; }
+    hp:p=>HP[p.ID]!==undefined?HP[p.ID]:(HP[p.ID]=DS.by('projectphase','PROJECT_ID',p.ID).reduce((t,f)=>t+(+f.TIMEBUDGET||0),0)),
+    /* contrats non annulés de l'affaire : honoraires TTC et part facturée (contrats avec un montant) — null tant que la Facturation n'est pas chargée ; mo : maître de l'ouvrage, sinon client du contrat */
+    ct:p=>{ const c=contrats(); return c?c[p.ID]||{cs:[],ttc:0,fac:0}:null; }, mo:p=>{ const m=projMO(p); if(m) return m; const c=contrats(), n=c&&c[p.ID]&&c[p.ID].cs.find(z=>/[a-zà-ÿ]/i.test(z.nom||'')); return n?String(n.nom).trim():''; }}; }
 /* « projets » (Projets ▸ Liste des projets) et « mesprojets » (Projets ▸ Mes projets) : mêmes colonnes que la Liste des affaires ; Mes projets ajoute mes heures */
 { const A=SGTAB.def.affaires.cat;
   sgtabDef('projets',{titre:'Liste des projets',std:['num','titre','cat','mo','lieu','statut'],cat:A});

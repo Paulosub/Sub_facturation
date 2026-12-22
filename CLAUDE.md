@@ -729,6 +729,26 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   Phase actuelle affichée SANS son numéro (`sgPhaseLib` : nom — sous-phase ; tuile du tableau de bord et chiffre de la page du projet en
   toutes lettres, classe `.txt`) ; la numérotation reste dans les listes de phases. Filet léger (`--s-filet`) au-dessus des légendes sous les
   tableaux (`.sg-pg-leg`, `.sg-db-leg`).
+  **Vue d'ensemble de la fiche projet = calendrier des heures (22.12.2026, bloc 68, `subgestion3/sg3_calendrier.js`, concaténé après `sg3_liste_affaires.js` ; Paulo : « proposer 5 visuel des
+  données », puis « valider calendrier » ; maquettes 1 Trajectoire, 2 Calendrier, 3 Cascade, 4 Carrés, 5 Tableau : `subgestion3/_backup_20261222_maquette_fiche_projet/`)** — REMPLACE les tuiles, le
+  graphique des phases (`sgPhasesGraph`), les heures par mois (`sgMoisGraph`, qui s'arrêtaient aux 24 derniers mois) et la carte Équipe décrits dans les paragraphes voisins (fonctions, `sgEchelle` et
+  styles `sg-pg*`, `sg-mg*`, `sg-eq`, `sg-kq` retirés). `sgcalDessiner(p,box)` : chiffres (saisies, prévues au contrat, « Au-delà du contrat depuis <mois> » ou « Reste au contrat », phase actuelle),
+  puis une colonne par mois de la première à la dernière heure (trimestres dès 48 mois ou si la place manque), COMMUNE aux heures par mois, aux phases et à l'équipe ; case plus foncée = plus d'heures ;
+  trait rouge « contrat épuisé » au mois où le cumul dépasse les heures prévues, barres rouges ensuite. Sans heures prévues : ni écart ni rouge. `sgHeuresPartielles` : « mes heures », jamais
+  comparées au contrat. Clic sur une personne = sa fiche. SVG à la largeur de la page (refait par ResizeObserver) ; infobulle `.sgcal-bu` en position absolue (`.nx-wrap` est un conteneur de requêtes).
+  Couleurs par variables `--cal-*` (SUBGestion 4 : `modules/projet.css`). Test : `tests/test_coquille_fiche_projet.py`.
+  **Onglet Contrat : graphique « Honoraires, travail et factures depuis le début » (22.12.2026, bloc 69, `subgestion3/sg3_trajectoire.js`, concaténé après `sg3_calendrier.js` ; Paulo :
+  « proposition de 5 variantes de monitoring des infos », puis « récupérer uniquement ce graphique et introduire dans la feuille actuelle » ; maquettes 1 Voyants, 2 Trajectoire, 3 Balance,
+  4 100 francs, 5 Tableau de contrôle : `subgestion3/_backup_20261222_maquette_contrat/`)** — carte ajoutée entre les tuiles et les contrats, le reste de l'onglet est inchangé. Coût de revient cumulé
+  (rouge au-delà des honoraires), facturé HT en escalier (un rond par facture), honoraires HT des contrats en trait, mois du dépassement ; pointillé = rythme des 92 derniers jours (projet non
+  terminé, dernière heure de moins de 120 jours). Sans montant de contrat : pas de trait, le travail se compare au facturé. `sgtjVisible` = `sgTauxVisibles()` : administrateur seulement, comme
+  la marge. Mêmes montants que `sgRenta`. Infobulle commune aux deux graphiques : `sgcalBulle(z)`. Couleurs `--tj-*`. 
+  **Contrats sans montant (même jour, Paulo : « oui, corrige ces deux points » ; 31 des 60 affaires reliées à un contrat dans la base de test)** : « Phases contrat » n'invente plus de marge égale
+  à − coût de revient — sans montant HT (`mc`), marge, honoraires / h, comparaison et gain par heure restent vides, « montant du contrat manquant » à la place de la marge ; même règle sans aucun
+  contrat relié (« — »). Étiquette de `sgRenta` : « Montant du contrat manquant (n h saisies) » quand des contrats sont reliés mais à 0, « Pas de contrat relié » seulement quand il n'y en a pas
+  (aussi Rentabilité des projets). Contrat avec montant mais sans % par phase (4 affaires ; Paulo : « laisse vide la marge par phase ») : seule la
+  ligne « Projet » et les chiffres du haut sont calculés, phases à « — », note « Répartition par phase manquante dans le contrat » (`rp`). Pas traité : colonne facultative « Honoraires − coût » de
+  Rentabilité.
   **Graphisme de la vue d'ensemble revu (20.10.2026)** : en-tête du tableau de bord réduit au titre + « Maître de l'ouvrage : <nom> » (intervenants
   au rôle 8, `.sg-mo` ; lieu et « Interne » gardés s'il y en a) — numéro, état, date, phase actuelle et indications « Coût au-delà des
   honoraires », « Facturation en retard », « n phases hors budget » retirés de l'en-tête à la demande (`#sg-p-al` supprimé ; ces alertes restent
@@ -919,6 +939,16 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   grand ; « Par état » (en cours, en attente, terminées, archivées — jauge = part du total, affaires actives ces 30 jours ; clic → liste filtrée) ;
   « Activité » (affaires actives, heures du mois, de l'année, part facturable de l'année — tout le bureau) ; « Modules » en dessous. Le 23.10.2026 :
   libellé « Affaires » (et son filet) au-dessus du titre retiré à la demande ; la tuile « Affaires actives » ouvre la Liste des affaires (Controlling archivé).
+  **Affaires ▸ Liste des affaires = tableau dépliant (22.12.2026, bloc 67, `subgestion3/sg3_liste_affaires.js`, concaténé après `sg3_tableaux.js` ; Paulo : « proposer 5 nouvelle organisation de la
+  fenêtre », puis « activer tableau dépliant version 2 » ; maquettes 1 Liste et fiche, 2 Tableau dépliant, 3 Par phase, 4 Par groupe, 5 Frise :
+  `subgestion3/_backup_20261222_maquette_liste_affaires/`)** — REMPLACE la fiche en fenêtre à droite et le bandeau à cinq chiffres décrits dans les paragraphes suivants (gardés pour la fiche complète
+  et les contrats). Bandeau jaune : les nombres par statut SONT les filtres (« En cours » d'office), Toutes · Externes · Internes à droite ; barre Nouveau projet, Présentation ▾, Imprimer, recherche,
+  Fonctions ▾ ; nombre d'affaires écrit seulement avec une recherche ou un type. Un clic déplie la fiche sous la ligne (une à la fois), un second la referme ; double-clic = éditer ; clic droit ; ⌥↑ ⌥↓.
+  Fiche (`sgldFiche`) : Page du projet, Tableau de bord, Éditer le projet, Supprimer ; Heures par phase, Contrats d'honoraires (« Ouvrir » = PDF), Équipe (clic = rapport des heures), Adresses ; « Tous les
+  renseignements de l'affaire » = `sgFicheAffaire` + `sgAgContrats`. Retour d'un écran ouvert depuis la fiche : elle est de nouveau dépliée (`V._retour`). Une affaire qui vient d'être créée est montrée,
+  le filtre passe à son statut. Colonnes Standard du catalogue `affaires` (bloc 57) : num, `projmo` (projet et maître de l'ouvrage, sinon client du contrat : `ctx.mo`), phase, `heures`, `honor`
+  (honoraires TTC des contrats non annulés et % facturé, seulement si les montants sont visibles), `equipe`, dernière saisie ; colonne à plusieurs valeurs : `csv:[[titre, valeur]…]` = une colonne par
+  valeur dans l'export. Montants remplis dès que Facturation est lue (attente propre à chaque dessin). Classes `sgld-*` ; SUBGestion 4 : `modules/projet.css`. ⚠ `.ty`, `.ph`, `.gr` existent dans le moteur.
   **Affaires ▸ Gestion amélioré (22.10.2026, choix de Paulo)** = `VIEWS['affd-gestion']` (menu « Liste des affaires » depuis le 23.10.2026) : barre d'outils de l'ancien écran reprise telle quelle — réduite le 23.10.2026 à
   la demande à Nouveau projet, Éditer, Supprimer, Filtre et recherche (Intervenants, Configuration, Subdivisions, Modèles, Documents, Fonctions retirés ; fenêtres du moteur gardées) —,
   colonnes Catégorie, Phase actuelle (feuille d'heures), Dernière saisie, Heures 30 j, point d'activité (au lieu de « Actif ») ; fiche de l'affaire

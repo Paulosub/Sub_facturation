@@ -94,7 +94,6 @@ html[data-visuel="planche"]{
   & .nx-kpis,& .sgfh-kp{gap:0!important;border-top:0;margin:0 1px 30px 0;padding:0;counter-reset:cel}
   & .nx-kpi{counter-increment:cel;position:relative;border:var(--pl-f);margin:0 -1px -1px 0!important;padding:11px 14px 14px;background:transparent;min-width:0;container-type:inline-size}
   & .nx-kpi::after{content:counter(cel,decimal-leading-zero);position:absolute;top:12px;right:12px;font-family:var(--p-mono);font-size:10.5px;color:var(--p-enc)}
-  & .nx-kpi:has(.sg-kq)::after{display:none}
   & .nx-kpi .l{font-size:12.5px;font-weight:400;color:var(--p-bk);padding-right:22px}
   & .nx-kpi .l svg{display:none}
   & .nx-kpi .v{--s-font:var(--p-fin);font-size:clamp(23px,17.5cqi,46px);font-weight:100;letter-spacing:-.035em;line-height:1;margin-top:18px;color:var(--p-bk);white-space:nowrap;font-variant-numeric:proportional-nums}
@@ -112,8 +111,6 @@ html[data-visuel="planche"]{
   & .nx-kpi.hero .nx-bar,& .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kg{background:linear-gradient(135deg,var(--p-sb) 0 6%,transparent 6% 44%,var(--p-sb) 44% 56%,transparent 56% 94%,var(--p-sb) 94%) 0 0/6px 6px;border-color:var(--p-sb)}
   & .nx-kpi.hero .nx-bar i{background:var(--p-wh)}
   & .sg-kg{background:var(--p-hach)}
-  & .sg-kq,& .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kq{border:0;background:none;color:inherit;--s-font:var(--p-mono);font-size:12px;padding:0}
-  & .sg-kq.dep,& .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kq.dep{background:var(--p-bk);color:var(--p-wh);padding:1px 6px}
   /* figures d'une présentation */
   & .sg-fig{border-top:var(--pl-f);padding-top:8px}
   & .sg-fig .n,& .sg-pv-k .v,& .sg-pv-hero b,& .sg-tile .nb .v,& .pl-semaine .hr{font-variant-numeric:proportional-nums}
@@ -147,7 +144,7 @@ html[data-visuel="planche"]{
   & .nx-legend i,& .sg-pt{border-radius:0}
   & .sg-badge,& .sg-pt.v{background:var(--p-enc);color:var(--p-wh);--s-font:var(--p-mono);font-weight:400;border-radius:0}
   & .nx-g.cur>.nx-gt .sg-badge{background:var(--p-wh);color:var(--p-enc)}
-  & .nx-person .nx-av,& .sg-eq .nx-av{border-radius:0;background:none;border:var(--pl-f);color:var(--p-enc);--s-font:var(--p-mono);font-weight:400;font-size:11px;letter-spacing:0}
+  & .nx-person .nx-av{border-radius:0;background:none;border:var(--pl-f);color:var(--p-enc);--s-font:var(--p-mono);font-weight:400;font-size:11px;letter-spacing:0}
 
   /* ═══ registre (tableaux) ═══ */
   & .nx-tbl th,& table.g th{font-size:11.5px;font-weight:400;color:var(--p-g3);letter-spacing:0;border-bottom:var(--pl-f);background:var(--p-wh)}
@@ -227,23 +224,6 @@ html[data-visuel="planche"]{
   & .sg-frise em{--s-font:var(--p-font);font-size:11px;letter-spacing:0}
   & .sg-frise,& .sg-frise::before,& .sg-frise::after{background:var(--p-enc)}
   /* phases : prévu en hachure, fait en aplat, dépassement en alerte */
-  & .sg-pg-r{border-top:1px solid var(--p-l2)}
-  & .sg-pg-r.cur{background:var(--p-g1)}
-  & .sg-pg-r .g .pr{background:var(--p-hach);box-shadow:inset 0 0 0 1px var(--p-enc)}
-  & .sg-pg-r .g .ef{background:var(--p-enc)}& .sg-pg-r .g .dp{background:var(--p-rd)}
-  & .sg-pg-r .g .mk{background:var(--p-bk)}
-  & .sg-pg-leg i.pr{background:var(--p-hach);box-shadow:inset 0 0 0 1px var(--p-enc)}
-  & .sg-pg-r .v,& .sg-pg-r .sg-pg-n,& .sg-pg-ax em{--s-font:var(--p-mono);letter-spacing:-.03em}
-  & .sg-pg-r .v,& .sg-pg-r .v *{font-size:11px;letter-spacing:-.06em}
-  & .sg-pg-r .sg-pg-q span{border:0;background:none;color:var(--p-bk);--s-font:var(--p-mono);font-weight:400}
-  & .sg-pg-r .sg-pg-q span.dep{background:var(--p-rd);color:var(--p-wh)}
-  & .sg-pg-cur{background:var(--p-bk);color:var(--p-wh);font-size:10.5px;font-weight:400;padding:1px 6px}
-  & .sg-mg .sg-mc i{background:var(--p-enc)}
-  & .sg-mg .sg-mc i::after{background:var(--p-enc);border-color:var(--p-enc);width:8px;height:8px;margin-left:-4px}
-  & .sg-mg .sg-mc.cur i::after{background:var(--p-wh)}
-  & .sg-mg .sg-mg-moy{border-top:1px dashed var(--p-bk)}
-  & .sg-mg .sg-mg-moy span{background:var(--p-bk);color:var(--p-wh);padding:1px 6px;font-weight:400}
-  & .sg-eq .t .sg-eq-b{background:none;border-bottom:1px solid var(--p-g2);height:5px}
   & .sg-db .pc,& .sg-db-leg .pc{box-shadow:inset 0 0 0 1.5px var(--p-enc)}
 
   /* ═══ champs, fenêtres, menus, palette, messages ═══ */

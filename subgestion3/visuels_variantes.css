@@ -58,8 +58,6 @@ html[data-visuel="brume"]{
   & .nx-kpi.hero .v,& .sg-pkpis>.nx-kpi:has(.sg-kg) .v{color:var(--v-ink);font-size:40px;font-weight:500;letter-spacing:-.02em;line-height:1.05}
   & .nx-kpi.hero .nx-bar,& .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kg{background:var(--v-prev)}
   & .nx-kpi.hero .nx-bar i,& .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kg .ef,& .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kg .mk{background:var(--p-bk)}
-  & .sg-kq,& .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kq{background:var(--v-acc-bg);color:var(--v-acc);border:0;border-radius:999px}
-  & .sg-kq.dep,& .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kq.dep{background:var(--v-rd-bg);color:var(--p-rd)}
   /* en-tête du projet et onglets en puces sur verre */
   & .nx-hero:has(>.sg-pnum){background:var(--v-opaque);border:1px solid var(--v-bord);border-radius:20px;box-shadow:var(--v-ombre);padding:22px 26px 18px}
   & .nx-hero .sg-pnum{font-size:30px;font-weight:600;letter-spacing:-.01em;color:var(--v-ink);border-right:1px solid var(--p-g2)}
@@ -104,14 +102,7 @@ html[data-visuel="brume"]{
   & .ov,& #nx-pal{-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
   & #toast{border-radius:999px}
   /* graphiques : prévu gris-bleu, effectué graphite, mois en cours vert d'eau */
-  & .sg-pg-r .g .pr{background:var(--v-prev);border-radius:2px}
-  & .sg-pg-r .g .ef,& .sg-pg-r .g .dp{border-radius:1.5px}
-  & .sg-pg-r.cur,& .nx-tbl.sg-phc tr.cur td{background:var(--p-hl)}
-  & .sg-pg-cur{background:var(--v-acc);border-radius:999px;text-transform:none;font-size:10px}
-  & .sg-pg-r .sg-pg-q span{border:0;border-radius:999px;background:var(--v-pill)}
-  & .sg-pg-r .sg-pg-q span.dep{background:var(--v-rd-bg);color:var(--p-rd)}
-  & .sg-mg .sg-mc.cur i,& .sg-mg .sg-mc.cur i::after{background:var(--v-acc)}
-  & .sg-mg .sg-mc.cur i::after{border-color:var(--v-acc)}
+  & .nx-tbl.sg-phc tr.cur td{background:var(--p-hl)}
   & .nx-bar,& .nx-mini-bar,& .nx-bar i,& .nx-mini-bar i,& .sg-kg{border-radius:999px}
   & .sg-sit-h tr:not(.sub):not(.tot):not(:first-child) td{background:rgba(242,245,247,.8)}
 }
@@ -167,8 +158,6 @@ html[data-visuel="signaletique"]{
   & .nx-kpi.lnk:hover{background:#C9CECE}
   & .nx-kpi.hero .v,& .sg-pkpis>.nx-kpi:has(.sg-kg) .v{color:var(--v-creme)}
   & .nx-kpi.hero .nx-bar i,& .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kg .ef{background:var(--v-or)}
-  & .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kq{border-color:var(--v-or);color:var(--v-or)}
-  & .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kq.dep{background:var(--v-or);color:var(--p-bk)}
   & .nx-card{border:1px solid var(--p-g2)}
   & .sg-tile{background:var(--p-wh);border:1px solid var(--p-g2)}
   & .sg-tile:hover{background:var(--v-sel)}
@@ -191,13 +180,10 @@ html[data-visuel="signaletique"]{
   & .nx-tag.s4,& .nx-tag.s5{background:var(--v-beton);border-color:var(--v-beton);color:var(--p-bk)}
   & .sg-pt.r{background:var(--v-or);color:var(--p-bk)}
   & .sg-pt.r.zero{background:none;color:var(--p-rdt);box-shadow:inset 0 0 0 1px var(--v-or)}
-  & .sg-kq.dep,& .sg-pg-r .sg-pg-q span.dep{background:var(--v-or);color:var(--p-bk);border-color:var(--v-or)}
   /* sélection saumon + filet noir */
   & table.g tbody tr.on td,& .nx-tbl tr.sel td{background:var(--v-sel)}
-  /* graphiques : sucettes orange, phase en cours en saumon */
-  & .sg-mg .sg-mc i{background:var(--v-or)}& .sg-mg .sg-mc i::after{border-color:var(--v-or)}& .sg-mg .sg-mc.cur i::after{background:var(--v-or)}
-  & .sg-pg-cur{background:var(--v-or);color:var(--p-bk)}
-  & .sg-pg-r.cur,& .nx-tbl.sg-phc tr.cur td{background:var(--v-sel)}
+  /* phase en cours en saumon */
+  & .nx-tbl.sg-phc tr.cur td{background:var(--v-sel)}
   & .sg-sit-h tr:not(.sub):not(.tot):not(:first-child) td{background:var(--v-beton)}
   /* suppressions et erreurs : noir sur orange */
   & .nx-btn.danger{border-color:var(--p-bk);color:var(--p-bk);background:var(--v-or)}
@@ -241,8 +227,6 @@ html[data-visuel="nocturne"]{
   & .nx-kpi.hero .nx-bar,& .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kg{background:rgba(17,17,17,.18)}
   & .nx-kpi.hero .nx-bar i,& .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kg .ef,& .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kg .mk{background:var(--v-encre)}
   & .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kg .dp{background:#B4433A}
-  & .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kq{background:transparent;color:var(--v-encre);border:1px solid var(--v-encre)}
-  & .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kq.dep{background:var(--v-encre);color:var(--v-rose);border-color:var(--v-encre)}
   &[data-vdom="temps"],&[data-vdom="administration"],&[data-vdom="equipe"],&[data-vdom="rh"]{
     & .nx-kpi.hero,& .sg-pkpis>.nx-kpi:has(.sg-kg){background:var(--v-menthe);border-color:var(--v-menthe)} }
   &[data-vdom="facturation"],&[data-vdom="finances"]{
@@ -278,8 +262,7 @@ html[data-visuel="nocturne"]{
   & .sg-hscroll .nx-tbl th{background:var(--v-carte)}
   & table.g tbody tr.on td,& .nx-tbl tr.sel td{background:#DDDDDD}
   /* graphiques : prévu gris moyen, phase en cours surlignée */
-  & .sg-pg-r .g .pr{background:#C8C8C8}
-  & .sg-pg-r.cur,& .nx-tbl.sg-phc tr.cur td{background:#E0E0E0}
+  & .nx-tbl.sg-phc tr.cur td{background:#E0E0E0}
   & .sg-sit-h tr:not(.sub):not(.tot):not(:first-child) td{background:#E0E0E0}
 }
 
@@ -455,8 +438,6 @@ html[data-visuel="mac"]{
   & .nx-bar i,& .nx-mini-bar i,& .sg-kg .ef,& .nx-kpi.hero .nx-bar i,& .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kg .ef{background:var(--v-acc);border-radius:999px}
   & .sg-kg .dp,& .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kg .dp{background:var(--p-rd)}
   & .sg-kg .mk,& .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kg .mk{background:var(--p-bk)}
-  & .sg-kq,& .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kq{background:var(--v-acc-bg);color:var(--v-acc-t);border:0;border-radius:999px;font-weight:600}
-  & .sg-kq.dep,& .sg-pkpis>.nx-kpi:has(.sg-kg) .sg-kq.dep{background:var(--v-rd-bg);color:var(--p-rdt);border:0}
   & .nx-grid{gap:18px}
   & .nx-card{background:#fff;border:0;border-radius:12px;box-shadow:var(--v-ombre);padding:0 18px 14px}
   & .nx-card>h4{padding:14px 0 10px;font-size:15px;font-weight:600;letter-spacing:-.012em;text-transform:none;color:var(--p-bk);border-bottom:1px solid var(--v-sep2)}
@@ -557,32 +538,7 @@ html[data-visuel="mac"]{
   & .sg-onglets button:hover{color:var(--p-bk);background:rgba(255,255,255,.5)}
   & .sg-onglets button.on{background:#fff;color:var(--p-bk);font-weight:600;border:0;box-shadow:0 1px 3px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.05)}
   /* phases : prévu en gris, effectué en bleu, dépassement en rouge, phase en cours sur bleu pâle */
-  & .sg-pg-leg{border-top:1px solid var(--v-sep2)}
-  & .sg-pg-leg i.ef{background:var(--v-acc)}& .sg-pg-leg i.pr{background:var(--p-g2)}& .sg-pg-leg i.dp{background:var(--p-rd)}& .sg-pg-leg i.mk{background:var(--p-bk)}
-  & .sg-pg-r{border-top:1px solid var(--p-l2)}
-  & .sg-pg-r.cur{background:var(--p-hl)}
-  & .sg-pg-r .g .pr{background:var(--p-g2);border-radius:4px}
-  & .sg-pg-r .g .ef{background:var(--v-acc);border-radius:3px}
-  & .sg-pg-r .g .ef.np{background:var(--p-g5)}
-  & .sg-pg-r .g .dp{background:var(--p-rd);border-radius:3px}
-  & .sg-pg-r .g .mk{background:var(--p-bk)}
-  & .sg-pg-r .sg-pg-q span{background:#F0F0F3;color:var(--p-bk);border:0;border-radius:999px;font-weight:600}
-  & .sg-pg-r .sg-pg-q span.dep{background:var(--v-rd-bg);color:var(--p-rdt)}
-  & .sg-pg-cur{background:var(--v-acc);color:#fff;border-radius:999px;font-weight:600;font-size:9.5px;letter-spacing:0;text-transform:none;padding:1px 6px}
-  & .sg-pg-ax{border-top:1px solid var(--v-sep)}
-  & .sg-pg-ax em{font-size:10.5px}
-  /* heures par mois : barres arrondies en bleu, mois en cours plus clair */
-  & .sg-mg .sg-mg-gl{background:var(--p-l2)}
-  & .sg-mg .sg-mg-gl.z{background:var(--v-sep);height:1px}
-  & .sg-mg .sg-mc i{width:64%!important;max-width:24px;background:var(--v-acc);border-radius:4px 4px 1px 1px}
-  & .sg-mg .sg-mc i::after{display:none}
-  & .sg-mg .sg-mc.cur i{background:var(--v-acc-pale)}
-  & .sg-mg .sg-mc:hover i{background:var(--v-acc2)}
-  & .sg-mg .sg-mg-moy{border-top:1px dashed var(--p-g5)}
-  & .sg-mg .sg-mg-moy span{font-weight:500;font-size:10.5px;color:var(--p-g3)}
-  & .sg-mg .sg-mg-xl span{font-size:10.5px;letter-spacing:0}
   /* équipe, comparaisons, chiffres clés */
-  & .sg-eq .t .sg-eq-b{background:var(--p-g2);height:4px;border-radius:999px}& .sg-eq .t .sg-eq-b i{background:var(--v-acc);border-radius:999px}
   & .sg-db .po,& .sg-db-leg .po{background:var(--v-acc)}
   & .sg-db .pc,& .sg-db-leg .pc{background:#fff;box-shadow:inset 0 0 0 1.5px var(--p-g5)}
   & .sg-db .ln.g,& .sg-db-leg .ln.g{background:var(--v-vert)}
@@ -642,14 +598,9 @@ html[data-visuel="mac"]{
 
   /* ── écrans récents (fiche de l'affaire, Éditer l'affaire, annuaire, choix d'adresse) : filets fins au lieu des filets de 2 px de la
      charte ; barre de la fiche en barre d'outils claire ; initiales en pastille grise comme dans Contacts ── */
-  & .sg-ag-fiche{border-left:1px solid var(--v-sep2)}
-  & .sg-ag-id,& .sg-ag-bloc>h4,& .sg-ep-s>h4{border-bottom:1px solid var(--v-sep2)}
-  & .sg-ag-num{border-right:1px solid var(--v-sep)}
+  & .sg-ag-bloc>h4,& .sg-ep-s>h4{border-bottom:1px solid var(--v-sep2)}
   & .sg-ep-tete,& .sg-ca-liste,& .sg-ca-ap,& .sga-lbody,& .sg-fzm-cote{border-top:1px solid var(--v-sep2)}
   & .sga-tiroir{border-right:0;box-shadow:var(--p-sh2)}
-  & .sg-ag-wh{background:rgba(246,246,248,.96);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:var(--p-bk);border-bottom:1px solid var(--v-sep2)}
-  & .sg-ag-wb button{color:var(--p-bk);border-radius:6px}
-  & .sg-ag-wb button:hover:not(:disabled){background:rgba(0,0,0,.06)}
   & .sga-av{border-radius:8px;background:linear-gradient(180deg,#B8B8BD,#8E8E93);color:#fff}
   & .sga-av.p{border-radius:50%;background:linear-gradient(180deg,#B8B8BD,#8E8E93);color:#fff;box-shadow:none}
   & .sg-ep-cols .ini{border-radius:999px;background:linear-gradient(180deg,#B8B8BD,#8E8E93);color:#fff}

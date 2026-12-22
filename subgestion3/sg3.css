@@ -644,64 +644,63 @@ html body .sg-intro .sg-frise{width:120px}   /* « html body » : plus fort que 
 .sg-pt.r.zero{color:#BD1E42}
 .sg-pt.g.zero{color:var(--s-gris)}
 
-/* ═══ Tableau de bord ▸ graphique des phases : heures prévues (contrat) et effectuées (19.10.2026) ═══ */
-.sg-pg-leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12px;color:var(--s-gris);margin:14px 0 0;padding-top:10px;border-top:1px solid var(--s-filet)}   /* sous le tableau, filet léger au-dessus (19.10.2026) */
-.sg-pg-leg span{display:inline-flex;align-items:center;gap:6px}
-.sg-pg-leg i{display:inline-block;width:14px;height:10px}
-.sg-pg-leg i.ef{background:var(--s-nuit)}.sg-pg-leg i.pr{background:var(--s-nuit3)}.sg-pg-leg i.dp{background:var(--s-rouge)}.sg-pg-leg i.mk{width:2px;height:14px;background:var(--s-noir)}
-.sg-pg-r{display:grid;grid-template-columns:18px minmax(110px,1.3fr) minmax(90px,2fr) 104px 50px;gap:12px;align-items:center;padding:9px 6px;border-top:1px solid var(--s-filet)}   /* n° | phase | barre | heures | % (20.10.2026) */
-.sg-pg-r:first-child{border-top:0}
-.sg-pg-r.cur{background:var(--s-jaune3)}
-.sg-pg-r .sg-pg-n{font-size:12.5px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
-.sg-pg-r .l{font-size:12.5px;font-weight:400;display:flex;align-items:center;min-width:0;white-space:nowrap}
-.sg-pg-r .l>span{overflow:hidden;text-overflow:ellipsis;min-width:0}
-.sg-pg-r .l .sg-pg-cur{flex:none}
-.sg-pg-r.cur .l{font-weight:700}
-.sg-pg-cur{font-style:normal;font-size:9.5px;font-weight:700;background:var(--s-jaune);color:var(--s-noir);padding:1px 5px;margin-left:7px;vertical-align:1px}
-.sg-pg-r .g,.sg-pg-ax .g{position:relative;height:18px}
-.sg-pg-r .g>i{position:absolute;top:0;bottom:0;left:0;display:block}
-.sg-pg-r .g .sg-gl b{position:absolute;top:-10px;bottom:-10px;width:1px;background:var(--s-filet)}
-.sg-pg-r .g .pr{background:var(--s-nuit3)}
-.sg-pg-r .g .ef{background:var(--s-nuit);top:4px;bottom:4px}
-.sg-pg-r .g .ef.np{background:var(--s-nuit2)}
-.sg-pg-r .g .dp{background:var(--s-rouge);top:4px;bottom:4px}
-.sg-pg-r .g .mk{width:2px;margin-left:-1px;background:var(--s-noir);top:-3px;bottom:-3px}
-.sg-pg-r .v{font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.sg-pg-r .v b{font-weight:700}
-.sg-pg-r .sg-pg-q{text-align:right}
-.sg-pg-r .sg-pg-q span{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;background:var(--s-nuit3);color:var(--s-noir);font-variant-numeric:tabular-nums}
-.sg-pg-r .sg-pg-q span.dep{background:var(--s-rouge);color:#fff}
-.sg-pg-ax{display:grid;grid-template-columns:18px minmax(110px,1.3fr) minmax(90px,2fr) 104px 50px;gap:12px;padding:0 6px;border-top:1px solid var(--s-noir)}
-.sg-pg-ax .g{grid-column:3;height:20px}
-.sg-pg-ax em{position:absolute;top:5px;transform:translateX(-50%);font-style:normal;font-size:10.5px;color:var(--s-gris);white-space:nowrap;font-variant-numeric:tabular-nums}
-.sg-pg-ax em:first-child{transform:none}
-/* tuiles de la vue d'ensemble du projet (20.10.2026) : jauge saisies / prévues et pastille du % */
+/* ═══ Fiche projet ▸ Vue d'ensemble : calendrier des heures (22.12.2026, sg3_calendrier.js) — une colonne par mois, commune aux heures, aux phases et à
+   l'équipe. --cal-h : heures ; --cal-d / --cal-dt : au-delà du contrat (aplats / textes) ; --cal-c / --cal-ct : phase actuelle (fond, texte). Chiffres proportionnels (Akkurat). ═══ */
+.sgcal{--cal-h:var(--s-nuit);--cal-d:var(--s-rouge);--cal-dt:var(--s-rouge);--cal-c:var(--s-jaune);--cal-ct:#1d1d1b;position:relative;font-size:12.5px;color:var(--s-noir)}
+.sgcal,.sgcal *{font-variant-numeric:normal}
+.sgcal-cl{display:flex;flex-wrap:wrap;gap:10px 38px;border-top:2px solid var(--s-noir);padding-top:12px}
+.sgcal-cl span{display:block;font-size:12.5px;color:var(--s-gris)}
+.sgcal-cl b{display:block;font-size:30px;font-weight:700;line-height:1.2;white-space:nowrap}
+.sgcal-cl b i{font-style:normal;font-weight:400;font-size:14px;color:var(--s-gris);margin-left:4px}
+.sgcal-cl .tx b{font-size:23px;line-height:36px}.sgcal-cl .nul b{font-weight:400;color:var(--s-gris)}
+.sgcal-cl .dep :is(b,b i){color:var(--cal-dt)}
+.sgcal-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px;margin:28px 0 12px;font-size:15px;font-weight:700;line-height:1.3}
+.sgcal-h em{font-style:normal;font-weight:400;font-size:12.5px;color:var(--s-gris)}
+.sgcal>svg{display:block;overflow:visible}
+.sgcal>svg text{font-size:12.5px;fill:var(--s-noir)}
+.sgcal>svg .p{font-size:11.5px;fill:var(--s-gris)}
+.sgcal>svg .g{font-weight:700}.sgcal>svg .t{font-size:14px;font-weight:700}
+.sgcal>svg .m{text-anchor:middle}.sgcal>svg .f{text-anchor:end}
+.sgcal>svg :is(.dt,.dt tspan){fill:var(--cal-dt)}
+.sgcal>svg .ba{stroke:var(--s-noir);stroke-width:1.5}.sgcal>svg .tr{stroke:var(--s-noir);stroke-width:2}.sgcal>svg .cr{stroke:var(--cal-d);stroke-width:1.5}
+.sgcal>svg .hr{fill:var(--cal-h)}.sgcal>svg .dp{fill:var(--cal-d)}.sgcal>svg .vi{fill:var(--cal-h);fill-opacity:.055}
+.sgcal>svg .cu{fill:var(--cal-c)}.sgcal>svg .cu-t{fill:var(--cal-ct)}
+.sgcal>svg .su{fill:transparent}.sgcal>svg .su:hover{fill:var(--cal-h);fill-opacity:.08}
+.sgcal>svg rect[data-t]:not(.su):hover{stroke:var(--s-noir);stroke-width:1.5}
+.sgcal>svg .lk{cursor:pointer}.sgcal>svg .lk:hover text{text-decoration:underline;text-underline-offset:3px}
+.sgcal-lg{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:14px;font-size:12px;color:var(--s-gris)}
+.sgcal-lg span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.sgcal-lg i{width:12px;height:12px;background:var(--cal-h)}.sgcal-lg i.dp{background:var(--cal-d)}
+.sgcal-bu{position:absolute;z-index:5;pointer-events:none;max-width:290px;padding:7px 11px;background:#1d1d1b;color:#fff;font-size:12px;line-height:1.45}
+.sgcal-pr{display:grid;grid-template-columns:max-content auto;gap:4px 28px;margin:0;justify-content:start}.sgcal-pr dd{margin:0;text-align:right}
+/* ═══ Fiche projet ▸ Contrat : honoraires, travail et factures depuis le début (22.12.2026, sg3_trajectoire.js) — --tj-c : coût de revient ; --tj-d / --tj-dt : au-delà
+   des honoraires (tracé / texte) ; --tj-b : fond de la carte (contour des textes posés sur le tracé) ═══ */
+.sgtj{--tj-c:var(--s-nuit);--tj-d:var(--s-rouge);--tj-dt:var(--s-rouge);--tj-b:#fff;position:relative;padding-top:4px;font-size:12.5px;color:var(--s-noir)}
+.sgtj,.sgtj *{font-variant-numeric:normal}
+.sgtj-n{font-size:12.5px;font-weight:400;color:var(--s-gris);text-transform:none;letter-spacing:0}
+.sgtj>svg{display:block;overflow:visible}
+.sgtj>svg text{font-size:12.5px;fill:var(--s-noir)}
+.sgtj>svg .p{font-size:11.5px;fill:var(--s-gris)}.sgtj>svg .g{font-weight:700}.sgtj>svg .v{font-size:15px;font-weight:700}.sgtj>svg .e{text-anchor:end}
+.sgtj>svg .dt{fill:var(--tj-dt)}.sgtj>svg .hal{paint-order:stroke;stroke:var(--tj-b);stroke-width:5px;stroke-linejoin:round}
+.sgtj>svg .gr{stroke:var(--s-filet)}.sgtj>svg .ba{stroke:var(--s-noir);stroke-width:1.5}.sgtj>svg .ho{stroke:var(--s-noir);stroke-width:2}
+.sgtj>svg path{fill:none}.sgtj>svg .fa{fill:var(--tj-c);fill-opacity:.12}.sgtj>svg .fl{stroke:var(--tj-c);stroke-opacity:.5;stroke-width:2}
+.sgtj>svg .co{stroke:var(--tj-c);stroke-width:3;stroke-linejoin:round}.sgtj>svg .co.dp{stroke:var(--tj-d)}
+.sgtj>svg .pj{stroke:var(--tj-c);stroke-width:3;stroke-dasharray:.5 6;stroke-linecap:round}
+.sgtj>svg .pt{fill:var(--s-noir);stroke:var(--tj-b);stroke-width:2}.sgtj>svg .pt.dp{fill:var(--tj-d)}
+.sgtj>svg .fp{fill:var(--tj-b);stroke:var(--tj-c);stroke-width:2}.sgtj>svg .fp:hover{fill:var(--tj-c)}
+.sgtj>svg .su{fill:transparent}.sgtj>svg .su:hover{fill:var(--tj-c);fill-opacity:.07}
+.sgtj-lg{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:12px;font-size:12px;color:var(--s-gris)}
+.sgtj-lg span{display:inline-flex;align-items:center;gap:6px}
+.sgtj-lg i{width:14px;height:3px;background:var(--tj-c)}.sgtj-lg .dp{background:var(--tj-d)}.sgtj-lg .ho{height:2px;background:var(--s-noir)}
+.sgtj-lg .fa{height:12px;background:color-mix(in srgb,var(--tj-c) 12%,transparent);box-shadow:inset 0 2px 0 color-mix(in srgb,var(--tj-c) 50%,transparent)}
+.sgtj-lg .pj{width:18px;height:0;background:none;border-top:3px dotted var(--tj-c)}
+/* tuiles de la fiche projet (20.10.2026) et jauge */
 .sg-pkpis .nx-kpi .l{width:100%}
 .sg-pkpis .nx-bar{height:6px}
-.sg-kq{margin-left:auto;font-size:11px;font-weight:700;padding:1px 6px;background:var(--s-nuit3);color:var(--s-noir);font-variant-numeric:tabular-nums}
-.sg-kq.dep{background:var(--s-rouge);color:#fff}
 .sg-kg{position:relative;height:6px;background:var(--s-filet);margin-top:10px}
 .sg-kg i{position:absolute;top:0;bottom:0;left:0;display:block}
 .sg-kg .ef{background:var(--s-nuit)}.sg-kg .dp{background:var(--s-rouge)}
 .sg-kg .mk{width:2px;margin-left:-1px;top:-4px;bottom:-4px;background:var(--s-noir)}
-/* heures par mois (20.10.2026) */
-.sg-mg{display:grid;grid-template-columns:34px 1fr;grid-template-rows:160px auto;column-gap:8px;padding-top:8px}
-.sg-mg .sg-mg-ax{position:relative}
-.sg-mg .sg-mg-ax em{position:absolute;right:0;transform:translateY(50%);font-style:normal;font-size:10.5px;color:var(--s-gris);font-variant-numeric:tabular-nums}
-.sg-mg .sg-mg-pl{position:relative}
-.sg-mg .sg-mg-gl{position:absolute;left:0;right:0;height:1px;background:var(--s-filet)}
-.sg-mg .sg-mg-gl.z{background:var(--s-noir);height:1.5px}
-.sg-mg .sg-mg-cols{position:absolute;inset:0;display:flex;align-items:flex-end;gap:3px}
-.sg-mg .sg-mc{flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center;min-width:0;cursor:default}
-.sg-mg .sg-mc i{display:block;width:72%;max-width:28px;background:var(--s-nuit)}
-.sg-mg .sg-mc:hover i{background:var(--s-nuit2)}
-.sg-mg .sg-mc.cur i{background:repeating-linear-gradient(135deg,var(--s-nuit) 0 3px,#4d7080 3px 5px)}
-.sg-mg .sg-mg-moy{position:absolute;left:0;right:0;height:0;border-top:1.5px dashed var(--s-noir);pointer-events:none}
-.sg-mg .sg-mg-moy span{position:absolute;right:0;bottom:3px;font-size:10.5px;font-weight:700;background:#fff;padding:0 4px;white-space:nowrap}
-.sg-mg .sg-mg-xl{grid-column:2;display:flex;gap:3px;padding-top:6px}
-.sg-mg .sg-mg-xl span{flex:1;min-width:0;text-align:center;font-size:10.5px;color:var(--s-gris);white-space:nowrap;line-height:1.3}
-.sg-mg .sg-mg-xl span b{display:block;color:var(--s-noir);font-weight:700}
-.sg-mg .sg-mg-xl span.cur{color:var(--s-noir);font-weight:700}
 /* en-tête du tableau de bord : maître de l'ouvrage (20.10.2026) */
 .nx-hero .meta .sg-mo{font-size:13px;color:var(--s-noir)}.nx-hero .meta .sg-mo b{font-weight:700;margin-left:4px}
 /* frise du mandat sous le maître de l'ouvrage (20.10.2026, proposition F) */
@@ -738,12 +737,6 @@ html body .sg-intro .sg-frise{width:120px}   /* « html body » : plus fort que 
 /* Contrats & factures : « Phases contrat » entre les tuiles et les listes (20.10.2026) */
 .sg-oc-ph{margin:0 0 30px}.sg-oc-ph:empty{display:none}.sg-oc-g{margin-bottom:30px}
 /* équipe : part du temps en barre (20.10.2026) */
-.sg-eq .t .sg-eq-b{display:block;height:4px;background:var(--s-filet);margin-top:6px;overflow:hidden}
-.sg-eq .t .sg-eq-b i{display:block;height:100%;background:var(--s-nuit)}
-.sg-eq .m{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.sg-eq .m b{font-weight:700;font-size:12.5px}
-.sg-eq .m small{font-size:11px;color:var(--s-gris)}
-.sg-pg-tot{margin-top:10px;padding-top:8px;border-top:1.5px solid var(--s-noir);font-size:12.5px}
 
 /* ═══ Phases contrat : marge bénéficiaire, taux obtenu, coût horaire et comparaison (19.10.2026) ═══ */
 .nx-tbl.sg-phc{font-size:12px}
@@ -775,6 +768,7 @@ html body .sg-intro .sg-frise{width:120px}   /* « html body » : plus fort que 
 .sg-phk .l{font-size:11.5px;font-weight:700}
 .sg-phk .v{font-size:24px;font-weight:300;margin-top:6px;line-height:1.1;font-variant-numeric:tabular-nums}
 .sg-phk .v small{font-size:12px;font-weight:400;color:var(--s-gris);margin-left:4px}
+.sg-phk .v small.sg-phm{display:block;margin:0;font-size:13px;line-height:1.25;font-variant-numeric:normal;color:var(--s-noir)}
 .sg-phk .v.neg{color:var(--s-rouge)}.sg-phk .v.pos{color:#5d7a10}
 .sg-ctr-note{padding:8px 12px;font-size:12px;color:var(--s-gris);line-height:1.5}
 .sg-db .po.hors{margin-left:-10px;border-radius:0;clip-path:polygon(0 0,100% 50%,0 100%)}   /* au-delà de l'échelle : flèche au bord */
@@ -1018,39 +1012,8 @@ html body .sg-intro .sg-frise{width:120px}   /* « html body » : plus fort que 
 .sga-pers .sga-ic{margin-left:auto}
 .sg-pv-k .nx-bar.vide{background:none}   /* tuile sans jauge (Affaires ▸ Activité, 22.10.2026) */
 .sg-pv-k .v small{font-size:15px;color:var(--s-gris);margin-left:4px;font-weight:400}
-/* Affaires ▸ Gestion : colonnes utiles et fiche à droite (22.10.2026) */
-.sg-ag-corps{display:flex;flex:1;min-height:0;border-top:1px solid var(--s-filet)}
-.sg-ag-liste{flex:1;min-width:0;display:flex;flex-direction:column}.sg-ag-liste>.pane{flex:1;min-height:0}
-.sg-ag-fiche{flex:0 0 420px;border-left:2px solid var(--s-noir);overflow:auto;padding:0;background:#fff;display:none;box-shadow:-8px 0 18px rgba(0,0,0,.06)}
-.sg-ag.fiche-on .sg-ag-fiche{display:block}
+/* Affaires ▸ Liste des affaires : pastille d’activité, fiche complète de l’affaire et détail des contrats (sgFicheAffaire, sgAgContrats) */
 .sg-ag-pt{display:inline-block;width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--s-gris3)}.sg-ag-pt.on{background:#6f8f17;box-shadow:none}
-@media (max-width:1100px){.sg-ag-fiche{flex-basis:340px}}
-/* Affaires ▸ Gestion : fiche projet en fenêtre à droite (22.10.2026), refaite le 23.10.2026 — barre bleu nuit, en-tête jaune pâle comme le
-   tableau de bord du projet, fiche de l'affaire sous le titre, contrats détaillés, heures, équipe complète */
-.sg-ag-wh{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 18px;background:var(--s-nuit);color:#fff}
-.sg-ag-wh b{font-size:12.5px;white-space:nowrap}
-.sg-ag-wb{margin-left:auto;display:flex;align-items:center;gap:1px}
-.sg-ag-wb button{border:0;background:none;color:#fff;width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;font:inherit;font-size:19px;line-height:1;padding:0}
-.sg-ag-wb button svg{width:16px;height:16px}
-.sg-ag-wb button:hover:not(:disabled){background:rgba(255,255,255,.15)}
-.sg-ag-wb button:disabled{opacity:.35;cursor:default}
-.sg-ag-wb button:focus-visible{outline:2px solid var(--s-jaune);outline-offset:-2px}
-.sg-ag-wb .sep{width:1px;height:18px;background:rgba(255,255,255,.3);margin:0 5px}
-.sg-ag-wb .sg-ag-x{font-size:21px;margin-left:4px}
-.sg-ag-id{background:var(--s-jaune2);padding:16px 18px 4px;border-bottom:2px solid var(--s-noir)}
-.sg-ag-idt{display:flex;align-items:stretch;gap:14px}
-.sg-ag-num{flex:0 0 auto;max-width:150px;padding:2px 14px 0 0;border-right:2px solid var(--s-noir);font-size:26px;font-weight:700;line-height:1;color:var(--s-nuit);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.sg-ag-id h3{margin:0;font-size:16px;line-height:1.25;font-weight:700}
-.sg-ag-lien{cursor:pointer}.sg-ag-lien:hover h3{text-decoration:underline;text-underline-offset:3px}
-.sg-ag-lien:focus-visible{outline:2px solid var(--s-nuit);outline-offset:3px}
-.sg-ag-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.sg-ag-mo{display:flex;align-items:center;gap:7px;margin:12px 0 10px;font-size:12.5px}
-.sg-ag-mo svg{width:15px;height:15px;flex:0 0 15px}
-.sg-ag-id .sg-mandat{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:4px 0 22px;font-size:12.5px}
-.sg-ag-id .sg-mandat b{font-weight:700;font-variant-numeric:tabular-nums}
-.sg-ag-id .sg-mandat .d{color:var(--s-gris)}
-html body .sg-ag-id .sg-frise{width:120px}
-.sg-ag-wc{padding:2px 18px 24px}
 .sg-ag-bloc{margin-top:22px}
 .sg-ag-bloc>h4{margin:0;padding-bottom:7px;border-bottom:2px solid var(--s-noir);font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px}
 .sg-ag-bloc>h4 .n{font-size:11px;font-weight:700;padding:1px 6px;background:var(--s-nuit3);font-variant-numeric:tabular-nums}
@@ -1058,9 +1021,6 @@ html body .sg-ag-id .sg-frise{width:120px}
 .sg-ag-sec{padding:10px 0;border-bottom:1px solid var(--s-filet)}
 .sg-ag-sec:last-child{border-bottom:0}
 .sg-ag-sec h5{margin:0 0 7px;font-size:11.5px;font-weight:700;color:var(--s-nuit)}
-.sg-ag-fiche dl{margin:0;display:grid;grid-template-columns:minmax(110px,38%) 1fr;gap:5px 12px;font-size:12.5px}
-.sg-ag-fiche dt{color:var(--s-gris)}.sg-ag-fiche dd{margin:0;overflow-wrap:anywhere}
-.sg-ag-moins{color:var(--s-gris)}
 .sg-ag-chips{display:flex;flex-wrap:wrap;gap:5px}
 .sg-ag-par{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
 .sg-ag-par th{font-weight:400;color:var(--s-gris);text-align:center;padding:3px 4px;font-size:11.5px}.sg-ag-par th:first-child{text-align:left}
@@ -1078,8 +1038,6 @@ html body .sg-ag-id .sg-frise{width:120px}
 .sg-ag-ct.red .h .chev{transform:none}
 .sg-ag-ct.red .h .res{display:block}
 .sg-ag-ct.red .com,.sg-ag-ct.red dl{display:none}
-.sg-ag-tout{margin-left:auto;border:0;background:none;font:inherit;font-size:11.5px;font-weight:400;color:var(--s-gris);cursor:pointer;padding:2px 4px}
-.sg-ag-tout:hover{color:var(--s-noir);background:var(--s-jaune3)}
 .sg-ag-ct .h b{font-size:13px}
 .sg-ag-ct .h b.et{color:var(--s-nuit)}
 .sg-ag-ct .h .nat{font-size:13px;margin-left:-3px}
@@ -1088,17 +1046,6 @@ html body .sg-ag-id .sg-frise{width:120px}
 .sg-ag-ct.ann{opacity:.6}
 .sg-ag-ouv{margin-left:auto;display:flex;align-items:center;gap:5px;border:0;background:none;font:inherit;font-size:11.5px;color:var(--s-gris);cursor:pointer;padding:4px 6px}
 .sg-ag-ouv svg{width:16px;height:16px}.sg-ag-ouv:hover{color:var(--s-noir);background:var(--s-jaune3)}
-.sg-ag-kpis{grid-template-columns:1fr 1fr;margin:0;border-top:0}
-.sg-ag-kpis .nx-kpi{margin-right:14px;padding:12px 0}
-.sg-ag-kpis .nx-kpi .l{width:100%}
-.sg-ag-kpis .nx-kpi .v{font-size:24px}
-.sg-ag-kpis .nx-kpi .v.txt{font-size:17px;line-height:1.2;white-space:normal}
-.sg-ag-eq .nx-person{padding:7px 0}
-.sg-ag-eq .t .nl{display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px}
-.sg-ag-eq .t small{font-size:11px;color:var(--s-gris)}
-.sg-ag-eq .t .nx-tag{font-size:10.5px;padding:0 5px}
-.sg-ag-eq .zero .nx-av{background:var(--s-filet);color:var(--s-gris)}
-.sg-ag-eq .nx-person:hover{background:var(--s-jaune3)}
 /* rapport des heures d'un collaborateur sur une affaire (fenêtre, 23.10.2026) */
 .sg-rap{min-width:0}
 .sg-rap-h{display:flex;align-items:center;gap:12px;margin:0 0 16px}
@@ -1192,7 +1139,6 @@ html body .sg-ag-id .sg-frise{width:120px}
 .sg-ep-adr.auto{background:var(--s-fond)}
 .sg-ep-adr .n{font-size:11px;color:var(--s-gris)}.sg-ep-adr .n:empty{display:none}
 .sg-ep-adr .b:empty{display:none}
-.sg-ag-fiche dt small{display:block;font-size:10.5px;color:var(--s-gris)}
 /* genres d'affaire en deux temps : groupe puis genre (23.10.2026) */
 .sg-ep-gg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
 .sg-ep-grp{display:flex;flex-direction:column;border-top:1px solid var(--s-filet)}   /* liste complète, sans barre de défilement (23.10.2026, demande de Paulo) */
@@ -1869,23 +1815,90 @@ html[data-vep] #main .pp-fix tr.mgl1 td:first-child{background:var(--s-nuit3)!im
   #sg-mv .sg-tkp .nx-kpi .s{display:none}
 }
 
-/* ═══ Liste des affaires (15.11.2026, sg3_plus.js) : bandeau fixe ; la liste (colonnes de la présentation, bloc 57) et la fiche de l'affaire défilent chacune ═══ */
-.nx-page.sg-aglp{display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
-.sg-aglp>.nx-wrap{flex:1 1 auto;min-height:0;width:100%;display:flex;flex-direction:column}
-.sg-aglp>.nx-wrap>.sg-split{flex:1 1 auto;min-height:0;display:flex!important;flex-direction:column;align-items:stretch}
-.sg-aglp .sg-tete{flex:0 0 auto;margin-bottom:4px!important}
-.sg-agl{flex:1 1 auto;min-height:0;display:flex}
-.sg-agl-liste{flex:1 1 auto;min-width:0;overflow:auto;padding:0 0 28px}
-.sg-agl .sg-ag-fiche{margin-left:18px}
-.sg-agl-t thead th{position:sticky;top:0;z-index:2;background:#fff;border-bottom:0!important;box-shadow:inset 0 -2px 0 var(--s-noir);white-space:nowrap}
-.sg-agl-t tbody tr{cursor:pointer}
-.sg-agl-t tbody tr:hover td{background:var(--s-jaune3)}
-.sg-agl-t tbody tr.on td{background:var(--s-jaune2)}
-.sg-agl-t td{vertical-align:top}
-.sg-agl-t td.r,.sg-agl-t td.c,.sg-agl-t td.nw{white-space:nowrap}
-.sg-agl-t td.c{text-align:center}
-.sg-agl-t .sg-ag-pt{vertical-align:-1px}
-#sg-agl-q{height:28px}
+/* ═══ Affaires ▸ Liste des affaires : tableau dépliant (22.12.2026, sg3_liste_affaires.js) — bandeau aux nombres qui filtrent, barre en texte, tableau qui
+   défile, fiche sous la ligne choisie. Chiffres proportionnels : les chiffres tabulaires d'Akkurat élargissent les espaces des textes. ═══ */
+.nx-page.sgld-p{display:flex;flex-direction:column;overflow:hidden;padding-bottom:0!important}
+.sgld-p,.sgld-p *{font-variant-numeric:normal}
+.sgld-p>.nx-wrap{flex:1 1 auto;min-height:0;width:100%;display:flex;flex-direction:column}
+.sgld-p>.nx-wrap>*{flex:0 0 auto}
+.sgld-p :where(.sgld-te,.sgld-sc) button:where(:not(.sg-tb)){font:inherit;color:inherit;background:none;border:0;border-radius:0;margin:0;padding:0;cursor:pointer;text-align:left}
+.sgld-p :is(button,summary,[tabindex]):focus-visible{outline:2px solid var(--s-nuit);outline-offset:-2px}
+.sgld-te{display:flex;align-items:flex-end;flex-wrap:wrap;gap:6px 30px;background:var(--s-jaune2);border-top:2px solid var(--s-noir);padding:12px 20px 0}
+.sgld-te h2{margin:0 6px 13px 0;font-size:25px;font-weight:700;line-height:1.1;letter-spacing:0}
+.sgld-te .sgld-et{display:flex;flex:1;flex-wrap:wrap;gap:0 22px}
+.sgld-p .sgld-te .sgld-et button{padding:0 0 9px;border-bottom:4px solid transparent;color:var(--s-gris);font-size:12.5px;line-height:1.2}
+.sgld-te .sgld-et b{display:block;font-size:24px;font-weight:700;line-height:1.15;color:var(--s-noir)}
+.sgld-p .sgld-te .sgld-et button:hover{color:var(--s-noir)}
+.sgld-p .sgld-te .sgld-et button.on{border-bottom-color:var(--s-nuit);color:var(--s-noir);font-weight:700}
+.sgld-te .sgld-et button.on b{color:var(--s-nuit)}
+.sgld-te .sgld-ty{display:flex;gap:12px;padding-bottom:9px;font-size:12.5px;color:var(--s-gris)}
+.sgld-p .sgld-te .sgld-ty button{border-bottom:2px solid transparent;padding-bottom:2px}
+.sgld-p .sgld-te .sgld-ty button.on{color:var(--s-noir);font-weight:700;border-bottom-color:var(--s-nuit)}
+#sg-agl-q{height:28px;width:210px}#sg-agl-n{margin:0 6px 0 4px}
+.nx-wrap>.sgld-sc{flex:1 1 auto;min-height:0;overflow:auto;padding-bottom:60px;margin-top:8px}
+.nx-tbl.sgld-t{margin:0}
+.sgld-t thead th{position:sticky;top:0;z-index:2;background:#fff;border-bottom:0!important;box-shadow:inset 0 -2px 0 var(--s-noir);white-space:nowrap}
+.sgld-t th.pl,.sgld-t td.pl{width:28px;padding-left:10px;padding-right:0}
+.sgld-t td{vertical-align:top}
+.sgld-t td b{font-weight:700}
+.sgld-t td small{display:block;font-size:12px;font-weight:400;color:var(--s-gris);line-height:1.35}
+.sgld-t td small.n{display:inline;margin-left:2px}
+.sgld-t td small .nx-tag{margin-top:4px}
+.sgld-t :is(td.r,td.c,td.nw){white-space:nowrap}
+.sgld-t td .nw{white-space:nowrap}
+.sgld-t .sg-ag-pt{vertical-align:-1px}
+.sgld-t tr[data-k]{cursor:pointer}
+.sgld-t tr[data-k]:hover>td{background:var(--s-jaune3)}
+.sgld-t tr[data-k]:is(.on,.ouv)>td{background:var(--s-jaune2)}
+.sgld-t tr[data-k]:is(.on,.ouv)>td:first-child{box-shadow:inset 4px 0 0 var(--s-nuit)}
+.sgld-t tr.ouv>td{border-bottom-color:transparent}
+.sgld-t td.pl svg{width:12px;height:12px;color:var(--s-nuit);transition:transform .15s;vertical-align:-1px}
+.sgld-t tr.ouv td.pl svg{transform:rotate(90deg)}
+.sgld-b{display:block;position:relative;height:5px;background:var(--s-nuit3);margin-top:5px}
+.sgld-b i{position:absolute;inset:0 auto 0 0;background:var(--s-nuit)}
+.sgld-b.dep i{background:var(--s-rouge)}
+.sgld-pi{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--s-nuit3);color:var(--s-nuit);font-size:9.5px;font-weight:700;margin-right:3px;line-height:1}
+:where(.sgld-t tr:is(.on,.ouv)) .sgld-pi{background:#fff}
+/* fiche dépliée */
+.sgld-t tr.de>td{padding:0 0 22px;background:#fff!important;border-bottom:2px solid var(--s-noir);cursor:default}
+.sgld-f{contain:inline-size;position:sticky;left:0;width:min(100cqw,100%)}   /* ni la largeur des colonnes ni un tableau plus large que la page ne la font bouger */
+@container (max-width:940px){.sgld-t thead th{white-space:normal;vertical-align:bottom}.sgld-t :is(th,td){padding-left:7px;padding-right:7px}.sgld-t th[style]{min-width:96px!important}.sgld-pi{width:22px;height:22px;margin-right:2px}}
+.sgld-ac{display:flex;flex-wrap:wrap;gap:0 4px;border-bottom:1px solid var(--s-filet);padding:3px 8px}
+.sgld-ac .sup{margin-left:auto;color:var(--s-rouge)}
+.sgld-4c{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 24px;padding:0 14px}
+@container (max-width:1040px){.sgld-4c{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:620px){.sgld-4c{grid-template-columns:minmax(0,1fr)}}
+.sgld-bl{margin-top:18px;min-width:0;font-size:12.5px;line-height:1.4}
+.sgld-bl>h4{margin:0 0 8px;padding-bottom:6px;border-bottom:2px solid var(--s-noir);font-size:13px;font-weight:700;display:flex;align-items:baseline;gap:8px}
+.sgld-bl>h4 span{margin-left:auto;font-weight:400;font-size:12px;color:var(--s-gris)}
+.sgld-bl>p{margin:8px 0 0;color:var(--s-gris)}
+.sgld-bl .sgld-gr{font-size:27px;font-weight:700;line-height:1.1}
+.sgld-bl .sgld-gr small{display:block;margin-top:3px;font-size:12.5px;font-weight:400;color:var(--s-gris)}
+.sgld-bl dl{margin:0}.sgld-bl dd{margin:0}
+.sgld-bl .sgld-ph{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;margin-top:10px}
+.sgld-bl .sgld-ph dd{text-align:right;color:var(--s-gris);white-space:nowrap}
+.sgld-bl .sgld-ph dd.dep{color:var(--s-rouge)}
+.sgld-bl .sg-mandat{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:14px 0 20px}
+html body .sgld-bl .sg-frise{width:86px}
+.sgld-bl .sgld-ct{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:8px 0;border-bottom:1px solid var(--s-filet)}
+.sgld-bl .sgld-ct:first-of-type{padding-top:0}.sgld-bl .sgld-ct:last-child{border-bottom:0}
+.sgld-bl .sgld-ct.ann{opacity:.6}
+.sgld-bl .sgld-ct .r{text-align:right;white-space:nowrap}
+.sgld-bl .sgld-ct>span{color:var(--s-gris);font-size:12px}
+.sgld-bl .sgld-ct>:is(.sgld-b,.l){grid-column:1/-1}
+.sgld-p .sgld-sc .sgld-ct .sgld-ou{color:var(--s-nuit);font-size:12px;text-decoration:underline;text-underline-offset:3px;text-align:right;align-self:start}
+.sgld-p .sgld-sc .sgld-eq{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:3px 10px;align-items:center;width:100%;padding:5px 0;border-bottom:1px solid var(--s-filet)}
+.sgld-p .sgld-sc .sgld-eq:hover{background:var(--s-jaune3)}
+.sgld-bl .sgld-eq .sgld-pi{margin:0}.sgld-bl .sgld-eq .sgld-b{height:3px;margin-top:3px}
+.sgld-bl .sgld-eq em{font-style:normal;font-size:12px;color:var(--s-gris)}
+.sgld-bl .sgld-ad dt{color:var(--s-gris)}.sgld-bl .sgld-ad dd{margin-bottom:9px;overflow-wrap:anywhere}
+.sgld-pl{margin:16px 14px 0}
+.sgld-pl>summary{cursor:pointer;color:var(--s-nuit);font-size:12.5px;text-decoration:underline;text-underline-offset:3px;width:max-content;max-width:100%}
+.sgld-pl>.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 34px;margin-top:10px}
+@container (max-width:820px){.sgld-pl>.g{grid-template-columns:minmax(0,1fr)}}
+.sgld-pl .sg-ag-bloc{margin-top:8px}
+.sgld-pl dl{margin:0;display:grid;grid-template-columns:minmax(110px,38%) 1fr;gap:5px 12px;font-size:12.5px}
+.sgld-pl dt{color:var(--s-gris)}.sgld-pl dt small{display:block}.sgld-pl dd{margin:0;overflow-wrap:anywhere}
 
 /* ═══ Tableaux à colonnes au choix (bloc 57, sg3_tableaux.js : Mes projets, Liste des projets, Liste des adresses, Membres, Tâches…) ═══ */
 .nx-tbl.sgtab-t tr[data-go],.nx-tbl.sgtab-t tr[data-c],.nx-tbl.sgtab-t tr[data-a]{cursor:pointer}

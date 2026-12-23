@@ -433,6 +433,13 @@ SUBGestion v1 (`SUBGestion.html`) reste en place, inchangée.
   `fx-saisie`) reste permis selon les droits (contrats, factures), parce que la page du projet s'en sert (Offres d'honoraires, Contrats honoraires, Factures :
   `sg3_offres.js`) ; ces quatre écrans sont seulement retirés du menu, des vues d'ensemble et de ⌘K (`sgMenuVu`, lu par `nxCan` de `sg3.js`). Le droit
   « Bibliothèque » des profils (aucune / lecture / écriture) ne règle plus que l'écriture (bibliothèque d'articles des soumissions).
+  **Tuiles GRISÉES de la page du projet (23.12.2026, PROVISOIRE ; Paulo, une annotation par tuile : « griser et bloquer pour le moment pour collaborateur et chef de projet », « griser et
+  inaccessible par tous sauf admin et concepteur »)** : `SG_TUILES_GRISES` (`sg3_plus.js`, par groupe) = Avancement des prestations ; Séances ; Planning du projet, Surfaces et volumes, Calcul
+  des coûts (groupe Projet) ; Soumission, Planning du chantier. Pour tout autre profil que l'administrateur et le Concepteur, la tuile est visible, grisée, avec un cadenas « Réservé à
+  l'administrateur » ; ni la tuile ni la page (« ID|Séances »…) ne s'ouvrent (`sgGrise(d, groupe)`), ni les anciens écrans Affaires (enveloppe de `domainView`). Passe avant
+  `SG_PDOM_ADMIN` / `SG_PMOD_ADMIN` (tuiles masquées : Frais, Estimations — demande de la griser annulée par Paulo le même jour —, Descriptifs & devis) ; retirer une tuile de la liste la
+  ramène à son état d'avant. Faisabilité garde son Calcul des coûts ; une soumission s'ouvre encore depuis Conditions générales. Règle de l'interface : le serveur est inchangé.
+  Test : `test_coquille_profils_fonctions` (`GRISEES`).
   **Archives aussi (même jour, essai « Chef de projet » : « supprimer pour chef de projet et collaborateur »)** : `dom-archives` et les écrans du chapitre
   refusés au chef de projet et au collaborateur, sauf `SG_ARCH_GARDE` (Registre `aff-gestion`, Suivi & écarts `aff-controlling` : d'autres écrans les
   ouvrent) — ces deux-là seulement retirés du menu (`sgMenuVu`) et gardent leurs droits propres.
@@ -1612,6 +1619,16 @@ la voit plus ; vérifié en essai « Chef de projet »). **L'Analyse des heures 
   Paulo seulement) : garder la charte = supprimer les quatre feuilles, `sg3_visuel.js`, `VISUEL_SCRIPT` et les deux `<style>` de `construire.py` ;
   garder une proposition = la mettre par défaut (`sgVisuel`, `VISUEL_SCRIPT`), puis retirer les autres blocs et le choix (ou fondre ses règles dans
   sg3.css / fx_theme.css).
+- **Contacts ▸ Annuaire = tableau dépliant (24.12.2026, bloc 70, `subgestion3/sg3_annuaire_liste.js`, concaténé en dernier ; Paulo : « 5 propositions de réorganisation de la
+  fenêtre, avec une version comme pour liste des projets », puis « activer le tableau dépliant pour l'annuaire » ; maquettes 1 Liste et fiche, 2 Tableau dépliant, 3 Par métier,
+  4 Par projet, 5 Recherche d'abord : `subgestion3/_backup_20261223_maquette_annuaire/`)** — REMPLACE la fiche pleine page et sa liste escamotable (paragraphe suivant, gardé pour
+  mémoire). Mêmes gestes et mêmes classes `sgld-*` que la Liste des affaires ; propres à l'écran : `sgal-*`. Bandeau : les nombres (Tous, Sociétés, Personnes, Autres) SONT les
+  filtres, recherche à droite (nom, personne, métier, CFC, localité, téléphone). Onglets Tous · Maîtres de l'ouvrage · Entreprises · Mandataires · À compléter (ni téléphone ni
+  courriel) ; Trier Nom | Dernier projet ; lettres A–Z. Colonnes : catalogue `annuaire` (bloc 57), courriel retiré de Standard sous 900 px. Un clic déplie la fiche sous la ligne
+  (appeler, écrire, coordonnées, personnes, projets, soumissions, catégories, notes ; une partie vide devient « Ajouter … »), un second la referme ; double-clic = modifier ; clic
+  droit ; / , ⌥↑ ⌥↓, Échap. `nx-contact` (⌘K, favoris, intervenants) mène ici, contact déplié (`go` de `sg3_plus.js`) ; le contact déplié est le paramètre de l'écran, sans entrée
+  d'historique. Export CSV complet inchangé. `sg3_annuaire.js` ne garde que les données, les parties de la fiche, les menus et les actions (`sgaClic(e, o)`). Fait sans test automatique
+  propre, poussé sans relancer la suite (demande de Paulo).
 - **Annuaire = fiche pleine page + liste escamotable (proposition D, choisie par Paulo le 21.10.2026 ; `subgestion3/sg3_annuaire.js`, bloc 23,
   styles `.sga-*` en fin de `sg3.css`)** — Paulo : « fais-moi d'autres propositions d'organisation pour que l'utilisation soit simple et efficace »,
   six options maquettées (A liste + fiche, B tableau → fiche, C tableau qui se replie, D fiche + liste escamotable, E recherche d'abord, F tableau +

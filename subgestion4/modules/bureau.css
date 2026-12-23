@@ -67,11 +67,6 @@ html[data-visuel="planche"] body{
 
 /* ═══ 2. fiches : contact et collaborateur ═══ */
 html[data-visuel="planche"] body{
-  & .sga-barre{margin:-6px 0 18px;gap:10px 14px}
-  & .sga-nav{font-size:12.5px;gap:0;color:var(--p-g3)}
-  & .sga-nav .nx-hb{width:34px;height:34px;border:var(--pl-f);margin-right:-1px}
-  & .sga-nav .nx-hb+.nx-hb{border-left:var(--pl-f);margin-right:14px}
-  & .sga-barre kbd,& .sga-tiroir kbd{border:0;opacity:1;color:var(--p-g3);--s-font:var(--p-mono);font-size:11.5px;padding:0;margin-left:8px}
   /* bandeau : le monogramme est la figure de la fiche */
   & .nx-hero.sga-hero,& .nx-hero:has(>.ic){background:var(--p-enc);color:var(--p-wh);border:0;margin:0;padding:28px 28px 26px;gap:34px;align-items:center;--p-g3:var(--p-sb);--s-gris:var(--p-sb);--s-noir:var(--p-wh);--s-nuit:var(--p-wh);--s-filet:var(--p-sep)}
   & .nx-hero.sga-hero .sg-pnum,& .nx-hero>.ic{--s-font:var(--p-fin);font-weight:100;font-size:148px;letter-spacing:-.065em;line-height:.74;width:auto;height:auto;min-width:0;padding:8px 38px 8px 0;border-right:1px solid var(--p-sep);background:none;color:var(--p-wh);font-variant-numeric:proportional-nums}
@@ -80,7 +75,6 @@ html[data-visuel="planche"] body{
   & .nx-hero.sga-hero .meta :is(span,a,svg),& .nx-hero:has(>.ic) .meta :is(span,a,svg){color:inherit}
   & .nx-hero.sga-hero .meta .nx-tag,& .nx-hero:has(>.ic) .meta .nx-tag{background:none;border-color:var(--p-sb);color:var(--p-wh);--s-font:var(--p-font);font-size:12px;height:20px;padding:0 8px}
   & .nx-hero:has(>.ic) .meta .nx-tag.num{--s-font:var(--p-mono);border:0;padding:0}
-  & .sga-meta2{margin-top:9px;font-size:13px;color:var(--p-wh)}& .sga-meta2 b{font-weight:400}& .sga-meta2 .sga-pt{color:var(--p-sb)}
   & .nx-hero:has(>.ic) .nx-acts{gap:0;padding-right:1px}
   & .nx-hero:has(>.ic) .nx-acts .nx-btn{border-color:var(--p-sb);background:transparent;color:var(--p-wh);margin:0 -1px -1px 0}
   & .nx-hero:has(>.ic) .nx-acts .nx-btn svg{color:inherit}
@@ -88,11 +82,7 @@ html[data-visuel="planche"] body{
   & .nx-hero:has(>.ic) .nx-acts .nx-btn:is(.pri,.on){background:var(--p-wh);color:var(--p-enc);border-color:var(--p-wh)}
   & .nx-hero:has(>.ic)+.nx-kpis,& .sga-unique>.sg-pkpis{margin-top:0;margin-bottom:22px}
   & .nx-hero:has(>.ic)+.nx-kpis>.nx-kpi,& .sga-unique>.sg-pkpis>.nx-kpi{border-top:0}
-  & .sga-unique{margin-top:0}
-  & .sga-tbar{margin:0 0 20px}
-  & .sga-tbar .sg-tb.on{box-shadow:none;color:var(--p-enc)}
   /* coordonnées : fiche technique — libellé, valeur, filet */
-  & .sga-cols{gap:0 48px}
   & .sg-pcol>div+div{margin-top:30px}
   & .sga-adr{grid-template-columns:148px minmax(0,1fr) auto;gap:0 12px;padding:16px 0 18px;border-bottom:1px solid var(--p-g2);align-items:start}
   & .sga-adr .h{grid-column:1;font-weight:400;font-size:12.5px;color:var(--p-g3);padding-top:4px;line-height:1.4}
@@ -107,13 +97,10 @@ html[data-visuel="planche"] body{
   & .sga-co a{border-bottom:0;color:var(--p-bk);text-decoration:none}
   & .sga-co a:hover{color:var(--p-enc);text-decoration:underline;text-underline-offset:3px}
   & .sga-lien{border-bottom-color:currentColor}
-  & .sga-adr-bloc+.sga-adr-bloc{border-top:var(--pl-f);margin-top:22px;padding-top:0}
-  & .sga-adr-tbar{margin:4px 0 0}
   & .nx-card>h4 .a+.a{margin-left:18px}
   /* monogrammes de la liste et des personnes : carré au trait ; société = aplat */
   & .sga-av{width:34px;height:34px;--s-font:var(--p-mono);font-weight:400;font-size:11px;letter-spacing:-.02em;background:var(--p-enc);color:var(--p-wh);border:var(--pl-f)}
   & .sga-av.p{border-radius:0;background:transparent;color:var(--p-enc);box-shadow:none}
-  & .sga-pers{padding:8px 0}
   & .sga-ic{gap:0}
   & .sga-ic button{width:32px;height:32px;border:var(--pl-f);background:transparent;color:var(--p-enc);margin-left:-1px}
   & .sga-ic button:hover{background:var(--p-enc);color:var(--p-wh)}
@@ -124,46 +111,12 @@ html[data-visuel="planche"] body{
   & .sga-grp{font-weight:400;font-size:12.5px;color:var(--p-g3);margin:12px 0 0}
   & .sga-tags{gap:6px 6px;padding:8px 0 6px}
   & .sga-tags .nx-tag{height:24px;font-size:12px;padding:0 9px}
-  & .sga-tbl b{font-weight:400}
-  & .sga-tbl tr[data-ref]:hover td{background:var(--p-g1)}
-  & .sga-via{color:var(--p-g3)}
 }
 @media (max-width:1180px){ html[data-visuel="planche"] body{ & .nx-hero.sga-hero .sg-pnum,& .nx-hero>.ic{font-size:108px;padding-right:26px} & .nx-hero.sga-hero h2,& .nx-hero:has(>.ic) h2{font-size:32px} & .sga-adr{grid-template-columns:108px minmax(0,1fr)}& .sga-c{grid-column:2;justify-self:start;margin-top:8px}& .sga-co{grid-template-columns:108px minmax(0,1fr)}& .sga-cols{gap:0 32px} } }
-@container (max-width:760px){ html[data-visuel="planche"] body .sga-cols>.sg-pcol+.sg-pcol{margin-top:30px} }
 
 /* ═══ 3. liste escamotable de l'annuaire ═══ */
 html[data-visuel="planche"] body{
-  & .sga-voile{background:color-mix(in srgb,var(--p-papier) 72%,transparent)}
-  & .sga-tiroir{width:400px;background:var(--p-papier);border-right:var(--pl-f);box-shadow:none}
-  & .sga-th{padding:16px 20px 0}
-  & .sga-tt{gap:0;margin-bottom:14px}
-  & .sga-tt b{font-weight:300;font-size:26px;letter-spacing:-.02em}
-  & .sga-tt b span{--s-font:var(--p-mono);font-size:12px;letter-spacing:-.02em;color:var(--p-enc);margin-left:10px}
-  & .sga-tt .nx-hb{width:32px;height:34px;border:0;border-left:0}
-  & .sga-q{border:0;border-bottom:1px solid var(--p-bk);background:color-mix(in srgb,#fff 55%,var(--p-papier));height:38px}
-  & .sga-q:focus-within{border-color:var(--p-enc);background:#fff;box-shadow:inset 0 -1px 0 var(--p-enc)}
   /* types : quatre cellules jointives */
-  & .sga-types{margin:16px 1px 0 0}
-  & .sga-types .sg-htls{gap:0}
-  & .sga-types .sg-htls button{border:var(--pl-f);margin:0 -1px 0 0;padding:8px 4px 8px;color:var(--p-bk);font-size:12px;font-weight:400;box-shadow:none;gap:3px;display:flex;flex-direction:column;align-items:center}
-  & .sga-types .sg-htls button svg{display:none}
-  & .sga-types .sg-htls button i{--s-font:var(--p-mono);font-size:11px;color:var(--p-enc);letter-spacing:-.02em}
-  & .sga-types .sg-htls button:hover{background:var(--p-g1)}
-  & .sga-types .sg-htls button.on{background:var(--p-enc);color:var(--p-wh);border-color:var(--p-enc)}& .sga-types .sg-htls button.on i{color:var(--p-sb)}
-  & .sga-roles{margin:12px 0 12px;gap:4px 12px;font-size:12px}
-  & .sga-roles em{font-weight:400;color:var(--p-g3)}
-  & .sga-roles button{border:0;padding:1px 0}
-  & .sga-roles button.on{font-weight:400;color:var(--p-enc);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
-  & .sga-lbody{border-top:var(--pl-f)}
-  & .sga-let{background:var(--p-papier);border-bottom:var(--pl-f);--s-font:var(--p-mono);font-weight:400;font-size:12px;color:var(--p-enc);padding:14px 30px 5px 20px}
-  & .sga-row{padding:7px 34px 7px 20px;border-bottom:1px solid var(--p-l2);gap:12px}
-  & .sga-row:hover,& .sga-row.k{background:var(--p-g1)}
-  & .sga-row.on{background:var(--p-g1);box-shadow:inset 3px 0 0 var(--p-enc)}
-  & .sga-row .t b{font-weight:400;font-size:13.5px}
-  & .sga-row .t span{color:var(--p-g3)}
-  & .sga-row .n{--s-font:var(--p-mono);font-weight:400;font-size:11px;color:var(--p-enc)}
-  & .sga-az{right:7px}
-  & .sga-az button{--s-font:var(--p-mono);font-weight:400;font-size:9.5px;color:var(--p-g4)}& .sga-az button.ok{color:var(--p-enc)}
 }
 
 /* ═══ 4. colonnes de choix (listes de diffusion, catégories, bibliothèque) et leur fiche ═══ */
@@ -476,3 +429,16 @@ html[data-visuel="planche"] body{
   & .sgcv-ck>h4 .dr{gap:16px}
 }
 @container (min-width:1041px) and (max-width:1300px){ html[data-visuel="planche"] body{ & .sgcv-p2-r{grid-template-columns:repeat(6,minmax(0,1fr))}& .sgcv-p2-b{grid-column:span 2}& .sgcv-p2-b:nth-of-type(n+4){grid-column:span 3} } }
+/* ── Annuaire : tableau dépliant (24.12.2026) — bandeau, tableau et fiche : modules/projet.css (sgld-*) ; ici les parties d'un contact ── */
+html[data-visuel="planche"] body{
+  & .sgal-ad .sga-adr{grid-template-columns:minmax(0,1fr);gap:4px;padding:10px 0 12px}
+  & .sgal-ad .sga-adr :is(.h,.a){grid-column:1}
+  & .sgal-ad .sga-adr .a{font-size:14.5px;font-weight:400;letter-spacing:0;line-height:1.45}
+  & .sgal-ad .sga-co{grid-template-columns:20px minmax(0,1fr);padding:7px 0}
+  & .sgal-ad .sga-co>svg{display:block;color:var(--p-enc)}
+  & .sgal-ad .sga-co :is(a,span){font-size:13.5px}
+  & .sgal-ad+.sgal-ad{border-top:1px solid var(--p-enc)}
+  & .sgal-ap .g b,& .sgal-pe b,& .sgal-pr>b{font-weight:400}
+  & .sgal-pe:hover,& .sgal-pr:hover{background:var(--p-g1)}
+  & .sgal-az button{font-weight:400}
+}

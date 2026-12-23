@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>SUBGestion 4 — Planche (essai)</title>
-<!-- SUBGestion 4 « Planche » (refonte visuelle à l’essai, subgestion4/construire.py) — SUBGestion 3 générée le 22.12.2026 17:47 par subgestion3/construire.py : moteur de gestion + app Facturation (cadre)
+<!-- SUBGestion 4 « Planche » (refonte visuelle à l’essai, subgestion4/construire.py) — SUBGestion 3 générée le 24.12.2026 00:00 par subgestion3/construire.py : moteur de gestion + app Facturation (cadre)
      + coquille et charte Substances. NE PAS MODIFIER À LA MAIN : modifier les sources puis reconstruire. -->
 <script type="text/plain" data-vendor="licences-tierces" id="licences-tierces">
 Module QR-facture : bibliothèques libres dont il suit le fonctionnement.
@@ -936,32 +936,8 @@ html body .sg-intro .sg-frise{width:120px}   /* « html body » : plus fort que 
 .sg-dep-r small{grid-column:1/-1;color:var(--s-gris);font-size:11.5px}
 
 /* ═══ Annuaire : fiche pleine page et liste escamotable (proposition D, 21.10.2026 — sg3_annuaire.js) ═══ */
-.sga-vue{position:relative;flex:1;display:flex;min-width:0;min-height:0}
-.sga-vue>.nx-page{flex:1}
-.sga-barre{display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;margin:-12px 0 16px}
-.sga-barre kbd,.sga-tiroir kbd{font:inherit;font-size:10.5px;font-weight:400;border:1px solid currentColor;opacity:.6;padding:0 5px;margin-left:6px}
-.sga-nav{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--s-gris)}
-.sga-nav .nx-hb{width:30px;height:30px}
-.sga-nav .nx-hb[disabled]{opacity:.3}
-.sga-sp{flex:1}
-.sga-dd>svg:last-child{width:12px;height:12px;transform:rotate(90deg);margin:0 -2px 0 2px}
-.sga-hero{grid-template-columns:auto 1fr auto!important;align-items:center}
-.sga-hero .sg-pnum{min-width:56px;text-align:center}
-@container (max-width:980px){.sga-hero{grid-template-columns:auto 1fr!important}.sga-acts{grid-column:1/-1;justify-content:flex-start!important}}
-.sga-meta2{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:7px;font-size:12.5px}
-.sga-meta2 .sga-pt{color:var(--s-gris)}
 .sga-lien{cursor:pointer;color:inherit;text-decoration:none;border-bottom:1px solid var(--s-filet)}
 .sga-lien:hover{border-bottom-color:var(--s-nuit)}
-.sga-acts button svg{width:20px;height:20px}
-.sga-acts button.on{color:var(--s-nuit);box-shadow:inset 0 -2px 0 var(--s-nuit)}
-.sga-acts button.on svg{fill:currentColor}
-.sga-acts button:disabled{opacity:.35;cursor:default}
-.sga-cnt{font-style:normal;font-size:12px;color:var(--s-gris);margin-left:5px}
-.sga-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px}
-@container (max-width:760px){.sga-cols{grid-template-columns:1fr}}
-.sga-bloc{margin-top:30px}
-.sga-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:24px 30px}
-.sga-barre-ong{margin:-8px 0 16px}
 .sga-adr{display:grid;grid-template-columns:1fr auto;gap:4px 16px;padding:12px 0 12px;border-bottom:1px solid var(--s-filet)}
 .sga-adr .h{grid-column:1/-1;font-size:11px;font-weight:700;color:var(--s-gris)}
 .sga-adr .a{font-size:13.5px;line-height:1.45}
@@ -973,25 +949,11 @@ html body .sg-intro .sg-frise{width:120px}   /* « html body » : plus fort que 
 .sga-co a,.sga-co span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sga-co a{color:var(--s-noir);text-decoration:none;border-bottom:1px solid var(--s-filet);cursor:pointer;justify-self:start;max-width:100%}
 .sga-co a:hover{border-bottom-color:var(--s-nuit)}
-.sga-autres{padding:6px 0 0}
-.sga-adr-acts{margin:10px -6px 0}
 /* fiche sans onglets (15.11.2026) : chiffres juste sous l'en-tête, comme les autres pages ; adresses l'une sous l'autre avec leurs actions */
-.sga-unique{margin-top:22px}
-.sga-unique>.sg-pkpis{border-top:0;margin-bottom:8px}
-.sga-hero:not(:has(>.sga-acts)){grid-template-columns:auto 1fr!important}   /* actions sorties du bandeau (15.11.2026) */
-.sga-tbar{margin:0 0 22px}
-.sga-tbar .sg-tb.on svg{fill:currentColor}
-.sga-adr-bloc+.sga-adr-bloc{border-top:1px solid var(--s-filet);margin-top:16px;padding-top:16px}
-.sga-adr-tbar{margin:6px 0 0;min-height:34px;padding:2px 0}
-.sga-adr-tbar .sg-tb{height:30px}
-.sga-unique [data-sga-sec]{scroll-margin-top:12px}
 .sga-av{flex:none;width:32px;height:32px;display:grid;place-items:center;font-size:11px;font-weight:700;letter-spacing:.02em;background:var(--s-nuit);color:#fff}
 .sga-av.p{border-radius:50%;background:#fff;color:var(--s-nuit);box-shadow:inset 0 0 0 1.5px var(--s-nuit)}
 .sga-nm{display:flex;align-items:center;gap:10px}
 .sga-nm .sga-av{width:26px;height:26px;font-size:10px}
-.sga-tbl tr[data-ref]{cursor:pointer}
-.sga-tbl tr[data-ref]:hover td{background:var(--s-fond)}
-.sga-via{color:var(--s-gris);font-size:11.5px}
 .sga-ic{display:inline-flex;gap:4px}
 .sga-ic button{width:28px;height:28px;display:grid;place-items:center;padding:0;border:1px solid var(--s-filet);background:#fff;color:var(--s-nuit);cursor:pointer}
 .sga-ic button:hover{border-color:var(--s-nuit)}
@@ -1002,42 +964,7 @@ html body .sg-intro .sg-frise{width:120px}   /* « html body » : plus fort que 
 .sga-tags .nx-tag button{border:0;background:none;padding:0 0 0 6px;margin-right:-2px;cursor:pointer;color:inherit;font:inherit;font-size:13px;line-height:1}
 .sga-note{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:12px 0;border-bottom:1px solid #efefed;font-size:13px;line-height:1.45}
 .sga-note small{grid-column:1/-1;color:var(--s-gris);font-size:11.5px}
-.sga-vide{padding:30px 18px;color:var(--s-gris);font-size:13px}
 /* liste escamotable */
-.sga-voile{position:absolute;inset:0;z-index:39;background:rgba(29,29,27,.18)}
-.sga-tiroir{position:absolute;z-index:40;left:0;top:0;bottom:0;width:390px;max-width:94%;display:flex;flex-direction:column;background:#fff;border-right:2px solid var(--s-noir);box-shadow:12px 0 30px rgba(29,29,27,.16)}
-.sga-th{padding:16px 18px 4px}
-.sga-tt{display:flex;align-items:center;gap:6px;margin:0 0 10px}
-.sga-tt b{font-size:14px;margin-right:auto}
-.sga-tt b span{margin-left:6px;font-size:12px;font-weight:400;color:var(--s-gris)}
-.sga-tt .nx-hb{width:32px;height:32px}
-.sga-q{display:flex;align-items:center;gap:8px;height:36px;padding:0 8px 0 10px;border:1px solid var(--s-noir);background:#fff}
-.sga-q svg{width:16px;height:16px;flex:none}
-.sga-q input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:13px}
-.sga-types{margin:12px -6px 0}
-.sga-types .sg-htls{flex-wrap:nowrap}
-.sga-types .sg-htls button{flex:1;min-width:0;padding:6px 2px 5px}
-.sga-types .sg-htls button i{font-style:normal;font-size:10.5px;color:var(--s-gris)}
-.sga-roles{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 10px;margin:8px 0 10px;font-size:12px;color:var(--s-gris)}
-.sga-roles em{font-style:normal;font-weight:700;color:var(--s-noir)}
-.sga-roles button{border:0;border-bottom:2px solid transparent;background:none;padding:0 0 1px;font:inherit;color:inherit;cursor:pointer}
-.sga-roles button:hover{color:var(--s-noir)}
-.sga-roles button.on{color:var(--s-noir);font-weight:700;border-bottom-color:var(--s-nuit)}
-.sga-lbody{flex:1;min-height:0;overflow:auto;position:relative;padding:0 0 30px;border-top:2px solid var(--s-noir);outline:0}
-.sga-let{position:sticky;top:0;z-index:1;padding:12px 30px 5px 18px;background:#fff;border-bottom:1px solid var(--s-filet);font-size:11px;font-weight:700;color:var(--s-nuit)}
-.sga-row{display:flex;align-items:center;gap:11px;padding:8px 30px 8px 18px;border-bottom:1px solid #efefed;cursor:pointer}
-.sga-row:hover,.sga-row.k{background:var(--s-fond)}
-.sga-row.on{background:var(--s-jaune2);box-shadow:inset 3px 0 0 var(--s-nuit)}
-.sga-row .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-.sga-row .t b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sga-row .t b small{font-size:13px;font-weight:400}
-.sga-row .t span{font-size:11.5px;color:var(--s-gris);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sga-row .n{font-size:11px;font-weight:700;color:var(--s-nuit)}
-.sga-row.cache .t b{color:var(--s-gris);font-style:italic}
-.sga-az{position:absolute;z-index:2;right:3px;bottom:14px;display:flex;flex-direction:column;justify-content:space-between}
-.sga-az button{border:0;background:none;padding:0 3px;font:inherit;font-size:9.5px;font-weight:700;line-height:1;color:var(--s-filet)}
-.sga-az button.ok{color:var(--s-nuit);cursor:pointer}
-.sga-az button.ok:hover{color:var(--s-noir);text-decoration:underline}
 /* menus « Nouveau contact », « Plus » et clic droit : sections, icônes, raccourcis */
 .menu.sga-menu{min-width:280px;padding:6px 0}
 .menu.sga-menu .s{padding:9px 14px 4px;font-size:10.5px;font-weight:700;color:var(--s-gris);cursor:default}
@@ -1047,9 +974,6 @@ html body .sg-intro .sg-frise{width:120px}   /* « html body » : plus fort que 
 .menu.sga-menu .i kbd{font:inherit;font-size:11px;color:var(--s-gris)}
 .menu.sga-menu .i.d,.menu.sga-menu .i.d svg{color:var(--s-rouge)}
 .menu.sga-menu .i.dis{opacity:.4;cursor:default}
-.sga-pers{gap:11px}
-.sga-pers .t span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sga-pers .sga-ic{margin-left:auto}
 .sg-pv-k .nx-bar.vide{background:none}   /* tuile sans jauge (Affaires ▸ Activité, 22.10.2026) */
 .sg-pv-k .v small{font-size:15px;color:var(--s-gris);margin-left:4px;font-weight:400}
 /* Affaires ▸ Liste des affaires : pastille d’activité, fiche complète de l’affaire et détail des contrats (sgFicheAffaire, sgAgContrats) */
@@ -1657,6 +1581,11 @@ html:has(#main .sgd) #nx-sub{display:none!important}
 
 /* page du projet : tuile qui commence une nouvelle ligne dans son groupe (SG_TUILE_BR, 02.11.2026) */
 .sg-tiles>.sg-tile.br{grid-column-start:1}
+/* tuile grisée (SG_TUILES_GRISES, 23.12.2026) : visible, sans clic ni survol (pointer-events, donc aussi dans les visuels à l'essai et SUBGestion 4) ; la raison reste lisible */
+.sg-tile.sg-gris{pointer-events:none;border-top-color:var(--s-gris3)}
+.sg-tile.sg-gris>.ti{opacity:.45}.sg-tile.sg-gris>p{opacity:.6}
+.sg-tile.sg-gris .nb{align-items:center}
+.sg-tile.sg-gris .nb svg{width:14px;height:14px;flex:0 0 14px;color:var(--s-gris)}
 
 /* ═══ En-tête des pages de l'app = bandeau des listes (refonte d'ensemble, lot 2, 15.11.2026 : « refonte complète de l'app … identique aux éléments définis dans l'app
    notamment dans devis ») — sgTete (sg3.js) : bandeau jaune (monogramme, chapitre, titre, présentation sur deux lignes), boutons « acts » à droite du bandeau,
@@ -2049,6 +1978,64 @@ html[data-vep] #main>.sgaf-crit+.cols>.col,html[data-vep] #main>.sgaf-crit+.cols
 html[data-vep] #main>.sgaf-crit+.cols .cols{padding:0!important}
 html[data-vep] #main>.sgaf-crit+.cols .ph2>div:empty{display:none}
 html[data-vep] #main>.sgaf-crit+.cols .ph2>.ib:nth-child(1 of .ib:not(.sgmv-x)){margin-left:auto}
+
+/* ═══ Contacts ▸ Annuaire : tableau dépliant (24.12.2026, sg3_annuaire_liste.js) — bandeau, tableau et fiche de la Liste des affaires (sgld-*) ; ici la
+   recherche du bandeau, les lettres A–Z et les parties de la fiche d'un contact ═══ */
+.sgal-te{flex-wrap:nowrap}
+.sgal-q{display:flex;align-items:center;gap:9px;align-self:center;flex:none;width:clamp(150px,26%,280px);height:36px;margin-bottom:10px;padding:0 11px;background:#fff;border:1px solid var(--s-noir)}
+.sgal-q svg{width:16px;height:16px;flex:none;color:var(--s-nuit)}
+.sgal-q input{flex:1;min-width:0;border:0;outline:0;background:none;padding:0;font:inherit;font-size:13px;color:var(--s-noir)}
+.sgal-q:focus-within{box-shadow:inset 0 -2px 0 var(--s-nuit)}
+.sgal-p .sg-nav .sg-onglets{margin:0}
+.sgal-co{flex:1 1 auto!important;min-height:0;display:flex;margin-top:8px}
+.sgal-co>.sgld-sc{flex:1 1 auto;min-width:0;overflow:auto;padding-bottom:60px}
+.nx-tbl.sgal-t tr[data-k]>td{vertical-align:middle}
+.sgal-t .sga-nm>span:last-child{min-width:0}
+.sgal-t .sga-nm .sga-av{width:32px;height:32px;font-size:11px}
+.sgal-t .sga-nm b{display:inline-block}
+.sgal-t td.sgal-ma{max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sgal-t tr.cache td b{font-style:italic;color:var(--s-gris)}
+.sgal-az{flex:none;width:24px;display:flex;flex-direction:column;justify-content:space-between;padding:32px 0 14px;border-left:1px solid var(--s-filet)}
+.sgal-az[hidden]{display:none}
+.sgal-az button{border:0;background:none;margin:0;padding:1px 0;font:inherit;font-size:10px;font-weight:700;line-height:1;text-align:center;color:var(--s-nuit);cursor:pointer}
+.sgal-az button:hover{background:var(--s-jaune)}
+.sgal-az button:disabled{color:var(--s-gris3);background:none;cursor:default}
+.sgal-ap{display:flex;flex-wrap:wrap;gap:10px;padding:12px 14px 6px}
+.sgld-p .sgal-ap .g{display:flex;align-items:center;gap:11px;min-width:0;max-width:100%;padding:8px 16px 8px 12px;border:1px solid var(--s-nuit)}
+.sgal-ap .g svg{width:18px;height:18px;flex:none;color:var(--s-nuit)}
+.sgal-ap .g>span{min-width:0}
+.sgal-ap .g b{display:block;font-size:14px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sgal-ap .g small{display:block;font-size:11.5px;color:var(--s-gris)}
+.sgld-p .sgal-ap button.g:hover{background:var(--s-jaune)}
+.sgld-p .sgal-ap .g.no{border:1px dashed var(--s-gris3)}
+.sgal-ap .no b{font-weight:400;color:var(--s-gris)}
+.sgal-ap .no svg{color:var(--s-gris2)}
+.sgal-f .sgld-ac .fin{margin-left:auto}
+.sgal-f .sgld-ac .on svg{fill:currentColor}
+.sgal-in{margin:10px 14px 0;font-size:12.5px;color:var(--s-gris)}
+.sgal-4c{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,232px),1fr));gap:0 26px;padding:0 14px}
+.sgal-4c>div{min-width:0}
+.sgal-4c .sgld-bl>h4{margin-bottom:2px;gap:7px}
+.sgal-4c .sgld-bl>h4 i{font-style:normal;font-weight:400;color:var(--s-gris)}
+.sgal-4c .sgld-bl>h4 span{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 12px}
+.sgal-li{color:var(--s-nuit);font-size:12px;font-weight:400;text-decoration:underline;text-underline-offset:3px;cursor:pointer;white-space:nowrap}
+.sgal-li:hover{color:var(--s-noir)}
+.sgal-ad+.sgal-ad{margin-top:14px;padding-top:4px;border-top:1px solid var(--s-noir)}
+.sgal-ad>p{display:flex;flex-wrap:wrap;gap:2px 14px;margin:8px 0 0}
+.sgal-ad .sga-adr{grid-template-columns:1fr;padding:9px 0}
+.sgal-ad .sga-adr .sga-c{display:none}
+.sgal-ad .sga-co{grid-template-columns:20px minmax(0,1fr);padding:6px 0}
+.sgal-ad .sga-co em{display:none}
+.sgal-pe{display:flex;align-items:center;gap:11px;padding:7px 0;border-bottom:1px solid var(--s-filet);cursor:pointer}
+.sgal-pe:hover,.sgal-pr:hover{background:var(--s-jaune3)}
+.sgal-pe>span:nth-child(2){flex:1;min-width:0}
+.sgal-pe b{display:block;line-height:1.25}
+.sgal-pe small,.sgal-pr small{display:block;font-size:12px;color:var(--s-gris)}
+.sgal-pr{display:grid;grid-template-columns:62px minmax(0,1fr);gap:0 10px;padding:7px 0;border-bottom:1px solid var(--s-filet);line-height:1.35;cursor:pointer}
+.sgal-pr>b{color:var(--s-nuit)}
+.sgal-4c details>summary{margin-top:9px;color:var(--s-nuit);font-size:12.5px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.sgal-mq{margin:18px 0 0;font-size:12.5px;line-height:1.7;color:var(--s-gris)}
+@container (max-width:860px){.sgal-te{padding:12px 14px 0;gap:6px 18px}.sgal-te h2{font-size:21px;margin-right:0}.sgal-te .sgld-et{gap:0 16px}.sgal-te .sgld-et b{font-size:20px}}
 </style><style id="sg3-visuel">
 /* ══ SUBGestion 3 — jetons des visuels de l'app À L'ESSAI (21.10.2026) ═══════════════════════════════════════════════════════════════
    Injectés dans la coquille ET dans le cadre Facturation. Une seule liste de jetons --p-* par visuel, lue par les bases visuels.css et
@@ -2967,11 +2954,6 @@ html[data-visuel="planche"] body{
 
 /* ═══ 2. fiches : contact et collaborateur ═══ */
 html[data-visuel="planche"] body{
-  & .sga-barre{margin:-6px 0 18px;gap:10px 14px}
-  & .sga-nav{font-size:12.5px;gap:0;color:var(--p-g3)}
-  & .sga-nav .nx-hb{width:34px;height:34px;border:var(--pl-f);margin-right:-1px}
-  & .sga-nav .nx-hb+.nx-hb{border-left:var(--pl-f);margin-right:14px}
-  & .sga-barre kbd,& .sga-tiroir kbd{border:0;opacity:1;color:var(--p-g3);--s-font:var(--p-mono);font-size:11.5px;padding:0;margin-left:8px}
   /* bandeau : le monogramme est la figure de la fiche */
   & .nx-hero.sga-hero,& .nx-hero:has(>.ic){background:var(--p-enc);color:var(--p-sur,var(--p-wh));border:0;margin:0;padding:28px 28px 26px;gap:34px;align-items:center;--p-g3:var(--p-sb);--s-gris:var(--p-sb);--s-noir:var(--p-sur,var(--p-wh));--s-nuit:var(--p-sur,var(--p-wh));--s-filet:var(--p-sep)}
   & .nx-hero.sga-hero .sg-pnum,& .nx-hero>.ic{--s-font:var(--p-fin);font-weight:var(--p-gr,300);font-size:148px;letter-spacing:-.03em;line-height:.74;width:auto;height:auto;min-width:0;padding:8px 38px 8px 0;border-right:1px solid var(--p-sep);background:none;color:var(--p-sur,var(--p-wh));font-variant-numeric:proportional-nums}
@@ -2980,7 +2962,6 @@ html[data-visuel="planche"] body{
   & .nx-hero.sga-hero .meta :is(span,a,svg),& .nx-hero:has(>.ic) .meta :is(span,a,svg){color:inherit}
   & .nx-hero.sga-hero .meta .nx-tag,& .nx-hero:has(>.ic) .meta .nx-tag{background:none;border-color:var(--p-sb);color:var(--p-sur,var(--p-wh));--s-font:var(--p-font);font-size:12px;height:20px;padding:0 8px}
   & .nx-hero:has(>.ic) .meta .nx-tag.num{--s-font:var(--p-mono);border:0;padding:0}
-  & .sga-meta2{margin-top:9px;font-size:13px;color:var(--p-sur,var(--p-wh))}& .sga-meta2 b{font-weight:400}& .sga-meta2 .sga-pt{color:var(--p-sb)}
   & .nx-hero:has(>.ic) .nx-acts{gap:0;padding-right:1px}
   & .nx-hero:has(>.ic) .nx-acts .nx-btn{border-color:var(--p-sb);background:transparent;color:var(--p-sur,var(--p-wh));margin:0 -1px -1px 0}
   & .nx-hero:has(>.ic) .nx-acts .nx-btn svg{color:inherit}
@@ -2988,11 +2969,7 @@ html[data-visuel="planche"] body{
   & .nx-hero:has(>.ic) .nx-acts .nx-btn:is(.pri,.on){background:var(--p-wh);color:var(--p-enct,var(--p-enc));border-color:var(--p-wh)}
   & .nx-hero:has(>.ic)+.nx-kpis,& .sga-unique>.sg-pkpis{margin-top:0;margin-bottom:22px}
   & .nx-hero:has(>.ic)+.nx-kpis>.nx-kpi,& .sga-unique>.sg-pkpis>.nx-kpi{border-top:0}
-  & .sga-unique{margin-top:0}
-  & .sga-tbar{margin:0 0 20px}
-  & .sga-tbar .sg-tb.on{box-shadow:none;color:var(--p-enct,var(--p-enc))}
   /* coordonnées : fiche technique — libellé, valeur, filet */
-  & .sga-cols{gap:0 48px}
   & .sg-pcol>div+div{margin-top:30px}
   & .sga-adr{grid-template-columns:148px minmax(0,1fr) auto;gap:0 12px;padding:16px 0 18px;border-bottom:1px solid var(--p-g2);align-items:start}
   & .sga-adr .h{grid-column:1;font-weight:400;font-size:12.5px;color:var(--p-g3);padding-top:4px;line-height:1.4}
@@ -3007,13 +2984,10 @@ html[data-visuel="planche"] body{
   & .sga-co a{border-bottom:0;color:var(--p-bk);text-decoration:none}
   & .sga-co a:hover{color:var(--p-enct,var(--p-enc));text-decoration:underline;text-underline-offset:3px}
   & .sga-lien{border-bottom-color:currentColor}
-  & .sga-adr-bloc+.sga-adr-bloc{border-top:var(--pl-f);margin-top:22px;padding-top:0}
-  & .sga-adr-tbar{margin:4px 0 0}
   & .nx-card>h4 .a+.a{margin-left:18px}
   /* monogrammes de la liste et des personnes : carré au trait ; société = aplat */
   & .sga-av{width:34px;height:34px;--s-font:var(--p-mono);font-weight:400;font-size:11px;letter-spacing:0;background:var(--p-enc);color:var(--p-sur,var(--p-wh));border:var(--pl-f)}
   & .sga-av.p{border-radius:0;background:transparent;color:var(--p-enct,var(--p-enc));box-shadow:none}
-  & .sga-pers{padding:8px 0}
   & .sga-ic{gap:0}
   & .sga-ic button{width:32px;height:32px;border:var(--pl-f);background:transparent;color:var(--p-enct,var(--p-enc));margin-left:-1px}
   & .sga-ic button:hover{background:var(--p-enc);color:var(--p-sur,var(--p-wh))}
@@ -3024,46 +2998,12 @@ html[data-visuel="planche"] body{
   & .sga-grp{font-weight:400;font-size:12.5px;color:var(--p-g3);margin:12px 0 0}
   & .sga-tags{gap:6px 6px;padding:8px 0 6px}
   & .sga-tags .nx-tag{height:24px;font-size:12px;padding:0 9px}
-  & .sga-tbl b{font-weight:400}
-  & .sga-tbl tr[data-ref]:hover td{background:var(--p-g1)}
-  & .sga-via{color:var(--p-g3)}
 }
 @media (max-width:1180px){ html[data-visuel="planche"] body{ & .nx-hero.sga-hero .sg-pnum,& .nx-hero>.ic{font-size:108px;padding-right:26px} & .nx-hero.sga-hero h2,& .nx-hero:has(>.ic) h2{font-size:32px} & .sga-adr{grid-template-columns:108px minmax(0,1fr)}& .sga-c{grid-column:2;justify-self:start;margin-top:8px}& .sga-co{grid-template-columns:108px minmax(0,1fr)}& .sga-cols{gap:0 32px} } }
-@container (max-width:760px){ html[data-visuel="planche"] body .sga-cols>.sg-pcol+.sg-pcol{margin-top:30px} }
 
 /* ═══ 3. liste escamotable de l'annuaire ═══ */
 html[data-visuel="planche"] body{
-  & .sga-voile{background:color-mix(in srgb,var(--p-papier) 72%,transparent)}
-  & .sga-tiroir{width:400px;background:var(--p-papier);border-right:var(--pl-f);box-shadow:none}
-  & .sga-th{padding:16px 20px 0}
-  & .sga-tt{gap:0;margin-bottom:14px}
-  & .sga-tt b{font-weight:var(--p-gr,300);font-size:26px;letter-spacing:-.02em}
-  & .sga-tt b span{--s-font:var(--p-mono);font-size:12px;letter-spacing:0;color:var(--p-enct,var(--p-enc));margin-left:10px}
-  & .sga-tt .nx-hb{width:32px;height:34px;border:0;border-left:0}
-  & .sga-q{border:0;border-bottom:1px solid var(--p-bk);background:color-mix(in srgb,var(--p-bl) 55%,var(--p-papier));height:38px}
-  & .sga-q:focus-within{border-color:var(--p-fil,var(--p-enc));background:var(--p-bl);box-shadow:inset 0 -1px 0 var(--p-enc)}
   /* types : quatre cellules jointives */
-  & .sga-types{margin:16px 1px 0 0}
-  & .sga-types .sg-htls{gap:0}
-  & .sga-types .sg-htls button{border:var(--pl-f);margin:0 -1px 0 0;padding:8px 4px 8px;color:var(--p-bk);font-size:12px;font-weight:400;box-shadow:none;gap:3px;display:flex;flex-direction:column;align-items:center}
-  & .sga-types .sg-htls button svg{display:none}
-  & .sga-types .sg-htls button i{--s-font:var(--p-mono);font-size:11px;color:var(--p-enct,var(--p-enc));letter-spacing:0}
-  & .sga-types .sg-htls button:hover{background:var(--p-g1)}
-  & .sga-types .sg-htls button.on{background:var(--p-enc);color:var(--p-sur,var(--p-wh));border-color:var(--p-fil,var(--p-enc))}& .sga-types .sg-htls button.on i{color:var(--p-sb)}
-  & .sga-roles{margin:12px 0 12px;gap:4px 12px;font-size:12px}
-  & .sga-roles em{font-weight:400;color:var(--p-g3)}
-  & .sga-roles button{border:0;padding:1px 0}
-  & .sga-roles button.on{font-weight:400;color:var(--p-enct,var(--p-enc));text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
-  & .sga-lbody{border-top:var(--pl-f)}
-  & .sga-let{background:var(--p-papier);border-bottom:var(--pl-f);--s-font:var(--p-mono);font-weight:400;font-size:12px;color:var(--p-enct,var(--p-enc));padding:14px 30px 5px 20px}
-  & .sga-row{padding:7px 34px 7px 20px;border-bottom:1px solid var(--p-l2);gap:12px}
-  & .sga-row:hover,& .sga-row.k{background:var(--p-g1)}
-  & .sga-row.on{background:var(--p-g1);box-shadow:inset 3px 0 0 var(--p-enc)}
-  & .sga-row .t b{font-weight:400;font-size:13.5px}
-  & .sga-row .t span{color:var(--p-g3)}
-  & .sga-row .n{--s-font:var(--p-mono);font-weight:400;font-size:11px;color:var(--p-enct,var(--p-enc))}
-  & .sga-az{right:7px}
-  & .sga-az button{--s-font:var(--p-mono);font-weight:400;font-size:9.5px;color:var(--p-g4)}& .sga-az button.ok{color:var(--p-enct,var(--p-enc))}
 }
 
 /* ═══ 4. colonnes de choix (listes de diffusion, catégories, bibliothèque) et leur fiche ═══ */
@@ -3376,6 +3316,19 @@ html[data-visuel="planche"] body{
   & .sgcv-ck>h4 .dr{gap:16px}
 }
 @container (min-width:1041px) and (max-width:1300px){ html[data-visuel="planche"] body{ & .sgcv-p2-r{grid-template-columns:repeat(6,minmax(0,1fr))}& .sgcv-p2-b{grid-column:span 2}& .sgcv-p2-b:nth-of-type(n+4){grid-column:span 3} } }
+/* ── Annuaire : tableau dépliant (24.12.2026) — bandeau, tableau et fiche : modules/projet.css (sgld-*) ; ici les parties d'un contact ── */
+html[data-visuel="planche"] body{
+  & .sgal-ad .sga-adr{grid-template-columns:minmax(0,1fr);gap:4px;padding:10px 0 12px}
+  & .sgal-ad .sga-adr :is(.h,.a){grid-column:1}
+  & .sgal-ad .sga-adr .a{font-size:14.5px;font-weight:400;letter-spacing:0;line-height:1.45}
+  & .sgal-ad .sga-co{grid-template-columns:20px minmax(0,1fr);padding:7px 0}
+  & .sgal-ad .sga-co>svg{display:block;color:var(--p-enct,var(--p-enc))}
+  & .sgal-ad .sga-co :is(a,span){font-size:13.5px}
+  & .sgal-ad+.sgal-ad{border-top:1px solid var(--p-fil,var(--p-enc))}
+  & .sgal-ap .g b,& .sgal-pe b,& .sgal-pr>b{font-weight:400}
+  & .sgal-pe:hover,& .sgal-pr:hover{background:var(--p-g1)}
+  & .sgal-az button{font-weight:400}
+}
 
 
 /* ── subgestion4/modules/chantier.css ── */
@@ -31966,6 +31919,7 @@ function sgVueOk(v){ if(!sgConcepteur()&&(v==='dom-proposition'||(v&&nxDomVue(v)
 { const g0=go; go=function(v,arg){
     if(v==='tpl-images'||v==='tpl-backgrounds'){ v='dom-biblio'; arg=undefined; }   /* retirés du menu le 30.10.2026 : reprise de session, récents, favoris → Bibliothèque */
     if(v==='adr-favoris'){ v='adr-groupes'; arg=undefined; } else if(v==='adr-chercher'){ v='adr-entites'; arg=undefined; }   /* retirés du menu le 15.11.2026 : « Mes favoris » → Listes de diffusion, recherche → Annuaire */
+    if(v==='nx-contact') v='adr-entites';   /* fiche contact = Annuaire, contact déplié (24.12.2026) */
     if(v==='fx-import-delta'){ v='fx-import-heures'; arg=undefined; }   /* écran renommé (09.12.2026) : reprise de session, récents */
     /* écran inconnu (retiré : anciens chapitres provisoires, renommé…) : Cockpit, au lieu d'un écran « pas encore disponible » (09.12.2026) */
     if(typeof v==='string'&&v&&typeof VIEWS==='object'&&!VIEWS[v]){ v='nx-home'; arg=undefined; }
@@ -33480,7 +33434,7 @@ function sgSaisieProjets(dom,sid,L){ if(!sgControlePerim(dom)||sgMesFiches().som
    salaires (sgSalairesVisibles, 10.12.2026), ces deux domaines sortent des listes et leur page le dit */
 const SG_DOM_SALAIRES=['Planification RH','Analyse de planification RH'];
 { const d0=ch08bDomains; ch08bDomains=function(list,u){ return d0.call(this,sgSalairesVisibles()||!list?list:list.filter(d=>!SG_DOM_SALAIRES.includes(d)),u); };
-  const v0=domainView; domainView=function(C,p,d){ if(SG_DOM_SALAIRES.includes(d)&&!sgSalairesVisibles()){ C.append(h('div',{class:'ph'},'Réservé à l’administrateur : '+d+'.')); return; } return v0.apply(this,arguments); }; }
+  const v0=domainView; domainView=function(C,p,d){ if((SG_DOM_SALAIRES.includes(d)&&!sgSalairesVisibles())||(sgGrise(d)&&!(VIEW&&VIEW.id==='nx-pdom'))){   /* tuiles grisées : la page du projet a sa propre règle, par groupe */ C.append(h('div',{class:'ph'},'Réservé à l’administrateur : '+d+'.')); return; } return v0.apply(this,arguments); }; }
 /* documents de chantier (devis, contrôles des coûts, estimations, soumissions) : modifiables avec « chantier : écriture » ET un projet modifiable, comme le serveur — le moteur ne
    regardait que l'auteur ; la personne remplissait une fenêtre entière avant le refus (10.12.2026) */
 { const ok=d=>{ if(!d||sgAdmin()) return true; const p=DS.get('project',d.PROJECT_ID); return p?sgChantierModifiable(p):sgDroit('chantier','ecriture'); };
@@ -33593,12 +33547,19 @@ function sgPdomCompte(p,d){ const by=t=>DS.by(t,'PROJECT_ID',p.ID), viv=L=>L.fil
    les rubriques Estimations et Descriptifs & devis (sgOnglet). */
 const SG_PDOM_ADMIN=new Set(['Séances','Frais','Soumission','Planning du chantier']);
 const SG_PMOD_ADMIN={Projet:new Set(['Planning du projet','Surfaces et volumes','Estimations','Descriptifs & devis','Calcul des coûts'])};
+/* tuiles GRISÉES (23.12.2026, Paulo, une annotation par tuile : « griser et bloquer pour le moment pour collaborateur et chef de projet », « griser et inaccessible par
+   tous sauf admin et concepteur ») — PROVISOIRE : visibles dans tous les profils, mais ni la tuile ni la page ne s'ouvrent sauf pour l'administrateur et le Concepteur.
+   Par groupe : Faisabilité garde son Calcul des coûts. Passe avant SG_PDOM_ADMIN et SG_PMOD_ADMIN (tuiles masquées), qui restent tels quels : retirer une tuile d'ici la
+   ramène à son état d'avant (Avancement : ouverte selon « contrats » ; les autres : masquées). Règle de l'interface : le serveur sert les données selon les droits. */
+const SG_TUILES_GRISES={'Honoraires et facturation':['Avancement des prestations'],'Suivi du projet':['Séances'],
+  'Projet':['Planning du projet','Surfaces et volumes','Calcul des coûts'],'Chantier':['Soumission','Planning du chantier']};
+function sgGrise(d,g){ return !sgAdmin()&&(g?SG_TUILES_GRISES[g]||[]:Object.values(SG_TUILES_GRISES).flat()).includes(d); }
 function sgPdomListe(){ const ok=new Set(ch08bDomains(DOMAINS)), adm=sgAdmin();
   const hon=['Offres d’honoraires','Contrats honoraires','Avancement des prestations'], cha=['Calcul des coûts','Devis général','Soumission','Contrats d’entreprise','Contrôle des coûts'];
   /* tuiles réservées à l'administrateur (SG_PDOM_ADMIN, plus bas) : tuile et page du domaine (arg « ID|Séances » refusé : la page ne s'ouvre que pour les
      domaines de cette liste) */
   const prof=d=>adm||(SG_PDOM_ADMIN.has(d)?false:hon.includes(d)?sgDroit('contrats','lecture'):d==='Factures'?sgDroit('factures','lecture'):cha.includes(d)?sgDroit('chantier','lecture'):d==='Documents'||SG_DOCS_PAGES[d]?sgDroit('documents','lecture'):d==='PV de chantier'?sgDroit('pv','lecture'):true);
-  return SG_PDOM_G.map(([g,L])=>[g,L.filter(d=>(d==='Documents'||d==='PV de chantier'||d==='Contrats d’entreprise'||d==='Conditions générales'||SG_DOCS_PAGES[d]||SG_PLAN_PAGES[d]||((ok.has(d)||sgParProfil.has(d))&&domainUsed(d)))&&prof(d))]).filter(([,L])=>L.length); }
+  return SG_PDOM_G.map(([g,L])=>[g,L.filter(d=>sgGrise(d,g)||(d==='Documents'||d==='PV de chantier'||d==='Contrats d’entreprise'||d==='Conditions générales'||SG_DOCS_PAGES[d]||SG_PLAN_PAGES[d]||((ok.has(d)||sgParProfil.has(d))&&domainUsed(d)))&&prof(d))]).filter(([,L])=>L.length); }
 /* honoraires, avancement et factures : réglés par « contrats » et « factures » de Profils et accès, comme le serveur — plus par les privilèges de l'ancien modèle, que la
    fonction ordinaire du bureau n'a pas (le chef de projet n'avait ni ses offres ni l'avancement, 10.12.2026) */
 const sgParProfil=new Set(['Offres d’honoraires','Contrats honoraires','Avancement des prestations','Factures']);
@@ -33647,8 +33608,8 @@ VIEWS['nx-pdom']={
   render(m,arg){ const [pid,dom,foc]=String(arg||'').split('|'), p=DS.get('project',pid); this.drawC=null;   /* foc : rubrique du module à montrer (bloc 21) */
     if(!p){ nxPage(m,'<div class="nx-empty">Projet introuvable. <a href="#" data-go="nx-mesprojets">Mes projets</a></div>'); return; }
     if(!sgProjetPermis(p.ID)){ VIEW.nxTitle='Projet non attribué'; nxPage(m,SG_NON_ATTRIBUE); return; }
-    nxRecent('p',p.ID); const G0=sgPdomListe(), M=sgPdomModules(p), mods=M.map(([g])=>g), pick=n=>G0.filter(([g])=>g===n), G=[...pick('Honoraires et facturation'),...pick('Suivi du projet'),...M,...pick('Chantier'),...G0.filter(([g])=>!['Honoraires et facturation','Suivi du projet','Chantier'].includes(g))], doms=G0.flatMap(([,L])=>L);   /* ordre (21.10.2026) : Honoraires et facturation, Suivi du projet, Faisabilité, Projet, Chantier, puis les autres groupes */   /* M : modules Projet / Faisabilité en tête (bloc 21, 20.10.2026) */
-    if(dom&&(mods.includes(dom)||doms.includes(dom)||(dom==='Documents de la faisabilité'&&mods.includes('Faisabilité'))||(dom==='Planning du projet'&&M.some(([,L])=>L.includes(dom)))||(dom==='Permis de construire'&&mods.includes('Enquête'))||(dom==='Surfaces et volumes'&&M.some(([,L])=>L.includes(dom)))||(dom==='Calcul des coûts'&&M.some(([,L])=>L.includes(dom)))||(dom==='PV MO'&&mods.includes('Projet')))){   /* + Documents de la faisabilité (21.10.2026) */                                              /* un domaine en pleine page (Documents : sgDocsModule, 20.10.2026) */
+    nxRecent('p',p.ID); const G0=sgPdomListe(), M=sgPdomModules(p), ouvrables=L=>L.map(([g,D])=>[g,D.filter(d=>!sgGrise(d,g))]), Mo=ouvrables(M), mods=M.map(([g])=>g), pick=n=>G0.filter(([g])=>g===n), G=[...pick('Honoraires et facturation'),...pick('Suivi du projet'),...M,...pick('Chantier'),...G0.filter(([g])=>!['Honoraires et facturation','Suivi du projet','Chantier'].includes(g))], doms=ouvrables(G0).flatMap(([,L])=>L);   /* ordre (21.10.2026) : Honoraires et facturation, Suivi du projet, Faisabilité, Projet, Chantier, puis les autres groupes */   /* M : modules Projet / Faisabilité en tête (bloc 21, 20.10.2026) */
+    if(dom&&(mods.includes(dom)||doms.includes(dom)||(dom==='Documents de la faisabilité'&&mods.includes('Faisabilité'))||(dom==='Planning du projet'&&Mo.some(([,L])=>L.includes(dom)))||(dom==='Permis de construire'&&mods.includes('Enquête'))||(dom==='Surfaces et volumes'&&Mo.some(([,L])=>L.includes(dom)))||(dom==='Calcul des coûts'&&Mo.some(([,L])=>L.includes(dom)))||(dom==='PV MO'&&mods.includes('Projet')))){   /* + Documents de la faisabilité (21.10.2026) */                                              /* un domaine en pleine page (Documents : sgDocsModule, 20.10.2026) */
       VIEW.nxTitle=dom+' · '+(p.NUMBER||p.TITLE||'');
       /* retour à la page du projet : variante 3 « carré bleu nuit » choisie par Paulo le 08.11.2026 (maquettes : subgestion3/_backup_20261108_maquette_retour/) ;
          ligne des domaines (Faisabilité, Projet, Enquête…) retirée à la demande le même jour */
@@ -33662,7 +33623,9 @@ VIEWS['nx-pdom']={
     const ouvert=/^#\d+$/.test(dom||'')?+dom.slice(1):-1;                                            // 18.10.2026 : tout replié à l'arrivée ; au retour d'un domaine, son groupe ouvert
     const part=sgHeuresPartielles(), logs=sgLogsProjet(p), lim30=dayKey(new Date(Date.now()-30*864e5)), tot=logs.reduce((s,r)=>s+(+r.TIMEPERIOD||0),0),
       h30=logs.filter(r=>tlKey(r)>=lim30).reduce((s,r)=>s+(+r.TIMEPERIOD||0),0), mo=projMO(p), cat=sgCatProjet(p);
-    const tuile=(d,g)=>{ const mod=mods.includes(g), x=(mod?SG_PMOD[d]:SG_PDOM[d])||['doc',''], fn=!mod||x[2]==='dom'?'dom':x[2]==='fz'?'fz':x[2]==='fiche'?'fzfiche':'mod';   /* tuiles des modules Projet / Faisabilité (bloc 21) */
+    const tuile=(d,g)=>{ const mod=mods.includes(g), gris=sgGrise(d,g), x=(mod?SG_PMOD[d]:SG_PDOM[d])||['doc',''], fn=!mod||x[2]==='dom'?'dom':x[2]==='fz'?'fz':x[2]==='fiche'?'fzfiche':'mod';   /* tuiles des modules Projet / Faisabilité (bloc 21) */
+      if(gris) return '<div class="sg-tile sg-gris'+(SG_TUILE_BR.has(d)?' br':'')+'" data-dom="'+nxE(d)+'" aria-disabled="true"><div class="ti">'+nxSvg(x[0])+'<h3>'+nxE(SG_TUILE_LIB[d]||d)+'</h3></div>'
+        +'<div class="nb">'+nxSvg('lock')+'<small>Réservé à l’administrateur</small></div><p>'+nxE(x[1])+'</p></div>';
       return '<div class="sg-tile'+(SG_TUILE_BR.has(d)?' br':'')+'" data-fn="'+fn+'" data-dom="'+nxE(d)+'"'+(fn==='mod'?' data-mod="'+nxE(x[2])+'"':'')+'><div class="ti">'+nxSvg(x[0])+'<h3>'+nxE(SG_TUILE_LIB[d]||d)+'</h3></div><div class="nb" data-nb="'+nxE(d)+'">…</div><p>'+nxE(x[1])+'</p><div class="ft">'+nxSvg('arrow','go')+'</div></div>'; };
     const info=[mo,p.LOCATION].filter(Boolean).map(nxE).join(' · ');   /* dates du projet retirées à la demande (08.11.2026) */
     const html='<div class="sg-split">'+sgIntro('',(p.NUMBER&&p.TITLE?'<span class="sg-pdnum">'+nxE(p.NUMBER)+'</span>':'')+nxE(p.TITLE||p.NUMBER||''),info,   /* libellé « Projet <n°> » retiré, numéro de l'affaire au-dessus du nom, même taille (demandes du 08.11.2026) ; la ligne épaisse reste */
@@ -34215,7 +34178,7 @@ SG_PDOM_T.push('sgfaisa','sgdocphase','sgplanning','sgpermis','sgcontratent','sg
 /* groupes de modules de la page du projet : Projet (sauf projet uniquement de faisabilité), Faisabilité (phase de faisabilité) */
 const sgCalcOk=()=>{ try{ return new Set(ch08bDomains(DOMAINS)).has('Calcul des coûts')&&(sgAdmin()||sgDroit('chantier','lecture')); }catch(_){ return false; } };   /* mêmes droits que dans le groupe Chantier */
 /* tuiles du groupe Projet réservées à l'administrateur : SG_PMOD_ADMIN (05.12.2026) */
-function sgPdomModules(p){ const fS=sgCatProjet(p)==='faisabilite', adm=sgAdmin(); return SG_PMOD_G.filter(([g])=>g==='Faisabilité'?sgFaisaOk(p):!fS).map(([g,L])=>[g,L.filter(d=>(d!=='Calcul des coûts'||sgCalcOk())&&(adm||!(SG_PMOD_ADMIN[g]&&SG_PMOD_ADMIN[g].has(d))))]); }
+function sgPdomModules(p){ const fS=sgCatProjet(p)==='faisabilite', adm=sgAdmin(); return SG_PMOD_G.filter(([g])=>g==='Faisabilité'?sgFaisaOk(p):!fS).map(([g,L])=>[g,L.filter(d=>sgGrise(d,g)||(d!=='Calcul des coûts'||sgCalcOk())&&(adm||!(SG_PMOD_ADMIN[g]&&SG_PMOD_ADMIN[g].has(d))))]); }
 /* compteurs des tuiles des modules (appelés par sgPdomCompte quand le domaine n'est pas un domaine du moteur) */
 function sgPdomModuleCompte(p,d){ if(d==='Permis de construire') return typeof sgPermisCompte==='function'?sgPermisCompte(p):'';   /* sg3_permis.js (02.11.2026) */
   if(d==='Surfaces et volumes') return typeof sgSurfacesCompte==='function'?sgSurfacesCompte(p):'';   /* sg3_surfaces.js (10.11.2026) */
@@ -35146,18 +35109,13 @@ VIEWS['nx-visuel']={ render(m){ const v=sgVisuel();
     return it; };
   sgVisuelAppliquer(sgVisuel(),false); if(typeof VIEW!=='undefined'&&VIEW) sgVisuelDomaine(VIEW.id); }
 
-
-/* ═══ 23. Annuaire : fiche pleine page et liste escamotable (proposition D, choisie par Paulo le 21.10.2026) ═══════════════════════════
-   Contacts ▸ Annuaire (adr-entites) et Fiche contact (nx-contact) : la fiche du contact en pleine page, au graphisme du tableau de bord du
-   projet (en-tête jaune pâle au grand monogramme, actions en tuiles à icône, onglets soulignés, tuiles, cartes). La liste des contacts
-   s'ouvre par-dessus (bouton « Contacts », touche /) et se referme après le choix ; ‹ › (⌥↑ ⌥↓) passent au contact précédent / suivant de
-   la liste filtrée. Menus : « Nouveau contact » (Société, Personne…), « Plus » classé par sujet ; clic droit sur un contact de la liste :
-   le même menu. Mêmes fonctions et mêmes droits que l'écran d'origine du moteur (editOwner, editContact, bankDlg, delOwner, delContact,
-   ownerInfo, pickOwner, addToGroup, pickProps… ; ch08aCan contactNew / contactEdit / contactDelete / contactExport et profil « contacts :
-   écriture »). État : SGA (contact, onglet, filtres de la liste), gardé dans sg3_annu_*. */
-const SGA={id:nxLS.get('sg3_annu_id',null),onglet:nxLS.get('sg3_annu_onglet','vue'),type:nxLS.get('sg3_annu_type','tous'),role:nxLS.get('sg3_annu_role','tous'),q:'',hid:false,tiroir:false,scroll:0};
+/* ═══ 23. Annuaire : données, coordonnées, notes, catégories, menus et actions d'un contact ═════════════════════════════════════════════
+   Servent au tableau dépliant de l'Annuaire (bloc 70, sg3_annuaire_liste.js, 24.12.2026), qui remplace la fiche pleine page et sa liste escamotable du
+   21.10.2026. Mêmes fonctions et mêmes droits que l'écran d'origine du moteur (editOwner, editContact, bankDlg, delOwner, delContact, ownerInfo, pickOwner,
+   addToGroup, pickProps… ; ch08aCan contactNew / contactEdit / contactDelete / contactExport et profil « contacts : écriture »).
+   État : SGA (contact choisi, recherche de la séance, entités masquées montrées). */
+const SGA={id:nxLS.get('sg3_annu_id',null),q:'',hid:false};
 const SGA_TYPES=[['tous','Tous','contacts',()=>true],['societe','Sociétés','building',o=>+o.TYPECODE===0],['personne','Personnes','person',o=>+o.TYPECODE===1],['autres','Autres','users',o=>+o.TYPECODE>1]];
-const SGA_ROLES=[['tous','Tous',null],['mo','Maître d’ouvrage',/ma[iî]tre d.?ouvrage/i],['ent','Entreprise',/entreprise/i],['arch','Architecte',/architecte/i],['dt','Direction des travaux',/direct(eur|ion) des travaux/i]];
 const SGA_ICO_T=['building','person','home','group','users'];   /* icônes de OWNER_T : Société, Personne, Famille, Communauté, Association */
 const sgaNorm=s=>String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 function sgaPeut(k){ try{ if(typeof ch08aCan==='function'&&!ch08aCan(k)) return false; }catch(_){}
@@ -35181,12 +35139,6 @@ const sgaRoles=(ix,o)=>[...(ix.roles.get(String(o.ID))||[])];
 function sgaHay(ix,o){ const k=String(o.ID); let s=ix.hay.get(k); if(s!=null) return s; const cs=ix.byO.get(k)||[];
   s=sgaNorm([ownerName(o),o.NAME1,o.NAME2,o.UID,...cs.flatMap(c=>[c.NAME1,c.NAME2,c.NAME3,c.STREET,c.POSTALCODE,c.LOCATION,c.BKP,c.EMAIL1,c.COMPANYROLE,c.PROFESSION]),
     ...(ix.rel.get(k)||[]).map(c=>ownerName(DS.get('contactowner',c.CONTACTOWNER_ID)))].filter(Boolean).join(' ')); ix.hay.set(k,s); return s; }
-/* liste filtrée (type, rôle, recherche, masqués) et triée */
-function sgaListe(ix,type){ const ty=(SGA_TYPES.find(t=>t[0]===(type||SGA.type))||SGA_TYPES[0])[3], ro=(SGA_ROLES.find(r=>r[0]===SGA.role)||SGA_ROLES[0])[2], q=sgaNorm(SGA.q).trim().split(/\s+/).filter(Boolean);
-  return DS.all('contactowner').filter(o=>(SGA.hid||!+o.ISHIDDEN)&&ty(o)&&(!ro||sgaRoles(ix,o).some(r=>ro.test(r)))&&(!q.length||(t=>q.every(w=>t.includes(w)))(sgaHay(ix,o))))
-    .sort((a,b)=>sgaTri(a).localeCompare(sgaTri(b),'fr')); }
-function sgaFiltreLib(){ const t=SGA_TYPES.find(x=>x[0]===SGA.type), r=SGA_ROLES.find(x=>x[0]===SGA.role);
-  return [SGA.type!=='tous'&&t?t[1]:'',SGA.role!=='tous'&&r?'rôle : '+r[1]:'',SGA.q.trim()?'« '+SGA.q.trim()+' »':'',SGA.hid?'masqués compris':''].filter(Boolean).join(' · ')||'ordre alphabétique'; }
 /* ce que montre la fiche */
 const sgaPersonnes=(ix,o)=>(ix.rel.get(String(o.ID))||[]).map(c=>({c,o:DS.get('contactowner',c.CONTACTOWNER_ID)})).filter(x=>x.o&&(SGA.hid||!+x.o.ISHIDDEN)).sort((a,b)=>sgaTri(a.o).localeCompare(sgaTri(b.o),'fr'));
 function sgaProjets(ix,o){ const own=new Set((ix.byO.get(String(o.ID))||[]).map(c=>String(c.ID))), via=new Map((ix.rel.get(String(o.ID))||[]).map(c=>[String(c.ID),c])), out=new Map();
@@ -35203,30 +35155,6 @@ function sgaTelHref(c,i){ const n=nxPhone(c,i); if(!n) return ''; const d=n.repl
 const sgaCarte=c=>'https://map.search.ch/'+encodeURIComponent([c.STREET,locality(c)].filter(Boolean).join(', '));
 const sgaWeb=u=>/^https?:/i.test(u)?u:'https://'+u;
 const sgaAv=o=>+o.TYPECODE===1?'<span class="sga-av p">'+nxE(sgaMono(o))+'</span>':'<span class="sga-av">'+nxE(sgaMono(o))+'</span>';
-const sgaTuile=(fn,ico,l,v,ti)=>'<div class="nx-kpi'+(fn?' lnk':'')+'"'+(fn?' data-fn="'+fn+'"':'')+(ti?' title="'+nxE(ti)+'"':'')+'><div class="l">'+nxSvg(ico)+nxE(l)+'</div><div class="v">'+v+'</div></div>';
-const sgaBtn=(fn,ico,t,ti,data)=>'<button data-fn="'+fn+'"'+(data||'')+(ti?' title="'+nxE(ti)+'"':'')+'>'+nxSvg(ico)+'<span>'+nxE(t)+'</span></button>';
-/* ── en-tête de la fiche ── */
-function sgaEntete(ix,o,c0,prj){ const cs=ix.byO.get(String(o.ID))||[], ids=new Set(cs.map(c=>String(c.ID))), st=DS.all('staff').find(s=>ids.has(String(s.PERSON_ID)));
-  const rel=c0&&c0.CONTACTRELATION_ID!=null&&String(c0.CONTACTRELATION_ID)!==String(o.ID)?DS.get('contactowner',c0.CONTACTRELATION_ID):null;
-  const R=sgaRoles(ix,o).filter(r=>!/collaborateur/i.test(r)), cfc=sgaCfc(ix,o), der=prj[0], tel=c0&&(sgaTelHref(c0,1)||sgaTelHref(c0,2)), mail=c0&&c0.EMAIL1, adr=c0&&(c0.STREET||c0.LOCATION);
-  const l2=[R.length?nxE(R.join(', ')):'',cfc.length?'<b>CFC '+cfc.map(nxE).join(', ')+'</b>':'',st?'<span class="nx-tag num sga-lien" data-ref="s:'+nxE(st.ID)+'">Collaborateur du bureau</span>':'',der?'Dernier projet : <b>'+nxE(der.p.NUMBER||der.p.TITLE||'')+'</b>':''].filter(Boolean);
-  return '<div class="nx-hero sga-hero"><div class="sg-pnum" title="'+nxE(OWNER_T[o.TYPECODE]||'Contact')+'">'+nxE(sgaMono(o))+'</div><div class="tx"><h2>'+nxE(sgaNom(o))+'</h2>'
-    +'<div class="meta"><span class="nx-tag">'+nxE(OWNER_T[o.TYPECODE]||'Contact')+'</span>'+(+o.ISHIDDEN?'<span class="nx-tag urg">Masqué dans les listes</span>':'')
-    +(c0&&c0.LOCATION?'<span>'+nxSvg('map')+nxE(c0.LOCATION)+'</span>':'')+(rel?'<span class="sga-lien" data-ref="c:'+nxE(rel.ID)+'" title="Ouvrir la fiche">'+nxSvg('building')+nxE(ownerName(rel))+'</span>':'')
-    +(o.UID?'<span>IDE '+nxE(o.UID)+'</span>':'')+(o.CREATED?'<span>'+nxSvg('cal')+'Dans l’annuaire depuis '+nxE(String(o.CREATED).slice(0,4))+'</span>':'')+'</div>'
-    +(l2.length?'<div class="sga-meta2">'+l2.join('<span class="sga-pt">·</span>')+'</div>':'')+'</div></div>'; }
-/* actions de la fiche : barre en texte sous les chiffres (15.11.2026, Paulo, capture annotée des tuiles Appeler … Plus du bandeau, flèche vers le dessous des chiffres :
-   « déplacer ») — mêmes actions, mêmes règles ; « Plus » devient « Fonctions ▾ » à droite, comme sur les autres pages */
-function sgaActions(o,c0){ const tel=c0&&(sgaTelHref(c0,1)||sgaTelHref(c0,2)), mail=c0&&c0.EMAIL1, adr=c0&&(c0.STREET||c0.LOCATION);
-  const tb=(fn,ico,t,ti,x,cl)=>'<button type="button" class="sg-tb'+(cl?' '+cl:'')+'"'+(fn?' data-fn="'+fn+'"':' disabled')+' title="'+nxE(ti)+'"'+(x||'')+'>'+nxSvg(ico)+'<span>'+nxE(t)+'</span>'+(fn==='plus'?'<span class="dd"></span>':'')+'</button>';
-  return '<div class="sg-tbar sga-tbar" role="group" aria-label="Actions">'
-    +(tel?tb('lien','phone','Appeler','Appeler '+(nxPhone(c0,1)||nxPhone(c0,2)),' data-href="'+nxE(tel)+'"'):tb('','phone','Appeler','Aucun numéro'))
-    +(mail?tb('lien','mail','Courriel','Écrire à '+mail,' data-href="mailto:'+nxE(mail)+'"'):tb('','mail','Courriel','Aucune adresse électronique'))
-    +(adr?tb('lien','map','Carte','Voir l’adresse sur la carte',' data-href="'+nxE(sgaCarte(c0))+'"'):tb('','map','Carte','Aucune adresse'))
-    +tb('pin','star','Favori','Épingler dans les favoris du menu','',nxPinned('c',o.ID)?'on':'')
-    +(sgaPeut('contactEdit')?tb('modifier','edit','Modifier','Modifier l’entité (nom, type, IDE…)'):'')
-    +'<span class="sg-tfin"></span>'+tb('plus','gear','Fonctions','Autres actions : coordonnées, classer, afficher, imprimer, masquer, supprimer')+'</div>'; }
-/* ── onglets ── */
 function sgaCoord(c,o,court){ if(!c) return '<div class="nx-empty">Aucune adresse.'+(sgaPeut('contactNew')?' <a class="sga-lien" data-fn="nadr">Ajouter une adresse</a>':'')+'</div>';
   const rel=c.CONTACTRELATION_ID!=null&&String(c.CONTACTRELATION_ID)!==String(c.CONTACTOWNER_ID)?DS.get('contactowner',c.CONTACTRELATION_ID):null, L=adrLines(c);
   const lignes=[['phone','Téléphone',nxPhone(c,1),sgaTelHref(c,1)],['phone','Mobile',nxPhone(c,2),sgaTelHref(c,2)],['print','Fax',nxPhone(c,3),''],['mail','Courriel',c.EMAIL1,c.EMAIL1?'mailto:'+c.EMAIL1:''],
@@ -35234,20 +35162,6 @@ function sgaCoord(c,o,court){ if(!c) return '<div class="nx-empty">Aucune adress
   return '<div class="sga-adr"><span class="h">'+nxE(ADR_T[c.ADDRESSTYPECODE]||'Adresse')+(rel?' · rattachée à <a class="sga-lien" data-ref="c:'+nxE(rel.ID)+'">'+nxE(ownerName(rel))+'</a>':'')+(+c.ISHIDDEN?' · <span class="nx-tag urg">masquée</span>':'')+'</span>'
     +'<div class="a">'+(L.length?L.map((x,i)=>i===0?'<b>'+nxE(x)+'</b>':nxE(x)).join('<br>'):'—')+'</div>'+(c.STREET||c.LOCATION?'<button class="sga-c" data-fn="lien" data-href="'+nxE(sgaCarte(c))+'">'+nxSvg('map')+'Voir sur la carte</button>':'')+'</div>'
     +lignes.map(([i,t,v,href])=>'<div class="sga-co">'+nxSvg(i)+'<em>'+nxE(t)+'</em>'+(href?'<a data-fn="lien" data-href="'+nxE(href)+'">'+nxE(v)+'</a>':'<span>'+nxE(v)+'</span>')+'</div>').join(''); }
-/* liste compacte (vue d'ensemble) : nom, fonction, téléphone ; appeler / écrire */
-function sgaPersListe(pers){ if(!pers.length) return '<div class="nx-empty">Aucune personne rattachée.</div>';
-  return pers.map(({c,o})=>{ const tel=nxPhone(c,1)||nxPhone(c,2), th=sgaTelHref(c,1)||sgaTelHref(c,2);
-    return '<div class="nx-row sga-pers" data-ref="c:'+nxE(o.ID)+'">'+sgaAv(o)+'<div class="t"><b>'+nxE(sgaNom(o))+'</b><span>'+nxE([c.COMPANYROLE||c.PROFESSION,tel].filter(Boolean).join(' · '))+'</span></div>'
-      +'<span class="sga-ic">'+(th?'<button data-fn="lien" data-href="'+nxE(th)+'" title="Appeler '+nxE(tel)+'">'+nxSvg('phone')+'</button>':'')+(c.EMAIL1?'<button data-fn="lien" data-href="mailto:'+nxE(c.EMAIL1)+'" title="'+nxE(c.EMAIL1)+'">'+nxSvg('mail')+'</button>':'')+'</span></div>'; }).join(''); }
-function sgaPersTable(ix,pers){ if(!pers.length) return '<div class="nx-empty">Aucune personne rattachée.</div>';
-  return '<table class="nx-tbl sga-tbl"><thead><tr><th>Nom</th><th>Fonction</th><th>Téléphone</th><th>Courriel</th><th class="r">Projets</th><th class="sg-notri"></th></tr></thead><tbody>'
-    +pers.map(({c,o})=>{ const tel=nxPhone(c,1)||nxPhone(c,2), th=sgaTelHref(c,1)||sgaTelHref(c,2), np=(ix.prj.get(String(o.ID))||new Set()).size;
-      return '<tr data-ref="c:'+nxE(o.ID)+'"><td><span class="sga-nm">'+sgaAv(o)+'<b>'+nxE(sgaNom(o))+'</b></span></td><td>'+nxE(c.COMPANYROLE||c.PROFESSION||'')+'</td><td>'+nxE(tel||'')+'</td><td>'+nxE(c.EMAIL1||'')+'</td><td class="r">'+(np||'—')+'</td>'
-        +'<td class="r"><span class="sga-ic">'+(th?'<button data-fn="lien" data-href="'+nxE(th)+'" title="Appeler">'+nxSvg('phone')+'</button>':'')+(c.EMAIL1?'<button data-fn="lien" data-href="mailto:'+nxE(c.EMAIL1)+'" title="Écrire">'+nxSvg('mail')+'</button>':'')+'</span></td></tr>'; }).join('')+'</tbody></table>'; }
-function sgaProjTable(prj,max){ const L=max?prj.slice(0,max):prj; if(!L.length) return '<div class="nx-empty">Intervenant d’aucun projet.</div>';
-  return '<table class="nx-tbl sga-tbl"><thead><tr><th>N°</th><th>Projet</th><th>Rôle</th><th>Fonction</th><th class="r">CFC</th><th>État</th></tr></thead><tbody>'
-    +L.map(x=>'<tr data-ref="p:'+nxE(x.p.ID)+'"><td><span class="nx-tag num">'+nxE(x.p.NUMBER||'—')+'</span></td><td><b>'+nxE(x.p.TITLE||'')+'</b>'+(x.via.size?'<br><small class="sga-via">par '+nxE([...x.via].join(', '))+'</small>':'')+'</td>'
-      +'<td>'+nxE([...x.r].join(', '))+'</td><td>'+nxE([...x.fn].join(', '))+'</td><td class="r">'+nxE([...x.bkp].join(', '))+'</td><td>'+nxStateTag(x.p)+'</td></tr>').join('')+'</tbody></table>'; }
 function sgaNotesHtml(notes,max){ const L=max?notes.slice(0,max):notes; if(!L.length) return '<div class="nx-empty">Aucune note.</div>'; const ed=sgaPeut('contactEdit');
   return L.map(({n,c})=>'<div class="sga-note"><div><b>'+nxE(n.SUBJECT||'Note')+'</b>'+(n.CONTENT?'<br>'+nxE(n.CONTENT).replace(/\n/g,'<br>'):'')+'</div>'
     +(ed&&!max?'<span class="sga-ic"><button data-fn="note-mod" data-id="'+nxE(n.ID)+'" title="Modifier la note">'+nxSvg('edit')+'</button><button data-fn="note-sup" data-id="'+nxE(n.ID)+'" title="Supprimer la note">'+nxSvg('trash')+'</button></span>':'<span></span>')
@@ -35256,69 +35170,6 @@ function sgaTagsHtml(props,modif){ if(!props.length) return '<div class="nx-empt
   props.forEach(({p,c})=>{ const g=nm(propGroup(p))||'Catégories'; (G.get(g)||G.set(g,[]).get(g)).push({p,c}); });
   return [...G].map(([g,L])=>'<div class="sga-grp">'+nxE(g)+'</div><div class="sga-tags">'+L.map(({p,c})=>'<span class="nx-tag" title="'+nxE(sgaAdrLib(c))+'">'+nxE(nm(p))
     +(modif?'<button data-fn="cat-sup" data-id="'+nxE(c.ID)+'" data-p="'+nxE(p.ID)+'" title="Retirer la catégorie">×</button>':'')+'</span>').join('')+'</div>').join(''); }
-function sgaOnglet(ong,ix,o,D){ const {cs,c0,pers,prj,soum,notes,props}=D, nw=sgaPeut('contactNew'), ed=sgaPeut('contactEdit'), del=sgaPeut('contactDelete'), soc=+o.TYPECODE!==1;
-  if(ong==='vue'){ const enCours=prj.filter(x=>[1,2,3].includes(+x.p.PROJECTSTATECODE)).length, autres=cs.slice(1);
-    return '<div class="nx-kpis sg-pkpis">'+sgaTuile(prj.length?'o_proj':'','folder','Projets',String(prj.length),enCours+' en cours')
-      +(soc?sgaTuile('o_pers','person','Personnes',String(pers.length)):sgaTuile('o_adr','map','Adresses',String(cs.length)))
-      +sgaTuile('','cal','Dernier projet',prj[0]?nxE(prj[0].p.NUMBER||'—'):'—',prj[0]?prj[0].p.TITLE:'')
-      +(soum.length?sgaTuile('o_soum','doc','Soumissions',String(soum.length)):sgaTuile('o_notes','doc','Notes',String(notes.length)))+'</div>'
-      +'<div class="sga-cols"><div class="sg-pcol">'+nxCard('','Coordonnées','<div class="b">'+sgaCoord(c0,o,1)
-        +(autres.length?'<div class="sga-autres">'+autres.map(c=>'<div class="sga-co" data-fn="o_adr" style="cursor:pointer">'+nxSvg('map')+'<em>'+nxE(ADR_T[c.ADDRESSTYPECODE]||'Adresse')+'</em><span>'+nxE(adrLines(c).slice(1).join(', ')||adrLines(c).join(', '))+'</span></div>').join('')+'</div>':'')+'</div>',
-        cs.length>1?'<a class="a" data-fn="o_adr">'+cs.length+' adresses</a>':'')
-      +(props.length?nxCard('','Catégories','<div class="b">'+sgaTagsHtml(props,false)+'</div>'):'')+'</div><div class="sg-pcol">'
-      +(soc||pers.length?nxCard('','Personnes','<div class="b flush">'+sgaPersListe(pers.slice(0,6))+'</div>','<span class="n">'+pers.length+'</span>'+(pers.length>6?'<a class="a" data-fn="o_pers">Toutes</a>':'')):'')
-      +nxCard('','Notes','<div class="b">'+sgaNotesHtml(notes,3)+'</div>','<span class="n">'+notes.length+'</span>'+(ed&&c0?'<a class="a" data-fn="note-nouv">Nouvelle note</a>':''))+'</div></div>'
-      +(prj.length?'<div class="sga-bloc">'+nxCard('','Projets','<div class="b flush">'+sgaProjTable(prj,8)+'</div>','<span class="n">'+prj.length+'</span>'+(prj.length>8?'<a class="a" data-fn="o_proj">Tous les projets</a>':''))+'</div>':''); }
-  if(ong==='adr') return '<div class="sg-htls sg-iacts sga-barre-ong">'+(nw?sgaBtn('nadr','plus','Nouvelle adresse','Ajouter une adresse à cette entité'):'')+(nw?sgaBtn('lier','person','Rattacher…','Rattacher une personne ou une entité à celle-ci'):'')+'</div>'
-    +'<div class="sga-grille">'+(cs.length?cs.map(c=>nxCard('',nxE(ADR_T[c.ADDRESSTYPECODE]||'Adresse'),'<div class="b">'+sgaCoord(c,o)+'</div><div class="sg-htls sg-iacts sga-adr-acts">'
-      +(ed?sgaBtn('adr-mod','edit','Modifier','Modifier l’adresse',' data-id="'+nxE(c.ID)+'"'):'')+sgaBtn('adr-copie','dup','Copier','Copier l’adresse',' data-id="'+nxE(c.ID)+'"')
-      +(ed?sgaBtn('adr-fav','star','Mes favoris','Ajouter l’adresse à « Mes favoris »',' data-id="'+nxE(c.ID)+'"')+sgaBtn('adr-liste','mail','Liste…','Ajouter à une liste de diffusion',' data-id="'+nxE(c.ID)+'"'):'')
-      +(del?sgaBtn('adr-sup','trash','Supprimer','Supprimer l’adresse',' data-id="'+nxE(c.ID)+'"'):'')+'</div>')).join(''):'<div class="nx-empty">Aucune adresse.</div>')+'</div>';
-  if(ong==='pers') return (nw?'<div class="sg-htls sg-iacts sga-barre-ong">'+sgaBtn('lier','person','Rattacher…','Rattacher une personne ou une entité à celle-ci')+'</div>':'')+nxCard('','Personnes rattachées','<div class="b flush">'+sgaPersTable(ix,pers)+'</div>','<span class="n">'+pers.length+'</span>');
-  if(ong==='proj') return nxCard('','Projets','<div class="b flush">'+sgaProjTable(prj)+'</div>','<span class="n">'+prj.length+'</span>');
-  if(ong==='cat') return (ed&&c0?'<div class="sg-htls sg-iacts sga-barre-ong">'+sgaBtn('cat-ajout','tag','Ajouter…','Ajouter des catégories à une adresse')+'</div>':'')+nxCard('','Catégories','<div class="b">'+sgaTagsHtml(props,ed)+'</div>','<span class="n">'+props.length+'</span>');
-  if(ong==='notes') return (ed&&c0?'<div class="sg-htls sg-iacts sga-barre-ong">'+sgaBtn('note-nouv','plus','Nouvelle note','Ajouter une note')+'</div>':'')+nxCard('','Notes','<div class="b">'+sgaNotesHtml(notes)+'</div>','<span class="n">'+notes.length+'</span>');
-  if(ong==='soum') return nxCard('','Soumissions','<div class="b flush">'+(soum.length?'<table class="nx-tbl sga-tbl"><thead><tr><th>N°</th><th>Projet</th><th>État</th><th class="r">CFC</th><th>Responsable</th></tr></thead><tbody>'
-    +soum.map(({t,p})=>'<tr data-ref="p:'+nxE(p.ID)+'"><td><span class="nx-tag num">'+nxE(p.NUMBER||'—')+'</span></td><td><b>'+nxE(p.TITLE||'')+'</b></td><td>'+nxStateTag(p)+'</td><td class="r">'+nxE(t.BKP||'')+'</td><td>'+nxE(contactName(DS.get('contact',t.RESPCONTACT_ID)))+'</td></tr>').join('')+'</tbody></table>':'<div class="nx-empty">Aucune soumission.</div>')+'</div>','<span class="n">'+soum.length+'</span>');
-  return ''; }
-/* Fiche sans onglets (15.11.2026, Paulo, capture annotée de la ligne « Vue d'ensemble · Adresses · Personnes · Projets · Catégories · Notes » : « supprimer ») :
-   une seule page qui reprend tout le contenu des anciens onglets — chiffres, adresses complètes avec leurs actions (Modifier, Copier, Mes favoris, Liste…,
-   Supprimer ; Nouvelle adresse, Rattacher… dans le titre), catégories modifiables (× pour retirer, Ajouter…), personnes rattachées (toutes), notes (toutes, à
-   modifier ou supprimer), projets (tous), soumissions. Un chiffre cliquable descend à sa partie (data-sga-sec). sgaOnglet reste défini, plus appelé. */
-function sgaPage(ix,o,D){ const {cs,c0,pers,prj,soum,notes,props}=D, nw=sgaPeut('contactNew'), ed=sgaPeut('contactEdit'), del=sgaPeut('contactDelete'), soc=+o.TYPECODE!==1;
-  const enCours=prj.filter(x=>[1,2,3].includes(+x.p.PROJECTSTATECODE)).length, sec=(k,html)=>html?'<div data-sga-sec="'+nxE(k)+'">'+html+'</div>':'';
-  /* actions de chaque adresse : barre en texte sous l'adresse (comme les autres pages), Supprimer à droite */
-  const tb=(fn,ico,t,ti,id,cl)=>'<button type="button" class="sg-tb'+(cl?' '+cl:'')+'" data-fn="'+fn+'" data-id="'+nxE(id)+'" title="'+nxE(ti)+'">'+nxSvg(ico)+'<span>'+nxE(t)+'</span></button>';
-  const actsAdr=c=>'<div class="sg-tbar sga-adr-tbar">'+(ed?tb('adr-mod','edit','Modifier','Modifier l’adresse',c.ID):'')+tb('adr-copie','dup','Copier','Copier l’adresse',c.ID)
-    +(sgaPeut('contactEdit')?tb('adr-fav','star','Mes favoris','Ajouter l’adresse à « Mes favoris »',c.ID)+tb('adr-liste','mail','Liste…','Ajouter à une liste de diffusion',c.ID):'')
-    +'<span class="sg-tfin"></span>'+(del?tb('adr-sup','trash','Supprimer','Supprimer l’adresse',c.ID,'danger'):'')+'</div>';
-  const lienT=(fn,t,ti)=>'<a class="a" data-fn="'+fn+'"'+(ti?' title="'+nxE(ti)+'"':'')+'>'+nxE(t)+'</a>';
-  return '<div class="nx-kpis sg-pkpis">'+sgaTuile(prj.length?'o_proj':'','folder','Projets',String(prj.length),enCours+' en cours')
-      +(soc?sgaTuile('o_pers','person','Personnes',String(pers.length)):sgaTuile('o_adr','map','Adresses',String(cs.length)))
-      +sgaTuile('','cal','Dernier projet',prj[0]?nxE(prj[0].p.NUMBER||'—'):'—',prj[0]?prj[0].p.TITLE:'')
-      +(soum.length?sgaTuile('o_soum','doc','Soumissions',String(soum.length)):sgaTuile('o_notes','doc','Notes',String(notes.length)))+'</div>'
-    +sgaActions(o,c0)
-    +'<div class="sga-cols"><div class="sg-pcol">'
-      +sec('adr',nxCard('',cs.length>1?'Adresses':'Coordonnées','<div class="b">'+(cs.length?cs.map(c=>'<div class="sga-adr-bloc">'+sgaCoord(c,o)+actsAdr(c)+'</div>').join(''):sgaCoord(null,o))+'</div>',
-        (cs.length>1?'<span class="n">'+cs.length+'</span>':'')+(nw?lienT('nadr','Nouvelle adresse','Ajouter une adresse à cette entité')+(soc||pers.length?'':lienT('lier','Rattacher…','Rattacher une personne ou une entité à celle-ci')):'')))
-      +sec('cat',props.length||(ed&&c0)?nxCard('','Catégories','<div class="b">'+sgaTagsHtml(props,ed)+'</div>','<span class="n">'+props.length+'</span>'+(ed&&c0?lienT('cat-ajout','Ajouter…','Ajouter des catégories à une adresse'):'')):'')
-    +'</div><div class="sg-pcol">'
-      /* ajouter des contacts à l'entité (15.11.2026, Paulo : « ajouter une option pour ajouter des contacts ») : « Nouvelle personne » (créée puis son adresse, rattachée
-         à l'entité, comme Nouveau contact ▸ Personne) et « Rattacher… » (personne ou entité existante), dans le titre de la carte */
-      +sec('pers',soc||pers.length?nxCard('','Personnes','<div class="b flush">'+sgaPersListe(pers)+'</div>','<span class="n">'+pers.length+'</span>'
-        +(nw?lienT('npers','Nouvelle personne','Créer une personne rattachée à cette entité (puis son adresse)')+lienT('lier','Rattacher…','Rattacher une personne ou une entité existante à celle-ci'):'')):'')
-      +sec('notes',nxCard('','Notes','<div class="b">'+sgaNotesHtml(notes)+'</div>','<span class="n">'+notes.length+'</span>'+(ed&&c0?lienT('note-nouv','Nouvelle note'):'')))
-    +'</div></div>'
-    +(prj.length?sec('proj','<div class="sga-bloc">'+nxCard('','Projets','<div class="b flush">'+sgaProjTable(prj)+'</div>','<span class="n">'+prj.length+'</span>')+'</div>'):'')
-    +(soum.length?sec('soum','<div class="sga-bloc">'+sgaOnglet('soum',ix,o,D)+'</div>'):''); }
-function sgaFiche(ix,o){ const cs=sgaAdrs(ix,o), c0=cs[0]||null, pers=sgaPersonnes(ix,o), prj=sgaProjets(ix,o), soum=sgaSoum(cs), notes=sgaNotes(cs), props=sgaProps(cs);
-  return sgaEntete(ix,o,c0,prj)+'<div class="sga-onglet sga-unique">'+sgaPage(ix,o,{cs,c0,pers,prj,soum,notes,props})+'</div>'; }
-/* ── barre du haut : liste, précédent / suivant, nouveau contact ── */
-function sgaBarre(o,L){ const i=o?L.findIndex(x=>String(x.ID)===String(o.ID)):-1;
-  return '<div class="sga-barre"><button class="nx-btn" data-fn="tiroir" title="Liste des contacts (/)">'+nxSvg('list')+'Contacts<kbd>/</kbd></button>'
-    +'<span class="sga-nav"><button class="nx-hb" data-fn="prec" title="Contact précédent (⌥↑)"'+(i>0?'':' disabled')+'>'+nxSvg('prev')+'</button><button class="nx-hb" data-fn="suiv" title="Contact suivant (⌥↓)"'+(i>=0&&i<L.length-1?'':' disabled')+'>'+nxSvg('next')+'</button>'
-    +'<span>'+(i>=0?(i+1)+' sur '+L.length:L.length+' contact'+(L.length>1?'s':''))+' · '+nxE(sgaFiltreLib())+'</span></span><span class="sga-sp"></span>'
-    +(sgaPeut('contactNew')?'<button class="nx-btn pri sga-dd" data-fn="nouveau">'+nxSvg('plus')+'Nouveau contact'+nxSvg('next')+'</button>':'')+'</div>'; }
 /* ── menus : sections, icônes, raccourcis ; mêmes fermetures que les autres menus (clic dehors, Échap, défilement) ── */
 function sgaMenu(anc,sections,pos){ closeMenus(); const m=h('div',{class:'menu sg-cmenu sga-menu',role:'menu'}); let dernier=null;
   sections.filter(Boolean).forEach(s=>{ if(s==='-'){ if(dernier&&dernier!=='-'){ m.append(h('hr')); dernier='-'; } return; } const L=(s.items||[]).filter(Boolean); if(!L.length) return;
@@ -35330,7 +35181,7 @@ function sgaMenu(anc,sections,pos){ closeMenus(); const m=h('div',{class:'menu s
   if(pos) sgMenuPlacer(m,pos.x,pos.y); else { const r=anc.getBoundingClientRect(); sgMenuPlacer(m,Math.max(8,r.right-m.offsetWidth),r.bottom+4); }
   setTimeout(()=>document.addEventListener('mousedown',_mclose),0); return m; }
 function sgaSections(o,ix,ouvrir){ const cs=sgaAdrs(ix,o), c0=cs[0]||null, nw=sgaPeut('contactNew'), ed=sgaPeut('contactEdit'), del=sgaPeut('contactDelete');
-  return [ouvrir?{items:[{ico:'arrow',t:'Ouvrir la fiche',fn:()=>sgaOuvrir(o.ID)},ed&&{ico:'edit',t:'Modifier l’entité…',fn:()=>editOwner(o,o.TYPECODE)}]}:null,ouvrir?'-':null,
+  return [ouvrir?{items:[{ico:'arrow',t:ouvrir.t,fn:ouvrir.fn},ed&&{ico:'edit',t:'Modifier l’entité…',fn:()=>editOwner(o,o.TYPECODE)}]}:null,ouvrir?'-':null,
     {s:'Coordonnées',items:[nw&&{ico:'plus',t:'Nouvelle adresse',fn:()=>editContact(null,o,null)},nw&&{ico:'person',t:'Rattacher une personne ou une entité',fn:()=>sgaRattacher(o)},
       ed&&(typeof sgBancaireVisible!=='function'||sgBancaireVisible())&&{ico:'wallet',t:'Coordonnées bancaires…',fn:()=>bankDlg(o)},c0&&{ico:'dup',t:'Copier l’adresse',fn:()=>ctCopy(adrLines(c0).join('\n'),'Adresse copiée.')}]},
     {s:'Classer',items:[c0&&ed&&{ico:'star',t:'Ajouter l’adresse à « Mes favoris »',fn:()=>addToGroup(favGroup(true),[c0])},c0&&ed&&{ico:'mail',t:'Ajouter à une liste de diffusion…',fn:()=>pickGroup(g=>addToGroup(g,[c0]))},
@@ -35341,8 +35192,10 @@ function sgaSections(o,ix,ouvrir){ const cs=sgaAdrs(ix,o), c0=cs[0]||null, nw=sg
     {items:[ed&&{ico:'eyeoff',t:+o.ISHIDDEN?'Réafficher dans les listes':'Masquer dans les listes',fn:()=>DS.save('contactowner',{...o,ISHIDDEN:+o.ISHIDDEN?0:1})},
       del&&{ico:'trash',t:'Supprimer l’entité…',danger:1,fn:()=>delOwner(o)}]}]; }
 const sgaNouveau=anc=>sgaMenu(anc,[{s:'Nouveau contact',items:OWNER_T.map((t,i)=>({ico:SGA_ICO_T[i]||'plus',t,fn:()=>editOwner(null,i,(e,isNew)=>{ SGA.id=String(e.ID); if(isNew) editContact(null,e,null); sgaOuvrir(e.ID); })}))}]);
-function sgaMenuListe(anc){ sgaMenu(anc,[{s:'Liste',items:[{ico:'eyeoff',t:SGA.hid?'Ne plus montrer les entités masquées':'Montrer les entités masquées',fn:()=>{ SGA.hid=!SGA.hid; sgaMajListe(); }},
-  sgaPeut('contactExport')&&{ico:'export',t:'Exporter la liste (CSV)',fn:()=>sgaCsv()},{ico:'list',t:'Liste des adresses',fn:()=>go('adr-liste')}]}]); }   /* « Recherche avancée… » retiré avec son écran (15.11.2026) */
+/* « Fonctions ▾ » de l'Annuaire : L = contacts affichés, masques() = montrer ou non les entités masquées */
+function sgaMenuListe(anc,L,masques){ const exp=sgaPeut('contactExport'), t=v=>String(v).replace(/[\t\n]+/g,' ');
+  sgaMenu(anc,[{s:'Liste',items:[{ico:'eyeoff',t:SGA.hid?'Ne plus montrer les entités masquées':'Montrer les entités masquées',fn:masques},exp&&{ico:'export',t:'Exporter les contacts affichés (CSV)',dis:!L.length,fn:()=>sgaCsv(L.map(x=>x.o))},
+    exp&&{ico:'dup',t:'Copier le tableau',dis:!L.length,fn:()=>{ const c=sgtabCols('annuaire'); ctCopy([c.map(x=>x.t)].concat(L.map(x=>sgtabTexte(c,x))).map(l=>l.map(t).join('\t')).join('\n'),'Tableau copié (à coller dans un tableur).'); }},{ico:'list',t:'Liste des adresses',fn:()=>go('adr-liste')}]}]); }
 /* actions de la fiche */
 function sgaRattacher(o){ pickOwner(ownerName(o,true)+' : rattacher une personne ou une entité',e=>editContact(null,e,o)); }
 function sgaChoisirAdr(cs,titre,fn){ if(cs.length<2){ if(cs[0]) fn(cs[0]); return; } const s=h('select',{class:'inp'},...cs.map((c,i)=>h('option',{value:i},sgaAdrLib(c)+(adrLines(c)[1]?' — '+adrLines(c)[1]:''))));
@@ -35358,65 +35211,18 @@ function sgaImprimer(o){ const ix=sgaIndex(), cs=sgaAdrs(ix,o), pers=sgaPersonne
     +(pers.length?'<h2>PERSONNES</h2><table><tr><th>Nom</th><th>Fonction</th><th>Téléphone</th><th>Courriel</th></tr>'+pers.map(x=>'<tr><td>'+E(sgaNom(x.o))+'</td><td>'+E(x.c.COMPANYROLE||x.c.PROFESSION||'')+'</td><td>'+E(nxPhone(x.c,1)||nxPhone(x.c,2))+'</td><td>'+E(x.c.EMAIL1||'')+'</td></tr>').join('')+'</table>':'')
     +(prj.length?'<h2>PROJETS</h2><table><tr><th>N°</th><th>Projet</th><th>Rôle</th><th>État</th></tr>'+prj.map(x=>'<tr><td>'+E(x.p.NUMBER||'')+'</td><td>'+E(x.p.TITLE||'')+'</td><td>'+E([...x.r].join(', '))+'</td><td>'+E(projState(x.p))+'</td></tr>').join('')+'</table>':'');
   sgDocOuvrir('Fiche contact — '+sgaNom(o),corps,'Fiche contact '+sgaNom(o)+'.html'); }
-function sgaCsv(){ const ix=sgaIndex(), L=sgaListe(ix), q=v=>'"'+sgCsvSur(v).replace(/"/g,'""')+'"';
+function sgaCsv(L){ const ix=sgaIndex(), q=v=>'"'+sgCsvSur(v).replace(/"/g,'""')+'"';
   const rows=[['Nom','Type','Rue','NPA','Localité','Téléphone','Mobile','Courriel','Site internet','CFC','Rôles','Projets']].concat(L.map(o=>{ const c=sgaAdrs(ix,o)[0]||{};
     return [sgaNom(o),OWNER_T[o.TYPECODE]||'',c.STREET,c.POSTALCODE,c.LOCATION,nxPhone(c,1),nxPhone(c,2),c.EMAIL1,c.INTERNET,sgaCfc(ix,o).join(' '),sgaRoles(ix,o).join(', '),(ix.prj.get(String(o.ID))||new Set()).size]; }));
   const b=new Blob(['﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}), a=h('a',{href:URL.createObjectURL(b),download:'Annuaire_'+today()+'.csv'});
-  document.body.append(a); a.click(); a.remove(); toast(L.length+' contacts exportés.'); }
-/* ── liste escamotable ── */
-function sgaOuvrir(id){ SGA.id=String(id); nxLS.set('sg3_annu_id',SGA.id); SGA.tiroir=false; go(VIEW&&VIEW.id==='nx-contact'?'nx-contact':'adr-entites',String(id)); }
-function sgaVoisin(d){ const ix=sgaIndex(), L=sgaListe(ix), i=L.findIndex(x=>String(x.ID)===String(SGA.id)), n=L[i+d]; if(i>=0&&n) sgaOuvrir(n.ID); }
-function sgaTiroir(w,ouvrir){ w=w||document.querySelector('.sga-vue'); if(!w) return; const ex=w.querySelector('.sga-tiroir');
-  if(!ouvrir){ if(ex){ const lb=ex.querySelector('.sga-lbody'); SGA.scroll=lb?lb.scrollTop:0; ex.remove(); } const v=w.querySelector('.sga-voile'); if(v) v.remove(); SGA.tiroir=false; return; }
-  SGA.tiroir=true; if(!ex){ const ix=sgaIndex();
-    w.insertAdjacentHTML('beforeend','<div class="sga-voile"></div><aside class="sga-tiroir" role="dialog" aria-label="Contacts"><div class="sga-th"><div class="sga-tt"><b>Contacts<span class="sga-nb"></span></b>'
-      +(sgaPeut('contactNew')?'<button class="nx-btn pri" data-t="nouveau">'+nxSvg('plus')+'Nouveau</button>':'')+'<button class="nx-hb" data-t="liste" title="Liste : masqués, export, liste des adresses">'+nxSvg('more')+'</button>'
-      +'<button class="nx-hb" data-t="fermer" title="Fermer la liste (Échap)">'+nxSvg('stop')+'</button></div>'
-      +'<label class="sga-q">'+nxSvg('search')+'<input type="search" placeholder="Nom, localité, CFC, personne…" aria-label="Rechercher un contact"></label>'
-      +'<div class="sga-types"><div class="sg-htls" role="group" aria-label="Type"></div></div><div class="sga-roles" role="group" aria-label="Rôle"></div></div>'
-      +'<div class="sga-lbody" tabindex="-1"></div><nav class="sga-az" aria-label="Aller à la lettre"></nav></aside>');
-    const t=w.querySelector('.sga-tiroir'), q=t.querySelector('.sga-q input'); q.value=SGA.q; let tm=0;
-    q.oninput=()=>{ clearTimeout(tm); tm=setTimeout(()=>{ SGA.q=q.value; sgaMajListe(t); },110); };
-    w.querySelector('.sga-voile').onclick=()=>sgaTiroir(w,false);
-    t.addEventListener('click',e=>{ const b=e.target.closest('[data-t],[data-ty],[data-ro],[data-az],.sga-row'); if(!b) return;
-      if(b.dataset.t==='fermer') sgaTiroir(w,false); else if(b.dataset.t==='nouveau') sgaNouveau(b); else if(b.dataset.t==='liste') sgaMenuListe(b);
-      else if(b.dataset.ty){ SGA.type=b.dataset.ty; nxLS.set('sg3_annu_type',SGA.type); sgaMajListe(t); }
-      else if(b.dataset.ro){ SGA.role=b.dataset.ro; nxLS.set('sg3_annu_role',SGA.role); sgaMajListe(t); }
-      else if(b.dataset.az){ const L=t.querySelector('.sga-let[data-l="'+b.dataset.az+'"]'), lb=t.querySelector('.sga-lbody'); if(L) lb.scrollTop=L.offsetTop; }
-      else if(b.classList.contains('sga-row')) sgaOuvrir(b.dataset.id); });
-    t.addEventListener('contextmenu',e=>{ const r=e.target.closest('.sga-row'); if(!r||e.altKey) return; e.preventDefault(); const o=DS.get('contactowner',r.dataset.id); if(!o) return;
-      t.querySelectorAll('.sga-row.k').forEach(x=>x.classList.remove('k')); r.classList.add('k'); sgaMenu(null,sgaSections(o,sgaIndex(),true),{x:e.clientX,y:e.clientY}); });
-    sgaMajListe(t,ix,true); if(!document.querySelector('.ov')) setTimeout(()=>q.focus(),0); } }
-function sgaMajListe(t,ix,premier){ t=t||document.querySelector('.sga-tiroir'); if(!t) return; ix=ix||sgaIndex(); const L=sgaListe(ix);
-  t.querySelector('.sga-nb').textContent=L.length;
-  t.querySelector('.sga-types .sg-htls').innerHTML=SGA_TYPES.map(([k,l,ico])=>'<button data-ty="'+nxE(k)+'" class="'+(k===SGA.type?'on':'')+'">'+nxSvg(ico)+'<span>'+l+'</span><i>'+sgaListe(ix,k).length+'</i></button>').join('');
-  t.querySelector('.sga-roles').innerHTML='<em>Rôle</em>'+SGA_ROLES.map(([k,l])=>'<button data-ro="'+nxE(k)+'" class="'+(k===SGA.role?'on':'')+'">'+nxE(l)+'</button>').join('');
-  const lb=t.querySelector('.sga-lbody'); let lettre='', html='';
-  L.forEach(o=>{ const l=sgaLettre(o); if(l!==lettre){ lettre=l; html+='<div class="sga-let" data-l="'+l+'">'+l+'</div>'; } const k=String(o.ID), c=sgaAdrs(ix,o)[0], np=(ix.prj.get(k)||new Set()).size;
-    const rel=c&&c.CONTACTRELATION_ID!=null&&String(c.CONTACTRELATION_ID)!==k?ownerName(DS.get('contactowner',c.CONTACTRELATION_ID)):'', cfc=sgaCfc(ix,o)[0], R=sgaRoles(ix,o).filter(r=>!/collaborateur/i.test(r));
-    const sous=[c&&c.LOCATION,rel||(cfc?'CFC '+cfc:'')||R[0]||''].filter(Boolean).join(' · ');
-    html+='<div class="sga-row'+(k===String(SGA.id)?' on':'')+(+o.ISHIDDEN?' cache':'')+'" data-id="'+nxE(k)+'">'+sgaAv(o)+'<div class="t"><b>'+(+o.TYPECODE===1&&o.NAME2?nxE(o.NAME1)+' <small>'+nxE(o.NAME2)+'</small>':nxE(sgaNom(o)))+'</b>'
-      +(sous?'<span>'+nxE(sous)+'</span>':'')+'</div>'+(np?'<span class="n" title="Projets">'+np+'</span>':'')+'</div>'; });
-  lb.innerHTML=html||'<div class="sga-vide">Aucun contact ne correspond.'+(SGA.q||SGA.type!=='tous'||SGA.role!=='tous'?' <a class="sga-lien" data-ty="tous" data-ro="tous">Tout afficher</a>':'')+'</div>';
-  const vide=lb.querySelector('.sga-vide [data-ty]'); if(vide) vide.onclick=e=>{ e.stopPropagation(); SGA.type='tous'; SGA.role='tous'; SGA.q=''; t.querySelector('.sga-q input').value=''; sgaMajListe(t); };
-  const az=t.querySelector('.sga-az'), pres=new Set(L.map(sgaLettre)); az.style.top=lb.offsetTop+6+'px';
-  az.innerHTML='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').concat(pres.has('#')?['#']:[]).map(a=>'<button data-az="'+a+'" class="'+(pres.has(a)?'ok':'')+'"'+(pres.has(a)?'':' disabled')+'>'+a+'</button>').join('');
-  if(premier){ const on=lb.querySelector('.sga-row.on'); if(SGA.scroll&&!on) lb.scrollTop=SGA.scroll; else if(on) lb.scrollTop=on.offsetTop-lb.clientHeight/3; } }
-function sgaDeplacer(t,d){ const R=[...t.querySelectorAll('.sga-row')]; if(!R.length) return; let i=R.findIndex(r=>r.classList.contains('k')); if(i<0) i=R.findIndex(r=>r.classList.contains('on'));
-  R.forEach(r=>r.classList.remove('k')); i=Math.max(0,Math.min(R.length-1,i+d)); R[i].classList.add('k'); R[i].scrollIntoView({block:'nearest'}); }
-/* ── écran ── */
-function sgaRendre(m,arg,vue,garder){ const ix=sgaIndex(); let o=arg!=null&&arg!==''?DS.get('contactowner',arg):null; if(o&&!garder) SGA.tiroir=false; if(!o&&SGA.id!=null) o=DS.get('contactowner',SGA.id);
-  if(o){ SGA.id=String(o.ID); nxLS.set('sg3_annu_id',SGA.id); nxRecent('c',o.ID); if(vue==='nx-contact') VIEW.nxTitle=sgaNom(o); }
-  const w=h('div',{class:'sga-vue'}), pg=h('div',{class:'nx-page sga-page'}); w.append(pg); m.append(w);
-  pg.innerHTML='<div class="nx-wrap">'+sgaBarre(o,sgaListe(ix))+(o?sgaFiche(ix,o):'<div class="nx-empty sga-vide">Choisissez un contact dans la liste.</div>')+'</div>';
-  pg.addEventListener('click',e=>sgaClic(e,w,o));
-  if(!o||SGA.tiroir) sgaTiroir(w,true); }
-function sgaClic(e,w,o){ const b=e.target.closest('[data-fn],[data-ref]'); if(!b||b.disabled) return; const f=b.dataset.fn, ix=()=>sgaIndex(), cs=()=>o?sgaAdrs(ix(),o):[], adr=()=>DS.get('contact',b.dataset.id);
+  document.body.append(a); a.click(); a.remove(); toast(L.length+' contact'+(L.length>1?'s exportés.':' exporté.')); }
+/* fiche d'un contact, d'où qu'on vienne : l'Annuaire, ce contact déplié (nouvelle entrée d'historique) */
+function sgaOuvrir(id){ SGA.id=String(id); nxLS.set('sg3_annu_id',SGA.id); go('adr-entites',SGA.id); }
+/* clic dans une ligne ou une fiche : lien, contact ou projet, action (data-fn) sur l'entité o */
+function sgaClic(e,o){ const b=e.target.closest('[data-fn],[data-ref]'); if(!b||b.disabled) return; const f=b.dataset.fn, ix=()=>sgaIndex(), cs=()=>o?sgaAdrs(ix(),o):[], adr=()=>DS.get('contact',b.dataset.id);
   if(!f&&b.dataset.ref){ const [k,id]=String(b.dataset.ref).split(':'); if(k==='c') sgaOuvrir(id); else nxOpenRef(b.dataset.ref); return; }
-  if(f==='tiroir') sgaTiroir(w,true); else if(f==='prec') sgaVoisin(-1); else if(f==='suiv') sgaVoisin(1); else if(f==='nouveau') sgaNouveau(b);
-  else if(f==='lien'){ e.preventDefault(); const u=String(b.dataset.href||''); if(/^https?:\/\//i.test(u)) window.open(u,'_blank','noopener,noreferrer'); else if(/^(mailto|tel):/i.test(u)) location.href=u; }   /* aucun autre schéma (javascript:…) */
+  if(f==='lien'){ e.preventDefault(); const u=String(b.dataset.href||''); if(/^https?:\/\//i.test(u)) window.open(u,'_blank','noopener,noreferrer'); else if(/^(mailto|tel):/i.test(u)) location.href=u; }   /* aucun autre schéma (javascript:…) */
   else if(!o) return;
-  else if(f.startsWith('o_')){ const t=w.querySelector('[data-sga-sec="'+f.slice(2)+'"]'); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); }   /* plus d'onglets : le chiffre descend à sa partie */
   else if(f==='pin'){ const on=nxTogglePin('c',o.ID); b.classList.toggle('on',on); try{ sgSide(); }catch(_){} }
   else if(f==='modifier') editOwner(o,o.TYPECODE); else if(f==='plus') sgaMenu(b,sgaSections(o,ix()));
   else if(f==='nadr') editContact(null,o,null); else if(f==='lier') sgaRattacher(o);
@@ -35424,28 +35230,13 @@ function sgaClic(e,w,o){ const b=e.target.closest('[data-fn],[data-ref]'); if(!b
   else if(f==='adr-mod'&&adr()) editContact(adr()); else if(f==='adr-sup'&&adr()) delContact(adr());
   else if(f==='adr-copie'&&adr()) ctCopy(adrLines(adr()).join('\n'),'Adresse copiée.'); else if(f==='adr-fav'&&adr()) addToGroup(favGroup(true),[adr()]);
   else if(f==='adr-liste'&&adr()) pickGroup(g=>addToGroup(g,[adr()]));
+  else if(f==='adr-plus'&&adr()){ const c=adr(), ed=sgaPeut('contactEdit'); sgaMenu(b,[{s:sgaAdrLib(c),items:[ed&&{ico:'star',t:'Ajouter à « Mes favoris »',fn:()=>addToGroup(favGroup(true),[c])},ed&&{ico:'mail',t:'Ajouter à une liste de diffusion…',fn:()=>pickGroup(g=>addToGroup(g,[c]))}]},'-',{items:[sgaPeut('contactDelete')&&{ico:'trash',t:'Supprimer l’adresse…',danger:1,fn:()=>delContact(c)}]}]); }
   else if(f==='cat-ajout') sgaChoisirAdr(cs(),'Catégories : adresse',c=>pickProps(ps=>addProps([c],ps)));
   else if(f==='cat-sup') DS.commit([{t:'contact_property',id:b.dataset.id+'-'+b.dataset.p,val:null}]);
   else if(f==='note-nouv') sgaChoisirAdr(cs(),'Nouvelle note : adresse',c=>sgaNote(null,c));
   else if(f==='note-mod'){ const n=DS.get('contactnote',b.dataset.id); if(n) sgaNote(n,DS.get('contact',n.CONTACT_ID)); }
   else if(f==='note-sup'){ const n=DS.get('contactnote',b.dataset.id); if(n) confirmDlg('Supprimer cette note ?','Supprimer').then(ok=>{ if(ok) DS.del('contactnote',n.ID); }); } }
-/* redessin sur place (onglet, données modifiées) : sans nouvelle entrée d'historique, liste ouverte et défilement gardés */
-function sgaRedessiner(){ const w=document.querySelector('.sga-vue'); if(!w||!VIEW) return; const m=w.parentNode, p=w.querySelector('.sga-page'), sc=p?p.scrollTop:0, lb=w.querySelector('.sga-lbody'); if(lb) SGA.scroll=lb.scrollTop;
-  w.remove(); sgaRendre(m,VIEW.arg,VIEW.id,1); const p2=m.querySelector('.sga-page'); if(p2) p2.scrollTop=sc; }
 const SGA_TABLES=['contactowner','contact','projectmember','contact_property','contactnote','projecttenderer','property','staff'];
-VIEWS['adr-entites']={ render(m,arg){ sgaRendre(m,arg,'adr-entites'); }, refresh(ts){ if(hit(ts,...SGA_TABLES)) sgaRedessiner(); } };
-VIEWS['nx-contact']={ render(m,arg){ sgaRendre(m,arg,'nx-contact'); }, refresh(ts){ if(hit(ts,...SGA_TABLES)) sgaRedessiner(); } };
-/* clavier (sur window, avant les raccourcis généraux de document : « / » ouvre ici la liste, pas la palette) : / ouvre la liste ; dans la liste
-   ↑ ↓ Entrée Échap ; sur la fiche ⌥↑ ⌥↓ = contact précédent / suivant */
-window.addEventListener('keydown',e=>{ if(typeof VIEW==='undefined'||!VIEW||!['adr-entites','nx-contact'].includes(VIEW.id)||document.querySelector('.ov')||(typeof PAL!=='undefined'&&PAL.on)) return;
-  const w=document.querySelector('.sga-vue'); if(!w) return; const t=w.querySelector('.sga-tiroir'), cible=e.target||{}, champ=/^(INPUT|TEXTAREA|SELECT)$/.test(cible.tagName)||cible.isContentEditable;
-  const stop=()=>{ e.preventDefault(); e.stopImmediatePropagation(); };
-  if(t&&!document.querySelector('.menu')){ if(e.key==='Escape'){ stop(); sgaTiroir(w,false); return; }
-    if(e.key==='ArrowDown'||e.key==='ArrowUp'){ stop(); sgaDeplacer(t,e.key==='ArrowDown'?1:-1); return; }
-    if(e.key==='Enter'){ const k=t.querySelector('.sga-row.k')||(SGA.q?t.querySelector('.sga-row'):null); if(k){ stop(); sgaOuvrir(k.dataset.id); } return; } return; }
-  if(champ||e.metaKey||e.ctrlKey||document.querySelector('.menu')) return;
-  if(e.key==='/'&&!e.altKey){ stop(); sgaTiroir(w,true); return; }
-  if(e.altKey&&(e.key==='ArrowDown'||e.key==='ArrowUp')){ stop(); sgaVoisin(e.key==='ArrowDown'?1:-1); } },true);
 
 /* ═══ 24. Éditer l'affaire ▸ Phases, Activités, Tarifs (23.10.2026) ═══════════════════════════════════════════════════════════════════════
    Demande de Paulo : « intègre l'organisation des activités dans la fenêtre d'édition de l'affaire, également les tarifs et la configuration des
@@ -53498,6 +53289,129 @@ function sgtjDessiner(p,box,x,taux){ const E=nxE, d=sgtjDonnees(p,x,taux), W=Mat
   z.innerHTML='<svg width="'+W+'" height="'+(y0+30)+'" role="img" aria-label="'+E((d.hon?'Honoraires '+F(d.hon)+' CHF HT, ':'')+'coût de revient '+F(d.cout)+' CHF, facturé '+F(d.fa)+' CHF HT')+'">'+(d.hon?de:'')+s+'</svg><div class="sgtj-lg">'+lg('co','Coût de revient cumulé')+(d.hon&&d.cout>d.hon?lg('dp','Au-delà des honoraires'):'')+(d.fs.length?lg('fa','Facturé HT'):'')+(d.hon?lg('ho','Honoraires des contrats HT'):'')+(pr?lg('pj','Au rythme des 3 derniers mois : '+F(d.ry)+' CHF par mois'):'')
     +(d.sans.length?'<span>'+d.sans.length+' facture'+(d.sans.length>1?'s':'')+' sans date, pas dessinée'+(d.sans.length>1?'s':'')+'</span>':'')+'</div>'; sgcalBulle(z);
   const ro=new ResizeObserver(()=>{ if(!z.isConnected) ro.disconnect(); else if(box.clientWidth&&Math.abs(box.clientWidth-W)>2){ ro.disconnect(); setTimeout(()=>{ if(z.isConnected) sgtjDessiner(p,box,x,taux); },0); } }); ro.observe(box); }
+
+/* ═══ 70. Contacts ▸ Annuaire : tableau dépliant (24.12.2026) ═══════════════════════════════════════════════════════════════════════════════
+   Paulo : « 5 propositions de réorganisation de la fenêtre, avec une version comme pour liste des projets » (1 Liste et fiche, 2 Tableau dépliant,
+   3 Par métier, 4 Par projet, 5 Recherche d'abord ; maquettes : subgestion3/_backup_20261223_maquette_annuaire/), puis « activer le tableau dépliant
+   pour l'annuaire ». Remplace la fiche pleine page et sa liste escamotable (proposition D du 21.10.2026). Mêmes gestes que la Liste des affaires (bloc 67),
+   dont il reprend les classes sgld-* (bandeau, tableau, fiche) ; propres à cet écran : sgal-*.
+   · Bandeau : les nombres (Tous, Sociétés, Personnes, Autres) SONT les filtres ; recherche à droite (nom, personne, métier, CFC, localité, téléphone).
+   · Onglets : Tous · Maîtres de l'ouvrage · Entreprises · Mandataires · À compléter (ni téléphone ni courriel) ; Trier : Nom | Dernier projet.
+   · Un clic déplie la fiche sous la ligne, un second la referme ; double-clic : modifier l'entité ; clic droit : ses fonctions ; / recherche ; ⌥↑ ⌥↓ : contact
+     précédent, suivant ; Échap : refermer, puis vider la recherche ; lettres A–Z à droite.
+   · Colonnes de la présentation (bloc 57, catalogue « annuaire ») ; courriel retiré de Standard quand la page est étroite.
+   Fiche contact (nx-contact : ⌘K, favoris, intervenants d'un projet…) = ce même écran, contact déplié. Le contact déplié est le paramètre de l'écran : le retour
+   en arrière le retrouve. Choix par poste : sg3_annu_type, sg3_annu_role, sg3_annu_tri, sg3_annu_id. Droits : sgaPeut (sg3_annuaire.js). ═══ */
+const SGAL_ROLES=[['tous','Tous',()=>true],['mo','Maîtres de l’ouvrage',x=>x.mo],['ent','Entreprises',x=>x.ent],['man','Mandataires',x=>x.man],['sans','À compléter',x=>!x.t&&!x.ma]];
+const SGAL_RX_MO=/ma[iî]tre d.?ouvrage|représentant du mo/i, SGAL_RX_MA=/ing[ée]nieur|g[ée]om[èe]tre|sp[ée]cialiste|architecte|directeur des travaux|direction de travaux|mandataire|expert/i;
+const sgalUni=L=>[...new Set(L)], SGAL={cfc:new Map(),m:null};
+/* noms des CFC (plan standard), chargés à la demande : « 211 » → « Travaux de l'entreprise de maçonnerie » ; les mots coupés sur deux lignes sont recollés */
+async function sgalCfc(){ if(SGAL.cfc.size) return false; await DS.need(['catalogpos']); const std=sgPlanCfcStd(); if(!std) return false;
+  DS.by('catalogpos','CATALOG_ID',std.ID).forEach(z=>{ const [a,b]=[z.TEXT1,z.TEXT2].map(v=>String(v||'').replace(/\s+/g,' ').trim()); SGAL.cfc.set(String(z.CODE),/\p{Ll}-$/u.test(a)&&/^\p{Ll}/u.test(b)?a.slice(0,-1)+b:[a,b].filter(Boolean).join(' ')); }); return SGAL.cfc.size>0; }
+const sgalCfcNom=c=>SGAL.cfc.get(String(c))||SGAL.cfc.get(String(c).split('.')[0])||'';
+/* une ligne par contact : coordonnées à montrer (à défaut, celles d'une personne rattachée), CFC, catégories, rôles, projets (en cours et récents d'abord) */
+function sgalModele(){ const ix=sgaIndex(), PR=new Map(), AC=new Map(); DS.all('timelog').forEach(r=>{ const k=tlKey(r); if(k>(AC.get(r.PROJECT_ID)||0)) AC.set(r.PROJECT_ID,k); });
+  const rec=e=>(+e.p.PROJECTSTATECODE===2?1e9:0)+(AC.get(e.p.ID)||0);
+  DS.all('projectmember').forEach(m=>{ const c=ix.byC.get(String(m.CONTACT_ID)), p=DS.get('project',m.PROJECT_ID); if(!c||!p) return; const r=teamRole(m.TEAMROLECODE);
+    sgalUni([String(c.CONTACTOWNER_ID),c.CONTACTRELATION_ID!=null?String(c.CONTACTRELATION_ID):'']).filter(Boolean).forEach(k=>{ const g=PR.get(k)||PR.set(k,new Map()).get(k), e=g.get(p.ID)||g.set(p.ID,{p,r:new Set()}).get(p.ID); if(r) e.r.add(r); }); });
+  const bureau=new Set(DS.all('staff').map(s=>ix.byC.get(String(s.PERSON_ID))).filter(Boolean).map(c=>String(c.CONTACTOWNER_ID)));
+  const tel=c=>c&&(nxPhone(c,1)||nxPhone(c,2))?{n:nxPhone(c,1)||nxPhone(c,2),h:sgaTelHref(c,1)||sgaTelHref(c,2)}:null;
+  const L=DS.all('contactowner').map(o=>{ const id=String(o.ID), cs=sgaAdrs(ix,o), c0=cs[0]||null, rel=c0&&c0.CONTACTRELATION_ID!=null&&String(c0.CONTACTRELATION_ID)!==id?DS.get('contactowner',c0.CONTACTRELATION_ID):null, pers=sgaPersonnes(ix,o);
+    let t=cs.map(tel).find(Boolean)||null; if(!t){ const z=pers.find(x=>tel(x.c)); if(z) t={...tel(z.c),par:sgaNom(z.o)}; }
+    const prj=[...(PR.get(id)||new Map()).values()].sort((a,b)=>rec(b)-rec(a)), cat=sgalUni(sgaProps(cs).map(x=>nm(x.p)).filter(Boolean)), cfc=sgalUni(cs.flatMap(c=>String(c.BKP||'').split(/[,;\s]+/)).filter(z=>/^\d/.test(z)));
+    const r=sgalUni(prj.flatMap(x=>[...x.r])), sub=/^substances architectes/i.test(sgaNom(o))||bureau.has(id);
+    return {o,id,n:sgaNom(o),k:sgaTri(o),l:sgaLettre(o),ty:+o.TYPECODE,cache:!!+o.ISHIDDEN,cs,c0,rel,pers,t,ma:(cs.find(c=>c.EMAIL1)||{}).EMAIL1||'',loc:c0&&c0.LOCATION||'',cat,cfc,r,prj,ac:prj[0]?rec(prj[0]):0,enc:prj.filter(x=>+x.p.PROJECTSTATECODE===2).length,bureau:bureau.has(id),
+      mo:SGAL_RX_MO.test([...r,...cat].join(' | ')),man:!sub&&([...r,...cat].some(z=>SGAL_RX_MA.test(z))||cfc.some(z=>/^(19|29)/.test(z))),ent:!sub&&([...r,...cat].some(z=>/entreprise/i.test(z))||cfc.some(z=>!/^(19|29)/.test(z)))}; }).sort((a,b)=>a.k.localeCompare(b.k,'fr'));
+  return {ix,L,K:new Map(L.map(x=>[x.id,x]))}; }
+const sgalTrouve=(M,x,q)=>{ if(!q.length) return true; if(x.h==null) x.h=sgaHay(M.ix,x.o)+' '+sgaNorm([x.cat.join(' '),x.r.join(' '),x.cfc.map(sgalCfcNom).join(' '),x.t&&x.t.n,x.t&&String(x.t.n).replace(/\s/g,'')].filter(Boolean).join(' ')); return q.every(w=>x.h.includes(w)); };
+/* ── colonnes ── */
+{ const E=nxE, lien=(h,t,ti)=>'<a class="sga-lien" data-fn="lien" data-href="'+E(h)+'"'+(ti?' title="'+E(ti)+'"':'')+'>'+E(t)+'</a>', sous=x=>x.rel?ownerName(x.rel):x.cfc.length?'CFC '+x.cfc.join(', ')+(x.cfc.length===1&&sgalCfcNom(x.cfc[0])?' · '+sgalCfcNom(x.cfc[0]):''):'';
+  const c0=(k,o)=>Object.assign({cat:'Adresse',v:x=>x.c0&&x.c0[k]?String(x.c0[k]):''},o), mob=x=>{ const c=x.cs.find(z=>nxPhone(z,2)); return c?nxPhone(c,2):''; }, der=x=>x.prj[0]?x.prj[0].p.NUMBER||'':'';
+  sgtabDef('annuaire',{titre:'Annuaire',std:['contact','loc','tel','mail','pers','proj'],cat:{
+    contact:{t:'Contact',l:'Contact, société de rattachement ou CFC',cat:'Contact',w:190,f:x=>{ const s=sous(x); return '<span class="sga-nm">'+sgaAv(x.o)+'<span>'+(x.ty===1&&x.o.NAME1&&x.o.NAME2?'<b>'+E(x.o.NAME1)+'</b> '+E(x.o.NAME2):'<b>'+E(x.n)+'</b>')+(x.cache?' <span class="nx-tag urg">masqué</span>':'')+(s?'<small>'+E(s)+'</small>':'')+'</span></span>'; },v:x=>x.n+(sous(x)?' ('+sous(x)+')':'')},
+    nom:{t:'Nom',cat:'Contact',w:160,f:x=>'<b>'+E(x.n)+'</b>',v:x=>x.n}, type:{t:'Type',l:'Type de contact',cat:'Contact',nw:1,v:x=>OWNER_T[x.ty]||''}, rel:{t:'Appartient à',cat:'Contact',v:x=>x.rel?ownerName(x.rel):''},
+    ide:{t:'IDE',cat:'Contact',nw:1,v:x=>x.o.UID||''}, depuis:{t:'Depuis',l:'Dans l’annuaire depuis',cat:'Contact',nw:1,v:x=>String(x.o.CREATED||'').slice(0,4)},
+    rue:c0('STREET',{t:'Rue'}), npa:c0('POSTALCODE',{t:'NPA',nw:1}), loc:c0('LOCATION',{t:'Localité'}), pays:c0('COUNTRY',{t:'Pays',nw:1}),
+    tel:{t:'Téléphone',l:'Téléphone (à défaut, celui d’une personne rattachée)',cat:'Communication',nw:1,f:x=>x.t?lien(x.t.h,x.t.n,'Appeler')+(x.t.par?'<small>'+E(x.t.par)+'</small>':''):'<small class="n">—</small>',v:x=>x.t?x.t.n+(x.t.par?' ('+x.t.par+')':''):''},
+    mob:{t:'Mobile',cat:'Communication',nw:1,v:mob}, mail:{t:'Courriel',cat:'Communication',cl:()=>'sgal-ma',f:x=>x.ma?lien('mailto:'+x.ma,x.ma,x.ma):'<small class="n">—</small>',v:x=>x.ma}, web:{t:'Site internet',cat:'Communication',v:x=>(x.cs.find(c=>c.INTERNET)||{}).INTERNET||''},
+    cfc:{t:'CFC',cat:'Classement',nw:1,v:x=>x.cfc.join(', ')}, metier:{t:'Métier',l:'Nom du premier CFC',cat:'Classement',w:140,v:x=>x.cfc[0]?sgalCfcNom(x.cfc[0]):''}, cats:{t:'Catégories',cat:'Classement',v:x=>x.cat.join(', ')},
+    pers:{t:'Personnes',l:'Personnes rattachées',cat:'Contact',nw:1,f:x=>x.pers.slice(0,3).map(z=>'<span class="sgld-pi" title="'+E(sgaNom(z.o))+'">'+E(sgaMono(z.o))+'</span>').join('')+(x.pers.length>3?'<small class="n">+'+(x.pers.length-3)+'</small>':''),v:x=>x.pers.map(z=>sgaNom(z.o)).join(', ')},
+    proj:{t:'Projets',l:'Nombre de projets et dernier projet',cat:'Projets',nw:1,f:x=>x.prj.length?'<b>'+x.prj.length+'</b>'+(der(x)?'<small class="n"> · '+E(der(x))+'</small>':''):'',v:x=>x.prj.length?x.prj.length+(der(x)?' (dernier : '+der(x)+')':''):'',csv:[['Projets',x=>x.prj.length||''],['Dernier projet',der]]},
+    enc:{t:'En cours',l:'Projets en cours',cat:'Projets',r:1,v:x=>x.enc||''}, roles:{t:'Rôles',l:'Rôles dans les projets',cat:'Projets',v:x=>x.r.join(', ')}}}); }
+/* ── fiche dépliée : tout le contenu de l'ancienne fiche ; une partie vide ne prend pas de place, elle est proposée en une ligne (« Ajouter … ») ── */
+const sgalBloc=(t,n,li,html)=>'<section class="sgld-bl"><h4>'+t+(n?'<i>'+n+'</i>':'')+'<span>'+(li||'')+'</span></h4>'+html+'</section>', sgalLi=(fn,t,ti)=>'<a class="sgal-li" data-fn="'+fn+'"'+(ti?' title="'+nxE(ti)+'"':'')+'>'+t+'</a>';
+const sgalProj=(p,sous,et)=>'<div class="sgal-pr" data-ref="p:'+nxE(p.ID)+'"><b>'+nxE(p.NUMBER||'—')+'</b><span>'+nxE(p.TITLE||'')+'<small>'+nxE([...sous,et].filter(Boolean).join(' · '))+'</small></span></div>';
+const sgalPlus=(L,n,quoi)=>L.slice(0,n).join('')+(L.length>n?'<details><summary>'+(L.length-n===1?'Un autre '+quoi:'Les '+(L.length-n)+' autres '+quoi+'s')+'</summary>'+L.slice(n).join('')+'</details>':'');
+function sgalFiche(M,x){ const E=nxE, o=x.o, cs=x.cs, nw=sgaPeut('contactNew'), ed=sgaPeut('contactEdit'), prj=sgaProjets(M.ix,o), rang=new Map(x.prj.map((e,i)=>[String(e.p.ID),i])), notes=sgaNotes(cs), props=sgaProps(cs), soum=sgaSoum(cs), soc=x.ty!==1, tb=(fn,i,t,ti,a,c)=>'<button type="button" class="sg-tb'+(c?' '+c:'')+'" data-fn="'+fn+'"'+(a||'')+(ti?' title="'+E(ti)+'"':'')+'>'+nxSvg(i)+'<span>'+t+'</span>'+(fn==='plus'?'<span class="dd"></span>':'')+'</button>';
+  prj.sort((a,b)=>(rang.get(String(a.p.ID))??1e9)-(rang.get(String(b.p.ID))??1e9));
+  const gros=(i,h,b,s)=>h?'<button type="button" class="g" data-fn="lien" data-href="'+E(h)+'">'+nxSvg(i)+'<span><b>'+E(b)+'</b><small>'+E(s)+'</small></span></button>':'<span class="g no">'+nxSvg(i)+'<span><b>'+b+'</b><small>à compléter</small></span></span>';
+  const st=x.bureau&&DS.all('staff').find(s=>cs.some(c=>String(c.ID)===String(s.PERSON_ID))), info=[E(OWNER_T[x.ty]||'Contact')+(x.rel?' · <a class="sga-lien" data-ref="c:'+E(x.rel.ID)+'">'+E(ownerName(x.rel))+'</a>':''),st?'<a class="sga-lien" data-ref="s:'+E(st.ID)+'">Collaborateur du bureau</a>':'',E(x.r.filter(r=>!/collaborateur/i.test(r)).join(', ')),
+    x.cfc.length?E('CFC '+x.cfc.map(c=>c+(sgalCfcNom(c)?' '+sgalCfcNom(c):'')).join(', ')):'',o.UID?'IDE '+E(o.UID):'',o.CREATED?'dans l’annuaire depuis '+E(String(o.CREATED).slice(0,4)):''].filter(Boolean);
+  const coord=cs.length?sgalBloc(cs.length>1?'Adresses':'Coordonnées',cs.length>1?cs.length:'',nw?sgalLi('nadr','Nouvelle adresse'):'',cs.map(c=>{ const d=' data-id="'+E(c.ID)+'"'; return '<div class="sgal-ad">'+sgaCoord(c,o)+'<p>'+(ed?'<a class="sgal-li" data-fn="adr-mod"'+d+'>Modifier</a>':'')+'<a class="sgal-li" data-fn="adr-copie"'+d+'>Copier</a>'+(ed||sgaPeut('contactDelete')?'<a class="sgal-li" data-fn="adr-plus"'+d+' title="Mes favoris, liste de diffusion, supprimer">Plus ▾</a>':'')+'</p></div>'; }).join('')):'';
+  const pers=x.pers.length?sgalBloc('Personnes',x.pers.length,nw?sgalLi('npers','Nouvelle','Créer une personne rattachée à cette entité')+sgalLi('lier','Rattacher…','Rattacher une personne ou une entité existante'):'',x.pers.map(({c,o:p})=>{ const t=nxPhone(c,1)||nxPhone(c,2), h=sgaTelHref(c,1)||sgaTelHref(c,2);
+    return '<div class="sgal-pe" data-ref="c:'+E(p.ID)+'">'+sgaAv(p)+'<span><b>'+E(sgaNom(p))+'</b><small>'+E([c.COMPANYROLE||c.PROFESSION,t].filter(Boolean).join(' · ')||'—')+'</small></span><span class="sga-ic">'+(h?'<button type="button" data-fn="lien" data-href="'+E(h)+'" title="Appeler '+E(t)+'">'+nxSvg('phone')+'</button>':'')+(c.EMAIL1?'<button type="button" data-fn="lien" data-href="mailto:'+E(c.EMAIL1)+'" title="'+E(c.EMAIL1)+'">'+nxSvg('mail')+'</button>':'')+'</span></div>'; }).join('')):'';
+  const proj=prj.length?sgalBloc('Projets',prj.length,x.enc?x.enc+' en cours':'',sgalPlus(prj.map(e=>sgalProj(e.p,[[...e.r].join(', '),[...e.fn].join(', '),e.bkp.size?'CFC '+[...e.bkp].join(', '):'',e.via.size?'par '+[...e.via].join(', '):''],projState(e.p))),6,'projet')):'';
+  const so=soum.length?sgalBloc('Soumissions',soum.length,'',sgalPlus(soum.map(({t,p})=>sgalProj(p,[t.BKP?'CFC '+t.BKP+' '+sgalCfcNom(t.BKP):'',contactName(DS.get('contact',t.RESPCONTACT_ID))],projState(p))),6,'soumission')):'';
+  const cat=props.length?sgalBloc('Catégories','',ed?sgalLi('cat-ajout','Ajouter…'):'',sgaTagsHtml(props,ed)):'', no=notes.length?sgalBloc('Notes',notes.length,ed?sgalLi('note-nouv','Nouvelle note'):'',sgaNotesHtml(notes)):'';
+  const manque=[nw&&!cs.length&&sgalLi('nadr','une adresse'),nw&&soc&&!x.pers.length&&sgalLi('npers','une personne'),nw&&soc&&!x.pers.length&&sgalLi('lier','un rattachement'),ed&&cs.length&&!props.length&&sgalLi('cat-ajout','une catégorie'),ed&&cs.length&&!notes.length&&sgalLi('note-nouv','une note')].filter(Boolean);
+  return '<div class="sgld-f sgal-f"><div class="sgal-ap">'+gros('phone',x.t&&x.t.h,x.t?x.t.n:'Aucun numéro',x.t&&x.t.par?'Appeler '+x.t.par:'Appeler')+gros('mail',x.ma&&'mailto:'+x.ma,x.ma||'Aucun courriel','Écrire')+'</div>'
+    +'<div class="sgld-ac">'+(x.c0&&(x.c0.STREET||x.c0.LOCATION)?tb('lien','map','Carte','Voir l’adresse sur la carte',' data-href="'+E(sgaCarte(x.c0))+'"'):'')+tb('pin','star','Favori','Épingler dans les favoris du menu','',nxPinned('c',o.ID)?'on':'')+(ed?tb('modifier','edit','Modifier','Modifier l’entité (nom, type, IDE…)'):'')+tb('plus','gear','Fonctions','Autres actions : coordonnées, classer, afficher, imprimer, masquer, supprimer','','fin')+'</div>'
+    +'<p class="sgal-in">'+info.join(' · ')+'</p><div class="sgal-4c">'+[coord,pers+cat,proj,so+no+(manque.length?'<p class="sgal-mq">Ajouter '+manque.join(' · ')+'</p>':'')].filter(Boolean).map(h=>'<div>'+h+'</div>').join('')+'</div></div>'; }
+
+VIEWS['adr-entites']={
+  render(m,arg){ VIEW.nxTitle='Annuaire'; const V=this, E=nxE; let M=sgalModele(), ty=String(nxLS.get('sg3_annu_type','tous')), ro=String(nxLS.get('sg3_annu_role','tous')), tri=nxLS.get('sg3_annu_tri','nom')==='prj'?'prj':'nom', ouv=null, etroit=false;
+    if(!SGA_TYPES.some(t=>t[0]===ty)) ty='tous'; if(!SGAL_ROLES.some(r=>r[0]===ro)) ro=/^(arch|dt)$/.test(ro)?'man':'tous';
+    const fT=k=>SGA_TYPES.find(t=>t[0]===k)[3], fR=k=>SGAL_ROLES.find(r=>r[0]===k)[2], montre=x=>!x.cache||SGA.hid||x.id===ouv, nw=sgaPeut('contactNew');
+    const pg=nxPage(m,'<header class="sgld-te sgal-te"><h2>Contacts</h2><div class="sgld-et" role="group" aria-label="Type">'+SGA_TYPES.map(([k,t])=>'<button type="button" data-fn="type" data-arg="'+k+'"><b></b>'+t+'</button>').join('')+'</div>'
+        +'<label class="sgal-q">'+nxSvg('search')+'<input type="search" placeholder="Nom, métier, localité…" aria-label="Rechercher un contact" title="Rechercher (/)" autocomplete="off" value="'+E(SGA.q)+'"></label></header>'
+      +sgPageNav({onglets:SGAL_ROLES.map(([k,t])=>({t,arg:k,fn:'role',on:k===ro,ti:k==='sans'?'Contacts sans téléphone ni courriel':''})),choix:[{lb:'Trier',items:[{t:'Nom',fn:'tri',arg:'nom'},{t:'Dernier projet',fn:'tri',arg:'prj'}]}],
+        gauche:[nw&&{t:'Nouveau contact',i:'plus',fn:'nouv',dd:1},nw&&'-',{t:'Présentation',i:'list',fn:'pres',dd:1,ti:'Colonnes du tableau : Standard, présentations enregistrées, Personnalisé …'},{t:'Imprimer',i:'print',fn:'imp',ti:'Contacts affichés (PDF)'}],
+        droite:[{html:'<span class="sg-nn n sgal-n"></span>'},{t:'Fonctions',i:'gear',fn:'fonctions',dd:1}]})+'<div class="sgal-co"><div class="sgld-sc"></div><nav class="sgal-az" aria-label="Aller à la lettre"></nav></div>'); pg.classList.add('sgld-p','sgal-p');
+    const liste=pg.querySelector('.sgld-sc'), inp=pg.querySelector('.sgal-q input'), az=pg.querySelector('.sgal-az'), rang=k=>[...liste.querySelectorAll('tr[data-k]')].find(t=>t.dataset.k===String(k)), mots=()=>sgaNorm(SGA.q).trim().split(/\s+/).filter(Boolean);
+    const lignes=()=>{ const q=mots(), f=fT(ty), g=fR(ro), L=M.L.filter(x=>montre(x)&&f(x.o)&&g(x)&&sgalTrouve(M,x,q)); return tri==='prj'?L.sort((a,b)=>b.ac-a.ac||a.k.localeCompare(b.k,'fr')):L; };
+    const majTete=()=>{ pg.querySelectorAll('.sgal-te [data-fn=type]').forEach(b=>{ const on=b.dataset.arg===ty; b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on)); b.querySelector('b').textContent=String(M.L.filter(x=>montre(x)&&fT(b.dataset.arg)(x.o)).length); });
+      pg.querySelectorAll('.sg-nav [data-fn]').forEach(b=>{ const r=b.dataset.fn==='role', on=b.dataset.arg===(r?ro:tri); b.classList.toggle('on',on); b.setAttribute(r?'aria-selected':'aria-pressed',String(on)); }); };
+    /* paramètre de l'écran = contact déplié, sans nouvelle entrée d'historique : le retour en arrière et la reprise de session le retrouvent */
+    const majArg=()=>{ const a=ouv||null; VIEW.arg=a; nxLS.set('sg4_vue_arg',{id:VIEW.id,arg:a}); const t=NX.hist[NX.pos]; if(t&&t.id===VIEW.id) t.arg=a||undefined; };
+    const replier=()=>{ const d=liste.querySelector('tr.de'), t=liste.querySelector('tr.ouv'); if(d) d.remove(); if(t){ t.classList.remove('ouv'); const b=t.querySelector('.pl button'); if(b) b.setAttribute('aria-expanded','false'); } ouv=null; };
+    const deplier=(k,o={})=>{ replier(); const t=rang(k), x=M.K.get(String(k)); if(!t||!x) return; ouv=x.id; t.classList.add('ouv'); t.querySelector('.pl button').setAttribute('aria-expanded','true');
+      const d=h('tr',{class:'de'}), td=h('td',{colspan:String(t.children.length)}); td.innerHTML=sgalFiche(M,x); d.append(td); t.after(d); if(o.plus) td.querySelectorAll('details').forEach((z,i)=>{ z.open=!!o.plus[i]; }); nxRecent('c',x.o.ID);
+      if(!o.fixe){ const c=liste.getBoundingClientRect(), a=t.getBoundingClientRect(), z=d.getBoundingClientRect(), te=(liste.querySelector('thead')||t).getBoundingClientRect().height, bas=z.bottom-c.bottom+8; if(bas>0) liste.scrollTop+=Math.min(bas,a.top-c.top-te); } };
+    const choisir=k=>{ SGA.id=String(k); nxLS.set('sg3_annu_id',SGA.id); liste.querySelectorAll('tr.on').forEach(x=>x.classList.remove('on')); const t=rang(k); if(t) t.classList.add('on'); return t; };
+    const draw=garde=>{ const cols=sgtabCols('annuaire').filter(c=>!(etroit&&c.k==='mail'&&sgtabEtat('annuaire').std)), L=lignes(), y=liste.scrollTop, hautL=liste.getBoundingClientRect().top, rep=garde?rang(ouv)||[...liste.querySelectorAll('tr[data-k]')].find(t=>t.getBoundingClientRect().bottom>hautL+40):null, repY=rep?rep.getBoundingClientRect().top:0, repK=rep?rep.dataset.k:null, plus=garde?[...liste.querySelectorAll('tr.de details')].map(d=>d.open):null, filtre=mots().length||ro!=='tous'; V._L=L;
+      liste.innerHTML=L.length?'<table class="nx-tbl sgtab-t sgld-t sgal-t"><thead>'+sgtabEntete(cols).replace('<tr>','<tr><th class="pl"></th>')+'</thead><tbody>'+L.map(x=>'<tr data-k="'+E(x.id)+'" data-l="'+x.l+'" class="'+(x.id===String(SGA.id)?'on':'')+(x.cache?' cache':'')+'"><td class="pl"><button type="button" aria-expanded="false" aria-label="Fiche de '+E(x.n)+'">'+nxSvg('next')+'</button></td>'+sgtabCellules(cols,x)+'</tr>').join('')+'</tbody></table>'
+        :'<div class="nx-empty">Aucun contact ne correspond. <a class="sga-lien" data-tout>Tout afficher</a></div>'; pg.querySelector('.sgal-n').textContent=filtre?L.length+' contact'+(L.length>1?'s':''):''; majTete();
+      const A=new Set(L.map(x=>x.l)); az.hidden=!!(filtre||tri!=='nom'); if(!az.hidden) az.innerHTML=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'].map(c=>'<button type="button" data-l="'+c+'"'+(A.has(c)?'':' disabled')+'>'+c+'</button>').join('');
+      if(ouv) deplier(ouv,{plus,fixe:garde}); liste.scrollTop=garde?y:0; const an=repK&&rang(repK); if(an) liste.scrollTop+=an.getBoundingClientRect().top-repY;   /* la ligne regardée garde sa place, même si les hauteurs changent */
+      const t=!garde&&SGA.id!=null&&!filtre&&rang(SGA.id); if(t){ t.scrollIntoView({block:ouv?'start':'center'}); if(ouv) liste.scrollTop-=liste.querySelector('thead').getBoundingClientRect().height; } };
+    const tout=()=>{ ty='tous'; ro='tous'; SGA.q=''; inp.value=''; nxLS.set('sg3_annu_type',ty); nxLS.set('sg3_annu_role',ro); };
+    V.draw=()=>{ M=sgalModele(); draw(true); }; V.neuf=()=>{ SGA.hid=!SGA.hid; V.draw(); };
+    /* contact précédent / suivant ; la fiche suit si elle est ouverte */
+    V.aller=d=>{ const T=[...liste.querySelectorAll('tr[data-k]')], i=T.findIndex(x=>x.dataset.k===String(SGA.id)), t=i<0?T[0]:T[i+d]; if(!t) return; const o=!!ouv; choisir(t.dataset.k); if(o){ deplier(t.dataset.k); majArg(); } t.scrollIntoView({block:'nearest'}); };
+    V.touche=k=>{ if(k==='/'){ inp.focus(); inp.select(); return true; } if(k==='Escape'){ if(ouv){ replier(); majArg(); return true; } if(SGA.q){ SGA.q=inp.value=''; draw(); return true; } return false; }
+      if(k==='Enter'){ const t=rang(SGA.id)||liste.querySelector('tr[data-k]'); if(!t) return false; choisir(t.dataset.k); deplier(t.dataset.k); majArg(); return true; } return false; };
+    const basculer=k=>{ const deja=ouv===String(k); choisir(k); if(deja) replier(); else deplier(k); majArg(); };
+    liste.addEventListener('click',e=>{ if(e.target.closest('[data-tout]')){ tout(); return draw(); } const t=e.target.closest('tr[data-k]'); if(t&&!e.target.closest('[data-fn]')){ if(e.detail>1||String(getSelection()).length>2) return; return basculer(t.dataset.k); }
+      const x=M.K.get(t?t.dataset.k:String(ouv)); if(x&&(t||e.target.closest('tr.de'))){ e.stopPropagation(); sgaClic(e,x.o); } });
+    liste.addEventListener('dblclick',e=>{ const t=e.target.closest('tr[data-k]'), x=t&&!e.target.closest('[data-fn]')&&M.K.get(t.dataset.k); if(x&&sgaPeut('contactEdit')) editOwner(x.o,x.o.TYPECODE); });
+    liste.addEventListener('contextmenu',e=>{ if(e.altKey||(typeof sgCtxSelection==='function'&&sgCtxSelection(e.target,document))) return; const t=e.target.closest('tr[data-k]'), x=t&&M.K.get(t.dataset.k); if(!x) return; e.preventDefault(); choisir(x.id);
+      sgaMenu(null,sgaSections(x.o,M.ix,{t:ouv===x.id?'Refermer la fiche':'Fiche du contact',fn:()=>basculer(x.id)}),{x:e.clientX,y:e.clientY}); });
+    az.onclick=e=>{ const b=e.target.closest('[data-l]'), t=b&&liste.querySelector('tr[data-l="'+b.dataset.l+'"]'); if(t) liste.scrollTop+=t.getBoundingClientRect().top-liste.getBoundingClientRect().top-liste.querySelector('thead').getBoundingClientRect().height; };
+    const filtrer=fn=>b=>{ fn(b.dataset.arg); if(ouv){ ouv=null; majArg(); } draw(); };
+    pg._fn.type=filtrer(k=>{ ty=k; nxLS.set('sg3_annu_type',k); }); pg._fn.role=filtrer(k=>{ ro=k; nxLS.set('sg3_annu_role',k); }); pg._fn.tri=filtrer(k=>{ tri=k; nxLS.set('sg3_annu_tri',k); });
+    pg._fn.nouv=b=>sgaNouveau(b); pg._fn.pres=b=>sgtabMenu('annuaire',b,()=>draw(true)); pg._fn.fonctions=b=>sgaMenuListe(b,V._L||[],V.neuf);
+    pg._fn.imp=()=>{ const lib=(L,k)=>(L.find(x=>x[0]===k)||[])[1]||'', q=SGA.q.trim(), s=[lib(SGA_TYPES,ty),ro!=='tous'?lib(SGAL_ROLES,ro):'',q?'« '+q+' »':''].filter(Boolean); sgtabImprimer('annuaire',V._L||[],null,{titre:'Annuaire',lb:'Contacts · Documents',type:'Contacts',sous:s.join(' · '),meta:[['Contacts',String((V._L||[]).length)],['Type',lib(SGA_TYPES,ty)],['Choix',lib(SGAL_ROLES,ro)],['Recherche',q?'« '+q+' »':'']]}); };
+    let tm=0; inp.oninput=()=>{ clearTimeout(tm); tm=setTimeout(()=>{ SGA.q=inp.value; if(ouv){ ouv=null; majArg(); } draw(); },110); };
+    const large=()=>{ const w=liste.clientWidth, e=w>0&&w<900; if(e===etroit) return false; etroit=e; return true; }; large(); new ResizeObserver(()=>{ if(liste.isConnected&&large()) draw(true); }).observe(liste);
+    /* contact demandé (⌘K, projet, favori, reprise) : déplié ; il n'est pas dans le choix en cours → tout est affiché */
+    const x=arg!=null&&arg!==''?M.K.get(String(arg)):null; if(x){ ouv=x.id; SGA.id=x.id; nxLS.set('sg3_annu_id',x.id); if(!lignes().includes(x)) tout(); }
+    draw(); sgalCfc().then(ok=>{ if(ok&&liste.isConnected){ M.L.forEach(z=>{ z.h=null; }); draw(true); } }).catch(()=>{}); },
+  refresh(ts){ if(this.draw&&hit(ts,...SGA_TABLES)) this.draw(); } };
+VIEWS['nx-contact']=VIEWS['adr-entites'];
+/* clavier (sur window, avant les raccourcis généraux de document : « / » va ici à la recherche, pas à la palette) */
+window.addEventListener('keydown',e=>{ if(typeof VIEW==='undefined'||!VIEW||VIEW.id!=='adr-entites'||document.querySelector('.ov,.menu')||(typeof PAL!=='undefined'&&PAL.on)||e.metaKey||e.ctrlKey) return; const V=VIEWS['adr-entites'], c=e.target||{}, rech=!!(c.closest&&c.closest('.sgal-q')), champ=/^(INPUT|TEXTAREA|SELECT)$/.test(c.tagName)||c.isContentEditable;
+  if(!V.aller||(champ&&!rech)) return; const fl=e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0; let fait=false;
+  if(fl&&(e.altKey||rech)){ V.aller(fl); fait=true; } else if(e.key==='Escape'||(e.key==='/'&&!rech&&!e.altKey)||(e.key==='Enter'&&rech)) fait=V.touche(e.key); if(fait){ e.preventDefault(); e.stopImmediatePropagation(); } },true);
 
 /* ═══ Bloc 58 — chapitre « Proposition » : carte des projets (21.11.2026) ═══
    Paulo, 21.11.2026 : « je valide la proposition 1, mais en attendant ne pas l'intégrer dans le cockpit, enregistre cette proposition dans un nouvel

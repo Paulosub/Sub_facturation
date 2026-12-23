@@ -60,7 +60,7 @@ Ajoutés les 10 et 11.12.2026 :
 | (1)+(3) | `test_coquille_admin` | Données & sauvegarde, import, heures dues, bouclement, liens contrat ↔ projet |
 | | `test_coquille_validation` | À valider : décision sur ce qui est affiché, liste tenue à jour |
 | | `test_coquille_poste_partage` | poste partagé : rien du compte précédent, page de connexion comprise |
-| | `test_coquille_synchro`, `test_coquille_profils_fonctions`, `test_coquille_injection` | données Facturation entre postes (stockage du poste trop petit : rien n'est remplacé au bureau ; réponse perdue ; deux onglets), ce que chaque profil peut faire (documents du chantier : création et saisie selon « Chantier » et « Projets modifiables »), textes piégés |
+| | `test_coquille_synchro`, `test_coquille_profils_fonctions`, `test_coquille_injection` | données Facturation entre postes (stockage du poste trop petit : rien n'est remplacé au bureau ; réponse perdue ; deux onglets), ce que chaque profil peut faire (documents du chantier : création et saisie selon « Chantier » et « Projets modifiables » ; tuiles grisées de la page du projet, `GRISEES`), textes piégés |
 | | `test_coquille_envois`, `test_moteur_soumission` | saisie gardée et envoyée d'elle-même après une coupure (ou à la déconnexion), deux saisies rapprochées sans faux conflit ; soumission : date tapée au clavier |
 | | `test_moteur_reseau_lent` | liaison lente et un seul poste, gestes faits avant la réponse du serveur (écritures du contrôle des coûts, fiche modifiée puis rouverte, options d'une estimation, PDF validé puis commenté) |
 | | `test_coquille_montants` | honoraires et frais séparés partout (note de frais, facture de frais seuls), contrat à TVA 0 %, note de frais en monnaie étrangère |

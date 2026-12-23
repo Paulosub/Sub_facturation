@@ -9,6 +9,29 @@ from outillage import PROJET_FH, STAFF_FH, HEURE_FH, PROJET_CC, DOC_CC
 
 AUJ = datetime.date.today()
 
+# tuiles de la page du projet visibles mais bloquées, sauf pour l'administrateur et le concepteur (23.12.2026)
+GRISEES = ["Avancement des prestations", "Séances", "Planning du projet", "Surfaces et volumes", "Calcul des coûts", "Soumission", "Planning du chantier"]
+
+
+def tuiles_grisees(p):
+    """Page du projet 88ESS, tous les groupes dépliés, un clic sur chaque tuile grisée → leurs noms ; un clic ne doit pas quitter la page."""
+    p.ouvrir_par_le_menu("nx-mesprojets")
+    p.cliquer("#main tr[data-go]", "88ESS")
+    return p.geste("await G.trouve('#main .sg-pgrp-h',''); document.querySelectorAll('#main .sg-pgrp-h[aria-expanded=false]').forEach(b=>b.click());"
+                   " const L=[...document.querySelectorAll('#main .sg-tile[aria-disabled=true]')].filter(G.visible); L.forEach(t=>t.click());"
+                   " if(L.some(t=>!t.isConnected)) throw new Error('une tuile grisée a ouvert une page');"
+                   " if(L.some(t=>!/Réservé à l’administrateur/.test(t.textContent))) throw new Error('raison absente');"
+                   " return L.map(t=>t.dataset.dom);")
+
+
+def pages_ouvertes(p):
+    """Pages réservées demandées directement (reprise de session, lien) → celles qui s'ouvrent. Décor : go(), comme au démarrage de l'app ; une page de domaine
+    a le bouton « Retour au projet », la page du projet a ses groupes."""
+    p.geste("await G.trouve('#main .sg-pgrp-h','');")
+    return p.geste("const id=String(VIEW.arg).split('|')[0], R=[]; for(const d of %s){ go('nx-pdom',id+'|'+d);"
+                   " await G.attendre(()=>document.querySelector('#main .sg-pgrp-h,#main .sg-pretour')); if(document.querySelector('#main .sg-pretour')) R.push(d); }"
+                   " go('nx-pdom',id); return R;" % json.dumps(GRISEES))
+
 
 def double_clic(p, sel, texte):
     """Vrai double-clic de souris (Chrome : pas d'événement « dblclick » si la ligne a été remplacée entre les deux clics)."""
@@ -48,6 +71,10 @@ class Collaborateur(unittest.TestCase):
 
     def setUp(self):
         self.p.oublier_les_messages()
+
+    def test_tuiles_grisees_et_pages_fermees(self):
+        self.assertEqual(tuiles_grisees(self.p), GRISEES)
+        self.assertEqual(pages_ouvertes(self.p), [])
 
     def test_la_page_du_projet_dit_que_ce_sont_ses_heures(self):
         self.p.ouvrir_par_le_menu("nx-mesprojets")
@@ -339,9 +366,13 @@ class ChefDeProjet(unittest.TestCase):
         self.p.ouvrir_dans_le_projet("88ESS", "Honoraires et facturation", "Offres d’honoraires")
         self.assertEqual(len(self.liste_des_contrats()), 3)
 
-    def test_avancement_des_prestations_propose(self):
-        self.p.ouvrir_dans_le_projet("88ESS", "Honoraires et facturation", "Avancement des prestations")
-        self.assertIn("Avancement", self.p.texte("Avancement"))
+    def test_tuiles_grisees_et_pages_fermees(self):
+        self.assertEqual(tuiles_grisees(self.p), GRISEES)
+        self.assertEqual(pages_ouvertes(self.p), [])
+
+    def test_estimations_reste_absente(self):
+        tuiles_grisees(self.p)
+        self.assertNotIn("Estimations", self.p.geste("return [...document.querySelectorAll('#main .sg-tile')].map(t=>t.dataset.dom);"))
 
     def test_la_corbeille_n_est_pas_proposee_pour_un_contrat_que_le_serveur_garde(self):
         self.p.ouvrir_dans_le_projet("88ESS", "Honoraires et facturation", "Offres d’honoraires")

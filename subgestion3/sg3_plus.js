@@ -1896,6 +1896,7 @@ function sgVueOk(v){ if(!sgConcepteur()&&(v==='dom-proposition'||(v&&nxDomVue(v)
 { const g0=go; go=function(v,arg){
     if(v==='tpl-images'||v==='tpl-backgrounds'){ v='dom-biblio'; arg=undefined; }   /* retirés du menu le 30.10.2026 : reprise de session, récents, favoris → Bibliothèque */
     if(v==='adr-favoris'){ v='adr-groupes'; arg=undefined; } else if(v==='adr-chercher'){ v='adr-entites'; arg=undefined; }   /* retirés du menu le 15.11.2026 : « Mes favoris » → Listes de diffusion, recherche → Annuaire */
+    if(v==='nx-contact') v='adr-entites';   /* fiche contact = Annuaire, contact déplié (24.12.2026) */
     if(v==='fx-import-delta'){ v='fx-import-heures'; arg=undefined; }   /* écran renommé (09.12.2026) : reprise de session, récents */
     /* écran inconnu (retiré : anciens chapitres provisoires, renommé…) : Cockpit, au lieu d'un écran « pas encore disponible » (09.12.2026) */
     if(typeof v==='string'&&v&&typeof VIEWS==='object'&&!VIEWS[v]){ v='nx-home'; arg=undefined; }
@@ -3410,7 +3411,7 @@ function sgSaisieProjets(dom,sid,L){ if(!sgControlePerim(dom)||sgMesFiches().som
    salaires (sgSalairesVisibles, 10.12.2026), ces deux domaines sortent des listes et leur page le dit */
 const SG_DOM_SALAIRES=['Planification RH','Analyse de planification RH'];
 { const d0=ch08bDomains; ch08bDomains=function(list,u){ return d0.call(this,sgSalairesVisibles()||!list?list:list.filter(d=>!SG_DOM_SALAIRES.includes(d)),u); };
-  const v0=domainView; domainView=function(C,p,d){ if(SG_DOM_SALAIRES.includes(d)&&!sgSalairesVisibles()){ C.append(h('div',{class:'ph'},'Réservé à l’administrateur : '+d+'.')); return; } return v0.apply(this,arguments); }; }
+  const v0=domainView; domainView=function(C,p,d){ if((SG_DOM_SALAIRES.includes(d)&&!sgSalairesVisibles())||(sgGrise(d)&&!(VIEW&&VIEW.id==='nx-pdom'))){   /* tuiles grisées : la page du projet a sa propre règle, par groupe */ C.append(h('div',{class:'ph'},'Réservé à l’administrateur : '+d+'.')); return; } return v0.apply(this,arguments); }; }
 /* documents de chantier (devis, contrôles des coûts, estimations, soumissions) : modifiables avec « chantier : écriture » ET un projet modifiable, comme le serveur — le moteur ne
    regardait que l'auteur ; la personne remplissait une fenêtre entière avant le refus (10.12.2026) */
 { const ok=d=>{ if(!d||sgAdmin()) return true; const p=DS.get('project',d.PROJECT_ID); return p?sgChantierModifiable(p):sgDroit('chantier','ecriture'); };
@@ -3523,12 +3524,19 @@ function sgPdomCompte(p,d){ const by=t=>DS.by(t,'PROJECT_ID',p.ID), viv=L=>L.fil
    les rubriques Estimations et Descriptifs & devis (sgOnglet). */
 const SG_PDOM_ADMIN=new Set(['Séances','Frais','Soumission','Planning du chantier']);
 const SG_PMOD_ADMIN={Projet:new Set(['Planning du projet','Surfaces et volumes','Estimations','Descriptifs & devis','Calcul des coûts'])};
+/* tuiles GRISÉES (23.12.2026, Paulo, une annotation par tuile : « griser et bloquer pour le moment pour collaborateur et chef de projet », « griser et inaccessible par
+   tous sauf admin et concepteur ») — PROVISOIRE : visibles dans tous les profils, mais ni la tuile ni la page ne s'ouvrent sauf pour l'administrateur et le Concepteur.
+   Par groupe : Faisabilité garde son Calcul des coûts. Passe avant SG_PDOM_ADMIN et SG_PMOD_ADMIN (tuiles masquées), qui restent tels quels : retirer une tuile d'ici la
+   ramène à son état d'avant (Avancement : ouverte selon « contrats » ; les autres : masquées). Règle de l'interface : le serveur sert les données selon les droits. */
+const SG_TUILES_GRISES={'Honoraires et facturation':['Avancement des prestations'],'Suivi du projet':['Séances'],
+  'Projet':['Planning du projet','Surfaces et volumes','Calcul des coûts'],'Chantier':['Soumission','Planning du chantier']};
+function sgGrise(d,g){ return !sgAdmin()&&(g?SG_TUILES_GRISES[g]||[]:Object.values(SG_TUILES_GRISES).flat()).includes(d); }
 function sgPdomListe(){ const ok=new Set(ch08bDomains(DOMAINS)), adm=sgAdmin();
   const hon=['Offres d’honoraires','Contrats honoraires','Avancement des prestations'], cha=['Calcul des coûts','Devis général','Soumission','Contrats d’entreprise','Contrôle des coûts'];
   /* tuiles réservées à l'administrateur (SG_PDOM_ADMIN, plus bas) : tuile et page du domaine (arg « ID|Séances » refusé : la page ne s'ouvre que pour les
      domaines de cette liste) */
   const prof=d=>adm||(SG_PDOM_ADMIN.has(d)?false:hon.includes(d)?sgDroit('contrats','lecture'):d==='Factures'?sgDroit('factures','lecture'):cha.includes(d)?sgDroit('chantier','lecture'):d==='Documents'||SG_DOCS_PAGES[d]?sgDroit('documents','lecture'):d==='PV de chantier'?sgDroit('pv','lecture'):true);
-  return SG_PDOM_G.map(([g,L])=>[g,L.filter(d=>(d==='Documents'||d==='PV de chantier'||d==='Contrats d’entreprise'||d==='Conditions générales'||SG_DOCS_PAGES[d]||SG_PLAN_PAGES[d]||((ok.has(d)||sgParProfil.has(d))&&domainUsed(d)))&&prof(d))]).filter(([,L])=>L.length); }
+  return SG_PDOM_G.map(([g,L])=>[g,L.filter(d=>sgGrise(d,g)||(d==='Documents'||d==='PV de chantier'||d==='Contrats d’entreprise'||d==='Conditions générales'||SG_DOCS_PAGES[d]||SG_PLAN_PAGES[d]||((ok.has(d)||sgParProfil.has(d))&&domainUsed(d)))&&prof(d))]).filter(([,L])=>L.length); }
 /* honoraires, avancement et factures : réglés par « contrats » et « factures » de Profils et accès, comme le serveur — plus par les privilèges de l'ancien modèle, que la
    fonction ordinaire du bureau n'a pas (le chef de projet n'avait ni ses offres ni l'avancement, 10.12.2026) */
 const sgParProfil=new Set(['Offres d’honoraires','Contrats honoraires','Avancement des prestations','Factures']);
@@ -3577,8 +3585,8 @@ VIEWS['nx-pdom']={
   render(m,arg){ const [pid,dom,foc]=String(arg||'').split('|'), p=DS.get('project',pid); this.drawC=null;   /* foc : rubrique du module à montrer (bloc 21) */
     if(!p){ nxPage(m,'<div class="nx-empty">Projet introuvable. <a href="#" data-go="nx-mesprojets">Mes projets</a></div>'); return; }
     if(!sgProjetPermis(p.ID)){ VIEW.nxTitle='Projet non attribué'; nxPage(m,SG_NON_ATTRIBUE); return; }
-    nxRecent('p',p.ID); const G0=sgPdomListe(), M=sgPdomModules(p), mods=M.map(([g])=>g), pick=n=>G0.filter(([g])=>g===n), G=[...pick('Honoraires et facturation'),...pick('Suivi du projet'),...M,...pick('Chantier'),...G0.filter(([g])=>!['Honoraires et facturation','Suivi du projet','Chantier'].includes(g))], doms=G0.flatMap(([,L])=>L);   /* ordre (21.10.2026) : Honoraires et facturation, Suivi du projet, Faisabilité, Projet, Chantier, puis les autres groupes */   /* M : modules Projet / Faisabilité en tête (bloc 21, 20.10.2026) */
-    if(dom&&(mods.includes(dom)||doms.includes(dom)||(dom==='Documents de la faisabilité'&&mods.includes('Faisabilité'))||(dom==='Planning du projet'&&M.some(([,L])=>L.includes(dom)))||(dom==='Permis de construire'&&mods.includes('Enquête'))||(dom==='Surfaces et volumes'&&M.some(([,L])=>L.includes(dom)))||(dom==='Calcul des coûts'&&M.some(([,L])=>L.includes(dom)))||(dom==='PV MO'&&mods.includes('Projet')))){   /* + Documents de la faisabilité (21.10.2026) */                                              /* un domaine en pleine page (Documents : sgDocsModule, 20.10.2026) */
+    nxRecent('p',p.ID); const G0=sgPdomListe(), M=sgPdomModules(p), ouvrables=L=>L.map(([g,D])=>[g,D.filter(d=>!sgGrise(d,g))]), Mo=ouvrables(M), mods=M.map(([g])=>g), pick=n=>G0.filter(([g])=>g===n), G=[...pick('Honoraires et facturation'),...pick('Suivi du projet'),...M,...pick('Chantier'),...G0.filter(([g])=>!['Honoraires et facturation','Suivi du projet','Chantier'].includes(g))], doms=ouvrables(G0).flatMap(([,L])=>L);   /* ordre (21.10.2026) : Honoraires et facturation, Suivi du projet, Faisabilité, Projet, Chantier, puis les autres groupes */   /* M : modules Projet / Faisabilité en tête (bloc 21, 20.10.2026) */
+    if(dom&&(mods.includes(dom)||doms.includes(dom)||(dom==='Documents de la faisabilité'&&mods.includes('Faisabilité'))||(dom==='Planning du projet'&&Mo.some(([,L])=>L.includes(dom)))||(dom==='Permis de construire'&&mods.includes('Enquête'))||(dom==='Surfaces et volumes'&&Mo.some(([,L])=>L.includes(dom)))||(dom==='Calcul des coûts'&&Mo.some(([,L])=>L.includes(dom)))||(dom==='PV MO'&&mods.includes('Projet')))){   /* + Documents de la faisabilité (21.10.2026) */                                              /* un domaine en pleine page (Documents : sgDocsModule, 20.10.2026) */
       VIEW.nxTitle=dom+' · '+(p.NUMBER||p.TITLE||'');
       /* retour à la page du projet : variante 3 « carré bleu nuit » choisie par Paulo le 08.11.2026 (maquettes : subgestion3/_backup_20261108_maquette_retour/) ;
          ligne des domaines (Faisabilité, Projet, Enquête…) retirée à la demande le même jour */
@@ -3592,7 +3600,9 @@ VIEWS['nx-pdom']={
     const ouvert=/^#\d+$/.test(dom||'')?+dom.slice(1):-1;                                            // 18.10.2026 : tout replié à l'arrivée ; au retour d'un domaine, son groupe ouvert
     const part=sgHeuresPartielles(), logs=sgLogsProjet(p), lim30=dayKey(new Date(Date.now()-30*864e5)), tot=logs.reduce((s,r)=>s+(+r.TIMEPERIOD||0),0),
       h30=logs.filter(r=>tlKey(r)>=lim30).reduce((s,r)=>s+(+r.TIMEPERIOD||0),0), mo=projMO(p), cat=sgCatProjet(p);
-    const tuile=(d,g)=>{ const mod=mods.includes(g), x=(mod?SG_PMOD[d]:SG_PDOM[d])||['doc',''], fn=!mod||x[2]==='dom'?'dom':x[2]==='fz'?'fz':x[2]==='fiche'?'fzfiche':'mod';   /* tuiles des modules Projet / Faisabilité (bloc 21) */
+    const tuile=(d,g)=>{ const mod=mods.includes(g), gris=sgGrise(d,g), x=(mod?SG_PMOD[d]:SG_PDOM[d])||['doc',''], fn=!mod||x[2]==='dom'?'dom':x[2]==='fz'?'fz':x[2]==='fiche'?'fzfiche':'mod';   /* tuiles des modules Projet / Faisabilité (bloc 21) */
+      if(gris) return '<div class="sg-tile sg-gris'+(SG_TUILE_BR.has(d)?' br':'')+'" data-dom="'+nxE(d)+'" aria-disabled="true"><div class="ti">'+nxSvg(x[0])+'<h3>'+nxE(SG_TUILE_LIB[d]||d)+'</h3></div>'
+        +'<div class="nb">'+nxSvg('lock')+'<small>Réservé à l’administrateur</small></div><p>'+nxE(x[1])+'</p></div>';
       return '<div class="sg-tile'+(SG_TUILE_BR.has(d)?' br':'')+'" data-fn="'+fn+'" data-dom="'+nxE(d)+'"'+(fn==='mod'?' data-mod="'+nxE(x[2])+'"':'')+'><div class="ti">'+nxSvg(x[0])+'<h3>'+nxE(SG_TUILE_LIB[d]||d)+'</h3></div><div class="nb" data-nb="'+nxE(d)+'">…</div><p>'+nxE(x[1])+'</p><div class="ft">'+nxSvg('arrow','go')+'</div></div>'; };
     const info=[mo,p.LOCATION].filter(Boolean).map(nxE).join(' · ');   /* dates du projet retirées à la demande (08.11.2026) */
     const html='<div class="sg-split">'+sgIntro('',(p.NUMBER&&p.TITLE?'<span class="sg-pdnum">'+nxE(p.NUMBER)+'</span>':'')+nxE(p.TITLE||p.NUMBER||''),info,   /* libellé « Projet <n°> » retiré, numéro de l'affaire au-dessus du nom, même taille (demandes du 08.11.2026) ; la ligne épaisse reste */
@@ -4145,7 +4155,7 @@ SG_PDOM_T.push('sgfaisa','sgdocphase','sgplanning','sgpermis','sgcontratent','sg
 /* groupes de modules de la page du projet : Projet (sauf projet uniquement de faisabilité), Faisabilité (phase de faisabilité) */
 const sgCalcOk=()=>{ try{ return new Set(ch08bDomains(DOMAINS)).has('Calcul des coûts')&&(sgAdmin()||sgDroit('chantier','lecture')); }catch(_){ return false; } };   /* mêmes droits que dans le groupe Chantier */
 /* tuiles du groupe Projet réservées à l'administrateur : SG_PMOD_ADMIN (05.12.2026) */
-function sgPdomModules(p){ const fS=sgCatProjet(p)==='faisabilite', adm=sgAdmin(); return SG_PMOD_G.filter(([g])=>g==='Faisabilité'?sgFaisaOk(p):!fS).map(([g,L])=>[g,L.filter(d=>(d!=='Calcul des coûts'||sgCalcOk())&&(adm||!(SG_PMOD_ADMIN[g]&&SG_PMOD_ADMIN[g].has(d))))]); }
+function sgPdomModules(p){ const fS=sgCatProjet(p)==='faisabilite', adm=sgAdmin(); return SG_PMOD_G.filter(([g])=>g==='Faisabilité'?sgFaisaOk(p):!fS).map(([g,L])=>[g,L.filter(d=>sgGrise(d,g)||(d!=='Calcul des coûts'||sgCalcOk())&&(adm||!(SG_PMOD_ADMIN[g]&&SG_PMOD_ADMIN[g].has(d))))]); }
 /* compteurs des tuiles des modules (appelés par sgPdomCompte quand le domaine n'est pas un domaine du moteur) */
 function sgPdomModuleCompte(p,d){ if(d==='Permis de construire') return typeof sgPermisCompte==='function'?sgPermisCompte(p):'';   /* sg3_permis.js (02.11.2026) */
   if(d==='Surfaces et volumes') return typeof sgSurfacesCompte==='function'?sgSurfacesCompte(p):'';   /* sg3_surfaces.js (10.11.2026) */
